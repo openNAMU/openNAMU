@@ -8,6 +8,8 @@ import (
 
 	"opennamu/route/tool"
 	backlink_parser "opennamu/route/tool/markup/backlink"
+	"opennamu/route/tool/markup/macro"
+	"opennamu/route/tool/markup/namumark"
 )
 
 func List_markup() []string {
@@ -88,48 +90,58 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 	}
 
 	if !backlink_mode && (markup == "namumark" || markup == "namumark_beta") {
-		compat_render_type := render_type
+		ast_render_type := render_type
 		if include == "1" {
-			compat_render_type = "include"
+			ast_render_type = "include"
 		}
-		compat_data := Render_namumark_compat_with_requester(db, doc_name, data, compat_render_type, parameter_data, 0, false, requester)
+		source := namumark.Namumark_ast_translate(db, doc_name, data, ast_render_type, parameter_data, requester)
+		rendered := macro.Macromark_new_escaped(db, map[string]string{
+			"data":          source,
+			"doc_name":      doc_name,
+			"footnote_seed": data,
+			"render_name":   render_name,
+			"render_type":   render_type,
+			"from":          from,
+			"include":       include,
+		}, "html", parameter_data).Main()
+		rendered_data := rendered["data"].(string)
+		// Block elements keep no break before a closing folding tag.
+		rendered_data = strings.ReplaceAll(rendered_data, "</div><br></div></details>", "</div></div></details>")
+
 		if render_type == "setting" {
-			return map[string]string{
-				"data":    compat_data["data"].(string),
-				"js_data": compat_data["js_data"].(string),
-			}
+			return map[string]string{"data": rendered_data, "js_data": rendered["js_data"].(string)}
 		}
 		return map[string]string{
-			"data":    `<div class="opennamu_render_complete">` + compat_data["data"].(string) + `</div>`,
-			"js_data": compat_data["js_data"].(string),
+			"data":    `<div class="opennamu_render_complete">` + rendered_data + `</div>`,
+			"js_data": rendered["js_data"].(string),
 		}
-	}
-
-	if backlink_mode && (markup == "namumark" || markup == "namumark_beta") {
-		return Render_namumark_compat_backlink(db, doc_name, data)
 	}
 
 	render_data := make(map[string]any)
 	backlink_list := map[string][]string{}
+	backlink_entries := []backlink_parser.Namumark_entry{}
 	backlink_count := 0
 	backlink_supported := false
+	backlink_redirect := false
 
-	if backlink_mode {
+	if backlink_mode && (markup == "namumark" || markup == "namumark_beta") {
+		backlink_entries, backlink_count, backlink_redirect = backlink_parser.Collect_namumark(db, doc_name, data)
+		backlink_supported = true
+		render_data["data"] = ""
+		render_data["js_data"] = ""
+	} else if backlink_mode {
 		backlink_list, backlink_count, backlink_supported = backlink_parser.Get_backlink(data, markup)
 		render_data["data"] = ""
 		render_data["js_data"] = ""
 	} else {
 		switch markup {
-		case "namumark", "namumark_beta":
-			render_data_class := Namumark_new(db, doc_data_set, parameter_data)
-			render_data = render_data_class.Main()
 		case "markdown":
-			render_data = Markdown(db, doc_data_set)
+			render_data = macro.Markdown(db, doc_data_set, parameter_data)
 		case "plain", "raw":
 			render_data["data"] = strings.ReplaceAll(tool.HTML_escape(data), "\n", "<br>")
 			render_data["js_data"] = ""
 		case "macromark":
-			render_data_class := Macromark_new(db, doc_data_set, "html")
+			render_data_class := macro.Macromark_new(db, doc_data_set, "html", parameter_data)
 			render_data = render_data_class.Main()
 		default:
 			render_data["data"] = strings.ReplaceAll(tool.HTML_escape(data), "\n", "<br>")
@@ -148,18 +160,53 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 			if _, err := tx.Exec(tool.DB_change("delete from data_set where doc_name = ? and set_name = 'link_count'"), doc_name); err != nil {
 				return err
 			}
-			for link, link_type_list := range backlink_list {
-				for _, link_type := range link_type_list {
-					if _, err := tx.Exec(tool.DB_change("insert into back (link, title, type, data) values (?, ?, ?, '')"), doc_name, link, link_type); err != nil {
+			if markup == "namumark" || markup == "namumark_beta" {
+				if _, err := tx.Exec(tool.DB_change("delete from data_set where doc_name = ? and set_name = 'doc_type'"), doc_name); err != nil {
+					return err
+				}
+				for _, entry := range backlink_entries {
+					if _, err := tx.Exec(
+						tool.DB_change("insert into back (link, title, type, data) values (?, ?, ?, ?)"),
+						doc_name, entry.Target, entry.Type, entry.Data,
+					); err != nil {
 						return err
 					}
 				}
+			} else {
+				for link, link_type_list := range backlink_list {
+					for _, link_type := range link_type_list {
+						if _, err := tx.Exec(tool.DB_change("insert into back (link, title, type, data) values (?, ?, ?, '')"), doc_name, link, link_type); err != nil {
+							return err
+						}
+					}
+				}
 			}
-			_, err := tx.Exec(
+			if _, err := tx.Exec(
 				tool.DB_change("insert into data_set (doc_name, doc_rev, set_name, set_data) values (?, '', 'link_count', ?)"),
 				doc_name, backlink_count,
-			)
-			return err
+			); err != nil {
+				return err
+			}
+			if markup == "namumark" || markup == "namumark_beta" {
+				doc_type := ""
+				switch {
+				case strings.HasPrefix(doc_name, "user:"):
+					doc_type = "user"
+				case strings.HasPrefix(doc_name, "file:"):
+					doc_type = "file"
+				case strings.HasPrefix(doc_name, "category:"):
+					doc_type = "category"
+				case backlink_redirect:
+					doc_type = "redirect"
+				}
+				if _, err := tx.Exec(
+					tool.DB_change("insert into data_set (doc_name, doc_rev, set_name, set_data) values (?, '', 'doc_type', ?)"),
+					doc_name, doc_type,
+				); err != nil {
+					return err
+				}
+			}
+			return nil
 		}); err != nil {
 			panic(err)
 		}
@@ -176,4 +223,11 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 		"data":    "<div id=\"opennamu_render_complete\" class=\"opennamu_render_complete\">" + render_data["data"].(string) + "</div>",
 		"js_data": render_data["js_data"].(string),
 	}
+}
+
+// Render_namumark_backlink persists NamuMark backlinks through the generic
+// backlink path. Collection rules live in the backlink package so the renderer
+// and the collector stay independent.
+func Render_namumark_backlink(db *sql.DB, doc_name string, data string) map[string]string {
+	return Get_render_direct(db, doc_name, data, "namumark", "", "backlink")
 }

@@ -152,6 +152,12 @@ func Test_Get_backlink_markdown(t *testing.T) {
 			count: 0,
 		},
 		{
+			name:  "longer closing fence excludes links in code",
+			data:  "````\n[hidden](https://hidden.example/page)\n`````\n[visible](https://visible.example/page)",
+			want:  map[string][]string{"visible.example": {"external"}},
+			count: 0,
+		},
+		{
 			name:  "tilde code block excluded",
 			data:  "~~~\nhttps://example.com/hidden\n~~~",
 			want:  map[string][]string{},
@@ -164,8 +170,44 @@ func Test_Get_backlink_markdown(t *testing.T) {
 			count: 0,
 		},
 		{
+			name:  "multiline inline code excluded",
+			data:  "`[hidden](https://hidden.example/page)\n`",
+			want:  map[string][]string{},
+			count: 0,
+		},
+		{
 			name:  "image excluded (V1)",
 			data:  `![alt](https://example.com/image)`,
+			want:  map[string][]string{},
+			count: 0,
+		},
+		{
+			name:  "nested parentheses external destination",
+			data:  `[label](https://example.com/a_(b_(c)))`,
+			want:  map[string][]string{"example.com": {"external"}},
+			count: 0,
+		},
+		{
+			name:  "nested parentheses destination with title",
+			data:  `[label](https://example.com/a_(b_(c)) "title (note)")`,
+			want:  map[string][]string{"example.com": {"external"}},
+			count: 0,
+		},
+		{
+			name:  "nested parentheses internal destination",
+			data:  `[label](Page_(one_(two)))`,
+			want:  map[string][]string{"Page_(one_(two))": {""}},
+			count: 1,
+		},
+		{
+			name:  "escaped parentheses internal destination",
+			data:  `[label](Page_\(one\))`,
+			want:  map[string][]string{"Page_(one)": {""}},
+			count: 1,
+		},
+		{
+			name:  "nested parentheses image excluded",
+			data:  `![alt](https://example.com/a_(b_(c)).png)`,
 			want:  map[string][]string{},
 			count: 0,
 		},
@@ -249,6 +291,24 @@ func Test_Get_backlink_macromark(t *testing.T) {
 			count: 0,
 		},
 		{
+			name:  "named ex target",
+			data:  `[ex(label,target=https://example.com/Page)]`,
+			want:  map[string][]string{"example.com": {"external"}},
+			count: 0,
+		},
+		{
+			name:  "named href fallback when target is empty",
+			data:  `[ex(label,target=,href=https://example.com/Page)]`,
+			want:  map[string][]string{"example.com": {"external"}},
+			count: 0,
+		},
+		{
+			name:  "named ex target with escaped delimiters",
+			data:  `[ex(label,target=https://example.com/a\,b\(c\))]`,
+			want:  map[string][]string{"example.com": {"external"}},
+			count: 0,
+		},
+		{
 			name:  "ex macro http",
 			data:  `[ex(http://example.com/Page)]`,
 			want:  map[string][]string{"example.com": {"external"}},
@@ -267,9 +327,27 @@ func Test_Get_backlink_macromark(t *testing.T) {
 			count: 1,
 		},
 		{
+			name:  "named a target ignores positional label",
+			data:  `[a(label,target=Target)]`,
+			want:  map[string][]string{"Target": {""}},
+			count: 1,
+		},
+		{
+			name:  "named a target preserves escaped comma",
+			data:  `[a(label,target=Target\, One)]`,
+			want:  map[string][]string{"Target, One": {""}},
+			count: 1,
+		},
+		{
 			name:  "include macro internal counts",
 			data:  `[include(category:Main)]`,
 			want:  map[string][]string{"category:Main": {"include"}},
+			count: 1,
+		},
+		{
+			name:  "named include target",
+			data:  `[include(label,target=Target)]`,
+			want:  map[string][]string{"Target": {"include"}},
 			count: 1,
 		},
 		{

@@ -14,6 +14,7 @@ require (
 	github.com/google/generative-ai-go v0.11.0
 	github.com/json-iterator/go v1.1.12
 	github.com/sergi/go-diff v1.4.0
+	github.com/yuin/goldmark v1.7.1
 	golang.org/x/crypto v0.55.0
 	golang.org/x/net v0.58.0
 	google.golang.org/api v0.264.0

@@ -15,28 +15,18 @@ var namumark_link_regex = regexp2.MustCompile(
 	regexp2.None,
 )
 
-var markdown_link_regex = regexp2.MustCompile(
-	`(?<image>!)?\[[^\]\r\n]*\]\((?<link>(?:[^()\r\n]+|\([^()\r\n]*\))+?)\)`,
-	regexp2.None,
-)
-
-var macromark_link_regex = regexp2.MustCompile(
-	`\[(?<type>a|include|ex)\((?<link>[^,\])\r\n]+)(?:,[^\])\r\n]*)?\)\]`,
-	regexp2.None,
-)
-
 // Markdown code-block/inline-code regexes (mirroring markup/markdown.go) are
 // used to strip code regions before link extraction, so URLs inside code are
 // never collected.
 var backlink_fenced_code_regex = regexp2.MustCompile(
-	"(?ms)^ {0,3}\\x60\\x60\\x60([^\\n]*)\\n(.*?)^ {0,3}\\x60\\x60\\x60[ \\t]*(?:\\n|$)",
+	"(?ms)^ {0,3}((?>\\x60{3,}))[^\\n]*\\n(.*?)^ {0,3}\\1\\x60*[ \\t]*(?:\\n|$)",
 	0,
 )
 var backlink_tilde_code_regex = regexp2.MustCompile(
-	"(?ms)^ {0,3}~~~([^\\n]*)\\n(.*?)^ {0,3}~~~[ \\t]*(?:\\n|$)",
+	"(?ms)^ {0,3}((?>~{3,}))[^\\n]*\\n(.*?)^ {0,3}\\1~*[ \\t]*(?:\\n|$)",
 	0,
 )
-var backlink_inline_code_regex = regexp2.MustCompile("`([^`\\n]+)`", 0)
+var backlink_inline_code_regex = regexp2.MustCompile("(?s)(?<!`)(`+)(?!`)(.*?)(?<!`)\\1(?!`)", 0)
 
 // backlink_autolink_regex extracts autolinked URLs from namumark text. It uses
 // the same character class as the namumark renderer (markdown.go) so that a URL
@@ -83,9 +73,8 @@ func Get_backlink(raw_data string, markup string) (map[string][]string, int, boo
 	case "", "namumark", "namumark_beta":
 		link_regex = namumark_link_regex
 	case "markdown":
-		link_regex = markdown_link_regex
 	case "macromark":
-		link_regex = macromark_link_regex
+		return Get_backlink_macromark(raw_data)
 	case "raw", "plain":
 		return map[string][]string{}, 0, true
 	default:
@@ -95,12 +84,12 @@ func Get_backlink(raw_data string, markup string) (map[string][]string, int, boo
 	backlink_list := map[string][]string{}
 	link_count := 0
 
-	// Markdown: strip code blocks/inline code and collect autolinks (<https://…>)
-	// before the bracketed-link pass. Images (V1) stay excluded by the existing
-	// "image" group check.
+	// Markdown code masking remains intentionally approximate; bracketed links
+	// use a delimiter scanner so nested parentheses match Markdown rendering.
 	if markup == "markdown" {
 		raw_data = Markdown_exclude_code(raw_data)
 		Markdown_extract_autolinks(raw_data, backlink_list)
+		return Backlink_get_markdown_links(raw_data, backlink_list)
 	}
 
 	if markup == "" || markup == "namumark" || markup == "namumark_beta" {
@@ -125,28 +114,13 @@ func Get_backlink(raw_data string, markup string) (map[string][]string, int, boo
 
 		raw_link := match.GroupByName("link").String()
 
-		// External extraction applies only to markdown bracketed links and the
-		// macromark "ex" macro. Namumark external links are collected by the
-		// renderer's Process_links, so they stay out of this pass.
-		is_external_macro := false
-		is_macromark_ex := false
-		if markup == "markdown" {
-			is_external_macro = true
-		} else if markup == "macromark" && match.GroupByName("type").String() == "ex" {
-			is_external_macro = true
-			is_macromark_ex = true
-		}
+		// External extraction applies only to markdown bracketed links. Namumark
+		// external links are collected by the renderer's Process_links.
+		is_external_macro := markup == "markdown"
 		if is_external_macro {
 			ext_host := Normalize_external_host(Clean_link(raw_link))
 			if ext_host != "" {
 				Add_backlink(backlink_list, ext_host, "external")
-				match, err = link_regex.FindNextMatch(match)
-				continue
-			}
-			if is_macromark_ex {
-				// The "ex" macro is exclusively external. An invalid target is
-				// not an internal link, so skip it to avoid internal backlink
-				// pollution (V4 fell through and treated it as internal).
 				match, err = link_regex.FindNextMatch(match)
 				continue
 			}
@@ -169,9 +143,6 @@ func Get_backlink(raw_data string, markup string) (map[string][]string, int, boo
 		if strings.HasPrefix(strings.ToLower(link), "category:") {
 			link_type = "cat"
 		}
-		if markup == "macromark" && match.GroupByName("type").String() == "include" {
-			link_type = "include"
-		}
 
 		link_count++
 		Add_backlink(backlink_list, link, link_type)
@@ -180,6 +151,140 @@ func Get_backlink(raw_data string, markup string) (map[string][]string, int, boo
 	}
 
 	return backlink_list, link_count, true
+}
+
+type backlink_markdown_link struct {
+	destination string
+	end         int
+	image       bool
+}
+
+func Backlink_get_markdown_links(raw_data string, backlink_list map[string][]string) (map[string][]string, int, bool) {
+	link_count := 0
+	for _, link_match := range Backlink_markdown_links(raw_data) {
+		if link_match.image {
+			continue
+		}
+
+		raw_link := Backlink_markdown_unescape(link_match.destination)
+		if external_host := Normalize_external_host(Clean_link(raw_link)); external_host != "" {
+			Add_backlink(backlink_list, external_host, "external")
+			continue
+		}
+
+		link := Normalize_markdown_link(raw_link)
+		if link == "" {
+			continue
+		}
+		link_type := ""
+		if strings.HasPrefix(strings.ToLower(link), "category:") {
+			link_type = "cat"
+		}
+		link_count++
+		Add_backlink(backlink_list, link, link_type)
+	}
+	return backlink_list, link_count, true
+}
+
+func Backlink_markdown_links(data string) []backlink_markdown_link {
+	links := []backlink_markdown_link{}
+	for start := 0; start < len(data); {
+		link, parsed := Backlink_parse_markdown_link(data, start)
+		if !parsed {
+			start++
+			continue
+		}
+		links = append(links, link)
+		start = link.end
+	}
+	return links
+}
+
+func Backlink_parse_markdown_link(data string, start int) (backlink_markdown_link, bool) {
+	link := backlink_markdown_link{end: start}
+	if start < 0 || start >= len(data) {
+		return link, false
+	}
+
+	bracket_start := start
+	if data[start] == '!' {
+		if Backlink_macromark_is_escaped(data, start) || start+1 >= len(data) || data[start+1] != '[' {
+			return link, false
+		}
+		link.image = true
+		bracket_start++
+	} else if data[start] != '[' {
+		return link, false
+	}
+	if Backlink_macromark_is_escaped(data, bracket_start) {
+		return link, false
+	}
+
+	label_end := -1
+	for index := bracket_start + 1; index < len(data); index++ {
+		if data[index] == '\n' || data[index] == '\r' {
+			return link, false
+		}
+		if data[index] == ']' && !Backlink_macromark_is_escaped(data, index) {
+			label_end = index
+			break
+		}
+	}
+	if label_end < 0 || label_end+1 >= len(data) || data[label_end+1] != '(' || Backlink_macromark_is_escaped(data, label_end+1) {
+		return link, false
+	}
+
+	open_parenthesis := label_end + 1
+	nesting_depth := 1
+	quote := byte(0)
+	for index := open_parenthesis + 1; index < len(data); index++ {
+		if data[index] == '\n' || data[index] == '\r' {
+			return link, false
+		}
+		if quote != 0 {
+			if data[index] == quote && !Backlink_macromark_is_escaped(data, index) {
+				quote = 0
+			}
+			continue
+		}
+		if (data[index] == '\'' || data[index] == '"') && index > open_parenthesis+1 && (data[index-1] == ' ' || data[index-1] == '\t') && !Backlink_macromark_is_escaped(data, index) {
+			quote = data[index]
+			continue
+		}
+		if (data[index] != '(' && data[index] != ')') || Backlink_macromark_is_escaped(data, index) {
+			continue
+		}
+		switch data[index] {
+		case '(':
+			nesting_depth++
+		case ')':
+			nesting_depth--
+			if nesting_depth == 0 {
+				link.destination = data[open_parenthesis+1 : index]
+				link.end = index + 1
+				return link, true
+			}
+		}
+	}
+	return link, false
+}
+
+const backlink_markdown_escapable_characters = "\\`*_{}[]()#+-.!<>~|"
+
+func Backlink_markdown_unescape(data string) string {
+	var result strings.Builder
+	result.Grow(len(data))
+	for index := 0; index < len(data); {
+		if data[index] == '\\' && index+1 < len(data) && strings.ContainsRune(backlink_markdown_escapable_characters, rune(data[index+1])) {
+			index++
+			result.WriteByte(data[index])
+			index++
+			continue
+		}
+		result.WriteByte(data[index])
+		index++
+	}
+	return result.String()
 }
 
 func Add_backlink(
@@ -194,6 +299,175 @@ func Add_backlink(
 	}
 
 	backlink_list[link] = append(backlink_list[link], link_type)
+}
+
+func Get_backlink_macromark(raw_data string) (map[string][]string, int, bool) {
+	backlink_list := map[string][]string{}
+	link_count := 0
+
+	for start := 0; start < len(raw_data); start++ {
+		if raw_data[start] != '[' || Backlink_macromark_is_escaped(raw_data, start) {
+			continue
+		}
+
+		macro_name, macro_data, _, parsed := Backlink_macromark_parse_call_at(raw_data, start)
+		if !parsed || (macro_name != "a" && macro_name != "ex" && macro_name != "include") {
+			continue
+		}
+		target, valid := Backlink_macromark_target(macro_data, macro_name)
+		if !valid {
+			continue
+		}
+
+		if macro_name == "ex" {
+			if external_host := Normalize_external_host(Clean_link(target)); external_host != "" {
+				Add_backlink(backlink_list, external_host, "external")
+			}
+			continue
+		}
+
+		link := Normalize_link(target)
+		if link == "" {
+			continue
+		}
+		link_type := ""
+		if strings.HasPrefix(strings.ToLower(link), "category:") {
+			link_type = "cat"
+		}
+		if macro_name == "include" {
+			link_type = "include"
+		}
+		link_count++
+		Add_backlink(backlink_list, link, link_type)
+	}
+
+	return backlink_list, link_count, true
+}
+
+func Backlink_macromark_is_escaped(data string, index int) bool {
+	backslash_count := 0
+	for index > 0 && data[index-1] == '\\' {
+		backslash_count++
+		index--
+	}
+	return backslash_count%2 == 1
+}
+
+func Backlink_macromark_parse_call_at(data string, start int) (string, string, int, bool) {
+	if start < 0 || start >= len(data) || data[start] != '[' || Backlink_macromark_is_escaped(data, start) {
+		return "", "", start, false
+	}
+
+	open := start + 1
+	for open < len(data) && !strings.ContainsRune("[]() \t\r\n", rune(data[open])) {
+		open++
+	}
+	if open == start+1 || open >= len(data) || data[open] != '(' {
+		return "", "", start, false
+	}
+
+	depth := 1
+	for index := open + 1; index < len(data); index++ {
+		if data[index] == '\\' && index+1 < len(data) && strings.ContainsRune(`\,()[]`, rune(data[index+1])) {
+			index++
+			continue
+		}
+		switch data[index] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				if index+1 < len(data) && data[index+1] == ']' {
+					return data[start+1 : open], data[open+1 : index], index + 2, true
+				}
+				return "", "", start, false
+			}
+		}
+	}
+	return "", "", start, false
+}
+
+func Backlink_macromark_target(macro_data string, macro_name string) (string, bool) {
+	parts := Backlink_macromark_split_arguments(macro_data)
+	if len(parts) == 0 {
+		return "", false
+	}
+
+	named_target := ""
+	named_href := ""
+	has_named_target := false
+	has_named_href := false
+	for _, part := range parts[1:] {
+		separator := strings.IndexByte(part, '=')
+		if separator <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(part[:separator])
+		switch key {
+		case "target":
+			if has_named_target {
+				return "", false
+			}
+			named_target = part[separator+1:]
+			has_named_target = true
+		case "href":
+			if macro_name == "a" {
+				continue
+			}
+			if has_named_href {
+				return "", false
+			}
+			named_href = part[separator+1:]
+			has_named_href = true
+		}
+	}
+
+	if has_named_target && named_target != "" {
+		return Backlink_macromark_unescape(named_target), true
+	}
+	if has_named_href {
+		return Backlink_macromark_unescape(named_href), true
+	}
+	if has_named_target {
+		return Backlink_macromark_unescape(named_target), true
+	}
+	return Backlink_macromark_unescape(parts[0]), true
+}
+
+func Backlink_macromark_split_arguments(data string) []string {
+	parts := []string{}
+	start := 0
+	depth := 0
+	for index := 0; index < len(data); index++ {
+		if data[index] == '\\' && index+1 < len(data) && strings.ContainsRune(`\,()[]`, rune(data[index+1])) {
+			index++
+			continue
+		}
+		if data[index] == ',' && index+1 < len(data) && data[index+1] == ',' {
+			index++
+			continue
+		}
+		switch data[index] {
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		case ',':
+			if depth == 0 {
+				parts = append(parts, data[start:index])
+				start = index + 1
+			}
+		}
+	}
+	return append(parts, data[start:])
+}
+
+func Backlink_macromark_unescape(data string) string {
+	data = strings.ReplaceAll(data, ",,", ",")
+	return strings.NewReplacer("\\\\", "\\", "\\,", ",", "\\(", "(", "\\)", ")", "\\[", "[", "\\]", "]").Replace(data)
 }
 
 // Clean_link strips markdown-style URL wrappers and surrounding whitespace so a
