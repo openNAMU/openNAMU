@@ -230,6 +230,9 @@ var heading_html = func(class *macromark, macro_name string, macro_data string, 
 	heading_level := tool.Str_to_int(macro_name[1:])
 	arguments := class.Macromark_parse_arguments(macro_name, macro_data)
 	rendered_heading := Macromark_join_positional(arguments)
+	// The heading text feeds the id and the visible title, so the literal
+	// backslash sentinel has to become a backslash here instead of at the end.
+	rendered_heading = strings.ReplaceAll(rendered_heading, shared.Macromark_literal_backslash, "\\")
 
 	// Defer numbering: macros resolve right-to-left, so headings are numbered
 	// in document order once the whole render data is known.
@@ -847,8 +850,9 @@ func Macromark_render_list_item_html(body string, style string, class_name strin
 // opennamu_list_none class to the plain top-level items of an ordered body.
 // Deeper items stay untouched so the final list pass keeps their structure.
 func Macromark_prefix_ordered_body(body string, start int, raw bool) string {
-	if start < 1 {
-		start = 1
+	// Markdown ordered lists may start at 0.
+	if start < 0 {
+		start = 0
 	}
 	var result strings.Builder
 	number := start - 1
@@ -1913,7 +1917,7 @@ var macro_transform_map = map[string]macro_data{
 			"ol": func(class *macromark, macro_name string, macro_data string, m_string string) {
 				arguments := class.Macromark_parse_arguments("ol", macro_data)
 				start := 1
-				if parsed_start, err := strconv.Atoi(arguments.attributes["start"]); err == nil && parsed_start >= 1 {
+				if parsed_start, err := strconv.Atoi(arguments.attributes["start"]); err == nil && parsed_start >= 0 {
 					start = parsed_start
 				}
 				prenumbered := arguments.attributes["prenumbered"] == "true"
@@ -2220,6 +2224,10 @@ func (class *macromark) Render_last() {
 	} else {
 		string_data = strings.Replace(string_data, "\n", "<br>", -1)
 		string_data = strings.ReplaceAll(string_data, shared.Macromark_literal_newline, "\n")
+		// Both paths must restore the literal backslash sentinel: a heading id
+		// and title are built before this point.
+		string_data = strings.ReplaceAll(string_data, shared.Macromark_literal_backslash, "\\")
+		string_data = strings.ReplaceAll(string_data, "&lt;opennamu_literal_backslash_1c7d&gt;", "\\")
 	}
 
 	class.render_data = string_data

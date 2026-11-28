@@ -688,7 +688,7 @@ func Test_macromark_render_escaped_delimiters_and_named_arguments(t *testing.T) 
 		{
 			name:  "ordered list zero start attribute",
 			input: `[ol([li(zero)],start=0)]`,
-			want:  `<ul><li style="margin-left: 0px;" class="opennamu_list_none">1. zero</li></ul>`,
+			want:  `<ul><li style="margin-left: 0px;" class="opennamu_list_none">0. zero</li></ul>`,
 		},
 		{
 			name:  "title attribute is escaped in rendered link",
@@ -957,7 +957,7 @@ func Test_markdown_compatibility_blocks_render_as_expected(t *testing.T) {
 		{name: "nested parentheses in link title", input: `[label](https://example.test/a_(b_(c)) "a (title)")`, want: `<a class="opennamu_link_out" target="_blank" title="a (title)" href="https://example.test/a_(b_(c))">label</a>`},
 		{name: "heading in list", input: "- # heading", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_1"><details class="opennamu_heading_folding" open><summary><h1 id="heading"><a href="#toc" id="s-1">1.</a> heading </h1></summary><div class="opennamu_folding"></li></ul></div></details>`},
 		{name: "heading in blockquote", input: "> # heading", want: `<hr class="mini_hr"><blockquote><div><details class="opennamu_heading_folding" open><summary><h1 id="heading"><a href="#toc" id="s-1">1.</a> heading </h1></summary><div class="opennamu_folding"></div></blockquote><hr class="mini_hr"></div></details>`},
-		{name: "zero ordered-list start", input: "0. zero", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_none">1. zero</li></ul>`},
+		{name: "zero ordered-list start (CommonMark allows 0)", input: "0. zero", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_none">0. zero</li></ul>`},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			result := macro.Markdown(db, map[string]string{"data": test_case.input})

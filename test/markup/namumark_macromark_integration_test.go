@@ -225,7 +225,7 @@ func Test_namumark_macromark_list_alignment(t *testing.T) {
 			want:  `<ul><li style="margin-left: 0px;" class="opennamu_list_1">outer</li><li style="margin-left: 20px;" class="opennamu_list_2">inner</li><li style="margin-left: 20px;" class="opennamu_list_2">sibling</li><li style="margin-left: 0px;" class="opennamu_list_1">next</li></ul>`,
 		},
 		{name: "ordered start attribute", input: "[ol([li(one)][li(two)],start=3)]", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_none">3. one</li><li style="margin-left: 0px;" class="opennamu_list_none">4. two</li></ul>`},
-		{name: "ordered start below one", input: "[ol([li(zero)],start=0)]", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_none">1. zero</li></ul>`},
+		{name: "ordered start at zero", input: "[ol([li(zero)],start=0)]", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_none">0. zero</li></ul>`},
 		{
 			name:  "nested ordered restarts numbering",
 			input: "[ol([li(first[ol([li(nested)])])][li(second)])]",
