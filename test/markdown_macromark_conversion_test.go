@@ -71,22 +71,22 @@ func Test_markdown_macromark_source_escaping_and_attributes(t *testing.T) {
 		{
 			name:  "closing fence may be longer than opener",
 			input: "```\n**not bold**\n````",
-			want:  "[code(**not bold**\n,block=true)]",
+			want:  "[code(**not bold**\n,lang=text,block=true)]",
 		},
 		{
 			name:  "fenced code in blockquote",
 			input: "> ```\n> **not bold**\n> ````",
-			want:  "[q([code(**not bold**\n,block=true)])]",
+			want:  "[q([code(**not bold**\n,lang=text,block=true)])]",
 		},
 		{
 			name:  "fenced code in list item",
 			input: "- ```\n  **not bold**\n  ````",
-			want:  "[ul([li([code(**not bold**\n,block=true)])])]",
+			want:  "[ul([li([code(**not bold**\n,lang=text,block=true)])])]",
 		},
 		{
 			name:  "four space indented code",
 			input: "    **not bold**",
-			want:  "[code(**not bold**\n,block=true)]",
+			want:  "[code(**not bold**\n,lang=text,block=true)]",
 		},
 		{
 			name:  "multiline inline code protects emphasis",
@@ -219,7 +219,7 @@ func Test_markdown_gfm_single_column_table(t *testing.T) {
 	}
 
 	rendered := macro.Markdown(nil, map[string]string{"data": input})["data"].(string)
-	if !strings.Contains(rendered, `<div class="table_safe" style=""><table class="" style=""><tr style=""><td colspan="1" rowspan="" style="text-align: left;">Header</td></tr>`) || !strings.Contains(rendered, `<td colspan="1" rowspan="" style="text-align: left;">Cell</td>`) {
+	if !strings.Contains(rendered, `<div class="table_safe" style=""><table class="" style=""><tr style=""><th colspan="1" rowspan="" style="text-align: left;">Header</th></tr>`) || !strings.Contains(rendered, `<td colspan="1" rowspan="" style="text-align: left;">Cell</td>`) {
 		t.Fatalf("single-column table did not render: %q", rendered)
 	}
 }
@@ -437,10 +437,10 @@ func Test_markdown_footnotes_support_continuations_and_blocks(t *testing.T) {
 	if !strings.Contains(rendered, "<ul>") || !strings.Contains(rendered, `<li style="margin-left: 0px;" class="opennamu_list_1">first item</li>`) || !strings.Contains(rendered, `<li style="margin-left: 0px;" class="opennamu_list_1">second item</li>`) {
 		t.Fatalf("list block in Markdown footnote was not rendered: %q", rendered)
 	}
-	if strings.Count(rendered, `<td colspan="1" rowspan="" style="text-align: left;">Header</td>`) != 1 || !strings.Contains(rendered, `<td colspan="1" rowspan="" style="text-align: left;">Cell</td>`) {
+	if strings.Count(rendered, `<th colspan="1" rowspan="" style="text-align: left;">Header</th>`) != 1 || !strings.Contains(rendered, `<td colspan="1" rowspan="" style="text-align: left;">Cell</td>`) {
 		t.Fatalf("table block in Markdown footnote was not rendered: %q", rendered)
 	}
-	if !strings.Contains(rendered, `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">copy</button><pre id="syntax"><code class="go" id="opennamu_syntax_0">fmt.Println(1)&#10;</code></pre>`) || !strings.Contains(rendered, `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_1">copy</button><pre id="syntax"><code class="python" id="opennamu_syntax_1">indented code&#10;</code></pre>`) {
+	if !strings.Contains(rendered, `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">copy</button><pre id="syntax"><code class="go" id="opennamu_syntax_0">fmt.Println(1)&#10;</code></pre>`) || !strings.Contains(rendered, `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_1">copy</button><pre id="syntax"><code class="text" id="opennamu_syntax_1">indented code&#10;</code></pre>`) {
 		t.Fatalf("fenced or indented code block in Markdown footnote was not preserved: %q", rendered)
 	}
 
@@ -678,7 +678,7 @@ func Test_macromark_render_escaped_delimiters_and_named_arguments(t *testing.T) 
 		{
 			name:  "table cell alignment attribute",
 			input: `[table([tr([th(Name,align=center)][td(Age,align=right)])])]`,
-			want:  `<div class="table_safe" style=""><table class="" style=""><tr style=""><td colspan="1" rowspan="" style="text-align: center;">Name</td><td colspan="1" rowspan="" style="text-align: right;">Age</td></tr></table></div>`,
+			want:  `<div class="table_safe" style=""><table class="" style=""><tr style=""><th colspan="1" rowspan="" style="text-align: center;">Name</th><td colspan="1" rowspan="" style="text-align: right;">Age</td></tr></table></div>`,
 		},
 		{
 			name:  "ordered list start attribute",
@@ -897,7 +897,7 @@ func Test_macromark_markdown_source_conversion_round_trip(t *testing.T) {
 			name:            "code block contains a fence",
 			source:          "[code(a```b,block=true)]",
 			want_markdown:   "````\na```b\n````",
-			want_normalized: "[code(a```b\n,block=true)]",
+			want_normalized: "[code(a```b\n,lang=text,block=true)]",
 		},
 		{
 			name:            "inline math",
@@ -945,10 +945,10 @@ func Test_markdown_compatibility_blocks_render_as_expected(t *testing.T) {
 		input string
 		want  string
 	}{
-		{name: "longer closing fence", input: "```\n**not bold**\n````", want: `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="python" id="opennamu_syntax_0">**not bold**&#10;</code></pre>`},
-		{name: "blockquote fenced code", input: "> ```\n> **not bold**\n> ````", want: `<hr class="mini_hr"><blockquote><div><button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="python" id="opennamu_syntax_0">**not bold**&#10;</code></pre></div></blockquote><hr class="mini_hr">`},
-		{name: "list fenced code", input: "- ```\n  **not bold**\n  ````", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_1"><button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="python" id="opennamu_syntax_0">**not bold**&#10;</code></pre></li></ul>`},
-		{name: "indented code", input: "    **not bold**", want: `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="python" id="opennamu_syntax_0">**not bold**&#10;</code></pre>`},
+		{name: "longer closing fence", input: "```\n**not bold**\n````", want: `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="text" id="opennamu_syntax_0">**not bold**&#10;</code></pre>`},
+		{name: "blockquote fenced code", input: "> ```\n> **not bold**\n> ````", want: `<hr class="mini_hr"><blockquote><div><button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="text" id="opennamu_syntax_0">**not bold**&#10;</code></pre></div></blockquote><hr class="mini_hr">`},
+		{name: "list fenced code", input: "- ```\n  **not bold**\n  ````", want: `<ul><li style="margin-left: 0px;" class="opennamu_list_1"><button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="text" id="opennamu_syntax_0">**not bold**&#10;</code></pre></li></ul>`},
+		{name: "indented code", input: "    **not bold**", want: `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">복사</button><pre id="syntax"><code class="text" id="opennamu_syntax_0">**not bold**&#10;</code></pre>`},
 		{name: "multiline inline code", input: "before `code\n**not bold**` after", want: `<code>code **not bold**</code>`},
 		{name: "escaped backticks remain literal", input: "\\`literal\\`", want: "`literal`"},
 		{name: "even backslashes preserve code delimiters", input: "\\\\`code`", want: "\\<code>code</code>"},

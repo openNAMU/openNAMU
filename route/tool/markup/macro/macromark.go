@@ -1620,7 +1620,12 @@ func Macromark_render_table_cell(class *macromark, macro_name string, macro_data
 		}
 		cell_style = "text-align: " + align + ";"
 	}
-	temp_name := class.Func_temp_save(`<td colspan="`+shared.Namumark_html_escape(colspan)+`" rowspan="`+shared.Namumark_html_escape(rowspan)+`" style="`+shared.Namumark_html_escape(cell_style)+`">`+body+`</td>`, m_string)
+	// Markdown header rows use the same cell renderer with a th tag.
+	cell_tag := "td"
+	if strings.EqualFold(macro_name, "th") {
+		cell_tag = "th"
+	}
+	temp_name := class.Func_temp_save(`<`+cell_tag+` colspan="`+shared.Namumark_html_escape(colspan)+`" rowspan="`+shared.Namumark_html_escape(rowspan)+`" style="`+shared.Namumark_html_escape(cell_style)+`">`+body+`</`+cell_tag+`>`, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
