@@ -32,6 +32,8 @@ type namu_heading struct {
 	inline []namu_inline
 	raw    string
 	folded bool
+	// source keeps the written line so include fragments can show it literally.
+	source string
 }
 
 type namu_rule struct{}
@@ -150,6 +152,8 @@ type namu_inline_code struct {
 type namu_footnote struct {
 	name string
 	body string
+	// source keeps the written marker so include fragments can show it literally.
+	source string
 }
 
 type namu_inline_macro struct {
@@ -305,6 +309,14 @@ func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
 	if strings.HasPrefix(lower_macro, "[lastedit(") && strings.HasSuffix(lower_macro, ")]") {
 		return namu_ast_lastedit(class, node.source)
 	}
+	if class.render_type == "include" {
+		switch lower_macro {
+		case "[toc]", "[목차]", "[tableofcontents]":
+			return namu_ast_escape_macromark_text("[toc]")
+		case "[각주]", "[footnote]", "[fnblock()]":
+			return namu_ast_escape_macromark_text("[각주]")
+		}
+	}
 	switch lower_macro {
 	case "[br]":
 		return "<br>"
@@ -446,6 +458,10 @@ func (node *namu_inline_category) namu_inline_source(class *namu_ast) string {
 }
 
 func (node *namu_footnote) namu_inline_source(class *namu_ast) string {
+	if class.render_type == "include" {
+		// Footnotes stay literal inside an include fragment.
+		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
+	}
 	parsed := class.parse_inlines(node.body)
 	body_html := ""
 	for _, item := range parsed {
@@ -664,6 +680,11 @@ func (node *namu_paragraph) namu_source(class *namu_ast) string {
 }
 
 func (node *namu_heading) namu_source(class *namu_ast) string {
+	if class.render_type == "include" {
+		// An included document contributes its body, not its sections, like the
+		// previous renderer: the heading stays visible text.
+		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
+	}
 	source := ""
 	for _, item := range node.inline {
 		source += item.namu_inline_source(class)

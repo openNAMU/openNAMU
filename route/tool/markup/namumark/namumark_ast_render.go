@@ -460,7 +460,10 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 			shared.Namumark_render_parameter_data(include_data, child_parameter),
 			"include", child_parameter, requester, depth+1, counts, include_data,
 		)
-		return "\x02<div class=\"opennamu_render_complete\">" + child_source + "</div>\x03"
+		// The block parser works line by line, so newlines inside the inserted
+		// source are hidden and restored when the region becomes raw HTML.
+		region := strings.ReplaceAll(child_source, "\n", "\x04")
+		return "\x02<div class=\"opennamu_render_complete\">" + region + "</div>\x03"
 	})
 }
 

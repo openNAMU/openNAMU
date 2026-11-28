@@ -94,10 +94,13 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 	for index := 0; index < len(data); {
 		rest := data[index:]
 		if strings.HasPrefix(rest, "\x02") {
-			if end := strings.IndexByte(rest[1:], 3); end >= 0 {
+			if end := namu_ast_raw_html_end(rest, 0); end >= 0 {
 				flush()
-				result = append(result, &namu_inline_html{source: rest[1 : 1+end]})
-				index += end + 2
+				// Newlines inside the region were hidden while the block parser
+				// ran, so they come back here.
+				source := strings.ReplaceAll(rest[1:end], "\x04", "\n")
+				result = append(result, &namu_inline_html{source: source})
+				index += end + 1
 				continue
 			}
 		}
@@ -240,7 +243,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 					name = strings.TrimSpace(raw_body)
 					body = ""
 				}
-				result = append(result, &namu_footnote{name: name, body: body})
+				result = append(result, &namu_footnote{name: name, body: body, source: rest[:end+1]})
 				index += end + 1
 				continue
 			}
@@ -1074,8 +1077,8 @@ func namu_ast_row_closed(row_line string) bool {
 			continue
 		}
 		if row_line[index] == '\x02' {
-			if close := strings.IndexByte(row_line[index:], '\x03'); close > 0 {
-				index += close
+			if close := namu_ast_raw_html_end(row_line, index); close > index {
+				index = close
 				continue
 			}
 		}
@@ -1151,6 +1154,25 @@ func namu_ast_brace_run(data string) int {
 		run++
 	}
 	return run
+}
+
+// namu_ast_raw_html_end returns the offset of the \x03 that closes the raw HTML
+// region opened at start, counting nested regions. Includes carry their own
+// generated source, so the first \x03 is not always the right one.
+func namu_ast_raw_html_end(data string, start int) int {
+	depth := 0
+	for index := start; index < len(data); index++ {
+		switch data[index] {
+		case 2:
+			depth++
+		case 3:
+			depth--
+			if depth == 0 {
+				return index
+			}
+		}
+	}
+	return -1
 }
 
 // namu_ast_link_end returns the offset of the ]] that closes a link, honouring
@@ -1265,7 +1287,7 @@ func parse_namu_ast_heading(line string) (*namu_heading, bool) {
 	if heading_data == "" {
 		return nil, false
 	}
-	return &namu_heading{level: level, raw: heading_data, folded: folded}, true
+	return &namu_heading{level: level, raw: heading_data, folded: folded, source: strings.TrimSpace(line)}, true
 }
 
 func parse_namu_middle_header(line string) (string, string) {
@@ -1565,9 +1587,9 @@ func split_namu_table_cells(data string) []string {
 		}
 		// Expanded include output is opaque raw HTML: its || belongs to content.
 		if data[index] == '\x02' {
-			if close := strings.IndexByte(data[index:], '\x03'); close > 0 {
-				current.WriteString(data[index : index+close+1])
-				index += close
+			if close := namu_ast_raw_html_end(data, index); close > index {
+				current.WriteString(data[index : close+1])
+				index = close
 				continue
 			}
 		}
