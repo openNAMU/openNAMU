@@ -34,6 +34,13 @@ func Api_thread_bbs(config tool.Config, tool_name string, topic_num string, s_nu
 		}
 	}
 
+	if !Bbs_thread_document_viewable(db, thread_bbs_id, topic_num, config.IP) {
+		return map[string]any{
+			"response": "require auth",
+			"data":     []map[string]string{},
+		}
+	}
+
 	if tool_name == "length" {
 		length := "0"
 		tool.QueryRow_DB(

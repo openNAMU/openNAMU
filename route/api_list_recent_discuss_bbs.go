@@ -52,6 +52,11 @@ func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, s
 			continue
 		}
 
+		// 문서별 view ACL이 걸린 문서의 토론은 목록에서 제외한다.
+		if !tool.Check_acl(db, title, "", "render", config.IP) {
+			continue
+		}
+
 		comment_set_id := thread_bbs_id + "-" + code
 		ip := ""
 		id := ""

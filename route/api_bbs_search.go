@@ -11,6 +11,9 @@ func Bbs_search_item_data(db *sql.DB, config tool.Config, set_code string, set_i
 	if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
 		return nil, false
 	}
+	if !Bbs_thread_document_viewable(db, set_id, set_code, config.IP) {
+		return nil, false
+	}
 
 	temp_data := map[string]string{
 		"set_code": set_code,

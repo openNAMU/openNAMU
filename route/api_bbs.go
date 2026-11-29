@@ -826,6 +826,9 @@ func Api_bbs_internal(config tool.Config, bbs_num string, page string, sort_type
 			if bbs_num == "" && !global_excellent_listing && !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
 				continue
 			}
+			if !Bbs_thread_document_viewable(db, set_id, set_code, config.IP) {
+				continue
+			}
 
 			temp_data["set_code"] = set_code
 			temp_data["set_id"] = set_id
@@ -879,6 +882,40 @@ func Api_bbs_internal(config tool.Config, bbs_num string, page string, sort_type
 	return return_data
 }
 
+// Bbs_thread_document returns the document a board -1 discussion is attached to.
+func Bbs_thread_document(db *sql.DB, set_id string, set_code string) (string, bool) {
+	if set_id != thread_bbs_id {
+		return "", false
+	}
+
+	document_name := ""
+	exists := tool.QueryRow_DB(
+		db,
+		"select set_data from bbs_data where set_name = 'document' and set_id = ? and set_code = ?",
+		[]any{&document_name},
+		set_id,
+		set_code,
+	)
+
+	return document_name, exists && document_name != ""
+}
+
+// Bbs_thread_document_viewable reports whether the requester may view the
+// document a board -1 discussion belongs to. Threads of other boards are not
+// attached to a document, so they stay viewable.
+func Bbs_thread_document_viewable(db *sql.DB, set_id string, set_code string, ip string) bool {
+	if set_id != thread_bbs_id {
+		return true
+	}
+
+	document_name, exists := Bbs_thread_document(db, set_id, set_code)
+	if !exists {
+		return true
+	}
+
+	return tool.Check_acl(db, document_name, "", "render", ip)
+}
+
 func Bbs_post_view_auth(db *sql.DB, set_id string, set_code string, ip string) (string, bool) {
 	_, title_exists := tool.Get_bbs_data_value(db, set_id, set_code, "title")
 	user_id, user_exists := tool.Get_bbs_data_value(db, set_id, set_code, "user_id")
@@ -886,6 +923,9 @@ func Bbs_post_view_auth(db *sql.DB, set_id string, set_code string, ip string) (
 		return "", false
 	}
 	if !tool.Check_acl(db, set_id, "", "bbs_view", ip) || !Bbs_post_view_allowed(db, set_id, set_code, user_id, ip, nil) {
+		return "", false
+	}
+	if !Bbs_thread_document_viewable(db, set_id, set_code, ip) {
 		return "", false
 	}
 	return user_id, true
