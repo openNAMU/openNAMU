@@ -129,8 +129,11 @@ func Test_search_data_skips_unviewable_documents(t *testing.T) {
 		t.Fatalf("has_next = false, want true")
 	}
 
-	// 6. 제목 검색은 기존 동작을 유지한다.
-	if got := Search_acl_titles(t, anon, "SecretDoc", "title"); strings.Join(got, ",") != "SecretDoc" {
-		t.Fatalf("title search = %v, want [SecretDoc]", got)
+	// 6. 제목 검색도 열람 권한 없는 문서의 제목을 노출하지 않는다.
+	if got := Search_acl_titles(t, anon, "SecretDoc", "title"); len(got) != 0 {
+		t.Fatalf("anonymous title search = %v, want empty", got)
+	}
+	if got := Search_acl_titles(t, admin, "SecretDoc", "title"); strings.Join(got, ",") != "SecretDoc" {
+		t.Fatalf("admin title search = %v, want [SecretDoc]", got)
 	}
 }

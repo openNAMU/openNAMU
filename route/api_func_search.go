@@ -121,9 +121,6 @@ func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, s
 	// Move_all_like_escape는 이동 기능과 같은 LIKE escape 규칙(!)을 쓴다.
 	pattern := "%" + Move_all_like_escape(name) + "%"
 
-	// 문서 내용 검색은 열람 권한이 없는 문서의 제목도 노출하지 않는다.
-	filter_acl := search_type != "title"
-
 	allowed_list := []string{}
 	scan_offset := offset
 	use_index := false
@@ -169,7 +166,7 @@ func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, s
 		scan_offset += len(batch_list)
 
 		for _, title := range batch_list {
-			if filter_acl && !tool.Check_acl(db, title, "", "render", config.IP) {
+			if !tool.Check_acl(db, title, "", "render", config.IP) {
 				continue
 			}
 

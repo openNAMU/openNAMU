@@ -1,6 +1,12 @@
 package route
 
-import "opennamu/route/tool"
+import (
+	"database/sql"
+
+	"opennamu/route/tool"
+)
+
+const recent_change_fetch_size = 200
 
 func Api_list_recent_change(config tool.Config, set_type string, limit string, num string) map[string]any {
 	db := tool.DB_connect()
@@ -61,18 +67,10 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 			rc_values = append(rc_values, config.IP)
 		}
 		rc_query += " order by date desc limit ?, ?"
-		rc_values = append(rc_values, page_int, rc_limit)
 
-		rows := tool.Query_DB(db, rc_query, rc_values...)
-		for rows.Next() {
-			var id string
-			var title string
-			if err := rows.Scan(&id, &title); err != nil {
-				panic(err)
-			}
-			id_title_list = append(id_title_list, []string{id, title})
+		for _, row := range Recent_change_scan(db, rc_query, rc_values, page_int, rc_limit, config.IP) {
+			id_title_list = append(id_title_list, []string{row[0], row[1]})
 		}
-		rows.Close()
 	}
 
 	history_offset := page_int - rc_count
@@ -95,18 +93,11 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 			select 1 from rc r
 			where r.type = ? and r.id = h.id and r.title = h.title
 		) order by h.date desc limit ?, ?`
-		history_values = append(history_values, set_type, history_offset, history_limit)
+		history_values = append(history_values, set_type)
 
-		rows := tool.Query_DB(db, history_query, history_values...)
-		for rows.Next() {
-			var id string
-			var title string
-			if err := rows.Scan(&id, &title); err != nil {
-				panic(err)
-			}
-			id_title_list = append(id_title_list, []string{id, title})
+		for _, row := range Recent_change_scan(db, history_query, history_values, history_offset, history_limit, config.IP) {
+			id_title_list = append(id_title_list, []string{row[0], row[1]})
 		}
-		rows.Close()
 	}
 
 	data_list := [][]string{}
@@ -168,4 +159,46 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 	return_data["data"] = data_list
 
 	return return_data
+}
+
+// Recent_change_scan reads recent change rows the requester may view. Rows of
+// documents whose view ACL denies the requester are skipped and later rows are
+// read instead, so one page still fills up.
+func Recent_change_scan(db *sql.DB, query string, values []any, offset int, want int, ip string) [][2]string {
+	row_list := [][2]string{}
+	scan_offset := offset
+	more := true
+
+	for more && len(row_list) < want {
+		values_with_offset := append(append([]any{}, values...), scan_offset, recent_change_fetch_size)
+
+		fetched := 0
+		rows := tool.Query_DB(db, query, values_with_offset...)
+		for rows.Next() {
+			var id string
+			var title string
+			if err := rows.Scan(&id, &title); err != nil {
+				rows.Close()
+				panic(err)
+			}
+
+			fetched++
+			if !tool.Check_acl(db, title, "", "render", ip) {
+				continue
+			}
+
+			row_list = append(row_list, [2]string{id, title})
+			if len(row_list) >= want {
+				break
+			}
+		}
+		rows.Close()
+
+		if fetched < recent_change_fetch_size {
+			more = false
+		}
+		scan_offset += fetched
+	}
+
+	return row_list
 }
