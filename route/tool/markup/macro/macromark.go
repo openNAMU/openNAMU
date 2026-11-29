@@ -1030,6 +1030,11 @@ func Macromark_render_ruby(class *macromark, _ string, macro_data string, m_stri
 		main_text = arguments.positional[0]
 	}
 	ruby_text := arguments.attributes["ruby"]
+	if ruby_text == "" && len(arguments.positional) > 1 {
+		// [ruby(원문, 루비)] is a common shorthand; the documented form uses
+		// ruby= but falling back to the second positional keeps both working.
+		ruby_text = strings.TrimSpace(arguments.positional[1])
+	}
 	color := shared.Namumark_middle_style(arguments.attributes["color"])
 	if color != "" {
 		color += ";"

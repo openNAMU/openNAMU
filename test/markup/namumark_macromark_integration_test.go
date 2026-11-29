@@ -670,6 +670,8 @@ func Test_namumark_macromark_helper_macro_parity(t *testing.T) {
 		{name: "timeif", namumark: "[timeif(2020-01-01,before=B,after=A)]", macromark: "[timeif(2020-01-01,before=B,after=A)]"},
 		{name: "username literal", namumark: "[username(ip)]", macromark: "[username(ip)]"},
 		{name: "username without render", namumark: "[username(ip,render=0)]", macromark: "[username(ip,render=0)]"},
+		{name: "ruby documented form", namumark: "[ruby(글자,ruby=루비,color=red)]", macromark: "[ruby(글자,ruby=루비,color=red)]"},
+		{name: "ruby positional shorthand", namumark: "[ruby(한자,후리가나)]", macromark: "[ruby(한자,후리가나)]"},
 		{name: "username from parameter", namumark: "[username(,load_name=1)]", macromark: "[username(,load_name=1)]"},
 		{name: "lastedit date only", namumark: "[lastedit(Target)]", macromark: "[lastedit(Target)]"},
 		{name: "lastedit full", namumark: "[lastedit(Target,view=full)]", macromark: "[lastedit(Target,view=full)]"},
