@@ -119,7 +119,9 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "{{{") {
 			end := namu_middle_end(rest[3:])
-			if end >= 0 && !strings.Contains(rest[3:3+end], "\n") {
+			// A shebang group may span lines in the middle of a text line
+			// (seed templates wrap an inline #!if across two lines).
+			if end >= 0 && (!strings.Contains(rest[3:3+end], "\n") || namu_inline_multiline_shebang(rest[3:3+end])) {
 				inner := rest[3 : 3+end]
 				name := inner
 				body := ""
@@ -147,8 +149,9 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 					index += 3 + end + 3
 					continue
 				}
-				if strings.Contains(inner, "{{{") {
+				if strings.Contains(inner, "{{{") && !(strings.HasPrefix(inner, "#!") && strings.Contains(inner, "\n")) {
 					// A nested literal is not a code span; the text stays literal.
+					// A multi-line shebang group is content, not a nested code span.
 					result = append(result, &namu_text{value: inner})
 				} else if strings.HasPrefix(inner, "#!") {
 					kind, attrs := parse_namu_middle_header("{{{" + inner)
@@ -157,6 +160,18 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 						// An inline #!html group renders its raw HTML like the block
 						// form does, so bold text around it keeps working.
 						result = append(result, &namu_inline_literal{kind: kind, attrs: attrs, raw: attrs})
+					case kind == "if" || kind == "dark" || kind == "white" || kind == "folding":
+						// Inline shebang groups keep the header line (condition, style,
+						// title) apart from the body that follows the first newline.
+						raw_header := rest[3 : 3+end]
+						header_line := raw_header
+						body_raw := ""
+						if newline := strings.IndexByte(raw_header, '\n'); newline >= 0 {
+							header_line = raw_header[:newline]
+							body_raw = raw_header[newline+1:]
+						}
+						inline_kind, inline_attrs := parse_namu_middle_header("{{{" + header_line)
+						result = append(result, &namu_inline_literal{kind: inline_kind, attrs: inline_attrs, raw: body_raw})
 					case kind == "wiki":
 						// The single-line form carries its content after the options.
 						style, class_value, tag_value, rest := namu_ast_split_style(attrs, parser.darkmode)
@@ -647,6 +662,9 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			suffix := ""
 			join_next := false
 			body := ""
+			// A body that opens and closes on the header line continues right after
+			// the closing braces, so its header text and tail join without a break.
+			body_same_line := closed
 			if closed && header_tail != "" {
 				body = header_tail
 			}
@@ -702,7 +720,9 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				class.folding_depth--
 			default:
 				if node.attrs != "" {
-					if node.raw != "" || !closed {
+					if body_same_line {
+						node.raw = node.attrs + node.raw
+					} else if node.raw != "" || !closed {
 						node.raw = node.attrs + "\n" + node.raw
 					} else {
 						node.raw = node.attrs
@@ -1649,4 +1669,19 @@ func split_namu_table_cells(data string) []string {
 	}
 	parts = append(parts, current.String())
 	return parts
+}
+
+// namu_inline_multiline_shebang reports whether a shebang group may span lines
+// in the middle of a text line. #!wiki keeps its block form so tables, rules
+// and lists inside its body still render as blocks.
+func namu_inline_multiline_shebang(header string) bool {
+	lower := strings.ToLower(strings.TrimSpace(header))
+
+	for _, prefix := range []string{"#!if", "#!dark", "#!white", "#!folding"} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+
+	return false
 }

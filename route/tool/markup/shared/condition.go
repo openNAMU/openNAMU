@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // condition.go implements the expression language that the
@@ -82,12 +83,13 @@ func namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
 			tokens = append(tokens, namu_expr_token{kind: "num", number: number, text: source[start:index]})
 			continue
 		}
-		if char == '$' || char == '_' || unicode.IsLetter(rune(char)) {
+		first_rune, _ := utf8.DecodeRuneInString(source[index:])
+		if char == '$' || char == '_' || unicode.IsLetter(first_rune) {
 			start := index
 			for index < len(source) {
-				next := rune(source[index])
+				next, next_size := utf8.DecodeRuneInString(source[index:])
 				if next == '$' || next == '_' || unicode.IsLetter(next) || unicode.IsDigit(next) {
-					index++
+					index += next_size
 					continue
 				}
 				break

@@ -92,6 +92,9 @@ type namu_literal struct {
 	source string
 	suffix string
 	blocks []namu_node
+	// inline_body keeps an inline group's body in inline context so trailing
+	// spaces join the text that follows the closing braces.
+	inline_body bool
 }
 
 type namu_category struct {
@@ -437,7 +440,10 @@ func (node *namu_inline_html) namu_inline_source(*namu_ast) string {
 func (node *namu_inline_literal) namu_inline_source(class *namu_ast) string {
 	literal := &namu_literal{kind: node.kind, attrs: node.attrs, raw: node.raw}
 	switch literal.kind {
-	case "wiki", "folding", "if", "dark", "white":
+	case "if", "dark", "white":
+		// Inline groups keep their body inline so trailing spaces survive.
+		literal.inline_body = true
+	case "wiki", "folding":
 		class.folding_depth++
 		literal.blocks = class.parse_document(node.raw).blocks
 		class.folding_depth--
@@ -903,7 +909,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		}
 		saved := class.conditions
 		class.conditions = scope
-		source := namu_blocks_source(class, node.blocks, false)
+		source := namu_literal_body_source(class, node)
 		class.conditions = saved
 		return source
 	case "dark", "white":
@@ -912,7 +918,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 			darkmode = "0"
 		}
 		if (node.kind == "dark" && darkmode == "1") || (node.kind == "white" && darkmode != "1") {
-			return namu_blocks_source(class, node.blocks, false)
+			return namu_literal_body_source(class, node)
 		}
 		return ""
 	case "code":
@@ -1353,4 +1359,18 @@ func default_value(value string, fallback string) string {
 		return fallback
 	}
 	return value
+}
+
+// namu_literal_body_source renders a literal body as blocks, or as inline text
+// when the literal appeared in the middle of a text line.
+func namu_literal_body_source(class *namu_ast, node *namu_literal) string {
+	if !node.inline_body {
+		return namu_blocks_source(class, node.blocks, false)
+	}
+
+	source := ""
+	for _, item := range class.parse_inlines(node.raw) {
+		source += item.namu_inline_source(class)
+	}
+	return source
 }
