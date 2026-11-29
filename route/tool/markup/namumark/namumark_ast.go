@@ -309,6 +309,13 @@ func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
 	if strings.HasPrefix(lower_macro, "[lastedit(") && strings.HasSuffix(lower_macro, ")]") {
 		return namu_ast_lastedit(class, node.source)
 	}
+	if strings.HasPrefix(lower_macro, "[include(") {
+		// Includes are expanded before parsing. One that survives (multi-line
+		// arguments, an example, a denied or over-budget target) stays literal,
+		// exactly like the previous renderer, and must not be expanded by the
+		// MacroMark stage which also knows the include macro.
+		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
+	}
 	if class.render_type == "include" {
 		switch lower_macro {
 		case "[toc]", "[목차]", "[tableofcontents]":
@@ -814,8 +821,8 @@ func (node *namu_table) namu_source(class *namu_ast) string {
 	for _, row := range node.rows {
 		if row.condition != "" {
 			// <rowif=...> rows only render when their expression is truthy.
-			value, evaluated := namu_ast_eval_expression(row.condition, class.conditions, class.parameter)
-			if !evaluated || !namu_ast_truthy(value) {
+			value, evaluated := shared.Namumark_eval_expression(row.condition, class.conditions, class.parameter)
+			if !evaluated || !shared.Namumark_truthy(value) {
 				continue
 			}
 		}
@@ -832,9 +839,6 @@ func (node *namu_table) namu_source(class *namu_ast) string {
 			body := namu_blocks_source(class, cell.blocks, false)
 			// Trailing empty lines in a cell stay as explicit breaks.
 			body += strings.Repeat("<br>", cell.trailing_br)
-			// Macro calls inside a cell are expanded before the body becomes a
-			// macro argument, so nested macros stay executable.
-			body = class.resolve_macros(body)
 			column_styles[column_index] += cell.col_style
 			cell_style := column_styles[column_index] + cell.style
 			if !strings.Contains(cell.style, "text-align:") {
@@ -892,8 +896,8 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		// arithmetic, and bitwise operators, so the condition is evaluated by the
 		// dedicated expression evaluator instead of the legacy two-operator match.
 		scope := map[string]any{}
-		value, ok := namu_ast_eval_expression(strings.TrimSpace(node.attrs), scope, class.parameter)
-		if !ok || !namu_ast_truthy(value) {
+		value, ok := shared.Namumark_eval_expression(strings.TrimSpace(node.attrs), scope, class.parameter)
+		if !ok || !shared.Namumark_truthy(value) {
 			return ""
 		}
 		saved := class.conditions
@@ -951,7 +955,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		// The grammar help allows class= and tag= on #!wiki. Only container tags
 		// are accepted so a user tag cannot replace the document structure.
 		tag := "div"
-		if node.tag != "" && namu_ast_wiki_tag_allowed(node.tag) {
+		if node.tag != "" && shared.Namumark_wiki_tag_allowed(node.tag) {
 			tag = node.tag
 		}
 		class_attribute := ""
@@ -1011,14 +1015,6 @@ func (node *namu_document) namu_source(class *namu_ast) string {
 // namu_ast_wiki_tag_allowed reports whether a #!wiki tag= value is a safe
 // container element. Interactive or replaced elements (a, img, script, ...) are
 // rejected so a user tag cannot change the document structure or behaviour.
-func namu_ast_wiki_tag_allowed(tag string) bool {
-	switch strings.ToLower(strings.TrimSpace(tag)) {
-	case "div", "span", "section", "article", "aside", "header", "footer", "main", "figure", "figcaption":
-		return true
-	}
-	return false
-}
-
 // namu_ast_hidden_newline keeps literal newlines invisible to a nested render,
 // which restores shared.Macromark_literal_newline while finalising its own output.
 const namu_ast_hidden_newline = "<opennamu_ast_hidden_newline_4b1e>"
@@ -1269,6 +1265,14 @@ func namu_ast_escape_argument_commas(data string) string {
 	for index := 0; index < len(data); index++ {
 		switch data[index] {
 		case '\\':
+			// An escaped bracket is literal text. Macro arguments are unescaped
+			// while they are parsed, which would turn "\[" back into a live macro
+			// start, so hide it with the sentinel MacroMark restores at the end.
+			if index+1 < len(data) && data[index+1] == '[' {
+				builder.WriteByte('\x07')
+				index++
+				continue
+			}
 			builder.WriteByte(data[index])
 			if index+1 < len(data) {
 				index++

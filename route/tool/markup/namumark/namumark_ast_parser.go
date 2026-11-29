@@ -161,7 +161,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 						// The single-line form carries its content after the options.
 						style, class_value, tag_value, rest := namu_ast_split_style(attrs, parser.darkmode)
 						tag := "div"
-						if tag_value != "" && namu_ast_wiki_tag_allowed(tag_value) {
+						if tag_value != "" && shared.Namumark_wiki_tag_allowed(tag_value) {
 							tag = tag_value
 						}
 						class_attribute := ""

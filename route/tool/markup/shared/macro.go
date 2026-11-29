@@ -27,12 +27,22 @@ func Namumark_render_parameter_value(value any) string {
 }
 
 func Namumark_render_parameter_data(data string, parameter map[string]any) string {
-	if len(parameter) == 0 {
+	// Reserved keys (__opennamu_*) carry renderer state, not template
+	// parameters; a document with no real parameter keeps @name=default@
+	// visible, like the previous renderer.
+	real_parameters := map[string]any{}
+	for key, value := range parameter {
+		if strings.HasPrefix(key, "__opennamu_") {
+			continue
+		}
+		real_parameters[key] = value
+	}
+	if len(real_parameters) == 0 {
 		return data
 	}
 	return namumark_parameter_regex.ReplaceAllStringFunc(data, func(value string) string {
 		match := namumark_parameter_regex.FindStringSubmatch(value)
-		parameter_value, ok := parameter[match[1]]
+		parameter_value, ok := real_parameters[match[1]]
 		if !ok {
 			return match[2]
 		}
@@ -115,3 +125,15 @@ const (
 	Macromark_literal_newline   = "<opennamu_literal_newline_9f3c>"
 	Macromark_literal_backslash = "<opennamu_literal_backslash_1c7d>"
 )
+
+// Namumark_split_include_args splits include arguments without breaking on an
+// escaped comma (\,), which inside a parameter value is literal text.
+func Namumark_split_include_args(data string) []string {
+	const comma_marker = "\x01"
+	data = strings.ReplaceAll(data, `\,`, comma_marker)
+	parts := Namumark_split_macro_args(data)
+	for index := range parts {
+		parts[index] = strings.ReplaceAll(parts[index], comma_marker, ",")
+	}
+	return parts
+}

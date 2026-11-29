@@ -361,6 +361,11 @@ func namu_ast_literal_mask(data string) []bool {
 	return mask
 }
 
+// Namumark_include_render_hook renders an included document whose markup is not
+// NamuMark. The markup package installs it so this package keeps a one-way
+// dependency on the shared helpers only.
+var Namumark_include_render_hook func(db *sql.DB, doc_name string, requester string, actual string, parameter map[string]any, depth int, counts map[string]int) (string, bool)
+
 // namu_ast_expand_includes substitutes [include(...)] calls with the rendered
 // body of the target document. Authorization happens here, before the body is
 // read, so includes cannot bypass document ACLs.
@@ -368,20 +373,23 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 	if depth >= 8 || db == nil {
 		return data
 	}
+	matches := namu_ast_include_regex.FindAllStringIndex(data, -1)
+	if len(matches) == 0 {
+		return data
+	}
 	limited_render := render_type == "thread" || render_type == "bbs"
-	// Includes written inside a literal block are examples, not calls.
+	// Includes written inside a literal block are examples, not calls. The mask
+	// is applied by offset, so two identical calls in one document keep their own
+	// treatment.
 	literal_mask := namu_ast_literal_mask(data)
-	return namu_ast_include_regex.ReplaceAllStringFunc(data, func(match string) string {
-		if offset := strings.Index(data, match); offset >= 0 && offset < len(literal_mask) && literal_mask[offset] {
-			return match
-		}
+	expand := func(match string) string {
 		inner := match[len("[include(") : len(match)-len(")]")]
 		inner = strings.TrimSuffix(inner, "\n")
 		include_name := ""
 		include_name_org := ""
 		parameters := map[string]any{}
 		link_parameters := map[string]string{}
-		for _, item := range namu_ast_split_include_args(inner) {
+		for _, item := range shared.Namumark_split_include_args(inner) {
 			if item == "" {
 				continue
 			}
@@ -455,6 +463,15 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 		for key, value := range parameters {
 			child_parameter[key] = value
 		}
+		// A document written in another markup is rendered by that renderer; this
+		// package cannot import the dispatcher, so the markup package installs a
+		// hook for it.
+		if child_markup := tool.Normalize_document_markup(tool.Get_document_markup(db, actual, "document")); child_markup != "namumark" && child_markup != "namumark_beta" && Namumark_include_render_hook != nil {
+			if html, ok := Namumark_include_render_hook(db, doc_name, requester, actual, child_parameter, depth+1, counts); ok {
+				region := strings.ReplaceAll(html, "\n", "\x04")
+				return "\x02" + region + "\x03"
+			}
+		}
 		child_source := namu_ast_translate_inner(
 			db, actual,
 			shared.Namumark_render_parameter_data(include_data, child_parameter),
@@ -464,17 +481,20 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 		// source are hidden and restored when the region becomes raw HTML.
 		region := strings.ReplaceAll(child_source, "\n", "\x04")
 		return "\x02<div class=\"opennamu_render_complete\">" + region + "</div>\x03"
-	})
-}
-
-// namu_ast_split_include_args splits include arguments without breaking on an
-// escaped comma (\,), which inside a parameter value is literal text.
-func namu_ast_split_include_args(data string) []string {
-	const comma_marker = "\x01"
-	data = strings.ReplaceAll(data, `\,`, comma_marker)
-	parts := shared.Namumark_split_macro_args(data)
-	for index := range parts {
-		parts[index] = strings.ReplaceAll(parts[index], comma_marker, ",")
 	}
-	return parts
+	var builder strings.Builder
+	builder.Grow(len(data))
+	last := 0
+	for _, span := range matches {
+		start, end := span[0], span[1]
+		builder.WriteString(data[last:start])
+		if (start < len(literal_mask) && literal_mask[start]) || macro.Macromark_is_escaped(data, start) {
+			builder.WriteString(data[start:end])
+		} else {
+			builder.WriteString(expand(data[start:end]))
+		}
+		last = end
+	}
+	builder.WriteString(data[last:])
+	return builder.String()
 }

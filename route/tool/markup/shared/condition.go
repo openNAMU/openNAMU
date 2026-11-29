@@ -1,4 +1,4 @@
-package namumark
+package shared
 
 import (
 	"math"
@@ -8,7 +8,7 @@ import (
 	"unicode/utf16"
 )
 
-// namumark_ast_condition.go implements the expression language that the
+// condition.go implements the expression language that the
 // namuwiki grammar help documents for {{{#!if ...}}} and <rowif=...>.
 //
 // The legacy renderer only recognises "=="/"!=" conditions, which cannot
@@ -140,9 +140,9 @@ func (parser *namu_expr_parser) expect(text string) bool {
 	return parser.accept(text)
 }
 
-// namu_ast_eval_expression evaluates a documented namumark condition. It
+// Namumark_eval_expression evaluates a documented namumark condition. It
 // returns ok=false for input the expression language cannot parse or evaluate.
-func namu_ast_eval_expression(source string, scope map[string]any, parameter map[string]any) (any, bool) {
+func Namumark_eval_expression(source string, scope map[string]any, parameter map[string]any) (any, bool) {
 	tokens, ok := namu_ast_tokenize(source)
 	if !ok || len(tokens) == 1 {
 		return nil, false
@@ -240,7 +240,7 @@ func (parser *namu_expr_parser) parse_ternary() (any, bool) {
 	if !ok {
 		return nil, false
 	}
-	if namu_ast_truthy(condition) {
+	if Namumark_truthy(condition) {
 		return on_true, true
 	}
 	return on_false, true
@@ -275,7 +275,7 @@ func (parser *namu_expr_parser) parse_binary(level int) (any, bool) {
 		operator := parser.peek().text
 		parser.index++
 		// Logical operators short-circuit so guarded member access stays safe.
-		if operator == "&&" && !namu_ast_truthy(left) {
+		if operator == "&&" && !Namumark_truthy(left) {
 			left = false
 			for parser.peek().kind == "op" && namu_ast_includes(namu_ast_precedence[level], parser.peek().text) {
 				if _, ok := parser.parse_binary(level + 1); !ok {
@@ -284,7 +284,7 @@ func (parser *namu_expr_parser) parse_binary(level int) (any, bool) {
 			}
 			continue
 		}
-		if operator == "||" && namu_ast_truthy(left) {
+		if operator == "||" && Namumark_truthy(left) {
 			left = true
 			for parser.peek().kind == "op" && namu_ast_includes(namu_ast_precedence[level], parser.peek().text) {
 				if _, ok := parser.parse_binary(level + 1); !ok {
@@ -449,7 +449,7 @@ func (parser *namu_expr_parser) lookup(name string) (any, bool) {
 	return nil, false
 }
 
-func namu_ast_truthy(value any) bool {
+func Namumark_truthy(value any) bool {
 	switch typed := value.(type) {
 	case nil:
 		return false
@@ -462,7 +462,7 @@ func namu_ast_truthy(value any) bool {
 	case int:
 		return typed != 0
 	case *namu_expr_name:
-		return namu_ast_truthy(typed.value)
+		return Namumark_truthy(typed.value)
 	}
 	return true
 }
@@ -496,7 +496,7 @@ func namu_ast_unary(operator string, operand any, parser *namu_expr_parser) (any
 	name, is_name := operand.(*namu_expr_name)
 	switch operator {
 	case "!":
-		return !namu_ast_truthy(operand), true
+		return !Namumark_truthy(operand), true
 	case "~":
 		number, ok := namu_ast_to_number(operand)
 		if !ok {
@@ -604,12 +604,12 @@ func namu_ast_binary(operator string, left any, right any) (any, bool) {
 	case "!=", "!==":
 		return !namu_ast_loose_equals(left, right), true
 	case "&&":
-		if namu_ast_truthy(left) {
+		if Namumark_truthy(left) {
 			return right, true
 		}
 		return left, true
 	case "||":
-		if namu_ast_truthy(left) {
+		if Namumark_truthy(left) {
 			return left, true
 		}
 		return right, true

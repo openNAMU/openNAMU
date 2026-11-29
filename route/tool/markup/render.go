@@ -10,6 +10,7 @@ import (
 	backlink_parser "opennamu/route/tool/markup/backlink"
 	"opennamu/route/tool/markup/macro"
 	"opennamu/route/tool/markup/namumark"
+	"opennamu/route/tool/markup/shared"
 )
 
 func List_markup() []string {
@@ -87,6 +88,21 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 		"render_type": render_type,
 		"from":        from,
 		"include":     include,
+	}
+
+	// Include context: the MacroMark-based renderers keep the recursion budget
+	// and the requester in their parameters so nested renders share them.
+	if _, ok := parameter_data[macro.Macromark_include_state_key]; !ok {
+		state_parameter := map[string]any{}
+		for key, value := range parameter_data {
+			state_parameter[key] = value
+		}
+		state_parameter[macro.Macromark_include_state_key] = &macro.Macromark_include_state{
+			Requester: requester,
+			Depth:     0,
+			Counts:    map[string]int{},
+		}
+		parameter_data = state_parameter
 	}
 
 	if !backlink_mode && (markup == "namumark" || markup == "namumark_beta") {
@@ -230,4 +246,101 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 // and the collector stay independent.
 func Render_namumark_backlink(db *sql.DB, doc_name string, data string) map[string]string {
 	return Get_render_direct(db, doc_name, data, "namumark", "", "backlink")
+}
+
+// Init: the MacroMark engine asks this package to render included documents, so
+// the macro package never imports the dispatcher.
+func init() {
+	macro.Macromark_include_resolver = resolve_macromark_include
+	namumark.Namumark_include_render_hook = render_include_other_markup
+}
+
+// resolve_macromark_include renders [include(...)] for the MacroMark and
+// Markdown documents: it normalizes the target, enforces the include budget,
+// checks read permission, and renders the child document as a fragment.
+func resolve_macromark_include(db *sql.DB, doc_name string, requester string, target string, parameters map[string]any, depth int, counts map[string]int) (string, bool) {
+	if db == nil || target == "" {
+		return "", false
+	}
+	if depth >= 8 {
+		return "", true
+	}
+	if counts == nil {
+		counts = map[string]int{}
+	}
+	include_name := shared.Namumark_normalize_target(doc_name, target)
+	if strings.EqualFold(include_name, doc_name) {
+		if _, exists := shared.Find_namumark_document_db(db, include_name); exists {
+			return "", true
+		}
+		return shared.Macromark_simple_link_html("/w/"+shared.Namumark_url_parser(include_name), "("+target+")", "opennamu_not_exist_link"), true
+	}
+	if counts[strings.ToLower(include_name)] >= 5 {
+		return "", true
+	}
+	counts[strings.ToLower(include_name)]++
+
+	actual, exists := shared.Find_namumark_document_db(db, include_name)
+	if !exists {
+		return shared.Macromark_simple_link_html("/w/"+shared.Namumark_url_parser(include_name), "("+target+")", "opennamu_not_exist_link"), true
+	}
+	if requester == "" || requester == tool.Invalid_remote_address || !tool.Check_acl(db, actual, "", "render", requester) {
+		return "", true
+	}
+	include_data := ""
+	tool.QueryRow_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
+
+	child_parameter := map[string]any{}
+	for key, value := range parameters {
+		child_parameter[key] = value
+	}
+	child_parameter[macro.Macromark_include_state_key] = &macro.Macromark_include_state{
+		Requester: requester,
+		Depth:     depth + 1,
+		Counts:    counts,
+	}
+	child_markup := tool.Normalize_document_markup(tool.Get_document_markup(db, actual, "document"))
+	if child_markup != "namumark" && child_markup != "namumark_beta" {
+		// Only the NamuMark renderer expands @parameter@ itself; other markups
+		// receive the substituted text here.
+		include_data = shared.Namumark_render_parameter_data(include_data, child_parameter)
+	}
+	rendered := Get_render_direct_with_requester(db, actual, include_data, child_markup, "", "include", child_parameter, requester)
+	rendered_data := rendered["data"]
+	if rendered_data == "" {
+		return "", true
+	}
+	return rendered_data, true
+}
+
+// render_include_other_markup renders an included document that uses another
+// markup (MacroMark, Markdown, ...). The NamuMark renderer calls it through a
+// hook to avoid importing the dispatcher.
+func render_include_other_markup(db *sql.DB, doc_name string, requester string, actual string, parameter map[string]any, depth int, counts map[string]int) (string, bool) {
+	if db == nil || depth >= 8 {
+		return "", false
+	}
+	if counts == nil {
+		counts = map[string]int{}
+	}
+	if counts[strings.ToLower(actual)] >= 5 {
+		return "", true
+	}
+	counts[strings.ToLower(actual)]++
+	include_data := ""
+	tool.QueryRow_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
+
+	child_parameter := map[string]any{}
+	for key, value := range parameter {
+		child_parameter[key] = value
+	}
+	child_parameter[macro.Macromark_include_state_key] = &macro.Macromark_include_state{
+		Requester: requester,
+		Depth:     depth,
+		Counts:    counts,
+	}
+	child_markup := tool.Normalize_document_markup(tool.Get_document_markup(db, actual, "document"))
+	include_data = shared.Namumark_render_parameter_data(include_data, child_parameter)
+	rendered := Get_render_direct_with_requester(db, actual, include_data, child_markup, "", "include", child_parameter, requester)
+	return rendered["data"], true
 }

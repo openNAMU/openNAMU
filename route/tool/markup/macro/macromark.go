@@ -41,6 +41,21 @@ type macromark_toc_item struct {
 	text   string
 }
 
+// Macromark_include_state_key carries the include context through renderer
+// parameters, so nested renders keep the recursion budget without a global.
+const Macromark_include_state_key = "__opennamu_include_state"
+
+// Macromark_include_state is the per-render include budget.
+type Macromark_include_state struct {
+	Requester string
+	Depth     int
+	Counts    map[string]int
+}
+
+// Macromark_include_resolver renders an included document. The markup package
+// installs it so the macro engine never imports the renderer dispatcher.
+var Macromark_include_resolver func(db *sql.DB, doc_name string, requester string, target string, parameters map[string]any, depth int, counts map[string]int) (string, bool)
+
 type macromark struct {
 	db        *sql.DB
 	data      map[string]string
@@ -67,7 +82,11 @@ type macromark struct {
 	footnote_markers    []string
 	footnote_blocks     []int
 	open_folding        bool
-	pending_headings    []macromark_pending_heading
+
+	include_requester string
+	include_depth     int
+	include_counts    map[string]int
+	pending_headings  []macromark_pending_heading
 
 	result_markup     string
 	translated_source bool
@@ -101,6 +120,17 @@ func Macromark_new(db *sql.DB, data map[string]string, result_markup string, par
 		parameter = parameters[0]
 	}
 
+	include_depth := 0
+	include_requester := ""
+	include_counts := map[string]int{}
+	if state, ok := parameter[Macromark_include_state_key].(*Macromark_include_state); ok && state != nil {
+		include_depth = state.Depth
+		include_requester = state.Requester
+		if state.Counts != nil {
+			include_counts = state.Counts
+		}
+	}
+
 	return &macromark{
 		db,
 		data,
@@ -127,6 +157,9 @@ func Macromark_new(db *sql.DB, data map[string]string, result_markup string, par
 		[]string{},
 		[]int{},
 		false,
+		include_requester,
+		include_depth,
+		include_counts,
 		[]macromark_pending_heading{},
 
 		result_markup,
@@ -1553,8 +1586,111 @@ func Macromark_render_div(class *macromark, _ string, macro_data string, m_strin
 
 	body := class.Func_temp_restore(Macromark_join_positional(arguments), false)
 	style := shared.Namumark_middle_style(arguments.attributes["style"])
-	div_html := `<div style="` + shared.Namumark_html_escape(style) + `">` + body + `</div>`
+	// class= and tag= mirror the NamuMark #!wiki options; only container tags are
+	// accepted so a document cannot replace the element with arbitrary markup.
+	tag := "div"
+	if value := strings.TrimSpace(arguments.attributes["tag"]); value != "" {
+		if shared.Namumark_wiki_tag_allowed(value) {
+			tag = strings.ToLower(value)
+		}
+	}
+	class_attribute := ""
+	if value := strings.TrimSpace(arguments.attributes["class"]); value != "" {
+		class_attribute = ` class="` + shared.Namumark_html_escape(value) + `"`
+	}
+	div_html := "<" + tag + class_attribute + ` style="` + shared.Namumark_html_escape(style) + `">` + body + "</" + tag + ">"
 	temp_name := class.Func_temp_save(div_html, m_string)
+	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
+}
+
+// Macromark_render_conditional renders [if(식, 참, 거짓)] using the expression
+// language the NamuMark grammar help documents for {{{#!if}}}.
+func Macromark_render_conditional(class *macromark, _ string, macro_data string, m_string string) {
+	arguments := class.Macromark_parse_arguments("if", macro_data)
+	if !arguments.valid || len(arguments.positional) == 0 {
+		class.render_data = strings.Replace(class.render_data, m_string, Macromark_unescape_argument(macro_data), 1)
+		return
+	}
+	// The source arrives HTML-escaped, so comparison operators must be decoded
+	// before the expression parser sees them.
+	expression := tool.HTML_unescape(Macromark_unescape_argument(arguments.positional[0]))
+	value, ok := shared.Namumark_eval_expression(strings.TrimSpace(expression), map[string]any{}, class.parameter)
+	if !ok {
+		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
+		return
+	}
+	body_index := 1
+	if !shared.Namumark_truthy(value) {
+		body_index = 2
+	}
+	if body_index >= len(arguments.positional) {
+		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
+		return
+	}
+	body := class.Func_temp_restore(Macromark_unescape_argument(arguments.positional[body_index]), false)
+	temp_name := class.Func_temp_save(body, m_string)
+	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
+}
+
+// macromark_is_dark_mode reports whether the theme should take the dark branch.
+func (class *macromark) macromark_is_dark_mode() bool {
+	darkmode := class.Get_render_setting("main_css_darkmode")
+	return darkmode == "1"
+}
+
+// Macromark_render_include renders [include(문서, key=value)] by asking the
+// renderer for the target document, so ACL checks and recursion limits live in
+// one place.
+func Macromark_render_include(class *macromark, _ string, macro_data string, m_string string) {
+	arguments := class.Macromark_parse_arguments("include", macro_data)
+	if !arguments.valid || Macromark_include_resolver == nil {
+		class.render_data = strings.Replace(class.render_data, m_string, Macromark_unescape_argument(macro_data), 1)
+		return
+	}
+	target := ""
+	parameters := map[string]any{}
+	for _, part := range arguments.positional {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		key_value := strings.SplitN(part, "=", 2)
+		if len(key_value) == 1 {
+			if target == "" {
+				target = part
+			}
+			continue
+		}
+		parameters[strings.TrimSpace(key_value[0])] = strings.TrimSpace(key_value[1])
+	}
+	if target == "" {
+		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
+		return
+	}
+	html, ok := Macromark_include_resolver(class.db, class.data["doc_name"], class.include_requester, target, parameters, class.include_depth, class.include_counts)
+	if !ok {
+		class.render_data = strings.Replace(class.render_data, m_string, Macromark_unescape_argument(macro_data), 1)
+		return
+	}
+	temp_name := class.Func_temp_save(html, m_string)
+	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
+}
+
+// Macromark_render_theme_block renders [dark(본문)] or [white(본문)] only for the
+// matching theme, mirroring the {{{#!dark}}} and {{{#!white}}} blocks.
+func Macromark_render_theme_block(class *macromark, macro_name string, macro_data string, m_string string) {
+	arguments := class.Macromark_parse_arguments(macro_name, macro_data)
+	if !arguments.valid {
+		class.render_data = strings.Replace(class.render_data, m_string, Macromark_unescape_argument(macro_data), 1)
+		return
+	}
+	want_dark := macro_name == "dark"
+	if class.macromark_is_dark_mode() != want_dark {
+		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
+		return
+	}
+	body := class.Func_temp_restore(Macromark_join_positional(arguments), false)
+	temp_name := class.Func_temp_save(body, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
@@ -1997,6 +2133,10 @@ var macro_transform_map = map[string]macro_data{
 			"html":            Macromark_render_html,
 			"fnblock":         Macromark_render_fnblock,
 			"div":             Macromark_render_div,
+			"include":         Macromark_render_include,
+			"if":              Macromark_render_conditional,
+			"dark":            Macromark_render_theme_block,
+			"white":           Macromark_render_theme_block,
 			"folding":         Macromark_render_folding,
 			"file":            Macromark_render_file,
 			"video":           Macromark_render_file_media,

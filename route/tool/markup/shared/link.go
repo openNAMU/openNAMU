@@ -178,3 +178,14 @@ func Find_namumark_document_db(db *sql.DB, name string) (string, bool) {
 }
 
 // Namumark_language_regex accepts the language names used by #!syntax.
+
+// Namumark_wiki_tag_allowed reports whether a #!wiki tag may replace the default
+// div. Only container tags are accepted so a document cannot inject arbitrary
+// elements.
+func Namumark_wiki_tag_allowed(tag string) bool {
+	switch strings.ToLower(strings.TrimSpace(tag)) {
+	case "div", "span", "section", "article", "aside", "header", "footer", "main", "figure", "figcaption":
+		return true
+	}
+	return false
+}

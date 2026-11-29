@@ -197,8 +197,8 @@ func Macromark_parse_argument_list(data string, macro_name string) macromark_arg
 		supported_attributes = map[string]bool{"title": true}
 		primary_attributes = map[string]bool{"title": true}
 	case "div":
-		supported_attributes = map[string]bool{"style": true}
-		primary_attributes = map[string]bool{"style": true}
+		supported_attributes = map[string]bool{"style": true, "class": true, "tag": true}
+		primary_attributes = map[string]bool{"style": true, "class": true, "tag": true}
 	case "ruby":
 		supported_attributes = map[string]bool{"ruby": true, "color": true}
 		primary_attributes = map[string]bool{"ruby": true, "color": true}
