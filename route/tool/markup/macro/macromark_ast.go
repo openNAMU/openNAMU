@@ -98,9 +98,13 @@ func (class *macromark) render_macromark_node(node *macromark_ast_node) string {
 		return data
 	}
 	fn, ok := reg.function[node.name]
-	if !ok {
+	if !ok || fn == nil {
 		// Unknown macros stay literal, like the NamuMark renderer keeps text it
-		// does not recognise.
+		// does not recognise. A registered name without a handler is an internal
+		// placeholder and renders nothing.
+		if ok {
+			return ""
+		}
 		return "\\" + node.raw
 	}
 
