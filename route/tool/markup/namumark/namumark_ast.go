@@ -131,12 +131,13 @@ type namu_emphasis struct {
 }
 
 type namu_link struct {
-	external  bool
-	target    string
-	rawTarget string
-	anchor    string
-	label     []namu_inline
-	hasLabel  bool
+	external   bool
+	anchorLink bool
+	target     string
+	rawTarget  string
+	anchor     string
+	label      []namu_inline
+	hasLabel   bool
 }
 
 type namu_file struct {
@@ -594,7 +595,7 @@ func (node *namu_link) namu_inline_source(class *namu_ast) string {
 	}
 	// A link label sits inside this link, so inner anchors keep only their text.
 	label = namu_ast_flatten_anchors(label)
-	if strings.HasPrefix(node.target, "#") {
+	if node.anchorLink {
 		href := "#" + shared.Namumark_url_parser(strings.TrimPrefix(node.target, "#"))
 		return `<a class=" " title="` + shared.Namumark_html_escape(node.target) + `" href="` + shared.Namumark_html_escape(href) + `">` + label + `</a>`
 	}

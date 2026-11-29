@@ -534,9 +534,8 @@ func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
 		label = body[pipe+1:]
 		has_label = true
 	}
-	// The legacy renderer resolves \X escapes before it resolves the target,
-	// so the backslash never reaches the link.
-	target = namu_ast_unescape_backslashes(strings.TrimSpace(target))
+	// Escapes are resolved after the anchor split: "\#" belongs to the name.
+	target = strings.TrimSpace(target)
 	if target == "" {
 		return nil, 0
 	}
@@ -566,13 +565,17 @@ func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
 		}
 		return node, end + 2
 	}
-	raw_target := strings.ReplaceAll(target, "\\#", "#")
-	if strings.HasPrefix(raw_target, "#") {
-		return &namu_link{target: raw_target, rawTarget: raw_target, hasLabel: has_label, label: parser.parse(label)}, end + 2
+	// Escapes survive until the anchor is split, so "S\\#ARP" stays a document
+	// name with a literal # instead of turning into a page anchor.
+	escaped_target := target
+	if strings.HasPrefix(escaped_target, "#") {
+		anchor_target := namu_ast_unescape_backslashes(escaped_target)
+		return &namu_link{anchorLink: true, target: anchor_target, rawTarget: anchor_target, hasLabel: has_label, label: parser.parse(label)}, end + 2
 	}
-	target = raw_target
-	main_target, anchor := shared.Namumark_split_anchor(target)
-	node := &namu_link{target: main_target, rawTarget: raw_target, anchor: anchor, hasLabel: has_label}
+	main_target, anchor := namu_ast_split_anchor_escaped(escaped_target)
+	target = namu_ast_unescape_backslashes(main_target)
+	raw_target := namu_ast_unescape_backslashes(escaped_target)
+	node := &namu_link{target: target, rawTarget: raw_target, anchor: anchor, hasLabel: has_label}
 	node.external = shared.Namumark_is_external_link(main_target)
 	if has_label {
 		node.label = parser.parse(label)
@@ -1175,6 +1178,30 @@ func namu_ast_raw_html_end(data string, start int) int {
 	return -1
 }
 
+// namu_ast_split_anchor_escaped splits the page part from "#anchor" while
+// honouring backslash escapes: "\#" belongs to the document name.
+func namu_ast_split_anchor_escaped(target string) (string, string) {
+	hash_index := -1
+	for index := 0; index < len(target); index++ {
+		if target[index] == '\\' && index+1 < len(target) {
+			index++
+			continue
+		}
+		if target[index] == '#' {
+			hash_index = index
+		}
+	}
+	if hash_index < 0 || hash_index == len(target)-1 {
+		return target, ""
+	}
+	main_target := target[:hash_index]
+	anchor_text := strings.TrimSpace(target[hash_index+1:])
+	if anchor_text == "" {
+		return main_target, ""
+	}
+	return main_target, "#" + shared.Namumark_url_parser(namu_ast_unescape_backslashes(anchor_text))
+}
+
 // namu_ast_link_end returns the offset of the ]] that closes a link, honouring
 // nested [[...]] groups inside the label.
 // namu_ast_closing_italic finds the offset of a closing two-character quote run
@@ -1201,6 +1228,11 @@ func namu_ast_closing_italic(data string) int {
 func namu_ast_link_end(data string) int {
 	depth := 0
 	for index := 0; index+1 < len(data); index++ {
+		// An escaped character is literal, including \] and \[.
+		if data[index] == '\\' && index+1 < len(data) {
+			index++
+			continue
+		}
 		if strings.HasPrefix(data[index:], "[[") {
 			depth++
 			index++
