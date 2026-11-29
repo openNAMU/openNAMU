@@ -407,9 +407,10 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 			}
 		}
 		include_name = strings.TrimSpace(include_name)
-		// An include request renders a fragment, so it never expands includes of
-		// its own. Documents included by a full render do expand.
-		if include_name == "" || (strings.EqualFold(render_type, "include") && depth == 0) {
+		// Include macros cannot be nested ("틀 속의 틀"): a fragment render never
+		// expands the includes of its own body, so a template's documentation
+		// include stays hidden when another document includes the template.
+		if include_name == "" || strings.EqualFold(render_type, "include") {
 			return ""
 		}
 		include_name_org = include_name

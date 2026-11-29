@@ -86,10 +86,19 @@ func Test_namumark_include_acl_uses_server_requester_not_render_parameters(t *te
 		})
 	}
 
+	// 공식 문법상 include는 중첩되지 않으므로, 열람 권한이 있는 요청자라도
+	// 틀 속의 틀(BridgeDoc -> RestrictedDoc)은 확장되지 않는다. 중첩 확장이
+	// 다시 생기면 이 검사가 실패해 ACL 우회 경로가 되살아난 것을 알린다.
 	admin_result := route.Api_w_render(admin_config, "PublicDoc", "before [include(BridgeDoc)] after", "api_view", "")
 	admin_rendered, ok := admin_result["data"].(string)
-	if admin_result["response"] != "ok" || !ok || !strings.Contains(admin_rendered, secret_marker) {
-		t.Fatalf("authorized requester should retain include access, result=%v", admin_result)
+	if admin_result["response"] != "ok" || !ok {
+		t.Fatalf("admin render failed: %v", admin_result)
+	}
+	if strings.Contains(admin_rendered, secret_marker) {
+		t.Fatalf("nested include expanded for an authorized requester: %s", admin_rendered)
+	}
+	if !strings.Contains(admin_rendered, "before") || !strings.Contains(admin_rendered, "after") {
+		t.Fatalf("surrounding text lost: %s", admin_rendered)
 	}
 
 	for _, identity := range []string{"", tool.Invalid_remote_address} {

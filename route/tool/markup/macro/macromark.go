@@ -1647,6 +1647,13 @@ func (class *macromark) macromark_is_dark_mode() bool {
 // renderer for the target document, so ACL checks and recursion limits live in
 // one place.
 func Macromark_render_include(class *macromark, _ string, macro_data string, m_string string) {
+	// Include macros cannot be nested ("틀 속의 틀"), so an included fragment
+	// drops its own include calls like the NamuMark renderer does.
+	if class.data["render_type"] == "include" || class.data["include"] == "1" {
+		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
+		return
+	}
+
 	arguments := class.Macromark_parse_arguments("include", macro_data)
 	if !arguments.valid || Macromark_include_resolver == nil {
 		class.render_data = strings.Replace(class.render_data, m_string, Macromark_unescape_argument(macro_data), 1)
