@@ -1370,8 +1370,10 @@ func (class *namu_ast) apply_table_options(table *namu_table, line string) {
 				case "tabletextalign":
 					table.style += "text-align:" + shared.Namumark_middle_style(value) + ";"
 				case "tablebgcolor":
-					if color := strings.TrimSpace(strings.SplitN(value, ",", 2)[0]); color != "" {
-						table.style += "background:" + shared.Namumark_html_escape(color) + ";"
+					// A light/dark pair is resolved and the value is filtered like
+					// every other style, so a document cannot inject declarations.
+					if color := namu_ast_color_value(value, class.get_render_setting("main_css_darkmode")); color != "" {
+						table.style += "background:" + color + ";"
 					}
 				case "tablecolor":
 					if color := namu_ast_color_value(value, class.get_render_setting("main_css_darkmode")); color != "" {

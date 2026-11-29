@@ -1722,7 +1722,11 @@ func Macromark_render_table(class *macromark, _ string, macro_data string, m_str
 		return
 	}
 	body := class.Func_temp_restore(Macromark_join_positional(arguments), false)
-	table_html := `<div class="table_safe" style="` + shared.Namumark_html_escape(arguments.attributes["wrapper_style"]) + `"><table class="` + shared.Namumark_html_escape(arguments.attributes["class"]) + `" style="` + shared.Namumark_html_escape(arguments.attributes["style"]) + `">`
+	// Style values come from user documents, so they go through the same style
+	// filter as #!wiki: no url()/position/javascript and no CSS image functions.
+	table_style := shared.Namumark_middle_style(arguments.attributes["style"])
+	wrapper_style := shared.Namumark_middle_style(arguments.attributes["wrapper_style"])
+	table_html := `<div class="table_safe" style="` + shared.Namumark_html_escape(wrapper_style) + `"><table class="` + shared.Namumark_html_escape(arguments.attributes["class"]) + `" style="` + shared.Namumark_html_escape(table_style) + `">`
 	if caption, ok := arguments.attributes["caption"]; ok && caption != "" {
 		table_html += `<caption>` + caption + `</caption>`
 	}
@@ -1739,7 +1743,8 @@ func Macromark_render_table_row(class *macromark, _ string, macro_data string, m
 		return
 	}
 	body := class.Func_temp_restore(Macromark_join_positional(arguments), false)
-	temp_name := class.Func_temp_save(`<tr style="`+shared.Namumark_html_escape(arguments.attributes["style"])+`">`+body+`</tr>`, m_string)
+	row_style := shared.Namumark_middle_style(arguments.attributes["style"])
+	temp_name := class.Func_temp_save(`<tr style="`+shared.Namumark_html_escape(row_style)+`">`+body+`</tr>`, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
@@ -1756,7 +1761,7 @@ func Macromark_render_table_cell(class *macromark, macro_name string, macro_data
 		colspan = "1"
 	}
 	rowspan := arguments.attributes["rowspan"]
-	cell_style := arguments.attributes["style"]
+	cell_style := shared.Namumark_middle_style(arguments.attributes["style"])
 	if cell_style == "" {
 		align := "left"
 		switch arguments.attributes["align"] {

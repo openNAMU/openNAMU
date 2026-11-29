@@ -130,14 +130,7 @@ func Namumark_html_safe_style(value string) string {
 		if property_value == "" || strings.ContainsAny(property_value, "\r\n") {
 			continue
 		}
-		unsafe_value := false
-		for _, value := range []string{"url", "expression", "javascript", "vbscript", "binding", "behavior", "@import"} {
-			if strings.Contains(lower_value, value) {
-				unsafe_value = true
-				break
-			}
-		}
-		if unsafe_value {
+		if namumark_style_value_unsafe(lower_value, true) {
 			continue
 		}
 		style_data = append(style_data, declaration)
@@ -292,3 +285,24 @@ func Namumark_escape_value(data string) string {
 // Namumark_outer_link_data resolves the external-link icon configuration for a
 // host. It returns the icon markup, the anchor class, and whether the host is
 // configured in html_filter.
+
+// namumark_style_value_unsafe rejects CSS values that can run script or fetch an
+// external resource. The strict list also blocks "url" without the parenthesis
+// so an escaped or entity-encoded form cannot slip through.
+func namumark_style_value_unsafe(lower_value string, strict bool) bool {
+	blocked := []string{
+		"expression", "javascript", "vbscript", "binding", "behavior", "@import",
+		"image-set", "cross-fade", "element(", "paint(", "src(",
+	}
+	if strict {
+		blocked = append(blocked, "url")
+	} else {
+		blocked = append(blocked, "url(")
+	}
+	for _, value := range blocked {
+		if strings.Contains(lower_value, value) {
+			return true
+		}
+	}
+	return false
+}

@@ -67,10 +67,11 @@ func Namumark_middle_style(value string) string {
 	value = strings.TrimSpace(value)
 	value = tool.HTML_unescape(value)
 	lower_value := strings.ToLower(value)
-	for _, blocked := range []string{"url(", "expression", "javascript:", "@import", "position", "<", ">"} {
-		if strings.Contains(lower_value, blocked) {
-			return ""
-		}
+	// CSS image/fetch functions can reach an external URL without url(), so they
+	// are rejected as well ("image-rendering" stays allowed).
+	if namumark_style_value_unsafe(lower_value, false) || strings.Contains(lower_value, "url(") ||
+		strings.Contains(lower_value, "position") || strings.ContainsAny(value, "<>") {
+		return ""
 	}
 	value = strings.NewReplacer("\"", "", "'", "", "\\", "").Replace(value)
 	return value
