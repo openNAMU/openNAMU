@@ -1,9 +1,15 @@
 package route
 
 import (
+	"database/sql"
 	"strings"
 
 	"opennamu/route/tool"
+)
+
+const (
+	search_result_page_size  = 50
+	search_result_fetch_size = 200
 )
 
 func Api_func_search_ui(config tool.Config, title_list []string, keyword string, search_type string) []map[string]string {
@@ -63,43 +69,27 @@ func Api_func_search_ui(config tool.Config, title_list []string, keyword string,
 func Api_func_search(config tool.Config, keyword string, num_str string, search_type string) map[string]any {
 	page := tool.Str_to_int(num_str)
 	num := 0
-	if page*50 > 0 {
-		num = page*50 - 50
-	}
-
-	name := keyword
-	query := ""
-
-	if search_type == "title" {
-		name = tool.Do_remove_spaces(name)
-		query = "select title from data where replace(title, ' ', '') collate nocase like ? order by title limit ?, 51"
-	} else {
-		query = "select title from data where data collate nocase like ? order by title limit ?, 51"
-	}
-
-	if keyword != "" {
-		if title_list, ok := tool.Search_index_search(name, search_type, num, 51); ok {
-			has_next := len(title_list) > 50
-			if has_next {
-				title_list = title_list[:50]
-			}
-			return map[string]any{
-				"response": "ok",
-				"data":     title_list,
-				"has_next": has_next,
-			}
-		}
+	if page*search_result_page_size > 0 {
+		num = page*search_result_page_size - search_result_page_size
 	}
 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
+	title_list, has_next := Search_allowed_title_list(config, db, keyword, search_type, num, search_result_page_size+1)
+
+	return map[string]any{
+		"response": "ok",
+		"data":     title_list,
+		"has_next": has_next,
+	}
+}
+
+// Search_sql_title_list reads one chunk of search results from the database.
+func Search_sql_title_list(db *sql.DB, query string, pattern string, offset int, limit int) []string {
 	title_list := []string{}
-	rows := tool.Query_DB(
-		db,
-		query,
-		"%"+name+"%", num,
-	)
+
+	rows := tool.Query_DB(db, query, pattern, offset, limit)
 	defer rows.Close()
 
 	for rows.Next() {
@@ -113,15 +103,87 @@ func Api_func_search(config tool.Config, keyword string, num_str string, search_
 		title_list = append(title_list, title)
 	}
 
-	has_next := len(title_list) > 50
-	if has_next {
-		title_list = title_list[:50]
+	return title_list
+}
+
+// Search_allowed_title_list collects search result titles the requester may
+// render. Restricted documents are skipped and later results are read instead,
+// so a page still fills up; the LIKE wildcards of the keyword are escaped so a
+// search cannot be used as a wildcard oracle against restricted bodies.
+func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, search_type string, offset int, want int) ([]string, bool) {
+	name := keyword
+	query := "select title from data where data collate nocase like ? escape '!' order by title limit ?, ?"
+	if search_type == "title" {
+		name = tool.Do_remove_spaces(name)
+		query = "select title from data where replace(title, ' ', '') collate nocase like ? escape '!' order by title limit ?, ?"
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = title_list
-	return_data["has_next"] = has_next
+	// Move_all_like_escape는 이동 기능과 같은 LIKE escape 규칙(!)을 쓴다.
+	pattern := "%" + Move_all_like_escape(name) + "%"
 
-	return return_data
+	// 문서 내용 검색은 열람 권한이 없는 문서의 제목도 노출하지 않는다.
+	filter_acl := search_type != "title"
+
+	allowed_list := []string{}
+	scan_offset := offset
+	use_index := false
+	source_decided := false
+	more := true
+
+	for more && len(allowed_list) < want {
+		batch_list := []string{}
+
+		if !source_decided {
+			source_decided = true
+
+			if keyword != "" {
+				if index_list, ok := tool.Search_index_search(name, search_type, scan_offset, search_result_fetch_size); ok {
+					use_index = true
+					batch_list = index_list
+				}
+			}
+
+			if !use_index {
+				batch_list = Search_sql_title_list(db, query, pattern, scan_offset, search_result_fetch_size)
+			}
+		} else if use_index {
+			index_list, ok := tool.Search_index_search(name, search_type, scan_offset, search_result_fetch_size)
+			if ok {
+				batch_list = index_list
+			} else {
+				// 인덱스를 더 쓸 수 없으면 같은 위치부터 SQL로 이어서 읽는다.
+				use_index = false
+				batch_list = Search_sql_title_list(db, query, pattern, scan_offset, search_result_fetch_size)
+			}
+		} else {
+			batch_list = Search_sql_title_list(db, query, pattern, scan_offset, search_result_fetch_size)
+		}
+
+		if len(batch_list) < search_result_fetch_size {
+			more = false
+		}
+		if len(batch_list) == 0 {
+			break
+		}
+
+		scan_offset += len(batch_list)
+
+		for _, title := range batch_list {
+			if filter_acl && !tool.Check_acl(db, title, "", "render", config.IP) {
+				continue
+			}
+
+			allowed_list = append(allowed_list, title)
+			if len(allowed_list) >= want {
+				break
+			}
+		}
+	}
+
+	has_next := len(allowed_list) >= want
+	if has_next {
+		allowed_list = allowed_list[:want-1]
+	}
+
+	return allowed_list, has_next
 }
