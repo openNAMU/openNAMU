@@ -1,7 +1,9 @@
 package tool
 
 import (
+	"bytes"
 	"database/sql"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"os"
@@ -80,10 +82,8 @@ func Make_sitemap(db *sql.DB) (int, int, error) {
 
 	for i := 0; i < count; i++ {
 		data.WriteString("<sitemap><loc>")
-		data.WriteString(domain)
-		data.WriteString("/sitemap_")
-		data.WriteString(fmt.Sprint(i))
-		data.WriteString(".xml</loc></sitemap>\n")
+		data.WriteString(Sitemap_xml_escape(domain + "/sitemap_" + fmt.Sprint(i) + ".xml"))
+		data.WriteString("</loc></sitemap>\n")
 	}
 
 	data.WriteString("</sitemapindex>")
@@ -109,9 +109,7 @@ func Make_sitemap(db *sql.DB) (int, int, error) {
 
 		for _, title := range titles[start:end] {
 			data.WriteString("<url><loc>")
-			data.WriteString(domain)
-			data.WriteString("/w/")
-			data.WriteString(Url_parser(title))
+			data.WriteString(Sitemap_xml_escape(domain + "/w/" + Url_parser(title)))
 			data.WriteString("</loc></url>\n")
 		}
 
@@ -182,4 +180,18 @@ func Query_titles(db *sql.DB, query string) ([]string, error) {
 
 func Write_file(path string, content string, mode os.FileMode) error {
 	return os.WriteFile(path, []byte(content), mode)
+}
+
+// Sitemap_xml_escape escapes a value used as an XML text node. Url_parser keeps
+// "&" because the character is allowed inside a URL path segment, so a document
+// title such as "A&B" would otherwise break the sitemap XML with
+// "EntityRef: expecting ';'".
+func Sitemap_xml_escape(value string) string {
+	var buffer bytes.Buffer
+
+	if err := xml.EscapeText(&buffer, []byte(value)); err != nil {
+		return ""
+	}
+
+	return buffer.String()
 }
