@@ -55,6 +55,10 @@ func View_edit_file_upload_post(config tool.Config, upload_files []Upload_file_d
 			v.Replace == "1",
 		)
 		if data["response"] != "ok" {
+			if data["response"] == "require auth" {
+				return tool.Get_error_page(db, config, "auth")
+			}
+
 			error_name, _ := data["data"].(string)
 			if error_name == "" {
 				error_name = "upload error"

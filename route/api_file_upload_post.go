@@ -102,6 +102,10 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 		return_value["response"] = "error"
 		return_value["data"] = "already exist"
 		return return_value
+	} else if old_doc_exists && !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
+		// 기존 파일 페이지의 파일을 덮어쓰는 것은 그 페이지를 편집하는 것과 같다.
+		return_value["response"] = "require auth"
+		return return_value
 	}
 
 	main_dir := tool.Get_file_main_dir(db)
@@ -117,6 +121,10 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 		if !replace {
 			return_value["response"] = "error"
 			return_value["data"] = "already exist"
+			return return_value
+		} else if !old_doc_exists && !tool.Check_permission(db, "file_delete", config.IP) {
+			// 페이지가 없이 남은 파일을 덮어쓰면 되돌릴 기록이 없으므로 삭제 권한을 요구한다.
+			return_value["response"] = "require auth"
 			return return_value
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -186,6 +194,11 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 	temp_removed = false
 
 	if old_doc_exists {
+		// 파일만 교체되어 페이지 본문이 그대로여도 누가 언제 바꿨는지 기록한다.
+		old_doc_data := ""
+		tool.QueryRow_DB(db, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
+		tool.Do_add_history(db, doc_name, old_doc_data, tool.Get_time(), config.IP, "", "0", "upload", "")
+
 		return_value["response"] = "ok"
 		return_value["data"] = doc_name
 		return return_value
