@@ -669,7 +669,16 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			}
 			continue
 		}
+		// A shebang literal that opens and closes on this line with trailing text
+		// stays inline, so later groups on the same line are still parsed
+		// ("{{{#!html A}}}{{{#red B}}}").
+		inline_shebang := false
 		if strings.HasPrefix(trimmed, "{{{#!") {
+			if _, tail, _, closed := namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1); closed && strings.TrimSpace(tail) != "" {
+				inline_shebang = true
+			}
+		}
+		if strings.HasPrefix(trimmed, "{{{#!") && !inline_shebang {
 			header, header_tail, depth, closed := namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1)
 			kind, attrs := parse_namu_middle_header("{{{" + header)
 			suffix := ""
@@ -917,7 +926,8 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				break
 			}
 			if paragraph_depth <= 0 {
-				if strings.HasPrefix(text_trimmed, "{{{#!") ||
+				first_inline_shebang := inline_shebang && len(paragraph) == 0
+				if (strings.HasPrefix(text_trimmed, "{{{#!") && !first_inline_shebang) ||
 					(namu_ast_is_literal_block(text_trimmed) && !namu_ast_is_style_middle(text_trimmed)) || strings.HasPrefix(text_trimmed, "||") ||
 					(namu_ast_heading_regex.MatchString(text_line) && class.quote_depth == 0) || namu_ast_rule_regex.MatchString(text_line) ||
 					strings.HasPrefix(text_trimmed, ">") || (strings.HasPrefix(text_line, "##") && len(text_line) > 2) {
