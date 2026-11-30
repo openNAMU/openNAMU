@@ -65,12 +65,12 @@ func User_register_post(config tool.Config, id string, password string, password
 	if error_name != "" {
 		return tool.Get_error_page(db, config, error_name)
 	}
+	owner_auth := tool.Check_permission(db, "user_manage", config.IP)
 	error_name, invite_hash := User_register_invite(db, config, invite)
 	if error_name != "" {
 		return tool.Get_error_page(db, config, error_name)
 	}
 
-	owner_auth := tool.Check_permission(db, "user_manage", config.IP)
 	email_required := !owner_auth && User_other(db, "email_have") != ""
 	approval_required := !owner_auth && User_other(db, "requires_approval") != ""
 	if email_required {
@@ -88,7 +88,12 @@ func User_register_post(config tool.Config, id string, password string, password
 		_ = config.Session.Save()
 		return tool.Get_redirect("/register/submit")
 	}
-	result := Api_add_user_invite(config, id, password, "", "", invite_hash)
+	var result map[string]any
+	if owner_auth {
+		result = Api_add_user(config, id, password, "", "")
+	} else {
+		result = Api_add_user_invite(config, id, password, "", "", invite_hash)
+	}
 	if result["response"] != "ok" {
 		if result["data"] == "invite error" {
 			return tool.Get_error_page(db, config, "invite error")
