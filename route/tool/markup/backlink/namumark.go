@@ -87,7 +87,7 @@ func Find_namumark_document(db *sql.DB, name string) (string, bool) {
 }
 
 var namumark_collect_link_regex = regexp2.MustCompile(
-	`\[\[((?:(?!\[\[|\]\]|\||<|>).)+)(?:\|((?:(?!\[\[|\]\]|\|).)+))?\]\]`,
+	`\[\[((?:(?!\]\]|\||<|>).)+)(?:\|((?:(?!\[\[|\]\]|\|).)+))?\]\]`,
 	regexp2.None,
 )
 var namumark_collect_include_regex = regexp2.MustCompile(

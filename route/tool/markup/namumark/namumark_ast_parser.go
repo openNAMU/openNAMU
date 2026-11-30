@@ -1324,11 +1324,36 @@ func namu_ast_closing_italic(data string) int {
 	return -1
 }
 
+// namu_ast_link_end returns the offset of the ]] that closes a link.
+//
+// The target before the first unescaped | is a subgrammar that cannot contain
+// nested [[...]] links, so the first ]] closes the link there. This matches the
+// seed: [[안녕[[하세요]]히히]] renders as the link "안녕[[하세요" followed by the
+// text "히히]]". Once a | starts the label, the label is NamuMark and may
+// contain nested [[links]], so its closing ]] is matched with a depth counter.
 func namu_ast_link_end(data string) int {
-	depth := 0
-	for index := 0; index+1 < len(data); index++ {
+	pipe := -1
+	for index := 2; index+1 < len(data); index++ {
 		// An escaped character is literal, including \] and \[.
-		if data[index] == '\\' && index+1 < len(data) {
+		if data[index] == '\\' {
+			index++
+			continue
+		}
+		if strings.HasPrefix(data[index:], "]]") {
+			return index
+		}
+		if data[index] == '|' {
+			pipe = index
+			break
+		}
+	}
+	if pipe < 0 {
+		return -1
+	}
+
+	depth := 1
+	for index := pipe + 1; index+1 < len(data); index++ {
+		if data[index] == '\\' {
 			index++
 			continue
 		}
