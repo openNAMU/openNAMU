@@ -132,6 +132,11 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "{{{") {
 			end := namu_middle_end(rest[3:])
+			if namu_middle_style_header(rest[3:]) {
+				if escaped_end := namu_middle_end_escaped(rest[3:]); escaped_end != end {
+					end = escaped_end
+				}
+			}
 			// A shebang group may span lines in the middle of a text line
 			// (seed templates wrap an inline #!if across two lines).
 			if end >= 0 && (!strings.Contains(rest[3:3+end], "\n") || namu_inline_multiline_shebang(rest[3:3+end])) {
@@ -1756,4 +1761,42 @@ func namu_ast_closing_quote_run(data string, size int) int {
 		}
 	}
 	return -1
+}
+
+// namu_middle_end_escaped finds the closing brace run while skipping escaped
+// characters. Colour and size middles ("{{{#blue \{{{ \}}}}}") show literal
+// braces through escapes, while a plain code span closes at the first "}}}" even
+// when a backslash precedes it.
+func namu_middle_end_escaped(data string) int {
+	depth := 0
+	for index := 0; index < len(data); index++ {
+		if data[index] == '\\' {
+			index++
+			continue
+		}
+		if strings.HasPrefix(data[index:], "{{{") {
+			depth++
+			index += 2
+			continue
+		}
+		if strings.HasPrefix(data[index:], "}}}") {
+			if depth == 0 {
+				return index
+			}
+			depth--
+			index += 2
+		}
+	}
+	return -1
+}
+
+// namu_middle_style_header reports whether the text after "{{{" starts a colour,
+// size, superscript or subscript middle group.
+func namu_middle_style_header(data string) bool {
+	trimmed := strings.TrimLeft(data, " \t")
+	if trimmed == "" {
+		return false
+	}
+
+	return strings.ContainsRune("#+-.,", rune(trimmed[0]))
 }
