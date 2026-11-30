@@ -191,6 +191,20 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 						inline_kind, inline_attrs := parse_namu_middle_header("{{{" + header_line)
 						result = append(result, &namu_inline_literal{kind: inline_kind, attrs: inline_attrs, raw: body_raw})
 					case kind == "wiki":
+						// A multi-line group keeps its options on the header line and the
+						// body below it, so the body is parsed as block content.
+						raw_header := rest[3 : 3+end]
+						header_line := raw_header
+						body_raw := ""
+						if newline := strings.IndexByte(raw_header, '\n'); newline >= 0 {
+							header_line = raw_header[:newline]
+							body_raw = raw_header[newline+1:]
+						}
+						if body_raw != "" {
+							_, wiki_attrs := parse_namu_middle_header("{{{" + header_line)
+							result = append(result, &namu_inline_literal{kind: "wiki", attrs: wiki_attrs, raw: body_raw})
+							break
+						}
 						// The single-line form carries its content after the options.
 						style, class_value, tag_value, rest := namu_ast_split_style(attrs, parser.darkmode)
 						tag := "div"
@@ -874,6 +888,9 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			continue
 		}
 		list_allowed := namumark_list_regex.MatchString(line)
+		// A single ordered item stays text but keeps the line, so the paragraph
+		// path below must not stop on it.
+		list_text_line := false
 		if list_allowed {
 			list_start := index
 			list := &namu_list{ordered: false}
@@ -913,16 +930,15 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					inlines: class.parse_inlines(body),
 				})
 			}
-			// A single ordered item is not a list in NamuMark; it stays text.
+			// A single ordered item is not a list in NamuMark; it stays text. The
+			// line falls through to the paragraph path so an unclosed middle group
+			// on that line still continues over the following lines.
 			if !list.ordered || len(list.items) >= 2 {
 				append_blocks([]namu_node{list})
 				continue
 			}
 			index = list_start
-			line := lines[index]
-			append_blocks([]namu_node{&namu_paragraph{inlines: class.parse_inlines(line), raw: line}})
-			index++
-			continue
+			list_text_line = true
 		}
 		// Paragraph: consume until a blank line or a block starter. Lines inside
 		// an open middle literal belong to that literal and never start a block.
@@ -942,7 +958,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					strings.HasPrefix(text_trimmed, ">") || (strings.HasPrefix(text_line, "##") && len(text_line) > 2) {
 					break
 				}
-				if namumark_list_regex.MatchString(text_line) {
+				if namumark_list_regex.MatchString(text_line) && !(list_text_line && len(paragraph) == 0) {
 					break
 				}
 			}
@@ -1738,7 +1754,7 @@ func split_namu_table_cells(data string) []string {
 func namu_inline_multiline_shebang(header string) bool {
 	lower := strings.ToLower(strings.TrimSpace(header))
 
-	for _, prefix := range []string{"#!if", "#!dark", "#!white", "#!folding"} {
+	for _, prefix := range []string{"#!if", "#!dark", "#!white", "#!folding", "#!wiki"} {
 		if strings.HasPrefix(lower, prefix) {
 			return true
 		}
