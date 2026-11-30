@@ -117,6 +117,19 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			index += 1 + size
 			continue
 		}
+		if rest[0] == '{' {
+			// A run of four or five braces keeps the extra braces as text and opens
+			// the literal with the last three: "{{{{{x}}}}}" -> "{{" + code + "}}".
+			brace_run := 0
+			for brace_run < len(rest) && rest[brace_run] == '{' {
+				brace_run++
+			}
+			if brace_run == 4 || brace_run == 5 {
+				text.WriteString(rest[:brace_run-3])
+				index += brace_run - 3
+				continue
+			}
+		}
 		if strings.HasPrefix(rest, "{{{") {
 			end := namu_middle_end(rest[3:])
 			// A shebang group may span lines in the middle of a text line
@@ -1228,16 +1241,41 @@ func namu_ast_split_anchor_escaped(target string) (string, string) {
 // that is not the start of a three-character run, so "”a”'b”'c”" keeps the
 // bold inside the italic instead of closing the italic early.
 func namu_ast_closing_italic(data string) int {
+	// Bold is resolved before italic, so a triple quote run that will pair with a
+	// later triple quote stays inside the italic text. A run without a partner
+	// closes the italic with its first two quotes, like the legacy renderer
+	// ("''x'''" -> italic(x) + "'").
+	bold_depth := 0
 	for offset := 0; offset+1 < len(data); offset++ {
-		if data[offset] != '\'' || data[offset+1] != '\'' {
+		if data[offset] == '\\' {
+			// An escaped character is literal, so it never closes the emphasis.
+			offset++
 			continue
 		}
-		if offset+2 < len(data) && data[offset+2] == '\'' {
-			// Skip the whole longer run of quotes.
-			for offset < len(data) && data[offset] == '\'' {
-				offset++
-			}
-			offset--
+		if data[offset] != '\'' {
+			continue
+		}
+
+		run_end := offset
+		for run_end < len(data) && data[run_end] == '\'' {
+			run_end++
+		}
+		run := run_end - offset
+		if run < 2 {
+			continue
+		}
+		if run == 2 {
+			return offset
+		}
+		if bold_depth > 0 {
+			// This run closes the bold pair the scanner already skipped.
+			bold_depth = 0
+			offset = run_end - 1
+			continue
+		}
+		if strings.Contains(data[run_end:], "'''") {
+			bold_depth = 1
+			offset = run_end - 1
 			continue
 		}
 		return offset
