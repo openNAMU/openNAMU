@@ -184,6 +184,13 @@ always used. The catch-all `0.0.0.0/0` / `::/0` is rejected.
 - **nginx**: add the nginx host IP to *Trusted proxies* and set *Header to get IP*
   to `HTTP_X_REAL_IP` (with `proxy_set_header X-Real-IP $remote_addr;`) to see the
   real client address. Without a trusted proxy, openNAMU sees the nginx IP.
+- **Apache**: add the Apache host IP to *Trusted proxies* and set *Header to get IP*
+  to `HTTP_X_REAL_IP`. In the virtual host use `ProxyPreserveHost On`,
+  `RequestHeader set X-Real-IP "%{REMOTE_ADDR}s"`,
+  `ProxyPass / http://127.0.0.1:3000/`, and
+  `ProxyPassReverse / http://127.0.0.1:3000/` (requires `mod_proxy`,
+  `mod_proxy_http`, and `mod_headers`). When Apache and openNAMU run on the same
+  host, the trusted proxy is `127.0.0.1` (or `::1` for IPv6).
 - **Cloudflare**: set *Header to get IP* to `HTTP_CF_CONNECTING_IP` and add your
   Cloudflare edge IP range to *Trusted proxies*.
 - **Python WSGI (`app.py`)**: the bridge replaces client-supplied IP-forwarding

@@ -183,6 +183,13 @@ IP 주소/CIDR 네트워크이며, 직접 연결 대시(접속 원)가 여기 �
 - **nginx**: nginx 주소를 *신뢰할 프록시*에 추가하고 *IP를 가져올 헤더*를
   `HTTP_X_REAL_IP`로 설정하세요(`proxy_set_header X-Real-IP $remote_addr;`.
   신뢰할 프록시가 없으면 오픈나무는 nginx 주소를 봅니다).
+- **Apache**: Apache 주소를 *신뢰할 프록시*에 추가하고 *IP를 가져올 헤더*를
+  `HTTP_X_REAL_IP`로 설정하세요. 가상 호스트에 `ProxyPreserveHost On`,
+  `RequestHeader set X-Real-IP "%{REMOTE_ADDR}s"`,
+  `ProxyPass / http://127.0.0.1:3000/`,
+  `ProxyPassReverse / http://127.0.0.1:3000/`를 추가합니다(`mod_proxy`,
+  `mod_proxy_http`, `mod_headers` 필요). Apache와 오픈나무가 같은 서버라면
+  신뢰할 프록시는 `127.0.0.1`(IPv6는 `::1`)입니다.
 - **Cloudflare**: *IP를 가져올 헤더*를 `HTTP_CF_CONNECTING_IP`로 설정하고
   Cloudflare 엿지 IP 구간을 *신뢰할 프록시*에 추가하십시오.
 - **Python WSGI (`app.py`)**: 브리지는 클라이언트가 보낸 IP 전달 헤더를
