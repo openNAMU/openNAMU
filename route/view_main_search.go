@@ -115,6 +115,30 @@ func View_main_search(config tool.Config, keyword string, num string, search_typ
 		)
 	}
 
+	// 검색 결과 첫 문서의 관련 문서를 문서 하단과 같은 파이프라인으로 보여준다.
+	if len(data_api_in) > 0 {
+		related_api := Api_func_search_related(config, data_api_in[0])
+		if related_response, ok := related_api["response"].(string); ok && related_response == "ok" {
+			if related_names, ok := related_api["data"].([]string); ok {
+				shown_titles := map[string]bool{main_document_name: true}
+				for _, title := range data_api_in {
+					shown_titles[title] = true
+				}
+
+				filtered_names := make([]string, 0, len(related_names))
+				for _, name := range related_names {
+					if !shown_titles[name] {
+						filtered_names = append(filtered_names, name)
+					}
+				}
+
+				if related_html := View_related_documents_html(db, config, data_api_in[0], filtered_names); related_html != "" {
+					data_html += related_html
+				}
+			}
+		}
+	}
+
 	out := tool.Get_template(
 		db,
 		config,
