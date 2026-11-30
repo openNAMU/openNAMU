@@ -3,6 +3,7 @@ package route
 import (
 	"database/sql"
 	stdjson "encoding/json"
+	"os"
 	"strconv"
 	"strings"
 
@@ -133,6 +134,25 @@ func Api_document_backup_import(config tool.Config, raw_data []byte) map[string]
 		return_data["response"] = "error"
 		return return_data
 	}
+
+	return Document_backup_apply(db, backup)
+}
+
+// Document_backup_apply imports parsed backup data. The caller owns the
+// permission check, so the emergency tool can reuse the same import path.
+// Document_backup_write_json stores the backup data as the JSON file the
+// document backup import page accepts.
+func Document_backup_write_json(path string, backup document_backup_file) error {
+	raw, err := stdjson.Marshal(backup)
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(path, raw, 0o644)
+}
+
+func Document_backup_apply(db *sql.DB, backup document_backup_file) map[string]any {
+	return_data := make(map[string]any)
 
 	seen := map[string]bool{}
 	for _, document := range backup.Documents {

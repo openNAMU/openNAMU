@@ -44,6 +44,7 @@ func Emergency_print_menu() {
 	fmt.Println("27. Change golang port")
 	fmt.Println("28. Initialize default auth groups")
 	fmt.Println("29. Migrate topics to BBS")
+	fmt.Println("30. Import MoniWiki pages")
 }
 
 func Emergency_input(reader *bufio.Reader, message string) string {
@@ -339,6 +340,9 @@ func Run_emergency_tool(arguments []string) int {
 	if choice == "topic_to_bbs" {
 		choice = "29"
 	}
+	if choice == "moniwiki" {
+		choice = "30"
+	}
 
 	if choice == "9" {
 		if err := Emergency_delete_file(filepath.Join("data", "set.json")); err != nil {
@@ -507,6 +511,16 @@ func Run_emergency_tool(arguments []string) int {
 		}
 	case "28":
 		err = Emergency_init_auth_groups(db)
+	case "30":
+		source_path := ""
+		output_path := ""
+		if len(arguments) > 1 {
+			source_path = arguments[1]
+		}
+		if len(arguments) > 2 {
+			output_path = arguments[2]
+		}
+		err = Emergency_import_moniwiki(db, reader, source_path, output_path)
 	case "29":
 		err = Emergency_migrate_topic_to_bbs(db)
 		if err == nil {
