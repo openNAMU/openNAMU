@@ -278,7 +278,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "'''") {
 			// An empty body is not emphasis: "''''''" stays literal text.
-			if end := strings.Index(rest[3:], "'''"); end > 0 {
+			if end := namu_ast_closing_quote_run(rest[3:], 3); end > 0 {
 				flush()
 				inner := rest[3 : 3+end]
 				result = append(result, &namu_emphasis{kind: "bold", inlines: parser.parse(inner)})
@@ -1722,4 +1722,28 @@ func namu_inline_multiline_shebang(header string) bool {
 	}
 
 	return false
+}
+
+// namu_ast_closing_quote_run finds the offset of a closing quote run of the
+// given length. Links and escaped characters are skipped the way the legacy
+// renderer resolves them first, so "”'[[문서|{{{#fff ”'굵게”' }}}]]”'" keeps
+// the label intact.
+func namu_ast_closing_quote_run(data string, size int) int {
+	closing := strings.Repeat("'", size)
+	for offset := 0; offset+size <= len(data); offset++ {
+		if data[offset] == '\\' {
+			offset++
+			continue
+		}
+		if strings.HasPrefix(data[offset:], "[[") {
+			if end := namu_ast_link_end(data[offset:]); end >= 0 {
+				offset += end + 1
+				continue
+			}
+		}
+		if strings.HasPrefix(data[offset:], closing) {
+			return offset
+		}
+	}
+	return -1
 }
