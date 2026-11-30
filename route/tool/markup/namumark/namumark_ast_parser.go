@@ -551,6 +551,7 @@ var namu_ast_known_macro = map[string]bool{
 	"anchor": true, "comment": true, "age": true, "dday": true,
 	"dmonth": true, "dyear": true, "timeif": true, "ruby": true, "username": true,
 	"category_count": true, "lastedit": true, "math": true, "include": true,
+	"vote": true,
 }
 
 // find_macro_end returns the length of a bracket macro at the start of data.

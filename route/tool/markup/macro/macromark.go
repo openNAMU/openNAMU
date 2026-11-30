@@ -1315,6 +1315,20 @@ func Macromark_render_pagecount(class *macromark, _ string, macro_data string, m
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
+// Macromark_render_vote renders the document macro [vote(id)] as a card that
+// links to the vote page, so a document can embed a vote without a manual link.
+func Macromark_render_vote(class *macromark, _ string, macro_data string, m_string string) {
+	id := strings.TrimSpace(tool.HTML_unescape(Macromark_unescape_argument(macro_data)))
+	html := tool.Vote_macro_html(class.db, id)
+	if html == "" {
+		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
+		return
+	}
+
+	temp_name := class.Func_temp_save(html, m_string)
+	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
+}
+
 // Macromark_render_date_macro renders the NamuMark age/dday/dmonth/dyear macros.
 func Macromark_render_date_macro(class *macromark, macro_name string, macro_data string, m_string string) {
 	result := shared.Namumark_macro_date(tool.HTML_unescape(Macromark_unescape_argument(macro_data)), strings.ToLower(macro_name))
@@ -2151,6 +2165,7 @@ var macro_transform_map = map[string]macro_data{
 			"fnblock":         Macromark_render_fnblock,
 			"div":             Macromark_render_div,
 			"include":         Macromark_render_include,
+			"vote":            Macromark_render_vote,
 			"if":              Macromark_render_conditional,
 			"dark":            Macromark_render_theme_block,
 			"white":           Macromark_render_theme_block,
