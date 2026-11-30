@@ -75,6 +75,13 @@ func Register_setting_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_setting_external_post(Make_route_config(c), Setting_form(c))))
 	})
 
+	r.GET("/setting/ext_link", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_setting_ext_link(Make_route_config(c))))
+	})
+	r.POST("/setting/ext_link", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_setting_ext_link_post(Make_route_config(c), Setting_form(c))))
+	})
+
 	r.GET("/setting/sitemap", func(c *gin.Context) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_setting_sitemap(Make_route_config(c))))
 	})

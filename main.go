@@ -126,6 +126,7 @@ func main() {
 	}
 	tool.Search_bbs_index_start()
 	tool.Start_auto_backup_and_maintenance()
+	tool.Start_ext_host_check()
 
 	r.Use(Error_handler())
 	r.Use(tool.Session_middleware())

@@ -73,6 +73,15 @@ func Register_wiki_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
 	})
 
+	r.GET("/ext_backlink_dead", func(c *gin.Context) {
+		route_data := route.View_external_host_check_dead(Make_route_config(c), "1")
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
+	})
+	r.GET("/ext_backlink_dead/:page", func(c *gin.Context) {
+		route_data := route.View_external_host_check_dead(Make_route_config(c), c.Param("page"))
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
+	})
+
 	r.GET("/upload", func(c *gin.Context) {
 		route_data := route.View_edit_file_upload(Make_route_config(c), "")
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))

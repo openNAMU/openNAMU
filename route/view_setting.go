@@ -22,6 +22,7 @@ func View_setting(config tool.Config) string {
 		{"skin_set", tool.Get_language(db, "main_skin_set_default", true)},
 		{"404_page", tool.Get_language(db, "404_page_setting", true)},
 		{"backlink_reset", tool.Get_language(db, "reset_all_backlink", true)},
+		{"ext_link", tool.Get_language(db, "ext_link_check", true)},
 	}
 
 	set_data := "<ul>"

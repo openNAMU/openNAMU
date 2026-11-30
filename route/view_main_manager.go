@@ -31,6 +31,10 @@ func View_main_manager(config tool.Config) string {
 	if tool.Check_permission(db, "admin", config.IP) {
 		point_menu = `<li><a href="/point/give">` + lang("point_give") + `</a></li>`
 	}
+	ext_link_menu := ""
+	if tool.Check_permission(db, "setting_backlink", config.IP) {
+		ext_link_menu = `<li><a href="/ext_backlink_dead">` + lang("ext_link_dead_list") + `</a></li>`
+	}
 
 	data := `<h2>` + lang("admin") + `</h2>
 <ul>
@@ -44,6 +48,7 @@ func View_main_manager(config tool.Config) string {
 <li><a href="/auth/give_total">` + lang("auth_to_auth") + `</a></li>
 ` + invite_menu + `
 ` + point_menu + `
+` + ext_link_menu + `
 <li><a href="/delete_multiple">` + lang("many_delete") + `</a></li>
 <li><a href="/app_submit">` + lang("application_list") + `</a></li>
 ` + backup_menu + `

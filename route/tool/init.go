@@ -57,6 +57,8 @@ func DB_table_list() map[string][]string {
 
 	create_data["calendar"] = []string{"set_name", "set_code", "set_id", "set_data"}
 
+	create_data["external_host_check"] = []string{"host", "status", "fail_since", "last_checked", "last_code"}
+
 	return create_data
 }
 
@@ -153,6 +155,9 @@ func DB_create_index(db *sql.DB) {
 		"create index user_set_id_name_index on user_set (id, name)",
 		"create index ua_d_ip_name_date_index on ua_d (ip, name, today)",
 		"create index topic_code_id_index on topic (code, id)",
+		"create index external_host_check_host_index on external_host_check (host)",
+		"create index external_host_check_status_index on external_host_check (status)",
+		"create index external_host_check_last_checked_index on external_host_check (last_checked)",
 	}
 	if Get_DB_type() == "mysql" {
 		queries = []string{
@@ -174,6 +179,9 @@ func DB_create_index(db *sql.DB) {
 			"create index user_set_id_name_index on user_set (id(191), name(191))",
 			"create index ua_d_ip_name_date_index on ua_d (ip(191), name(191), today(191))",
 			"create index topic_code_id_index on topic (code(191), id(191))",
+			"create index external_host_check_host_index on external_host_check (host(191))",
+			"create index external_host_check_status_index on external_host_check (status(64))",
+			"create index external_host_check_last_checked_index on external_host_check (last_checked(64))",
 		}
 	}
 

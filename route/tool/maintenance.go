@@ -123,10 +123,33 @@ func (lock *auto_maintenance_lock) Refresh() {
 	}
 }
 
-func Start_auto_backup_and_maintenance() {
+// Auto_state_dir resolves the directory used for scheduler state files. It is
+// shared by the maintenance scheduler and the external host checker.
+func Auto_state_dir() (string, error) {
 	db_set := Get_DB_set()
 
 	state_dir, err := filepath.Abs(".")
+	if err != nil {
+		return "", err
+	}
+
+	if db_set["db_type"] == "sqlite" || db_set["db_type"] == "turso" {
+		source_path, path_err := filepath.Abs(filepath.Join("", db_set["db_name"]+".db"))
+		if path_err == nil {
+			if resolved_source_path, resolve_err := filepath.EvalSymlinks(source_path); resolve_err == nil {
+				source_path = resolved_source_path
+			}
+			state_dir = filepath.Dir(source_path)
+		}
+	}
+
+	return state_dir, nil
+}
+
+func Start_auto_backup_and_maintenance() {
+	db_set := Get_DB_set()
+
+	state_dir, err := Auto_state_dir()
 	if err != nil {
 		log.Printf("[MAINTENANCE] scheduler state path failed: %v", err)
 		return
@@ -139,7 +162,6 @@ func Start_auto_backup_and_maintenance() {
 			if resolved_source_path, resolve_err := filepath.EvalSymlinks(source_path); resolve_err == nil {
 				source_path = resolved_source_path
 			}
-			state_dir = filepath.Dir(source_path)
 		}
 	}
 
@@ -699,6 +721,13 @@ func Maintenance_daily(db *sql.DB) error {
 		if err := Run_auto_scheduled_task(maintenance_task.run); err != nil {
 			maintenance_errors = append(maintenance_errors, fmt.Errorf("%s: %w", maintenance_task.name, err))
 		}
+	}
+
+	removed, cleanup_err := Ext_host_check_cleanup(db)
+	if cleanup_err != nil {
+		maintenance_errors = append(maintenance_errors, fmt.Errorf("external host check cleanup: %w", cleanup_err))
+	} else if removed > 0 {
+		log.Printf("[EXT LINK] removed %d stale host check rows", removed)
 	}
 
 	return errors.Join(maintenance_errors...)
