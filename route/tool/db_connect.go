@@ -27,6 +27,7 @@ var db_set = map[string]string{}
 //   - Turso (local embedded MVCC): keeps the local DB instance loaded, so the
 //     first request after startup or after an idle period attaches to the
 //     in-process instance instead of paying the full per-connection load.
+//
 // It holds no transaction, cursor, or write lock (idle connection only);
 // keyed by db_type + DB path so it re-binds when either changes instead of
 // pinning every temp DB. MySQL is a no-op by design.
@@ -371,79 +372,61 @@ func DB_boot() map[string]string {
 	return new_db_set
 }
 
-func DB_connect_init() (*sql.DB, error) {
-	if db_set["db_type"] == "sqlite" {
-		db, err := sql.Open("sqlite", filepath.Join(db_set["db_name"]+".db")+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout=5000")
-		if err != nil {
-			return nil, err
-		}
+// DB_open_set opens a handle for an explicit database setting instead of the
+// active one, so tools such as the emergency conversion can use two databases
+// at once. The MySQL handle selects db_name.
+func DB_open_set(new_db_set map[string]string) (*sql.DB, error) {
+	return DB_open_set_internal(new_db_set, true)
+}
 
-		if err := db.Ping(); err != nil {
-			db.Close()
-			return nil, err
-		}
+// DB_open_set_init opens a handle without selecting a MySQL database, which is
+// needed before the target database itself exists.
+func DB_open_set_init(new_db_set map[string]string) (*sql.DB, error) {
+	return DB_open_set_internal(new_db_set, false)
+}
 
-		return db, nil
-	} else if db_set["db_type"] == "turso" {
+func DB_open_set_internal(new_db_set map[string]string, with_db_name bool) (*sql.DB, error) {
+	if new_db_set["db_type"] == "sqlite" {
+		return sql.Open("sqlite", filepath.Join(new_db_set["db_name"]+".db")+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout=5000")
+	} else if new_db_set["db_type"] == "turso" {
 		if !Turso_platform_supported() {
 			return nil, fmt.Errorf("turso is not supported on %s/%s; use sqlite or mysql db_type", runtime.GOOS, runtime.GOARCH)
 		}
 
-		db, err := sql.Open("turso", filepath.Join(db_set["db_name"]+".db"))
-		if err != nil {
-			return nil, err
-		}
-
-		if err := db.Ping(); err != nil {
-			db.Close()
-			return nil, err
-		}
-
-		return db, nil
-	} else {
-		db, err := sql.Open("mysql", db_set["db_mysql_user"]+":"+db_set["db_mysql_pw"]+"@tcp("+db_set["db_mysql_host"]+":"+db_set["db_mysql_port"]+")/")
-		if err != nil {
-			return nil, err
-		}
-
-		if err := db.Ping(); err != nil {
-			db.Close()
-			return nil, err
-		}
-
-		return db, nil
+		return sql.Open("turso", filepath.Join(new_db_set["db_name"]+".db"))
 	}
+
+	dsn := new_db_set["db_mysql_user"] + ":" + new_db_set["db_mysql_pw"] + "@tcp(" + new_db_set["db_mysql_host"] + ":" + new_db_set["db_mysql_port"] + ")/"
+	if with_db_name {
+		dsn += new_db_set["db_name"]
+	}
+
+	return sql.Open("mysql", dsn)
+}
+
+func DB_connect_init() (*sql.DB, error) {
+	db, err := DB_open_set_init(db_set)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, err
+	}
+
+	return db, nil
 }
 
 func DB_connect() *sql.DB {
 	// log.Default().Println("DB open")
 
-	if db_set["db_type"] == "sqlite" {
-		db, err := sql.Open("sqlite", filepath.Join(db_set["db_name"]+".db")+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout=5000")
-		if err != nil {
-			panic(err)
-		}
-
-		return db
-	} else if db_set["db_type"] == "turso" {
-		if !Turso_platform_supported() {
-			panic(fmt.Errorf("turso is not supported on %s/%s; use sqlite or mysql db_type", runtime.GOOS, runtime.GOARCH))
-		}
-
-		db, err := sql.Open("turso", filepath.Join(db_set["db_name"]+".db"))
-		if err != nil {
-			panic(err)
-		}
-
-		return db
-	} else {
-		db, err := sql.Open("mysql", db_set["db_mysql_user"]+":"+db_set["db_mysql_pw"]+"@tcp("+db_set["db_mysql_host"]+":"+db_set["db_mysql_port"]+")/"+db_set["db_name"])
-		if err != nil {
-			panic(err)
-		}
-
-		return db
+	db, err := DB_open_set(db_set)
+	if err != nil {
+		panic(err)
 	}
+
+	return db
 }
 
 // Turso_platform_supported reports whether the turso driver can run on this
@@ -483,7 +466,7 @@ func startKeeper_locked() error {
 		// silently stale connection.
 		return stopKeeper_locked()
 	}
-	path := filepath.Join(db_set["db_name"]+".db")
+	path := filepath.Join(db_set["db_name"] + ".db")
 	key := db_type + "|" + path
 	if keeperDB != nil && keeperConn != nil && keeperKey == key {
 		return nil

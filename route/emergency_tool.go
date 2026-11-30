@@ -38,13 +38,14 @@ func Emergency_print_menu() {
 	fmt.Println("21. Change TLS")
 	fmt.Println("22. Delete body top")
 	fmt.Println("23. Delete body bottom")
-	fmt.Println("24. SQLite to MySQL (not supported)")
+	fmt.Println("24. SQLite to MySQL")
 	fmt.Println("25. Recalc exist data_set")
 	fmt.Println("26. Change update branch")
 	fmt.Println("27. Change golang port")
 	fmt.Println("28. Initialize default auth groups")
 	fmt.Println("29. Migrate topics to BBS")
 	fmt.Println("30. Import MoniWiki pages")
+	fmt.Println("31. MySQL to SQLite")
 }
 
 func Emergency_input(reader *bufio.Reader, message string) string {
@@ -343,6 +344,12 @@ func Run_emergency_tool(arguments []string) int {
 	if choice == "moniwiki" {
 		choice = "30"
 	}
+	if choice == "sqlite_to_mysql" {
+		choice = "24"
+	}
+	if choice == "mysql_to_sqlite" {
+		choice = "31"
+	}
 
 	if choice == "9" {
 		if err := Emergency_delete_file(filepath.Join("data", "set.json")); err != nil {
@@ -370,10 +377,6 @@ func Run_emergency_tool(arguments []string) int {
 			return 1
 		}
 		return 0
-	}
-	if choice == "24" {
-		fmt.Fprintln(os.Stderr, "SQLite to MySQL conversion is not supported in the Go emergency tool.")
-		return 1
 	}
 
 	db, err := Emergency_open_db()
@@ -493,6 +496,10 @@ func Run_emergency_tool(arguments []string) int {
 		err = Emergency_exec(db, "delete from other where name = 'body' or name = 'body_markup'")
 	case "23":
 		err = Emergency_exec(db, "delete from other where name = 'bottom_body' or name = 'bottom_body_markup'")
+	case "24":
+		err = Emergency_db_convert(reader, "sqlite", "mysql")
+	case "31":
+		err = Emergency_db_convert(reader, "mysql", "sqlite")
 	case "25":
 		err = Emergency_recalc_data_set(db)
 	case "26":

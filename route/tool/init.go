@@ -196,6 +196,14 @@ func DB_create_index(db *sql.DB) {
 func DB_make(db *sql.DB, new_db_set map[string]string) error {
 	if new_db_set["db_type"] == "mysql" {
 		DB_make_MySQL(db, new_db_set)
+
+		target_db, err := DB_open_set(new_db_set)
+		if err != nil {
+			return err
+		}
+		defer DB_close(target_db)
+
+		db = target_db
 	} else if new_db_set["db_type"] == "turso" {
 		Exec_DB(
 			db,
@@ -207,9 +215,6 @@ func DB_make(db *sql.DB, new_db_set map[string]string) error {
 			`pragma journal_mode = WAL`,
 		)
 	}
-
-	db = DB_connect()
-	defer DB_close(db)
 
 	if err := db.Ping(); err != nil {
 		return err
