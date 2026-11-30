@@ -278,7 +278,9 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "[*") {
-			if end := namu_footnote_end(rest); end > 2 {
+			// "\[*]" is an empty footnote reference, while a whitespace-only body
+			// ("\[* ]") stays text, like the legacy renderer.
+			if end := namu_footnote_end(rest); end >= 2 && (end == 2 || strings.TrimSpace(rest[2:end]) != "") {
 				flush()
 				// The note body keeps its trailing spaces; only the name separator
 				// space is consumed.
