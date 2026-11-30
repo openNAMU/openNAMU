@@ -166,6 +166,32 @@ func Test_emergency_db_convert_sqlite(t *testing.T) {
 	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, target_set))
 }
 
+// Test_emergency_db_convert_turso runs the SQLite -> Turso -> SQLite round
+// trip using the embedded libsql (tursogo) driver.
+func Test_emergency_db_convert_turso(t *testing.T) {
+	if !tool.Turso_platform_supported() {
+		t.Skip("turso is not supported on this platform")
+	}
+
+	dir := t.TempDir()
+	source_set := map[string]string{"db_type": "sqlite", "db_name": filepath.Join(dir, "source")}
+	turso_set := map[string]string{"db_type": "turso", "db_name": filepath.Join(dir, "turso")}
+	back_set := map[string]string{"db_type": "sqlite", "db_name": filepath.Join(dir, "back")}
+
+	Setup_convert_db(t, source_set)
+	Seed_convert_db(t, source_set)
+
+	if err := route.Emergency_db_convert_copy(source_set, turso_set); err != nil {
+		t.Fatalf("sqlite to turso: %v", err)
+	}
+	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, turso_set))
+
+	if err := route.Emergency_db_convert_copy(turso_set, back_set); err != nil {
+		t.Fatalf("turso to sqlite: %v", err)
+	}
+	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, back_set))
+}
+
 // Test_emergency_db_convert_mysql runs the real SQLite -> MySQL -> SQLite
 // round trip. It is skipped unless NAMU_TEST_MYSQL_PORT is set.
 func Test_emergency_db_convert_mysql(t *testing.T) {

@@ -46,6 +46,8 @@ func Emergency_print_menu() {
 	fmt.Println("29. Migrate topics to BBS")
 	fmt.Println("30. Import MoniWiki pages")
 	fmt.Println("31. MySQL to SQLite")
+	fmt.Println("32. SQLite to Turso")
+	fmt.Println("33. Turso to SQLite")
 }
 
 func Emergency_input(reader *bufio.Reader, message string) string {
@@ -350,6 +352,12 @@ func Run_emergency_tool(arguments []string) int {
 	if choice == "mysql_to_sqlite" {
 		choice = "31"
 	}
+	if choice == "sqlite_to_turso" {
+		choice = "32"
+	}
+	if choice == "turso_to_sqlite" {
+		choice = "33"
+	}
 
 	if choice == "9" {
 		if err := Emergency_delete_file(filepath.Join("data", "set.json")); err != nil {
@@ -500,6 +508,10 @@ func Run_emergency_tool(arguments []string) int {
 		err = Emergency_db_convert(reader, "sqlite", "mysql")
 	case "31":
 		err = Emergency_db_convert(reader, "mysql", "sqlite")
+	case "32":
+		err = Emergency_db_convert(reader, "sqlite", "turso")
+	case "33":
+		err = Emergency_db_convert(reader, "turso", "sqlite")
 	case "25":
 		err = Emergency_recalc_data_set(db)
 	case "26":

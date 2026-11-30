@@ -18,8 +18,12 @@ import (
 func Emergency_db_convert(reader *bufio.Reader, from_type string, to_type string) error {
 	source_set, target_set := Emergency_db_convert_prompt(reader, from_type, to_type)
 
-	if source_set["db_type"] == target_set["db_type"] && source_set["db_name"] == target_set["db_name"] {
+	if Emergency_db_convert_same_db(source_set, target_set) {
 		return fmt.Errorf("source and target are the same database")
+	}
+
+	if (source_set["db_type"] == "turso" || target_set["db_type"] == "turso") && !tool.Turso_platform_supported() {
+		return fmt.Errorf("turso is not supported on this platform")
 	}
 
 	fmt.Printf("Converting %s(%s) to %s(%s)\n", source_set["db_type"], source_set["db_name"], target_set["db_type"], target_set["db_name"])
@@ -38,23 +42,44 @@ func Emergency_db_convert(reader *bufio.Reader, from_type string, to_type string
 	return nil
 }
 
+// Emergency_db_convert_same_db reports whether both settings point at the same
+// database, so a conversion never overwrites its own source.
+func Emergency_db_convert_same_db(source_set map[string]string, target_set map[string]string) bool {
+	if source_set["db_type"] != target_set["db_type"] {
+		return false
+	}
+
+	if source_set["db_type"] == "mysql" {
+		return source_set["db_mysql_host"] == target_set["db_mysql_host"] &&
+			source_set["db_mysql_port"] == target_set["db_mysql_port"] &&
+			source_set["db_name"] == target_set["db_name"]
+	}
+
+	return filepath.Join(source_set["db_name"]+".db") == filepath.Join(target_set["db_name"]+".db")
+}
+
 // Emergency_db_convert_prompt asks for the source and target database settings.
 func Emergency_db_convert_prompt(reader *bufio.Reader, from_type string, to_type string) (map[string]string, map[string]string) {
 	active_set := tool.DB_boot()
 
-	source_set := Emergency_db_convert_prompt_set(reader, from_type, "Source", active_set)
-	target_set := Emergency_db_convert_prompt_set(reader, to_type, "Target", active_set)
+	source_set := Emergency_db_convert_prompt_set(reader, from_type, "Source", active_set, nil)
+	target_set := Emergency_db_convert_prompt_set(reader, to_type, "Target", active_set, source_set)
 
 	return source_set, target_set
 }
 
-func Emergency_db_convert_prompt_set(reader *bufio.Reader, db_type string, label string, active_set map[string]string) map[string]string {
+func Emergency_db_convert_prompt_set(reader *bufio.Reader, db_type string, label string, active_set map[string]string, other_set map[string]string) map[string]string {
 	new_set := map[string]string{"db_type": db_type}
 
 	if db_type != "mysql" {
 		default_name := "data"
 		if active_set["db_type"] == db_type && active_set["db_name"] != "" {
 			default_name = active_set["db_name"]
+		}
+		// sqlite and turso share the "<name>.db" file name, so a different
+		// backend needs another default to avoid writing over the source.
+		if other_set != nil && other_set["db_type"] != db_type && filepath.Join(other_set["db_name"]+".db") == filepath.Join(default_name+".db") {
+			default_name = default_name + "_" + db_type
 		}
 
 		name := Emergency_input(reader, fmt.Sprintf("%s %s file name (%s) : ", label, db_type, default_name))
