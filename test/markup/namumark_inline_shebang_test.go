@@ -89,3 +89,32 @@ func Test_inline_if_with_korean_parameter(t *testing.T) {
 		t.Fatalf("trailing space inside the inline #!if body lost: %s", spaced)
 	}
 }
+
+// Test_same_link_class_survives_includes keeps the seed behaviour where a link
+// back to the page being viewed stays marked, even when the link sits inside an
+// included template.
+func Test_same_link_class_survives_includes(t *testing.T) {
+	db := Setup_macromark_features_db(t)
+	defer tool.DB_close(db)
+
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(query, args...); err != nil {
+			t.Fatalf("exec %q: %v", query, err)
+		}
+	}
+	exec("delete from data where title in ('틀:호스트', '틀:링크틀')")
+	exec("insert into data (title, data) values ('틀:호스트', '[include(틀:링크틀)]')")
+	exec("insert into data (title, data) values ('틀:링크틀', '[[틀:호스트]] 링크')")
+
+	rendered := markup.Get_render_direct_with_requester(db, "틀:호스트", "[include(틀:링크틀)]", "namumark", "test", "view", map[string]any{}, "1.2.3.4")["data"]
+	if !strings.Contains(rendered, "opennamu_same_link") {
+		t.Fatalf("same-document link inside an include lost its class: %s", rendered)
+	}
+
+	// 다른 문서를 포함한 경우에는 같은 링크 표시가 붙지 않는다.
+	other := markup.Get_render_direct_with_requester(db, "다른문서", "[include(틀:링크틀)]", "namumark", "test", "view", map[string]any{}, "1.2.3.4")["data"]
+	if strings.Contains(other, "opennamu_same_link") {
+		t.Fatalf("same-document class added for an unrelated page: %s", other)
+	}
+}

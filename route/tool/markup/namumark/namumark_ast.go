@@ -191,7 +191,10 @@ type namu_inline_style struct {
 type namu_line_break struct{}
 
 type namu_ast struct {
-	doc_name    string
+	doc_name string
+	// page_name is the document the reader is viewing; included fragments keep
+	// the root page so a link back to that page stays marked as the same link.
+	page_name   string
 	render_type string
 	// quote_depth counts the quote bodies being parsed. A heading inside a quote
 	// stays literal text, like the legacy renderer.
@@ -653,7 +656,11 @@ func (node *namu_link) namu_inline_source(class *namu_ast) string {
 		exist_class = ""
 	}
 	same_class := ""
-	if target == class.doc_name {
+	page_name := class.page_name
+	if page_name == "" {
+		page_name = class.doc_name
+	}
+	if target == page_name {
 		same_class = "opennamu_same_link"
 	}
 	href := "/w/" + shared.Namumark_url_parser(target) + node.anchor

@@ -51,6 +51,9 @@ func namu_ast_category_heading_tail(blocks []namu_node) bool {
 	return true
 }
 
+// namu_ast_page_name_key carries the root page name through include fragments.
+const namu_ast_page_name_key = "__opennamu_page_name"
+
 func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int, seed string) string {
 	limited_render := render_type == "thread" || render_type == "bbs"
 	category_trailing := false
@@ -157,18 +160,32 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 		}
 		data = strings.Join(kept, "\n")
 	}
+	// Included fragments inherit the page being viewed so same-document links
+	// keep their class. The reserved key is ignored by @parameter@ substitution,
+	// and it must be set before expansion so children copy it.
+	page_name := doc_name
+	if parameter != nil {
+		if inherited, ok := parameter[namu_ast_page_name_key].(string); ok && inherited != "" {
+			page_name = inherited
+		} else {
+			parameter[namu_ast_page_name_key] = doc_name
+		}
+	}
+
 	data = namu_ast_expand_includes(db, doc_name, data, render_type, parameter, requester, depth, counts)
 	if strings.TrimSpace(data) == "" && data != "" {
 		return shared.Namumark_html_escape(data)
 	}
 	class := &namu_ast{
 		doc_name:    doc_name,
+		page_name:   page_name,
 		render_type: render_type,
 		inlines:     &namu_inline_parser{},
 		db:          db,
 		data:        seed,
 		parameter:   parameter,
 	}
+
 	document := class.parse_document(data)
 	// A paragraph, table or link that ends inside an open heading section keeps
 	// the line break in front of the trailing category line, while a list, quote
