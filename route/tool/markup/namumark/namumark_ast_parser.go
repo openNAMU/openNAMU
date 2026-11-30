@@ -219,13 +219,17 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 				inner := rest[3 : 3+end]
 				name := inner
 				body := ""
-				if space := strings.IndexAny(inner, " \t"); space >= 0 {
-					name = inner[:space]
-					body = strings.TrimPrefix(inner[space+1:], " ")
-				} else if newline := strings.IndexByte(inner, '\n'); newline >= 0 {
-					// "{{{#red" alone on the header line styles the body below it.
-					name = inner[:newline]
-					body = inner[newline+1:]
+				// The header ends at the earliest blank or line ending, so a body
+				// that starts on the next line may itself contain spaces
+				// ("{{{#red\nB }}}").
+				cut := strings.IndexAny(inner, " \t\n")
+				if cut >= 0 {
+					name = inner[:cut]
+					if inner[cut] == '\n' {
+						body = inner[cut+1:]
+					} else {
+						body = strings.TrimPrefix(inner[cut+1:], " ")
+					}
 				}
 				if style, style_body, ok := Namumark_middle_size_style(strings.ToLower(strings.TrimSpace(name)), body); ok {
 					flush()
@@ -1267,6 +1271,10 @@ func namu_ast_closing_italic(data string) int {
 			offset++
 			continue
 		}
+		if skipped, ok := namu_ast_skip_inline_atom(data, offset); ok {
+			offset += skipped - 1
+			continue
+		}
 		if data[offset] != '\'' {
 			continue
 		}
@@ -1750,17 +1758,38 @@ func namu_ast_closing_quote_run(data string, size int) int {
 			offset++
 			continue
 		}
-		if strings.HasPrefix(data[offset:], "[[") {
-			if end := namu_ast_link_end(data[offset:]); end >= 0 {
-				offset += end + 1
-				continue
-			}
+		if skipped, ok := namu_ast_skip_inline_atom(data, offset); ok {
+			// Links, footnotes and middle groups own their own emphasis, like the
+			// legacy renderer which resolves them before text emphasis.
+			offset += skipped - 1
+			continue
 		}
 		if strings.HasPrefix(data[offset:], closing) {
 			return offset
 		}
 	}
 	return -1
+}
+
+// namu_ast_skip_inline_atom returns the length of an inline construct that owns
+// its own emphasis: a link, a footnote or a middle group.
+func namu_ast_skip_inline_atom(data string, offset int) (int, bool) {
+	rest := data[offset:]
+	switch {
+	case strings.HasPrefix(rest, "[["):
+		if end := namu_ast_link_end(rest); end >= 0 {
+			return end + 1, true
+		}
+	case strings.HasPrefix(rest, "[*"):
+		if end := namu_footnote_end(rest); end > 2 {
+			return end + 1, true
+		}
+	case strings.HasPrefix(rest, "{{{"):
+		if end := namu_middle_end(rest[3:]); end >= 0 {
+			return 3 + end + 3, true
+		}
+	}
+	return 0, false
 }
 
 // namu_middle_end_escaped finds the closing brace run while skipping escaped
