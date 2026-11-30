@@ -321,7 +321,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 		if strings.HasPrefix(rest, "--") {
 			// The closing run must leave a non-empty body, so "----" keeps one
 			// dash visible and "---x---" opens at the first two dashes.
-			if end := strings.Index(rest[2:], "--"); end > 0 {
+			if end := namu_ast_closing_marker(rest[2:], "--"); end > 0 {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.parse(inner)})
@@ -330,7 +330,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "~~") {
-			if end := strings.Index(rest[2:], "~~"); end >= 0 {
+			if end := namu_ast_closing_marker(rest[2:], "~~"); end >= 0 {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.parse(inner)})
@@ -339,7 +339,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "__") {
-			if end := strings.Index(rest[2:], "__"); end >= 0 {
+			if end := namu_ast_closing_marker(rest[2:], "__"); end >= 0 {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "underline", inlines: parser.parse(inner)})
@@ -348,7 +348,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "^^^") {
-			if end := strings.Index(rest[3:], "^^^"); end >= 0 && !strings.HasPrefix(rest[3:], "^") {
+			if end := namu_ast_closing_marker(rest[3:], "^^^"); end >= 0 && !strings.HasPrefix(rest[3:], "^") {
 				flush()
 				inner := rest[3 : 3+end]
 				result = append(result, &namu_emphasis{kind: "sup", inlines: parser.parse(inner)})
@@ -357,7 +357,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "^^") {
-			if end := strings.Index(rest[2:], "^^"); end >= 0 && !strings.HasPrefix(rest[2:], "^") {
+			if end := namu_ast_closing_marker(rest[2:], "^^"); end >= 0 && !strings.HasPrefix(rest[2:], "^") {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "sup", inlines: parser.parse(inner)})
@@ -366,7 +366,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, ",,,") {
-			if end := strings.Index(rest[3:], ",,,"); end >= 0 && !strings.HasPrefix(rest[3:], ",") {
+			if end := namu_ast_closing_marker(rest[3:], ",,,"); end >= 0 && !strings.HasPrefix(rest[3:], ",") {
 				flush()
 				inner := rest[3 : 3+end]
 				result = append(result, &namu_emphasis{kind: "sub", inlines: parser.parse(inner)})
@@ -375,7 +375,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, ",,") {
-			if end := strings.Index(rest[2:], ",,"); end >= 0 && !strings.HasPrefix(rest[2:], ",") {
+			if end := namu_ast_closing_marker(rest[2:], ",,"); end >= 0 && !strings.HasPrefix(rest[2:], ",") {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "sub", inlines: parser.parse(inner)})
@@ -1844,4 +1844,28 @@ func namu_middle_style_header(data string) bool {
 	}
 
 	return strings.ContainsRune("#+-.,", rune(trimmed[0]))
+}
+
+// namu_ast_closing_marker finds the closing marker of an inline pair. The body
+// may not cross a raw newline (the legacy renderer applies these markers to a
+// single text line) but may contain links, footnotes and middle groups, which it
+// resolves first.
+func namu_ast_closing_marker(data string, marker string) int {
+	for offset := 0; offset+len(marker) <= len(data); offset++ {
+		if data[offset] == '\\' {
+			offset++
+			continue
+		}
+		if data[offset] == '\n' {
+			return -1
+		}
+		if skipped, ok := namu_ast_skip_inline_atom(data, offset); ok {
+			offset += skipped - 1
+			continue
+		}
+		if strings.HasPrefix(data[offset:], marker) {
+			return offset
+		}
+	}
+	return -1
 }
