@@ -58,6 +58,12 @@ func Get_render_direct(db *sql.DB, doc_name string, data string, markup string, 
 // parameter_data.
 func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, markup string, render_name string, render_type string, parameter_data map[string]any, requester string) map[string]string {
 	markup = tool.Normalize_document_markup(markup)
+	if markup == "monimark" {
+		// MoniMark documents are converted to NamuMark and rendered by the NamuMark
+		// renderer, so both markups share one (tested) implementation.
+		data = Monimark(data)
+		markup = "namumark"
+	}
 	if parameter_data == nil {
 		parameter_data = map[string]any{}
 	}
