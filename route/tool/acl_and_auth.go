@@ -1038,7 +1038,20 @@ func Check_acl(db *sql.DB, name string, topic_number string, tool string, ip str
 	if tool == "topic" {
 		return auth_info["bbs_view"] && auth_info["bbs_comment"]
 	}
+
+	// user:<IP> 문서는 해당 IP(또는 ACL 관리 권한자)만 새로 만들거나 옮겨올 수 있다.
+	if (tool == "document_make_acl" || tool == "document_move") && !auth_info["acl"] {
+		if is_ip_document, is_owner := User_document_ip_owner(name, ip); is_ip_document && !is_owner {
+			return false
+		}
+	}
+
 	if tool == "render" && strings.HasPrefix(name, "user:") && !auth_info["acl"] {
+		// IP 사용자 문서는 IP 노출을 막기 위해 소유자만 열람할 수 있다.
+		if is_ip_document, is_owner := User_document_ip_owner(name, ip); is_ip_document {
+			return is_owner
+		}
+
 		user_document_view_acl := ""
 		for _, setting_data := range Get_setting(db, "user_document_view_acl_all", "") {
 			if len(setting_data) > 1 && setting_data[1] == "" {
@@ -1082,6 +1095,11 @@ func Check_acl(db *sql.DB, name string, topic_number string, tool string, ip str
 			}
 
 			if auth_info["acl"] {
+				return true
+			}
+
+			// IP 사용자 문서는 DECU ACL이 없어도 소유자가 편집할 수 있다.
+			if is_ip_document, is_owner := User_document_ip_owner(name, ip); is_ip_document && is_owner {
 				return true
 			}
 

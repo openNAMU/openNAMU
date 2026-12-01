@@ -2,6 +2,7 @@ package tool
 
 import (
 	"database/sql"
+	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -20,6 +21,32 @@ func IP_or_user(ip string) bool {
 	} else {
 		return false
 	}
+}
+
+// User_document_ip_owner : name이 user:<IP> 문서(하위 문서 포함)인지 판별하고,
+// ip가 그 문서의 IP와 같은 주소인지를 반환한다. IP 표기 차이는 정규화해서 비교한다.
+// IP 주소가 아닌 user: 문서는 (false, false)이므로 기존 사용자 문서 동작이 바뀌지 않는다.
+func User_document_ip_owner(name string, ip string) (is_ip_document bool, is_owner bool) {
+	if !strings.HasPrefix(name, "user:") {
+		return false, false
+	}
+
+	page_name := strings.TrimPrefix(name, "user:")
+	if slash_index := strings.Index(page_name, "/"); slash_index != -1 {
+		page_name = page_name[:slash_index]
+	}
+
+	page_address, err := netip.ParseAddr(strings.TrimSpace(page_name))
+	if err != nil {
+		return false, false
+	}
+
+	ip_address, err := netip.ParseAddr(strings.TrimSpace(ip))
+	if err != nil {
+		return true, false
+	}
+
+	return true, page_address.Unmap() == ip_address.Unmap()
 }
 
 func Update_online_user(user_id string) {
