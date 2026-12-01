@@ -1,0 +1,193 @@
+package route
+
+import (
+	"database/sql"
+	"sort"
+	"strings"
+
+	"opennamu/route/tool"
+)
+
+const category_suggestion_limit = 5
+
+// Category_suggestion is a category inferred from documents related to the
+// current document. Count is the number of related documents that use it.
+type Category_suggestion struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Count int    `json:"count"`
+}
+
+// Api_category_suggest recommends categories from related documents. It reuses
+// the existing related-document pipeline for search, ACL, redirect and
+// namespace filtering, then aggregates the related documents' categories.
+func Api_category_suggest(config tool.Config, doc_name string) (return_data map[string]any) {
+	return_data = map[string]any{
+		"response": "error",
+		"data":     []Category_suggestion{},
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			return_data = map[string]any{
+				"response": "error",
+				"data":     []Category_suggestion{},
+			}
+		}
+	}()
+
+	doc_name = strings.TrimSpace(doc_name)
+	if doc_name == "" || Related_is_namespace(doc_name) {
+		return_data["data"] = "invalid document"
+		return return_data
+	}
+
+	db := tool.DB_connect()
+	defer tool.DB_close(db)
+
+	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
+		return_data["response"] = "require auth"
+		return return_data
+	}
+	if !tool.Check_permission(db, "category_manual", config.IP) ||
+		!tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
+		return_data["response"] = "require auth"
+		return return_data
+	}
+
+	raw_data, exists := tool.Get_data_content(db, doc_name)
+	if !exists {
+		return_data["response"] = "not exist"
+		return return_data
+	}
+
+	related_api := Api_w_related(config, doc_name, raw_data)
+	related_response, _ := related_api["response"].(string)
+	if related_response == "require auth" {
+		return_data["response"] = "require auth"
+		return return_data
+	}
+	if related_response != "ok" {
+		return_data["data"] = "related document search failed"
+		return return_data
+	}
+
+	related_names, ok := related_api["data"].([]string)
+	if !ok {
+		return_data["data"] = "related document result is invalid"
+		return return_data
+	}
+
+	return_data["response"] = "ok"
+	return_data["data"] = Category_suggest_from_names(db, config, doc_name, related_names)
+	return return_data
+}
+
+// Category_suggest_from_names aggregates categories from the given related
+// documents. It excludes the document itself, namespaces, unreadable documents
+// and categories already attached to the document.
+func Category_suggest_from_names(db *sql.DB, config tool.Config, doc_name string, related_names []string) []Category_suggestion {
+	suggestions := []Category_suggestion{}
+	if db == nil {
+		return suggestions
+	}
+
+	names := make([]string, 0, len(related_names))
+	seen_names := map[string]bool{}
+	for _, name := range related_names {
+		name = strings.TrimSpace(name)
+		if name == "" || name == doc_name || seen_names[name] || Related_is_namespace(name) {
+			continue
+		}
+		if !tool.Check_acl(db, name, "", "render", config.IP) {
+			continue
+		}
+		seen_names[name] = true
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return suggestions
+	}
+
+	existing := Category_suggestion_existing(db, doc_name)
+	placeholders := make([]string, 0, len(names))
+	args := make([]any, 0, len(names))
+	for _, name := range names {
+		placeholders = append(placeholders, "?")
+		args = append(args, name)
+	}
+
+	rows := tool.Query_DB(
+		db,
+		"select link, title from back where link in ("+strings.Join(placeholders, ",")+") and type in ('cat', 'cat_manual')",
+		args...,
+	)
+	defer rows.Close()
+
+	counts := map[string]int{}
+	labels := map[string]string{}
+	seen_pairs := map[string]bool{}
+	for rows.Next() {
+		doc_name_row := ""
+		category_name := ""
+		if err := rows.Scan(&doc_name_row, &category_name); err != nil {
+			continue
+		}
+		name := Category_manual_name(category_name)
+		if name == "" || existing[name] {
+			continue
+		}
+		pair_key := doc_name_row + "\x00" + name
+		if seen_pairs[pair_key] {
+			continue
+		}
+		seen_pairs[pair_key] = true
+		counts[name]++
+		labels[name] = strings.TrimPrefix(name, "category:")
+	}
+	if err := rows.Err(); err != nil {
+		return suggestions
+	}
+
+	for name, count := range counts {
+		suggestions = append(suggestions, Category_suggestion{
+			Name:  name,
+			Label: labels[name],
+			Count: count,
+		})
+	}
+	sort.Slice(suggestions, func(left int, right int) bool {
+		if suggestions[left].Count != suggestions[right].Count {
+			return suggestions[left].Count > suggestions[right].Count
+		}
+		return suggestions[left].Name < suggestions[right].Name
+	})
+	if len(suggestions) > category_suggestion_limit {
+		suggestions = suggestions[:category_suggestion_limit]
+	}
+
+	return suggestions
+}
+
+func Category_suggestion_existing(db *sql.DB, doc_name string) map[string]bool {
+	existing := map[string]bool{}
+	rows := tool.Query_DB(
+		db,
+		"select title from back where link = ? and type in ('cat', 'cat_manual')",
+		doc_name,
+	)
+	defer rows.Close()
+
+	for rows.Next() {
+		category_name := ""
+		if err := rows.Scan(&category_name); err != nil {
+			continue
+		}
+		if name := Category_manual_name(category_name); name != "" {
+			existing[name] = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return existing
+	}
+	return existing
+}

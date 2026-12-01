@@ -183,6 +183,10 @@ func Category_manual_add_form(db *sql.DB, config tool.Config, category_name stri
 		data += `<input type="hidden" name="document" value="` + tool.HTML_escape(doc_name) + `">`
 	}
 	data += `<input type="hidden" name="return" value="` + tool.HTML_escape(return_name) + `">`
+	if category_name != "" && doc_name != "" {
+		data += `<div>` + tool.Get_language(db, "category", true) + `: ` + tool.HTML_escape(strings.TrimPrefix(category_name, "category:")) + `</div>` +
+			`<div>` + tool.Get_language(db, "document", true) + `: ` + tool.HTML_escape(doc_name) + `</div>`
+	}
 	captcha := tool.Get_captcha_ui(db, config)
 	if captcha == "" {
 		data += `<hr class="main_hr">`
@@ -225,6 +229,20 @@ func View_w_manual_category_data(db *sql.DB, config tool.Config, doc_name string
 			data += " "
 		}
 		data += Category_manual_add_link(doc_name, "document")
+
+		if Related_document_enabled(db) && tool.Search_index_ready() {
+			suggestion_api := Api_category_suggest(config, doc_name)
+			if response, _ := suggestion_api["response"].(string); response == "ok" {
+				if suggestions, ok := suggestion_api["data"].([]Category_suggestion); ok {
+					if suggestion_html := Category_suggestion_html(db, doc_name, suggestions); suggestion_html != "" {
+						data += " " + suggestion_html
+					}
+				}
+			}
+		}
+		if !Related_is_namespace(doc_name) && Ai_provider(db) == "ollama" && tool.Check_permission(db, "ai_use", config.IP) {
+			data += " " + Category_ai_suggest_form(db, doc_name)
+		}
 	}
 	if !can_edit && count == 0 {
 		return ""

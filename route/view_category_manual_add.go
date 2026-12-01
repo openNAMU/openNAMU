@@ -2,7 +2,7 @@ package route
 
 import "opennamu/route/tool"
 
-func View_category_manual_add(config tool.Config, add_type string, value string) string {
+func View_category_manual_add(config tool.Config, add_type string, value string, category_value ...string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -23,6 +23,12 @@ func View_category_manual_add(config tool.Config, add_type string, value string)
 		}
 	case "document":
 		document_name = name
+		if len(category_value) > 0 {
+			decoded_category, category_err := tool.Get_base64_decode(category_value[0])
+			if category_err == nil {
+				category_name = Category_manual_name(decoded_category)
+			}
+		}
 		if !tool.Check_permission(db, "category_manual", config.IP) || !tool.Check_acl(db, document_name, "", "document_edit", config.IP) {
 			return tool.Get_error_page(db, config, "auth")
 		}

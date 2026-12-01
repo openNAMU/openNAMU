@@ -32,6 +32,7 @@ func Setting_external_fields() []setting_field {
 		{name: "oauth_client_id"},
 		{name: "ai_provider", default_value: "ollama"},
 		{name: "ai_model"},
+		{name: "ai_category_auto"},
 		{name: "openai_api_key"},
 		{name: "google_api_key"},
 		{name: "email_have"},
@@ -91,6 +92,8 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	}
 	data.WriteString(`<label for="ai_model">` + lang("ai_model") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("ai_model", ai_model, "text") + Main_hr())
+	data.WriteString(`<label><input type="checkbox" name="ai_category_auto" ` + Setting_checked(values["ai_category_auto"]) + `> ` + lang("ai_category_auto") + `</label>` + Main_hr())
+	data.WriteString(`<p>` + lang("ai_category_auto_description") + `</p>` + Main_hr())
 	data.WriteString(`<label for="openai_api_key">` + lang("openai_api_key") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("openai_api_key", "", "password") + Main_hr())
 	data.WriteString(`<label for="google_api_key">` + lang("google_api_key") + `</label>` + Main_hr())

@@ -225,6 +225,83 @@ type ollama_response_data struct {
 	Done     bool   `json:"done"`
 }
 
+type ollama_category_options struct {
+	Temperature float64 `json:"temperature"`
+	NumPredict  int     `json:"num_predict"`
+}
+
+type ollama_category_json_request_data struct {
+	Model   string                  `json:"model"`
+	Prompt  string                  `json:"prompt"`
+	Stream  bool                    `json:"stream"`
+	Format  string                  `json:"format"`
+	Options ollama_category_options `json:"options"`
+}
+
+// Ollama_category_json_request asks a local Ollama model for a JSON-only
+// category answer. The URL is explicit so tests can use a local test server.
+func Ollama_category_json_request(ollama_url string, model string, prompt string, timeout time.Duration) (string, error) {
+	ollama_url = strings.TrimRight(strings.TrimSpace(ollama_url), "/")
+	if ollama_url == "" {
+		ollama_url = ollama_default_url
+	}
+	model = strings.TrimSpace(model)
+	if model == "" {
+		model = "gemma4:e4b"
+	}
+
+	request_data, err := stdjson.Marshal(ollama_category_json_request_data{
+		Model:  model,
+		Prompt: prompt,
+		Stream: false,
+		Format: "json",
+		Options: ollama_category_options{
+			Temperature: 0,
+			NumPredict:  256,
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	request, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		ollama_url+"/api/generate",
+		bytes.NewReader(request_data),
+	)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("Content-Type", "application/json")
+
+	response, err := (&http.Client{}).Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("ollama status: %s", response.Status)
+	}
+
+	var response_data ollama_response_data
+	if err := stdjson.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&response_data); err != nil {
+		return "", err
+	}
+	if response_data.Error != "" {
+		return "", fmt.Errorf("ollama: %s", response_data.Error)
+	}
+	if strings.TrimSpace(response_data.Response) == "" {
+		return "", fmt.Errorf("ollama response is empty")
+	}
+
+	return response_data.Response, nil
+}
+
 func Api_ollama(model string, prompt string) (string, error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
