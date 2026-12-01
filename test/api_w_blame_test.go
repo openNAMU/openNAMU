@@ -515,3 +515,174 @@ func Test_api_w_blame_oversized_intermediate(t *testing.T) {
 		}
 	}
 }
+
+// Blame_reference_attribution computes the attribution with a plain line LCS,
+// independently of the renderer's diff library. The randomized histories below
+// use unique line texts, which keeps the alignment unambiguous.
+func Blame_reference_attribution(revision_texts []string) []int {
+	attribution := []int{}
+	previous_text := ""
+
+	for revision_index, current_text := range revision_texts {
+		previous_lines := Split_test_lines(previous_text)
+		current_lines := Split_test_lines(current_text)
+
+		// longest common subsequence table
+		table := make([][]int, len(previous_lines)+1)
+		for row := range table {
+			table[row] = make([]int, len(current_lines)+1)
+		}
+		for row := len(previous_lines) - 1; row >= 0; row-- {
+			for column := len(current_lines) - 1; column >= 0; column-- {
+				if previous_lines[row] == current_lines[column] {
+					table[row][column] = table[row+1][column+1] + 1
+				} else if table[row+1][column] >= table[row][column+1] {
+					table[row][column] = table[row+1][column]
+				} else {
+					table[row][column] = table[row][column+1]
+				}
+			}
+		}
+
+		next := make([]int, len(current_lines))
+		row, column := 0, 0
+		for column < len(current_lines) {
+			if row < len(previous_lines) && previous_lines[row] == current_lines[column] {
+				next[column] = attribution[row]
+				row++
+				column++
+				continue
+			}
+			if row < len(previous_lines) && table[row+1][column] >= table[row][column+1] {
+				row++
+				continue
+			}
+			next[column] = revision_index
+			column++
+		}
+
+		attribution = next
+		previous_text = current_text
+	}
+
+	return attribution
+}
+
+// Split_test_lines splits text into lines, counting a last line without a line
+// break.
+func Split_test_lines(text string) []string {
+	if text == "" {
+		return []string{}
+	}
+
+	line_list := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	return line_list
+}
+
+// Test_blame_matches_reference compares the blame attribution with an
+// independent LCS implementation on random histories that only insert, replace
+// or delete unique lines, so both implementations must agree exactly.
+func Test_blame_matches_reference(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Grant_blame_group(t, db, "owner_ip", "owner")
+
+	random := rand.New(rand.NewSource(20261202))
+	line_serial := 0
+
+	for iteration := 0; iteration < 30; iteration++ {
+		doc_name := "BlameReferenceDoc" + strconv.Itoa(iteration)
+		line_list := []string{}
+		revision_texts := []string{}
+		text := ""
+
+		for revision := 0; revision < 6; revision++ {
+			switch random.Intn(4) {
+			case 0:
+				line_serial++
+				line_list = append(line_list, "줄 "+strconv.Itoa(line_serial))
+			case 1:
+				if len(line_list) > 0 {
+					line_serial++
+					line_list[random.Intn(len(line_list))] = "줄 " + strconv.Itoa(line_serial)
+				}
+			case 2:
+				if len(line_list) > 1 {
+					index := random.Intn(len(line_list))
+					line_list = append(line_list[:index], line_list[index+1:]...)
+				}
+			default:
+				line_serial++
+				index := random.Intn(len(line_list) + 1)
+				line_list = append(line_list, "")
+				copy(line_list[index+1:], line_list[index:])
+				line_list[index] = "줄 " + strconv.Itoa(line_serial)
+			}
+
+			if len(line_list) == 0 {
+				text = ""
+			} else {
+				text = strings.Join(line_list, "\n") + "\n"
+			}
+			revision_texts = append(revision_texts, text)
+
+			if _, err := db.Exec(
+				"insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				strconv.Itoa(revision+1), doc_name, text, "2026-01-01 00:00:00", "1.1.1.1", "save", "", "", "",
+			); err != nil {
+				t.Fatalf("insert history: %v", err)
+			}
+		}
+
+		response, blamed := Get_blame_data(t, doc_name, "", "owner_ip")
+		if response != "ok" {
+			t.Fatalf("iteration %d: response = %q", iteration, response)
+		}
+
+		want := Blame_reference_attribution(revision_texts)
+		if len(blamed) != len(want) {
+			t.Fatalf("iteration %d: lines = %d, want %d", iteration, len(blamed), len(want))
+		}
+		for index := range want {
+			want_rev := strconv.Itoa(want[index] + 1)
+			if blamed[index]["rev"] != want_rev {
+				t.Fatalf(
+					"iteration %d: line %d (%q) rev = %q, reference %q\ntexts: %q",
+					iteration, index, blamed[index]["line"], blamed[index]["rev"], want_rev, revision_texts,
+				)
+			}
+		}
+	}
+}
+
+// Test_api_w_blame_revision_parameter checks that unexpected revision values
+// neither panic nor expose data.
+func Test_api_w_blame_revision_parameter(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Grant_blame_group(t, db, "owner_ip", "owner")
+
+	doc_name := "BlameRevisionParamDoc"
+	Seed_blame_history(t, db, doc_name, "")
+
+	for _, rev := range []string{"", "0", "1", "3", "999999"} {
+		api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, rev)
+		if response, _ := api_data["response"].(string); response != "ok" && response != "not exist" {
+			t.Fatalf("rev %q response = %q", rev, response)
+		}
+	}
+
+	for _, rev := range []string{"abc", "-1", "1abc"} {
+		api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, rev)
+		if response, _ := api_data["response"].(string); response == "require auth" {
+			t.Fatalf("rev %q unexpectedly requires auth", rev)
+		}
+	}
+
+	// A revision number larger than the newest revision returns the whole
+	// document, and the reported revision is the newest one.
+	api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "999999")
+	if revision, _ := api_data["revision"].(string); revision != "3" {
+		t.Fatalf("revision = %q, want 3", revision)
+	}
+}

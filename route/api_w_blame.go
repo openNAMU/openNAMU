@@ -125,6 +125,11 @@ func Get_blame_revision_list(db *sql.DB, doc_name string, rev string, hidden_aut
 	rows.Close()
 
 	if len(revision_list) == 0 {
+		if truncated {
+			// The newest revision alone is larger than the byte budget.
+			return nil, false, "too large"
+		}
+
 		return revision_list, false, "ok"
 	}
 
@@ -137,8 +142,23 @@ func Get_blame_revision_list(db *sql.DB, doc_name string, rev string, hidden_aut
 	if response != "ok" {
 		return nil, false, response
 	}
-	for index := range revision_list {
-		revision_list[index].data = data_map[revision_list[index].id]
+
+	// A revision deleted between the two queries has no content; dropping it
+	// keeps the attribution honest instead of treating it as an empty revision.
+	loaded_list := make([]blame_revision, 0, len(revision_list))
+	for _, revision := range revision_list {
+		data, exists := data_map[revision.id]
+		if !exists {
+			continue
+		}
+
+		revision.data = data
+		loaded_list = append(loaded_list, revision)
+	}
+
+	revision_list = loaded_list
+	if len(revision_list) == 0 {
+		return nil, false, "not exist"
 	}
 
 	if truncated {
@@ -302,7 +322,12 @@ func Get_blame_line_count(data string) int {
 		return 0
 	}
 
-	return strings.Count(data, "\n") + 1
+	line_count := strings.Count(data, "\n")
+	if !strings.HasSuffix(data, "\n") {
+		line_count++
+	}
+
+	return line_count
 }
 
 // Get_blame_line_text returns the display text of a raw line.

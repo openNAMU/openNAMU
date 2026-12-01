@@ -76,7 +76,12 @@ func View_w_blame(config tool.Config, doc_name string, rev string) string {
 
 			revision_html := tool.Get_language(db, "before_revision", true)
 			if line_data["rev"] != "" {
-				revision_html = `<a href="/render/` + tool.Url_parser(line_data["rev"]) + `/` + doc_name_url + `">r` + tool.HTML_escape(line_data["rev"]) + `</a>`
+				revision_title := ""
+				if line_data["send"] != "" {
+					revision_title = ` title="` + tool.HTML_escape(line_data["send"]) + `"`
+				}
+
+				revision_html = `<a href="/render/` + tool.Url_parser(line_data["rev"]) + `/` + doc_name_url + `"` + revision_title + `>r` + tool.HTML_escape(line_data["rev"]) + `</a>`
 			}
 
 			line_html := tool.HTML_escape(line_data["line"])
