@@ -22,6 +22,9 @@ func View_category_ai_suggest(config tool.Config, doc_name string) string {
 	if doc_name == "" {
 		return tool.Get_error_page(db, config, "not found")
 	}
+	if !Ai_enabled(db) {
+		return tool.Get_error_page(db, config, "not found")
+	}
 	if !tool.Check_permission(db, "ai_use", config.IP) ||
 		!tool.Check_permission(db, "category_manual", config.IP) ||
 		!tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
@@ -43,7 +46,7 @@ func View_category_ai_suggest(config tool.Config, doc_name string) string {
 
 	if response == "ok" {
 		suggestions, _ := api_data["data"].([]Category_suggestion)
-		if suggestion_html := Category_suggestion_html(db, doc_name, suggestions); suggestion_html != "" {
+		if suggestion_html := Category_suggestion_html(db, doc_name, suggestions, "category_ai_suggestion"); suggestion_html != "" {
 			data.WriteString(`<div>` + suggestion_html + `</div>`)
 		} else {
 			data.WriteString(`<p>` + tool.Get_language(db, "category_ai_no_result", true) + `</p>`)

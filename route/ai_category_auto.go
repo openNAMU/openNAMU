@@ -54,7 +54,7 @@ func ai_category_auto_loop(state_dir string) {
 			db := tool.DB_connect()
 			defer tool.DB_close(db)
 
-			enabled = Ai_category_auto_enabled(db)
+			enabled = Ai_enabled(db) && Ai_category_auto_enabled(db)
 			if !enabled || Ai_provider(db) != "ollama" {
 				return nil
 			}
@@ -100,7 +100,7 @@ func Ai_category_auto_batch(db *sql.DB) (int, error) {
 // Ai_category_auto_batch_at processes a small number of documents without
 // categories. The URL is explicit so tests can use a local fake Ollama server.
 func Ai_category_auto_batch_at(db *sql.DB, ollama_url string) (int, error) {
-	if db == nil || !Ai_category_auto_enabled(db) || Ai_provider(db) != "ollama" {
+	if db == nil || !Ai_enabled(db) || !Ai_category_auto_enabled(db) || Ai_provider(db) != "ollama" {
 		return 0, nil
 	}
 

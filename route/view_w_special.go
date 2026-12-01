@@ -229,20 +229,6 @@ func View_w_manual_category_data(db *sql.DB, config tool.Config, doc_name string
 			data += " "
 		}
 		data += Category_manual_add_link(doc_name, "document")
-
-		if Related_document_enabled(db) && tool.Search_index_ready() {
-			suggestion_api := Api_category_suggest(config, doc_name)
-			if response, _ := suggestion_api["response"].(string); response == "ok" {
-				if suggestions, ok := suggestion_api["data"].([]Category_suggestion); ok {
-					if suggestion_html := Category_suggestion_html(db, doc_name, suggestions); suggestion_html != "" {
-						data += " " + suggestion_html
-					}
-				}
-			}
-		}
-		if !Related_is_namespace(doc_name) && Ai_provider(db) == "ollama" && tool.Check_permission(db, "ai_use", config.IP) {
-			data += " " + Category_ai_suggest_form(db, doc_name)
-		}
 	}
 	if !can_edit && count == 0 {
 		return ""
@@ -250,29 +236,89 @@ func View_w_manual_category_data(db *sql.DB, config tool.Config, doc_name string
 	return data
 }
 
+// View_w_category_suggestion_data renders suggestions outside the real
+// category line, so suggested links are not mistaken for existing categories.
+func View_w_category_suggestion_data(db *sql.DB, config tool.Config, doc_name string) string {
+	if Related_is_namespace(doc_name) {
+		return ""
+	}
+	can_edit := tool.Check_permission(db, "category_manual", config.IP) && tool.Check_acl(db, doc_name, "", "document_edit", config.IP)
+	if !can_edit {
+		return ""
+	}
+
+	data := ""
+	if Related_document_enabled(db) && tool.Search_index_ready() {
+		suggestion_api := Api_category_suggest(config, doc_name)
+		if response, _ := suggestion_api["response"].(string); response == "ok" {
+			if suggestions, ok := suggestion_api["data"].([]Category_suggestion); ok {
+				if suggestion_html := Category_suggestion_html(db, doc_name, suggestions, "category_related_suggestion"); suggestion_html != "" {
+					data += suggestion_html
+				}
+			}
+		}
+	}
+	if Ai_enabled(db) && Ai_provider(db) == "ollama" && tool.Check_permission(db, "ai_use", config.IP) {
+		if data != "" {
+			data += " "
+		}
+		data += Category_ai_suggest_form(db, doc_name)
+	}
+	if data == "" {
+		return ""
+	}
+	return `<div class="opennamu_category_suggestion_area">` + data + `</div>`
+}
+
 func View_w_merge_category_data(db *sql.DB, config tool.Config, doc_name string, render_data string) string {
 	manual_data := View_w_manual_category_data(db, config, doc_name)
-	if manual_data == "" {
+	suggestion_data := View_w_category_suggestion_data(db, config, doc_name)
+	if manual_data == "" && suggestion_data == "" {
 		return render_data
 	}
 
+	merged_data := render_data
+	if manual_data != "" {
+		category_start := strings.LastIndex(merged_data, `<div class="opennamu_category" id="cate">`)
+		category_inserted := false
+		if category_start >= 0 {
+			category_end := strings.Index(merged_data[category_start:], `</div>`)
+			if category_end >= 0 {
+				category_end += category_start
+				merged_data = merged_data[:category_end] + " | " + manual_data + merged_data[category_end:]
+				category_inserted = true
+			}
+		}
+
+		if !category_inserted {
+			category_set := tool.Get_main_skin_set(db, config, "main_css_category_set")
+			category_separator := `<hr class="main_hr">`
+			merged_data += category_separator + `<div class="opennamu_category" id="cate">` + tool.Get_language(db, "category", true) + " : " + manual_data + `</div>`
+			if category_set != "bottom" {
+				merged_data = Move_render_category_top(merged_data)
+			}
+		}
+	}
+
+	if suggestion_data != "" {
+		merged_data = Insert_category_suggestion_data(merged_data, suggestion_data)
+	}
+	return merged_data
+}
+
+func Insert_category_suggestion_data(render_data string, suggestion_data string) string {
 	category_start := strings.LastIndex(render_data, `<div class="opennamu_category" id="cate">`)
 	if category_start >= 0 {
 		category_end := strings.Index(render_data[category_start:], `</div>`)
 		if category_end >= 0 {
-			category_end += category_start
-			return render_data[:category_end] + " | " + manual_data + render_data[category_end:]
+			category_end += category_start + len(`</div>`)
+			return render_data[:category_end] + `<hr class="main_hr">` + suggestion_data + render_data[category_end:]
 		}
 	}
-
-	category_set := tool.Get_main_skin_set(db, config, "main_css_category_set")
-	category_separator := `<hr class="main_hr">`
-
-	merged_data := render_data + category_separator + `<div class="opennamu_category" id="cate">` + tool.Get_language(db, "category", true) + " : " + manual_data + `</div>`
-	if category_set != "bottom" {
-		return Move_render_category_top(merged_data)
+	if render_data != "" {
+		render_data += `<hr class="main_hr">`
 	}
-	return merged_data
+	return render_data + suggestion_data
 }
 
 func View_w_file_data(db *sql.DB, doc_name string) string {

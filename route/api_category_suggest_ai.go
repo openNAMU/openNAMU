@@ -62,6 +62,10 @@ func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url 
 		return_data["response"] = "require auth"
 		return return_data
 	}
+	if !Ai_enabled(db) {
+		return_data["data"] = "ai disabled"
+		return return_data
+	}
 	if Ai_provider(db) != "ollama" {
 		return_data["data"] = "provider"
 		return return_data

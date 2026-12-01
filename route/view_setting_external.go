@@ -30,6 +30,7 @@ func Setting_external_fields() []setting_field {
 		{name: "smtp_pass"},
 		{name: "recaptcha_ver"},
 		{name: "oauth_client_id"},
+		{name: "ai_enable"},
 		{name: "ai_provider", default_value: "ollama"},
 		{name: "ai_model"},
 		{name: "ai_category_auto"},
@@ -80,6 +81,8 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 
 	data.WriteString(`<h2>` + lang("local_ai") + `</h2>`)
 	data.WriteString(`<p>` + lang("ai_external_warning") + `</p>` + Main_hr())
+	data.WriteString(`<label><input type="checkbox" name="ai_enable" ` + Setting_checked(values["ai_enable"]) + `> ` + lang("ai_enable") + `</label>` + Main_hr())
+	data.WriteString(`<p>` + lang("ai_enable_description") + `</p>` + Main_hr())
 	data.WriteString(`<label for="ai_provider">` + lang("ai_provider") + `</label>` + Main_hr())
 	data.WriteString(`<select id="ai_provider" name="ai_provider">` + Setting_options(values["ai_provider"], []string{"ollama", "openai", "google"}, map[string]string{
 		"ollama": "Ollama",

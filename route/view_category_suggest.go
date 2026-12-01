@@ -9,17 +9,21 @@ import (
 
 // Category_suggestion_html renders suggested categories as links to the
 // existing manual-category add form, prefilled with the category name.
-func Category_suggestion_html(db *sql.DB, doc_name string, suggestions []Category_suggestion) string {
+func Category_suggestion_html(db *sql.DB, doc_name string, suggestions []Category_suggestion, label_key ...string) string {
 	if len(suggestions) == 0 {
 		return ""
 	}
 
+	key := "category_suggestion"
+	if len(label_key) > 0 && label_key[0] != "" {
+		key = label_key[0]
+	}
 	label := ""
 	if db != nil {
-		label = tool.Get_language(db, "category_suggestion", true)
+		label = tool.Get_language(db, key, true)
 	}
 	if label == "" {
-		label = "category_suggestion"
+		label = key
 	}
 
 	data := `<span class="opennamu_category_suggestion">` + tool.HTML_escape(label) + ": "

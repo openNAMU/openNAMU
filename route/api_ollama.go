@@ -57,6 +57,16 @@ type google_response_data struct {
 	} `json:"candidates"`
 }
 
+// Ai_enabled reports whether the administrator has enabled the AI feature.
+// Provider and model settings alone do not enable AI; this keeps AI buttons and
+// background jobs hidden on installations that have never opted in.
+func Ai_enabled(db *sql.DB) bool {
+	if db == nil {
+		return false
+	}
+	return tool.Get_setting_value_exact(db, "ai_enable", "", "") != ""
+}
+
 func Ai_provider(db *sql.DB) string {
 	provider := tool.Get_setting_value(db, "ai_provider", "", "ollama")
 	if provider != "openai" && provider != "google" {
@@ -91,6 +101,9 @@ func Ai_model_value(db *sql.DB, model string) string {
 }
 
 func Api_ai_stream(db *sql.DB, model string, prompt string) (string, error) {
+	if !Ai_enabled(db) {
+		return "", fmt.Errorf("ai is disabled")
+	}
 	provider := Ai_provider(db)
 	model = Ai_model_value(db, model)
 
@@ -450,6 +463,9 @@ func Api_ollama_stream_post(config tool.Config, question string, model string) m
 
 	if !tool.Check_permission(db, "ai_use", config.IP) {
 		return map[string]any{"response": "require auth"}
+	}
+	if !Ai_enabled(db) {
+		return map[string]any{"response": "error", "data": "ai disabled"}
 	}
 
 	question = strings.TrimSpace(question)

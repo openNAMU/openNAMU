@@ -14,6 +14,9 @@ func View_ollama(config tool.Config, question string, model string) string {
 	if !tool.Check_permission(db, "ai_use", config.IP) {
 		return tool.Get_error_page(db, config, "auth")
 	}
+	if !Ai_enabled(db) {
+		return tool.Get_error_page(db, config, "not found")
+	}
 
 	provider := Ai_provider(db)
 	question = strings.TrimSpace(question)

@@ -9,7 +9,7 @@ func View_main_other(config tool.Config) string {
 	defer tool.DB_close(db)
 
 	ai_link := ""
-	if tool.Check_permission(db, "ai_use", config.IP) {
+	if Ai_enabled(db) && tool.Check_permission(db, "ai_use", config.IP) {
 		ai_link = `<li><a href="/ai">` + tool.Get_language(db, "local_ai", true) + `</a></li>`
 	}
 

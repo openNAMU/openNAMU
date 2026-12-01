@@ -51,6 +51,9 @@ func Test_Api_category_suggest_ai_validates_output(t *testing.T) {
 	Category_suggest_seed(db, t, "Target", "target document", "category:이미있음")
 	Category_suggest_seed(db, t, "RelatedA", "related a", "category:역사")
 	Category_suggest_seed(db, t, "RelatedB", "related b", "category:과학")
+	if _, err := db.Exec("insert into other (name, data, coverage) values ('ai_enable', '1', '')"); err != nil {
+		t.Fatalf("enable ai: %v", err)
+	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{
@@ -82,6 +85,9 @@ func Test_Api_category_suggest_ai_requires_ollama_provider(t *testing.T) {
 
 	Category_suggest_seed(db, t, "Target", "target document")
 	Category_suggest_seed(db, t, "RelatedA", "related a", "category:역사")
+	if _, err := db.Exec("insert into other (name, data, coverage) values ('ai_enable', '1', '')"); err != nil {
+		t.Fatalf("enable ai: %v", err)
+	}
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('ai_provider', 'openai', '')"); err != nil {
 		t.Fatalf("seed ai provider: %v", err)
 	}
@@ -102,6 +108,9 @@ func Test_Api_category_suggest_ai_requires_permissions(t *testing.T) {
 	defer tool.DB_close(db)
 
 	Category_suggest_seed(db, t, "Target", "target document")
+	if _, err := db.Exec("insert into other (name, data, coverage) values ('ai_enable', '1', '')"); err != nil {
+		t.Fatalf("enable ai: %v", err)
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Fatal("permission check must happen before the Ollama request")
 	}))
@@ -124,6 +133,9 @@ func Setup_ai_category_auto_db(t *testing.T) *sql.DB {
 	Category_suggest_seed(db, t, "RelatedA", "조선 역사 문서", "category:역사")
 	Category_suggest_seed(db, t, "RelatedB", "세종대왕 인물 문서", "category:인물")
 	Category_suggest_seed(db, t, "RelatedC", "과학 기술 문서", "category:과학")
+	if _, err := db.Exec("insert into other (name, data, coverage) values ('ai_enable', '1', '')"); err != nil {
+		t.Fatalf("enable ai: %v", err)
+	}
 	return db
 }
 
@@ -221,6 +233,47 @@ func Test_Ai_category_auto_disabled_does_not_call_ollama(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Fatal("disabled auto classification must not call Ollama")
+	}))
+	defer server.Close()
+
+	processed, err := route.Ai_category_auto_batch_at(db, server.URL)
+	if err != nil {
+		t.Fatalf("batch error = %v", err)
+	}
+	if processed != 0 {
+		t.Fatalf("processed = %d, want 0", processed)
+	}
+}
+
+func Test_Api_category_suggest_ai_disabled_by_ai_setting(t *testing.T) {
+	db := Setup_rebuild_db(t)
+	defer tool.DB_close(db)
+
+	Category_suggest_seed(db, t, "Target", "target document")
+	Category_suggest_seed(db, t, "RelatedA", "related a", "category:역사")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("disabled AI must not call Ollama")
+	}))
+	defer server.Close()
+
+	out := route.Api_category_suggest_ai_at(tool.Config{IP: "admin_ip"}, "Target", server.URL)
+	if out["data"] != "ai disabled" {
+		t.Fatalf("data = %v, want ai disabled", out["data"])
+	}
+}
+
+func Test_Ai_category_auto_disabled_by_ai_setting(t *testing.T) {
+	db := Setup_ai_category_auto_db(t)
+	defer tool.DB_close(db)
+	if _, err := db.Exec("insert into other (name, data, coverage) values ('ai_category_auto', '1', '')"); err != nil {
+		t.Fatalf("enable auto classification: %v", err)
+	}
+	if _, err := db.Exec("delete from other where name = 'ai_enable'"); err != nil {
+		t.Fatalf("disable ai: %v", err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("disabled AI must not call Ollama")
 	}))
 	defer server.Close()
 
