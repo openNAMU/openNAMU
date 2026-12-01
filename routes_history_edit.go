@@ -54,6 +54,20 @@ func Register_history_edit_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
 	})
 
+	r.GET("/blame/*doc_name", func(c *gin.Context) {
+		route_data := route.View_w_blame(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), "")
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
+	})
+
+	r.GET("/blame_rev/:rev/*doc_name", func(c *gin.Context) {
+		route_data := route.View_w_blame(
+			Make_route_config(c),
+			strings.TrimPrefix(c.Param("doc_name"), "/"),
+			c.Param("rev"),
+		)
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
+	})
+
 	r.GET("/diff/:before_rev/:after_rev/*doc_name", func(c *gin.Context) {
 		route_data := route.View_w_diff(
 			Make_route_config(c),

@@ -1034,5 +1034,10 @@
     "weekday_thursday": "木",
     "weekday_friday": "金",
     "weekday_saturday": "土",
-    "weekday_sunday": "日"
+    "weekday_sunday": "日",
+    "blame": "Blame",
+    "blame_line": "行",
+    "blame_author": "作者",
+    "blame_revision": "リビジョン",
+    "blame_truncated": "リビジョンが多いため最近の範囲のみ計算しました。以前の行は「以前のリビジョン」と表示されます。"
 }

@@ -1129,5 +1129,10 @@
     "weekday_thursday": "Thu",
     "weekday_friday": "Fri",
     "weekday_saturday": "Sat",
-    "weekday_sunday": "Sun"
+    "weekday_sunday": "Sun",
+    "blame": "Blame",
+    "blame_line": "Line",
+    "blame_author": "Author",
+    "blame_revision": "Revision",
+    "blame_truncated": "Too many revisions, so only the recent ones were used. Older lines are shown as 'Before revision'."
 }

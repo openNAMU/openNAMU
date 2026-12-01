@@ -33,6 +33,8 @@ func View_list_history(config tool.Config, doc_name string, set_type string, num
 		data_html += `<a href="/history_page/1/` + option + `/` + tool.Url_parser(doc_name) + `">(` + label + `)</a> `
 	}
 
+	data_html += `<a href="/blame/` + tool.Url_parser(doc_name) + `">(` + tool.Get_language(db, "blame", true) + `)</a> `
+
 	api_data := Api_list_history(config, doc_name, set_type, num)
 	api_data_list, _ := api_data["data"].([][]string)
 
