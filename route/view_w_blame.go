@@ -21,6 +21,18 @@ func View_w_blame(config tool.Config, doc_name string, rev string) string {
 
 	if response == "require auth" {
 		return tool.Get_error_page(db, config, "auth")
+	} else if response == "too large" {
+		return tool.Get_template(
+			db,
+			config,
+			doc_name,
+			`<p>`+tool.Get_language(db, "blame_too_large", true)+`</p>`,
+			[]any{"(" + tool.Get_language(db, "blame", true) + ")"},
+			[][]any{
+				{"history/" + tool.Url_parser(doc_name), tool.Get_language(db, "return", true)},
+			},
+			map[string]string{},
+		)
 	} else if response != "ok" {
 		return tool.Get_redirect("/history/" + tool.Url_parser(doc_name))
 	}
@@ -28,7 +40,6 @@ func View_w_blame(config tool.Config, doc_name string, rev string) string {
 	line_list, _ := api_data["data"].([]map[string]string)
 	revision, _ := api_data["revision"].(string)
 	truncated, _ := api_data["truncated"].(string)
-	total_revision, _ := api_data["total_revision"].(string)
 
 	data_html := ""
 	if truncated == "true" {
@@ -41,7 +52,7 @@ func View_w_blame(config tool.Config, doc_name string, rev string) string {
 
 	if len(line_list) > 0 {
 		doc_name_url := tool.Url_parser(doc_name)
-		data_html += `<p>r` + tool.HTML_escape(revision) + ` (` + tool.HTML_escape(total_revision) + `)</p>`
+		data_html += `<p>r` + tool.HTML_escape(revision) + `</p>`
 		data_html += `<table style="width: 100%; border-collapse: collapse;">`
 		data_html += `<tr>
 			<td style="width: 40px; user-select: none;">` + tool.Get_language(db, "blame_line", true) + `</td>

@@ -65,7 +65,24 @@ func mysql_audit_setup(t *testing.T) (*sql.DB, string) {
 	user := creds[:colon]
 	password := creds[colon+1:]
 
-	mysql_json := fmt.Sprintf(`{"user":%q,"password":%q,"host":"127.0.0.1","port":"3306"}`, user, password)
+	// honor the host/port of the provided DSN so the audit can run against a
+	// non-default MariaDB instance
+	host := "127.0.0.1"
+	port := "3306"
+	if tcp_start := strings.Index(dsn, "tcp("); tcp_start >= 0 {
+		tcp_end := strings.Index(dsn[tcp_start:], ")")
+		if tcp_end > 0 {
+			addr := dsn[tcp_start+len("tcp(") : tcp_start+tcp_end]
+			if colon := strings.LastIndex(addr, ":"); colon > 0 {
+				host = addr[:colon]
+				port = addr[colon+1:]
+			} else if addr != "" {
+				host = addr
+			}
+		}
+	}
+
+	mysql_json := fmt.Sprintf(`{"user":%q,"password":%q,"host":%q,"port":%q}`, user, password, host, port)
 	if err := os.WriteFile(data_dir+"/mysql.json", []byte(mysql_json), 0o600); err != nil {
 		t.Fatalf("write mysql.json: %v", err)
 	}

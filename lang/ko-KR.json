@@ -1049,5 +1049,6 @@
     "blame_line": "줄",
     "blame_author": "작성자",
     "blame_revision": "리비전",
-    "blame_truncated": "리비전이 많아 최근 구간만 계산했습니다. 이전 줄은 '이전 리비전'으로 표시됩니다."
+    "blame_truncated": "리비전이 많아 최근 구간만 계산했습니다. 이전 줄은 '이전 리비전'으로 표시됩니다.",
+    "blame_too_large": "문서가 너무 커서 줄별 귀속을 계산할 수 없습니다."
 }

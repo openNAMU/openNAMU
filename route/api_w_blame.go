@@ -15,6 +15,13 @@ import (
 // "before revision" instead of being attributed to an older one.
 const blame_max_revision = 400
 const blame_max_bytes = 30 * 1024 * 1024
+const blame_max_line = 100000
+
+// Blame_max_line_for_test exposes the line cap to the tests without making the
+// limit configurable.
+func Blame_max_line_for_test() int {
+	return blame_max_line
+}
 
 type blame_revision struct {
 	id   string
@@ -49,42 +56,53 @@ func Api_w_blame(config tool.Config, doc_name string, rev string) map[string]any
 		return return_data
 	}
 
-	line_list := Get_blame_line_list(revision_list)
-
 	if len(revision_list) == 0 {
 		return_data["response"] = "not exist"
 		return return_data
 	}
 
+	// A very large document would produce a huge table and stresses the line
+	// diff, so the attribution is refused instead of partially computed.
+	if Get_blame_line_count(revision_list[len(revision_list)-1].data) > blame_max_line {
+		return_data["response"] = "too large"
+		return return_data
+	}
+
+	line_list := Get_blame_line_list(revision_list)
+
 	return_data["response"] = "ok"
 	return_data["data"] = line_list
 	return_data["revision"] = revision_list[len(revision_list)-1].id
 	return_data["truncated"] = strconv.FormatBool(truncated)
-	return_data["total_revision"] = strconv.Itoa(len(revision_list))
 
 	return return_data
 }
 
 // Get_blame_revision_list loads the revisions used for the attribution. A
 // revision number keeps the window up to that revision, and the newest
-// revisions are kept when the document is too large.
+// revisions are kept when the document is too large. Only metadata is read
+// first, so a document with many large revisions does not load them all.
 func Get_blame_revision_list(db *sql.DB, doc_name string, rev string, hidden_auth bool) ([]blame_revision, bool, string) {
-	query := "select id, data, date, ip, send, hide from history where title = ? order by id + 0 asc"
-	values := []any{doc_name}
+	query := "select id, date, ip, send, hide, coalesce(length(data), 0) from history where title = ? order by id + 0 desc limit ?"
+	values := []any{doc_name, blame_max_revision + 1}
 	if rev != "" && rev != "0" {
-		query = "select id, data, date, ip, send, hide from history where title = ? and id + 0 <= ? + 0 order by id + 0 asc"
-		values = append(values, rev)
+		query = "select id, date, ip, send, hide, coalesce(length(data), 0) from history where title = ? and id + 0 <= ? + 0 order by id + 0 desc limit ?"
+		values = []any{doc_name, rev, blame_max_revision + 1}
 	}
 
 	rows := tool.Query_DB(db, query, values...)
 	defer rows.Close()
 
 	revision_list := []blame_revision{}
+	total_bytes := 0
+	truncated := false
+
 	for rows.Next() {
 		var revision blame_revision
 		var hide string
+		var data_size int
 
-		if err := rows.Scan(&revision.id, &revision.data, &revision.date, &revision.ip, &revision.send, &hide); err != nil {
+		if err := rows.Scan(&revision.id, &revision.date, &revision.ip, &revision.send, &hide, &data_size); err != nil {
 			panic(err)
 		}
 
@@ -92,37 +110,80 @@ func Get_blame_revision_list(db *sql.DB, doc_name string, rev string, hidden_aut
 			return nil, false, "require auth"
 		}
 
+		if len(revision_list) >= blame_max_revision || total_bytes+data_size > blame_max_bytes {
+			truncated = true
+			break
+		}
+
+		total_bytes += data_size
 		revision_list = append(revision_list, revision)
 	}
 
 	if err := rows.Err(); err != nil {
 		return nil, false, "error"
 	}
+	rows.Close()
 
 	if len(revision_list) == 0 {
 		return revision_list, false, "ok"
 	}
 
-	// Keep the newest window that fits both limits.
-	start := 0
-	total_bytes := 0
-	for index := len(revision_list) - 1; index >= 0; index-- {
-		total_bytes += len(revision_list[index].data)
-		if len(revision_list)-index > blame_max_revision || total_bytes > blame_max_bytes {
-			start = index + 1
-			break
-		}
+	// The metadata is newest first: reverse it so the diff walks forward.
+	for left, right := 0, len(revision_list)-1; left < right; left, right = left+1, right-1 {
+		revision_list[left], revision_list[right] = revision_list[right], revision_list[left]
 	}
 
-	truncated := start > 0
+	data_map, response := Get_blame_revision_data(db, doc_name, revision_list)
+	if response != "ok" {
+		return nil, false, response
+	}
+	for index := range revision_list {
+		revision_list[index].data = data_map[revision_list[index].id]
+	}
+
 	if truncated {
 		// The dropped revisions are unknown: their lines are grouped as
 		// "before revision" instead of being credited to the oldest kept one.
-		baseline := blame_revision{data: revision_list[start].data}
-		revision_list = append([]blame_revision{baseline}, revision_list[start:]...)
+		baseline := blame_revision{data: revision_list[0].data}
+		revision_list = append([]blame_revision{baseline}, revision_list...)
 	}
 
 	return revision_list, truncated, "ok"
+}
+
+// Get_blame_revision_data reads the content of the selected revisions in one
+// query and returns it by revision id.
+func Get_blame_revision_data(db *sql.DB, doc_name string, revision_list []blame_revision) (map[string]string, string) {
+	placeholders := strings.TrimSuffix(strings.Repeat("?, ", len(revision_list)), ", ")
+	values := make([]any, 0, len(revision_list)+1)
+	values = append(values, doc_name)
+	for _, revision := range revision_list {
+		values = append(values, revision.id)
+	}
+
+	rows := tool.Query_DB(
+		db,
+		"select id, data from history where title = ? and id in ("+placeholders+")",
+		values...,
+	)
+	defer rows.Close()
+
+	data_map := make(map[string]string, len(revision_list))
+	for rows.Next() {
+		var id string
+		var data string
+		if err := rows.Scan(&id, &data); err != nil {
+			panic(err)
+		}
+
+		data_map[id] = data
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, "error"
+	}
+
+	return data_map, "ok"
 }
 
 // Get_blame_line_list walks the revisions from the oldest one and keeps the
@@ -132,49 +193,123 @@ func Get_blame_line_list(revision_list []blame_revision) []map[string]string {
 
 	line_list := []map[string]string{}
 	current_text := ""
+	current_line_count := 0
 
 	for _, revision := range revision_list {
+		revision_line_count := Get_blame_line_count(revision.data)
+		if current_line_count > blame_max_line || revision_line_count > blame_max_line {
+			// The diff line table cannot address this many lines, so skip the
+			// comparison instead of letting the library fail.
+			line_list = Get_blame_line_list_all(revision)
+			current_text = revision.data
+			current_line_count = revision_line_count
+			continue
+		}
+
 		chars1, chars2, line_array := diff_tool.DiffLinesToChars(current_text, revision.data)
 		diff_list := diff_tool.DiffMain(chars1, chars2, false)
 		diff_list = diff_tool.DiffCharsToLines(diff_list, line_array)
 
-		next_list := make([]map[string]string, 0, len(line_list)+16)
-		old_index := 0
-
-		for _, diff_data := range diff_list {
-			if diff_data.Text == "" {
-				continue
-			}
-
-			line_part := Get_blame_split_line(diff_data.Text)
-			switch diff_data.Type {
-			case diffmatchpatch.DiffEqual:
-				end_index := old_index + len(line_part)
-				if end_index > len(line_list) {
-					end_index = len(line_list)
-				}
-				next_list = append(next_list, line_list[old_index:end_index]...)
-				old_index = end_index
-			case diffmatchpatch.DiffDelete:
-				old_index += len(line_part)
-			case diffmatchpatch.DiffInsert:
-				for _, line := range line_part {
-					next_list = append(next_list, map[string]string{
-						"line": strings.TrimSuffix(line, "\n"),
-						"rev":  revision.id,
-						"ip":   revision.ip,
-						"date": revision.date,
-						"send": revision.send,
-					})
-				}
-			}
+		next_list, old_text, new_text, ok := Get_blame_step(diff_list, line_list, revision)
+		if !ok || old_text != current_text || new_text != revision.data {
+			// The line mapping broke (for example a document with more unique
+			// lines than the diff line table supports): degrade to "this
+			// revision introduced every line" instead of a wrong attribution.
+			next_list = Get_blame_line_list_all(revision)
 		}
 
 		line_list = next_list
 		current_text = revision.data
+		current_line_count = revision_line_count
 	}
 
 	return line_list
+}
+
+// Get_blame_step applies one revision diff and returns the new line list plus
+// the old and new text rebuilt from the diff, which the caller compares with
+// the real revisions.
+func Get_blame_step(diff_list []diffmatchpatch.Diff, line_list []map[string]string, revision blame_revision) ([]map[string]string, string, string, bool) {
+	next_list := make([]map[string]string, 0, len(line_list)+16)
+	old_text := strings.Builder{}
+	new_text := strings.Builder{}
+	old_index := 0
+	ok := true
+
+	for _, diff_data := range diff_list {
+		if diff_data.Text == "" {
+			continue
+		}
+
+		line_part := Get_blame_split_line(diff_data.Text)
+		switch diff_data.Type {
+		case diffmatchpatch.DiffEqual:
+			old_text.WriteString(diff_data.Text)
+			new_text.WriteString(diff_data.Text)
+
+			if old_index+len(line_part) > len(line_list) {
+				ok = false
+				break
+			}
+
+			next_list = append(next_list, line_list[old_index:old_index+len(line_part)]...)
+			old_index += len(line_part)
+		case diffmatchpatch.DiffDelete:
+			old_text.WriteString(diff_data.Text)
+			old_index += len(line_part)
+		case diffmatchpatch.DiffInsert:
+			new_text.WriteString(diff_data.Text)
+
+			for _, line := range line_part {
+				next_list = append(next_list, map[string]string{
+					"line": Get_blame_line_text(line),
+					"rev":  revision.id,
+					"ip":   revision.ip,
+					"date": revision.date,
+					"send": revision.send,
+				})
+			}
+		}
+
+		if !ok {
+			break
+		}
+	}
+
+	return next_list, old_text.String(), new_text.String(), ok
+}
+
+// Get_blame_line_list_all credits every line of the revision to that revision.
+func Get_blame_line_list_all(revision blame_revision) []map[string]string {
+	line_list := make([]map[string]string, 0, 16)
+	for _, line := range Get_blame_split_line(revision.data) {
+		line_list = append(line_list, map[string]string{
+			"line": Get_blame_line_text(line),
+			"rev":  revision.id,
+			"ip":   revision.ip,
+			"date": revision.date,
+			"send": revision.send,
+		})
+	}
+
+	return line_list
+}
+
+// Get_blame_line_count returns how many lines the text has, counting a last
+// line that has no line break.
+func Get_blame_line_count(data string) int {
+	if data == "" {
+		return 0
+	}
+
+	return strings.Count(data, "\n") + 1
+}
+
+// Get_blame_line_text returns the display text of a raw line.
+func Get_blame_line_text(line string) string {
+	line = strings.TrimSuffix(line, "\n")
+
+	return strings.TrimSuffix(line, "\r")
 }
 
 // Get_blame_split_line splits text into lines keeping the line break, so a diff

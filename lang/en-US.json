@@ -1134,5 +1134,6 @@
     "blame_line": "Line",
     "blame_author": "Author",
     "blame_revision": "Revision",
-    "blame_truncated": "Too many revisions, so only the recent ones were used. Older lines are shown as 'Before revision'."
+    "blame_truncated": "Too many revisions, so only the recent ones were used. Older lines are shown as 'Before revision'.",
+    "blame_too_large": "The document is too large to compute blame."
 }
