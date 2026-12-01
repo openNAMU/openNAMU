@@ -120,6 +120,9 @@ func main() {
 	}
 
 	db_version := tool.Main_init()
+	if _, scss_errors := tool.Scss_precompile_views(); len(scss_errors) > 0 {
+		log.Printf("[SCSS] %d stylesheet(s) failed to compile", len(scss_errors))
+	}
 	if err := route.Migrate_topic_to_bbs(db_version); err != nil {
 		log.Printf("[DB WARNING] topic BBS migration failed: %v", err)
 		tool.Set_db_version(db_version)

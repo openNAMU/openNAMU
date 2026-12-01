@@ -1,6 +1,6 @@
 module opennamu
 
-go 1.26.0
+go 1.27.1
 
 require (
 	github.com/3th1nk/cidr v0.2.0
@@ -10,6 +10,7 @@ require (
 	github.com/flosch/pongo2/v6 v6.0.0
 	github.com/gin-contrib/sessions v1.1.0
 	github.com/gin-gonic/gin v1.12.0
+	github.com/go-scss/scss v0.0.0-20261004225642-6bf9897d316e
 	github.com/go-sql-driver/mysql v1.8.1
 	github.com/google/generative-ai-go v0.11.0
 	github.com/json-iterator/go v1.1.12

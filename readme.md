@@ -1,7 +1,7 @@
 [(en-US)](./readme-en.md) | [(ko-KR)](./readme.md)
 
 # 오픈나무
-[![Go 1.26 이상](https://img.shields.io/badge/go-%3E%3D1.26-blue.svg)](https://go.dev/)
+[![Go 1.27 이상](https://img.shields.io/badge/go-%3E%3D1.27-blue.svg)](https://go.dev/)
 [![라이선스](https://img.shields.io/badge/license-BSD%203--Clause-lightgrey.svg)](./LICENSE)
 
 ![](https://raw.githubusercontent.com/openNAMU/openNAMU/beta/.github/logo.png)
@@ -99,7 +99,7 @@ apk add --no-cache gcompat libgcc
 
 ### 빌드 및 테스트
 
-소스에서 빌드하려면 Go 1.26 이상이 필요합니다.
+소스에서 빌드하려면 Go 1.27 이상이 필요합니다.
 
 ```bash
 ./linux.sh linux_amd64
@@ -124,6 +124,15 @@ go build -o main .
 go test ./...
 go vet ./...
 ```
+
+### 스킨 SCSS (선택)
+
+스킨의 CSS 경로와 같은 위치에 `.scss`(또는 `.sass`) 파일이 있고 `.css` 파일이 없으면, 서버 시작 시와 파일/import 변경 시 순수 Go Sass 컴파일러로 CSS를 생성해 제공합니다.
+
+- `@use`/`@import`는 해당 스킨 디렉터리 안에서만 허용됩니다.
+- 기존 `.css` 파일이 있으면 `.css`가 우선합니다.
+- `.cache_vN` 캐시를 쓰는 스킨은 SCSS를 바꿀 때 버전을 올리세요.
+- 바이너리에 내장된 기본 스킨은 컴파일된 CSS를 포함하므로 이 기능의 대상이 아닙니다.
 
 ### Docker Hub 이미지 게시 (관리자)
 

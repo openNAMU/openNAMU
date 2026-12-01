@@ -62,15 +62,43 @@ func View_view_file(c *gin.Context) {
 	}
 
 	final_path := path.Join(dir_name, file_name)
-	file_data, err := tool.Read_view_file(final_path)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
+	lower_final_path := strings.ToLower(final_path)
+
+	// A directly requested SCSS/Sass file is compiled; the source is never
+	// served. CSS files still take precedence over SCSS siblings.
+	if strings.HasSuffix(lower_final_path, ".scss") || strings.HasSuffix(lower_final_path, ".sass") {
+		file_data, ok := tool.Scss_cached_css(final_path)
+		if !ok {
 			c.String(http.StatusOK, "")
 			return
 		}
-
-		c.String(http.StatusInternalServerError, "read error")
+		if has_cache_version {
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		c.Data(http.StatusOK, "text/css; charset=utf-8", file_data)
 		return
+	}
+
+	file_data, err := tool.Read_view_file(final_path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			if strings.HasSuffix(lower_final_path, ".css") {
+				if scss_path, ok := tool.Scss_css_fallback(final_path); ok {
+					if scss_data, ok := tool.Scss_cached_css(scss_path); ok {
+						file_data = scss_data
+						mime_type = "text/css"
+						err = nil
+					}
+				}
+			}
+			if err != nil {
+				c.String(http.StatusOK, "")
+				return
+			}
+		} else {
+			c.String(http.StatusInternalServerError, "read error")
+			return
+		}
 	}
 
 	content_type := mime_type

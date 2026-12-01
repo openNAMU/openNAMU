@@ -1,7 +1,7 @@
 [(en-US)](./readme-en.md) | [(ko-KR)](./readme.md)
 
 # openNAMU
-[![Go 1.26+](https://img.shields.io/badge/go-%3E%3D1.26-blue.svg)](https://go.dev/)
+[![Go 1.27+](https://img.shields.io/badge/go-%3E%3D1.27-blue.svg)](https://go.dev/)
 [![LICENSE](https://img.shields.io/badge/license-BSD%203--Clause-lightgrey.svg)](./LICENSE)
 
 ![](https://raw.githubusercontent.com/openNAMU/openNAMU/beta/.github/logo.png)
@@ -97,7 +97,7 @@ You can clone this repository by entering the following command at the terminal 
 
 ### Build and test
 
-Go 1.26 or later is required to build from source.
+Go 1.27 or later is required to build from source.
 
 ```bash
 ./linux.sh linux_amd64
@@ -122,6 +122,15 @@ Run the following checks before submitting changes:
 go test ./...
 go vet ./...
 ```
+
+### Skin SCSS (optional)
+
+If a skin has `.scss` (or `.sass`) next to the CSS path and no `.css` file exists, the server compiles it with a pure-Go Sass compiler at startup and when the source or an import changes.
+
+- `@use`/`@import` is restricted to the skin's own directory.
+- An existing `.css` file takes precedence.
+- Skins using `.cache_vN` should bump the version when SCSS changes.
+- Built-in skins embedded in the binary ship compiled CSS and are not targeted by this feature.
 
 ### Docker Hub publishing (maintainers)
 
