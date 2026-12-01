@@ -451,7 +451,8 @@ func Ext_host_check_cleanup(db *sql.DB) (int, error) {
 	rows := Query_DB(
 		db,
 		`select host from external_host_check
-		where host not in (select distinct title from back where type = 'external' and title != '')
+		where host not like '`+Ext_video_check_key_prefix+`%'
+		and host not in (select distinct title from back where type = 'external' and title != '')
 		limit ?`,
 		ext_host_check_cleanup_limit,
 	)
@@ -509,6 +510,7 @@ func start_ext_host_check_loop(state_dir string) {
 		client := Ext_host_check_client()
 		for {
 			enabled := false
+			video_enabled := false
 			checked := 0
 
 			run_err := Run_auto_scheduled_task(func() error {
@@ -516,7 +518,8 @@ func start_ext_host_check_loop(state_dir string) {
 				defer DB_close(db)
 
 				enabled = Get_setting_value(db, "ext_link_check", "", "") != ""
-				if !enabled {
+				video_enabled = Get_setting_value(db, "ext_video_check", "", "") != ""
+				if !enabled && !video_enabled {
 					return nil
 				}
 
@@ -526,16 +529,31 @@ func start_ext_host_check_loop(state_dir string) {
 				}
 				defer lock.Release()
 
-				var batch_err error
-				checked, batch_err = Ext_host_check_batch(db, client)
-				return batch_err
+				if enabled {
+					host_checked, batch_err := Ext_host_check_batch(db, client)
+					checked += host_checked
+					if batch_err != nil {
+						return batch_err
+					}
+				}
+				if video_enabled {
+					video_checked, video_err := Ext_video_check_batch(db, client, time.Now())
+					checked += video_checked
+					if video_err != nil {
+						return video_err
+					}
+					if _, cleanup_err := Ext_video_check_cleanup(db); cleanup_err != nil {
+						return cleanup_err
+					}
+				}
+				return nil
 			})
-			if enabled && run_err != nil {
-				log.Printf("[EXT LINK] host check failed: %v", run_err)
+			if run_err != nil {
+				log.Printf("[EXT LINK] check failed: %v", run_err)
 			}
 
 			switch {
-			case !enabled:
+			case !enabled && !video_enabled:
 				time.Sleep(time.Minute)
 			case checked > 0:
 				time.Sleep(ext_host_check_active_pause)

@@ -94,6 +94,10 @@ var namumark_collect_include_regex = regexp2.MustCompile(
 	`(?i)\[include\(((?:(?!\[include\(|\)\]|</div>).)+)\)\]`,
 	regexp2.None,
 )
+var namumark_collect_youtube_regex = regexp2.MustCompile(
+	`(?i)\[youtube\(((?:(?!\)\]).)+)\)\]`,
+	regexp2.None,
+)
 
 // Collect_namumark scans NamuMark source and returns the backlink rows, the
 // internal link count, and whether the document redirects. It mirrors the
@@ -131,6 +135,17 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 		add(target, link_type, "")
 		if !exists {
 			add(target, "no", "")
+		}
+	}
+
+	add_external_link := func(raw_link string) {
+		cleaned := Clean_link(raw_link)
+		if Normalize_external_host(cleaned) == "" {
+			return
+		}
+		add(Normalize_external_host(cleaned), "external", "")
+		if video_id, ok := tool.Youtube_video_id(cleaned); ok {
+			add(tool.Ext_video_check_key_prefix+video_id, "external_video", "")
 		}
 	}
 
@@ -198,7 +213,7 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 		main_target, _ := namumark_split_anchor(target)
 		switch {
 		case Is_external_target(main_target):
-			add(Normalize_external_host(Clean_link(main_target)), "external", "")
+			add_external_link(main_target)
 		case Is_interwiki_target(main_target):
 			// Interwiki redirects record no backlink row.
 		case main_target != "":
@@ -239,6 +254,26 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 
 	data = namumark_mask_middle_blocks(data)
 
+	data = replace_regex2(data, namumark_collect_youtube_regex, func(match regexp2.Match) string {
+		for _, argument := range Split_macro_args(match.GroupByNumber(1).String()) {
+			argument = strings.TrimSpace(tool.HTML_unescape(argument))
+			if argument == "" {
+				continue
+			}
+			if video_id, ok := tool.Youtube_video_id(argument); ok {
+				add(tool.Ext_video_check_key_prefix+video_id, "external_video", "")
+				break
+			}
+			if separator := strings.IndexByte(argument, '='); separator > 0 {
+				if video_id, ok := tool.Youtube_video_id(strings.TrimSpace(argument[separator+1:])); ok {
+					add(tool.Ext_video_check_key_prefix+video_id, "external_video", "")
+					break
+				}
+			}
+		}
+		return match.String()
+	})
+
 	data = replace_regex2(data, namumark_collect_link_regex, func(match regexp2.Match) string {
 		if match.Index > 0 {
 			backslash_count := 0
@@ -271,7 +306,7 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 			return match.String()
 		}
 		if Is_external_target(main_target) {
-			add(Normalize_external_host(Clean_link(main_target)), "external", "")
+			add_external_link(main_target)
 			return match.String()
 		}
 		if main_target == "" {

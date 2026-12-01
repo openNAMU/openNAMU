@@ -8,6 +8,8 @@ import (
 
 	"github.com/dlclark/regexp2"
 	"golang.org/x/net/idna"
+
+	"opennamu/route/tool"
 )
 
 var namumark_link_regex = regexp2.MustCompile(
@@ -120,7 +122,7 @@ func Get_backlink(raw_data string, markup string) (map[string][]string, int, boo
 		if is_external_macro {
 			ext_host := Normalize_external_host(Clean_link(raw_link))
 			if ext_host != "" {
-				Add_backlink(backlink_list, ext_host, "external")
+				add_external_backlink(backlink_list, raw_link)
 				match, err = link_regex.FindNextMatch(match)
 				continue
 			}
@@ -168,7 +170,7 @@ func Backlink_get_markdown_links(raw_data string, backlink_list map[string][]str
 
 		raw_link := Backlink_markdown_unescape(link_match.destination)
 		if external_host := Normalize_external_host(Clean_link(raw_link)); external_host != "" {
-			Add_backlink(backlink_list, external_host, "external")
+			add_external_backlink(backlink_list, raw_link)
 			continue
 		}
 
@@ -287,6 +289,40 @@ func Backlink_markdown_unescape(data string) string {
 	return result.String()
 }
 
+// add_external_backlink records an external host and, for YouTube links, the
+// video key consumed by the video availability checker.
+func add_external_backlink(backlink_list map[string][]string, raw_link string) {
+	cleaned := Clean_link(raw_link)
+	external_host := Normalize_external_host(cleaned)
+	if external_host == "" {
+		return
+	}
+	Add_backlink(backlink_list, external_host, "external")
+	if video_id, ok := tool.Youtube_video_id(cleaned); ok {
+		Add_backlink(backlink_list, tool.Ext_video_check_key_prefix+video_id, "external_video")
+	}
+}
+
+// add_youtube_macro_backlink records the video key of a [youtube(...)] macro.
+func add_youtube_macro_backlink(backlink_list map[string][]string, macro_data string) {
+	for _, argument := range Backlink_macromark_split_arguments(macro_data) {
+		argument = strings.TrimSpace(tool.HTML_unescape(argument))
+		if argument == "" {
+			continue
+		}
+		if video_id, ok := tool.Youtube_video_id(argument); ok {
+			Add_backlink(backlink_list, tool.Ext_video_check_key_prefix+video_id, "external_video")
+			return
+		}
+		if separator := strings.IndexByte(argument, '='); separator > 0 {
+			if video_id, ok := tool.Youtube_video_id(strings.TrimSpace(argument[separator+1:])); ok {
+				Add_backlink(backlink_list, tool.Ext_video_check_key_prefix+video_id, "external_video")
+				return
+			}
+		}
+	}
+}
+
 func Add_backlink(
 	backlink_list map[string][]string,
 	link string,
@@ -311,7 +347,7 @@ func Get_backlink_macromark(raw_data string) (map[string][]string, int, bool) {
 		}
 
 		macro_name, macro_data, _, parsed := Backlink_macromark_parse_call_at(raw_data, start)
-		if !parsed || (macro_name != "a" && macro_name != "ex" && macro_name != "include") {
+		if !parsed || (macro_name != "a" && macro_name != "ex" && macro_name != "include" && macro_name != "youtube") {
 			continue
 		}
 		target, valid := Backlink_macromark_target(macro_data, macro_name)
@@ -320,9 +356,12 @@ func Get_backlink_macromark(raw_data string) (map[string][]string, int, bool) {
 		}
 
 		if macro_name == "ex" {
-			if external_host := Normalize_external_host(Clean_link(target)); external_host != "" {
-				Add_backlink(backlink_list, external_host, "external")
-			}
+			add_external_backlink(backlink_list, target)
+			continue
+		}
+
+		if macro_name == "youtube" {
+			add_youtube_macro_backlink(backlink_list, macro_data)
 			continue
 		}
 
@@ -656,7 +695,7 @@ func Markdown_extract_autolinks(data string, backlink_list map[string][]string) 
 	for err == nil && match != nil {
 		raw_link := match.GroupByNumber(1).String()
 		if ext_host := Normalize_external_host(raw_link); ext_host != "" {
-			Add_backlink(backlink_list, ext_host, "external")
+			add_external_backlink(backlink_list, raw_link)
 		}
 		match, err = backlink_autolink_regex.FindNextMatch(match)
 	}

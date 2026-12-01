@@ -65,6 +65,22 @@ func View_external_host_check_dead(config tool.Config, page_str string) string {
 		page*external_host_check_page_size < total,
 	)
 
+	video_api := Api_external_video_check_dead_list(config)
+	if video_response, _ := video_api["response"].(string); video_response == "ok" {
+		if video_list, ok := video_api["data"].([][]string); ok && len(video_list) > 0 {
+			data_html += `<hr class="main_hr"><h3>` + lang("youtube_video_dead") + `</h3><ul>`
+			for _, video := range video_list {
+				data_html += `<li><a href="/w/` + tool.Url_parser(video[0]) + `">` + tool.HTML_escape(video[0]) + `</a>`
+				data_html += ` | <a href="` + tool.HTML_escape(tool.Youtube_video_url(video[1])) + `" rel="nofollow noopener">` + tool.HTML_escape(video[1]) + `</a>`
+				data_html += ` | ` + lang("ext_link_fail_since") + ` : ` + tool.HTML_escape(video[2])
+				data_html += ` | ` + lang("ext_link_last_checked") + ` : ` + tool.HTML_escape(video[3])
+				data_html += ` | ` + lang("ext_link_result") + ` : ` + tool.HTML_escape(video[4])
+				data_html += `</li>`
+			}
+			data_html += `</ul>`
+		}
+	}
+
 	return tool.Get_template(
 		db,
 		config,

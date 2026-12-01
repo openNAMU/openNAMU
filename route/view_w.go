@@ -137,6 +137,16 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 	body := tool.Get_setting_value(db, "body", "", "")
 	render_data = Setting_render_markup_with_requester(db, body, Setting_markup_value(db, "body"), config.IP) + render_data
 
+	// 사용할 수 없는 YouTube 영상이 있으면 본문 뒤에 알린다.
+	if status == http.StatusOK {
+		video_api := Api_w_video_check(config, doc_name)
+		if video_response, ok := video_api["response"].(string); ok && video_response == "ok" {
+			if video_ids, ok := video_api["data"].([]string); ok && len(video_ids) > 0 {
+				render_data += View_w_video_check_html(db, video_ids)
+			}
+		}
+	}
+
 	// §3 related documents render after body and before bottom_body (category was merged earlier at line 116).
 	if status == http.StatusOK && Related_document_enabled(db) {
 		related_api := Api_w_related(config, doc_name, raw_data)
