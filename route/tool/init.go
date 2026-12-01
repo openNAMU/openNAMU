@@ -997,6 +997,72 @@ func Init_captcha(db *sql.DB) {
 	}
 }
 
+// Init_altcha_secret_key 는 ALTCHA 비밀키가 비어 있는 설치를 스스로 복구한다.
+// 공란/누락이면 새 키를 생성해 저장하고, 이미 값이 있으면 건드리지 않는다.
+func Init_altcha_secret_key(db *sql.DB) {
+	if db == nil {
+		return
+	}
+
+	rows := Query_DB(
+		db,
+		"select coalesce(data, '') from other where name = 'altcha_sec_re' and coverage = ''",
+	)
+	defer rows.Close()
+
+	has_value := false
+	has_blank := false
+	for rows.Next() {
+		value := ""
+		if err := rows.Scan(&value); err != nil {
+			log.Printf("[CAPTCHA] ALTCHA secret key read failed: %v", err)
+			return
+		}
+		if strings.TrimSpace(value) == "" {
+			has_blank = true
+			continue
+		}
+		has_value = true
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("[CAPTCHA] ALTCHA secret key read failed: %v", err)
+		return
+	}
+
+	// 이미 사용할 키가 있으면 공란 중복 행이 있어도 그대로 둔다.
+	if has_value {
+		return
+	}
+
+	secret_key := Get_random_key(128)
+	if has_blank {
+		Exec_DB(
+			db,
+			"update other set data = ? where name = 'altcha_sec_re' and coverage = ''",
+			secret_key,
+		)
+	} else {
+		Exec_DB(
+			db,
+			"insert into other (name, data, coverage) values ('altcha_sec_re', ?, '')",
+			secret_key,
+		)
+	}
+
+	check := ""
+	QueryRow_DB(
+		db,
+		"select coalesce(data, '') from other where name = 'altcha_sec_re' and coverage = '' limit 1",
+		[]any{&check},
+	)
+	if strings.TrimSpace(check) == "" {
+		log.Printf("[CAPTCHA] ALTCHA secret key initialization failed")
+		return
+	}
+
+	log.Printf("[CAPTCHA] ALTCHA secret key was empty; generated a new key")
+}
+
 func Always_init(db *sql.DB, version string) {
 	// 버전 기입
 	if err := DB_transaction(db, func(tx *sql.Tx) error {
@@ -1112,6 +1178,7 @@ func Always_init(db *sql.DB, version string) {
 	Init_video_extensions(db)
 	Init_document_extensions(db)
 	Init_captcha(db)
+	Init_altcha_secret_key(db)
 	Exec_DB(
 		db,
 		"update rb set end = ? where ongoing = '1' and band in ('', 'private', 'regex', 'cidr') and (end = '' or end = '0')",
