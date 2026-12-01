@@ -686,3 +686,93 @@ func Test_api_w_blame_revision_parameter(t *testing.T) {
 		t.Fatalf("revision = %q, want 3", revision)
 	}
 }
+
+// Test_view_w_blame_escapes checks that document content, the edit summary and
+// the revision id cannot inject markup into the blame page.
+func Test_view_w_blame_escapes(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Grant_blame_group(t, db, "owner_ip", "owner")
+
+	doc_name := "BlameEscapeDoc"
+	payload := `<script>alert(1)</script> " onmouseover="alert(2) '`
+	if _, err := db.Exec(
+		"insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"1", doc_name, payload+"\n", "2026-01-01 00:00:00", "1.1.1.1", `sa"ve<script>`, "", "", "",
+	); err != nil {
+		t.Fatalf("insert history: %v", err)
+	}
+
+	html := route.View_w_blame(Identifier_config("owner_ip"), doc_name, "")
+
+	// The skin itself contains script tags, so only the injected payload must
+	// be absent in its original form.
+	for _, unsafe := range []string{payload, `onmouseover="alert(2)`} {
+		if strings.Contains(html, unsafe) {
+			t.Fatalf("blame view contains raw %q", unsafe)
+		}
+	}
+	if !strings.Contains(html, "&lt;script&gt;alert(1)&lt;/script&gt;") {
+		t.Fatalf("blame view missing the escaped line content")
+	}
+	if !strings.Contains(html, `title="sa&#34;ve&lt;script&gt;"`) {
+		t.Fatalf("edit summary is not escaped")
+	}
+}
+
+// Test_api_w_blame_revision_content checks that blaming a specific revision
+// describes exactly that revision and never credits a newer one.
+func Test_api_w_blame_revision_content(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Grant_blame_group(t, db, "owner_ip", "owner")
+
+	doc_name := "BlameRevisionContentDoc"
+	Seed_blame_history(t, db, doc_name, "")
+
+	api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "2")
+	line_list, _ := api_data["data"].([]map[string]string)
+	if len(line_list) != 2 {
+		t.Fatalf("lines = %d, want 2", len(line_list))
+	}
+
+	joined := line_list[0]["line"] + "\n" + line_list[1]["line"] + "\n"
+	want_data := ""
+	if err := db.QueryRow("select data from history where title = ? and id = ?", doc_name, "2").Scan(&want_data); err != nil {
+		t.Fatalf("read revision 2: %v", err)
+	}
+	if joined != want_data {
+		t.Fatalf("blamed content = %q, want %q", joined, want_data)
+	}
+
+	for _, line_data := range line_list {
+		if line_data["rev"] == "3" {
+			t.Fatalf("revision limited blame credited a newer revision")
+		}
+	}
+}
+
+// Test_api_w_blame_user_document_acl checks the IP user document rule: only the
+// owner (or an acl permission holder) may read it, like the normal view.
+func Test_api_w_blame_user_document_acl(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Grant_blame_group(t, db, "public_ip", "regular_group")
+
+	Grant_blame_group(t, db, "9.9.9.9", "regular_group")
+
+	doc_name := "user:9.9.9.9"
+	if _, err := db.Exec(
+		"insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"1", doc_name, "비밀\n", "2026-01-01 00:00:00", "9.9.9.9", "save", "", "", "",
+	); err != nil {
+		t.Fatalf("insert history: %v", err)
+	}
+
+	if response, _ := Get_blame_data(t, doc_name, "", "public_ip"); response != "require auth" {
+		t.Fatalf("other ip response = %q, want require auth", response)
+	}
+	if response, line_list := Get_blame_data(t, doc_name, "", "9.9.9.9"); response != "ok" || len(line_list) != 1 {
+		t.Fatalf("owner response = %q lines=%d", response, len(line_list))
+	}
+}
