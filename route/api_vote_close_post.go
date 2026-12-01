@@ -29,25 +29,23 @@ func Api_vote_close_post(config tool.Config, id string) map[string]any {
 		return return_data
 	}
 
-	owner := ""
-	tool.QueryRow_DB(
-		db,
-		"select data from vote where id = ? and name = 'open_user' and type = 'option'",
-		[]any{&owner},
-		id,
-	)
-	if owner != config.IP && !tool.Check_permission(db, "vote_manage", config.IP) {
+	if !tool.Vote_owner_matches(db, id, config.IP) && !tool.Check_permission(db, "vote_manage", config.IP) {
 		return_data["response"] = "require auth"
 		return return_data
 	}
 
 	next := "n_close"
-	if type_data == "n_close" {
+	switch type_data {
+	case "n_close":
 		next = "n_open"
-	} else if type_data == "close" {
+	case "close":
 		next = "open"
-	} else if type_data == "open" {
+	case "open":
 		next = "close"
+	case "secret_close":
+		next = "secret_open"
+	case "secret_open":
+		next = "secret_close"
 	}
 
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -58,7 +56,7 @@ func Api_vote_close_post(config tool.Config, id string) map[string]any {
 		); err != nil {
 			return err
 		}
-		if next == "open" || next == "n_open" {
+		if next == "open" || next == "n_open" || next == "secret_open" {
 			_, err := tx.Exec(
 				tool.DB_change("delete from vote where id = ? and name = 'end_date' and type = 'option'"),
 				id,

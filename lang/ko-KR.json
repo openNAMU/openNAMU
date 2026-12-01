@@ -527,6 +527,7 @@
     "add_vote": "투표 추가",
     "open_vote": "공개 투표",
     "not_open_vote": "비밀 투표",
+    "secret_vote": "완전 비공개 투표",
     "close_vote_list": "닫힌 투표 목록",
     "vote": "투표",
     "result_vote": "투표 결과",

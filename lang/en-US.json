@@ -1012,6 +1012,7 @@
     "add_vote": "Add vote",
     "open_vote": "Public vote",
     "not_open_vote": "Private vote",
+    "secret_vote": "Fully private vote",
     "close_vote_list": "Closed vote list(s)",
     "open_vote_list": "Open vote list(s)",
     "vote": "Vote",

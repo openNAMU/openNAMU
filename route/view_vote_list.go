@@ -32,7 +32,9 @@ func View_vote_list(config tool.Config, type_str string, num_str string) string 
 	data_html += "<ul>"
 	for _, in_data := range data_list {
 		open_select := "not_open_vote"
-		if (type_str == "open" && in_data[2] == "open") || (type_str != "open" && in_data[2] == "close") {
+		if in_data[2] == "secret_open" || in_data[2] == "secret_close" {
+			open_select = "secret_vote"
+		} else if (type_str == "open" && in_data[2] == "open") || (type_str != "open" && in_data[2] == "close") {
 			open_select = "open_vote"
 		}
 		data_html += `<li>` + tool.HTML_escape(in_data[1]) + `. <a href="/vote/` + tool.Url_parser(in_data[1]) + `">` + tool.HTML_escape(in_data[0]) + `</a> (` + tool.Get_language(db, open_select, true) + `)</li>`

@@ -515,6 +515,7 @@
     "add_vote": "投票追加",
     "open_vote": "公開投票",
     "not_open_vote": "非公開投票",
+    "secret_vote": "完全非公開投票",
     "close_vote_list": "終了した投票一覧",
     "vote": "投票",
     "result_vote": "投票結果",

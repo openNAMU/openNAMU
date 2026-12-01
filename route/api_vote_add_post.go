@@ -70,7 +70,10 @@ func Api_vote_add_post(config tool.Config, data string) map[string]any {
 
 	id := ""
 	type_data := "n_open"
-	if values.Get("open_select") == "Y" || values.Get("open_select") == "on" || values.Get("open") == "1" {
+	secret_selected := values.Get("secret_select") == "Y" || values.Get("secret_select") == "on" || values.Get("secret") == "1"
+	if secret_selected {
+		type_data = "secret_open"
+	} else if values.Get("open_select") == "Y" || values.Get("open_select") == "on" || values.Get("open") == "1" {
 		type_data = "open"
 	}
 
@@ -90,7 +93,23 @@ func Api_vote_add_post(config tool.Config, data string) map[string]any {
 		); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(
+		if type_data == "secret_open" {
+			salt := tool.Get_random_key(32)
+			if _, err := tx.Exec(
+				tool.DB_change("insert into vote (name, id, subject, data, user, type, acl) values ('hash_salt', ?, '', ?, '', 'option', '')"),
+				id,
+				salt,
+			); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(
+				tool.DB_change("insert into vote (name, id, subject, data, user, type, acl) values ('open_user_hash', ?, '', ?, '', 'option', '')"),
+				id,
+				tool.Vote_identity_hash(salt, config.IP),
+			); err != nil {
+				return err
+			}
+		} else if _, err := tx.Exec(
 			tool.DB_change("insert into vote (name, id, subject, data, user, type, acl) values ('open_user', ?, '', ?, '', 'option', '')"),
 			id,
 			config.IP,

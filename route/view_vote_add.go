@@ -28,6 +28,7 @@ func View_vote_add(config tool.Config, values url.Values) string {
 <hr class="main_hr"><div><label for="vote_subject">` + tool.Get_language(db, "explanation", true) + `</label></div><textarea id="vote_subject" name="subject"></textarea>
 <hr class="main_hr"><div><label for="vote_options">` + tool.Get_language(db, "vote_options", true) + `</label></div><textarea id="vote_options" name="data" placeholder="` + tool.Get_language(db, "1_line_1_q", true) + `"></textarea>
 <hr class="main_hr"><label><input type="checkbox" name="open_select" value="Y"> ` + tool.Get_language(db, "open_vote", true) + `</label>
+<hr class="main_hr"><label><input type="checkbox" name="secret_select" value="Y"> ` + tool.Get_language(db, "secret_vote", true) + `</label>
 <hr class="main_hr"><label for="vote_date">` + tool.Get_language(db, "date", true) + `</label> <input id="vote_date" type="date" name="date">
 <hr class="main_hr"><label><input type="checkbox" name="limitless" value="Y"> ` + tool.Get_language(db, "limitless", true) + `</label>
 <hr class="main_hr"><label for="acl_select">` + tool.Get_language(db, "vote_acl", true) + `</label> ` + tool.Build_select("acl_select", Acl_value_list(db, ""), "", tool.Get_language(db, "normal", true)) + `

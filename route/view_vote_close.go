@@ -17,21 +17,25 @@ func View_vote_close(config tool.Config, id string, values url.Values) string {
 		return tool.Get_redirect("/vote")
 	}
 	type_data := vote_data["type"]
-	owner := tool.Get_vote_value(db, id, "open_user")
-	if values == nil && owner != config.IP && !tool.Check_permission(db, "vote_manage", config.IP) {
+	if values == nil && !tool.Vote_owner_matches(db, id, config.IP) && !tool.Check_permission(db, "vote_manage", config.IP) {
 		return tool.Get_error_page(db, config, "auth")
 	}
 	next := "n_close"
-	if type_data == "n_close" {
+	switch type_data {
+	case "n_close":
 		next = "n_open"
-	} else if type_data == "close" {
+	case "close":
 		next = "open"
-	} else if type_data == "open" {
+	case "open":
 		next = "close"
+	case "secret_close":
+		next = "secret_open"
+	case "secret_open":
+		next = "secret_close"
 	}
 	if values == nil {
 		action := "close_vote"
-		if next == "open" || next == "n_open" {
+		if next == "open" || next == "n_open" || next == "secret_open" {
 			action = "open_vote"
 		}
 		body := `<form method="post"><button type="submit">` + tool.Get_language(db, action, true) + `</button></form>`
@@ -45,7 +49,7 @@ func View_vote_close(config tool.Config, id string, values url.Values) string {
 		return tool.Get_redirect("/vote")
 	}
 	next, _ = api_data["data"].(string)
-	if next == "open" || next == "n_open" {
+	if next == "open" || next == "n_open" || next == "secret_open" {
 		return tool.Get_redirect("/vote/end/" + tool.Url_parser(id))
 	}
 	return tool.Get_redirect("/vote")

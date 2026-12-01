@@ -25,7 +25,7 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) map[s
 		return return_data
 	}
 
-	if type_data == "close" || type_data == "n_close" {
+	if type_data == "close" || type_data == "n_close" || type_data == "secret_close" {
 		return_data["response"] = "closed"
 		return return_data
 	}
@@ -55,10 +55,11 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) map[s
 		return return_data
 	}
 
+	identity_key := tool.Vote_identity_key(db, id, type_data, config.IP)
 	already_voted := false
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		voted := ""
-		if tool.QueryRow_DB(tx, "select user from vote where id = ? and user = ?", []any{&voted}, id, config.IP) {
+		if tool.QueryRow_DB(tx, "select user from vote where id = ? and user = ?", []any{&voted}, id, identity_key) {
 			already_voted = true
 			return nil
 		}
@@ -67,7 +68,7 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) map[s
 			tool.DB_change("insert into vote (name, id, subject, data, user, type) values ('', ?, '', ?, ?, 'select')"),
 			id,
 			strconv.Itoa(choice),
-			config.IP,
+			identity_key,
 		)
 		return err
 	}); err != nil {

@@ -24,10 +24,10 @@ func View_vote_select(config tool.Config, id string, values url.Values) string {
 	end_date, _ := vote["end_date"].(string)
 	name, _ := vote["name"].(string)
 	subject, _ := vote["subject"].(string)
-	if type_data == "close" || type_data == "n_close" || (values == nil && !tool.Check_acl(db, "", id, "vote", config.IP)) {
+	if type_data == "close" || type_data == "n_close" || type_data == "secret_close" || (values == nil && !tool.Check_acl(db, "", id, "vote", config.IP)) {
 		return tool.Get_redirect("/vote/end/" + tool.Url_parser(id))
 	}
-	if tool.Get_vote_user_exists(db, id, config.IP) {
+	if tool.Vote_user_exists(db, id, type_data, config.IP) {
 		return tool.Get_redirect("/vote/end/" + tool.Url_parser(id))
 	}
 	if end_date != "" && strings.HasPrefix(tool.Get_time(), end_date) == false && strings.Split(tool.Get_time(), " ")[0] > strings.Split(end_date, " ")[0] {
