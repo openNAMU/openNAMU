@@ -429,6 +429,7 @@
     "upload_acl": "파일 올리기 ACL",
     "edit_request": "편집 요청",
     "sqlite_only": "SQLite만",
+    "local_file_db_only": "로컬 파일 DB 전용",
     "off": "끄기",
     "slow_edit": "편집 속도 제한 시간",
     "requires_approval": "가입시 승인 필요",

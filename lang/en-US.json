@@ -1024,6 +1024,7 @@
     "many_delete_help": "Please write down the name one by one on the line.",
     "name_or_ip_or_regex_or_cidr_multiple": "Please write down the username or IP or Regex or CIDR one by one on the line.",
     "sqlite_only": "SQLite only",
+    "local_file_db_only": "Local file databases only",
     "linux_only": "Linux OS only",
     "approval_question_visible_only_when_approval_on": "Approval questions are visible only when approval requirement is on",
     "enter_html": "Please enter HTML",

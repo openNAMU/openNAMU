@@ -165,7 +165,7 @@ func Start_auto_backup_and_maintenance() {
 		}
 	}
 
-	if db_set["db_type"] == "sqlite" {
+	if db_set["db_type"] == "sqlite" || db_set["db_type"] == "turso" {
 		if err != nil {
 			log.Printf("[BACKUP] source db path failed: %v", err)
 			source_path = ""
@@ -180,7 +180,7 @@ func Start_auto_backup_and_maintenance() {
 	maintenance_last_run_path := filepath.Join(state_dir, ".opennamu_auto_maintenance_last_run")
 	backup_retry_after_path := filepath.Join(state_dir, ".opennamu_auto_backup_retry_after")
 	maintenance_retry_after_path := filepath.Join(state_dir, ".opennamu_auto_maintenance_retry_after")
-	backup_enabled := db_set["db_type"] == "sqlite" && source_path != ""
+	backup_enabled := (db_set["db_type"] == "sqlite" || db_set["db_type"] == "turso") && source_path != ""
 
 	go func() {
 		for {
@@ -535,25 +535,32 @@ func Backup_run(db *sql.DB, source_path string) error {
 		return fmt.Errorf("backup name conflict: %w", err)
 	}
 
-	tmp, err := os.CreateTemp(backup_dir, fmt.Sprintf("%s.backup.tmp", base_name))
+	// Turso의 VACUUM INTO는 이미 존재하는 파일을 거부하므로, 아직 없는 경로를
+	// 임시 디렉터리 안에 만들고 완료 후 원자적으로 rename한다.
+	work_dir, err := os.MkdirTemp(backup_dir, ".opennamu-backup-*")
 	if err != nil {
-		return fmt.Errorf("temporary backup file create failed: %w", err)
+		return fmt.Errorf("temporary backup directory create failed: %w", err)
 	}
 	defer func() {
-		_ = os.Remove(tmp.Name())
+		_ = os.RemoveAll(work_dir)
 	}()
-
-	if close_err := tmp.Close(); close_err != nil {
-		return fmt.Errorf("temporary backup file close failed: %w", close_err)
-	}
+	work_path := filepath.Join(work_dir, base_name+".db")
 
 	ctx := context.Background()
-	_, exec_err := db.ExecContext(ctx, `VACUUM INTO ?`, tmp.Name())
-	if exec_err != nil {
-		return fmt.Errorf("backup copy failed: %w", exec_err)
+
+	// SQLite는 파라미터 바인딩을 받지만 Turso는 문자열 리터럴 경로만 허용한다.
+	// 어느 방식이 성공했는지로 백업 검증 드라이버도 정한다(Turso 백업 파일은
+	// SQLite 파일이 아니라 Turso 드라이버로만 열 수 있다).
+	validation_driver := "sqlite"
+	if _, exec_err := db.ExecContext(ctx, `VACUUM INTO ?`, work_path); exec_err != nil {
+		quoted_path := strings.ReplaceAll(work_path, "'", "''")
+		if _, literal_err := db.ExecContext(ctx, `VACUUM INTO '`+quoted_path+`'`); literal_err != nil {
+			return fmt.Errorf("backup copy failed: %w", literal_err)
+		}
+		validation_driver = "turso"
 	}
 
-	validate_db, err := sql.Open("sqlite", tmp.Name())
+	validate_db, err := sql.Open(validation_driver, work_path)
 	if err != nil {
 		return fmt.Errorf("backup validation failed: %w", err)
 	}
@@ -566,10 +573,10 @@ func Backup_run(db *sql.DB, source_path string) error {
 	if status != "ok" {
 		return fmt.Errorf("backup integrity check failed: %s", status)
 	}
-	if err := os.Chmod(tmp.Name(), 0600); err != nil {
+	if err := os.Chmod(work_path, 0600); err != nil {
 		return fmt.Errorf("backup permissions failed: %w", err)
 	}
-	backup_file, err := os.OpenFile(tmp.Name(), os.O_RDWR, 0)
+	backup_file, err := os.OpenFile(work_path, os.O_RDWR, 0)
 	if err != nil {
 		return fmt.Errorf("backup sync open failed: %w", err)
 	}
@@ -581,7 +588,7 @@ func Backup_run(db *sql.DB, source_path string) error {
 		return fmt.Errorf("backup sync close failed: %w", err)
 	}
 
-	if err := os.Rename(tmp.Name(), candidate); err != nil {
+	if err := os.Rename(work_path, candidate); err != nil {
 		return fmt.Errorf("backup publish failed: %w", err)
 	}
 
@@ -595,13 +602,34 @@ func Backup_run(db *sql.DB, source_path string) error {
 
 func Backup_cleanup_temporary_files(backup_dir string, base_name string, now time.Time) error {
 	pattern := regexp.MustCompile("^" + regexp.QuoteMeta(base_name) + `\.backup\.tmp[0-9]+$`)
+	work_pattern := regexp.MustCompile(`^\.opennamu-backup-[0-9]+$`)
 	entries, err := os.ReadDir(backup_dir)
 	if err != nil {
 		return fmt.Errorf("backup temporary directory read failed: %w", err)
 	}
 
 	for _, entry := range entries {
-		if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 || !pattern.MatchString(entry.Name()) {
+		if entry.Type()&os.ModeSymlink != 0 {
+			continue
+		}
+		if entry.IsDir() {
+			// 중단된 백업이 남긴 임시 디렉터리를 오래된 경우에만 정리한다.
+			if !work_pattern.MatchString(entry.Name()) {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil {
+				return fmt.Errorf("backup temporary directory stat failed: %w", err)
+			}
+			if now.Sub(info.ModTime()) <= auto_maintenance_lock_stale {
+				continue
+			}
+			if err := os.RemoveAll(filepath.Join(backup_dir, entry.Name())); err != nil {
+				return fmt.Errorf("stale backup temporary directory remove failed: %w", err)
+			}
+			continue
+		}
+		if !pattern.MatchString(entry.Name()) {
 			continue
 		}
 		info, err := entry.Info()

@@ -162,7 +162,7 @@ To use the Turso engine (local file), set `db_type` to `turso`. The file name is
 {"db_type":"turso","db":"data"}
 ```
 
-Selecting `turso` enables the MVCC journal mode (`journal_mode = mvcc`) by default, which reduces concurrent write conflicts. However, MVCC is still an experimental feature, so back up important wiki data regularly. Limitations:
+Selecting `turso` enables the MVCC journal mode (`journal_mode = mvcc`) by default, which reduces concurrent write conflicts. However, MVCC is still an experimental feature, so back up important wiki data regularly. The automatic backup (`back_up`) supports both SQLite and Turso; Turso backup files can only be opened with the Turso driver. Limitations:
 
 - After writing data with Turso, you must run a checkpoint before switching `db_type` back to `sqlite`, otherwise the changes are not visible.
 - Do not open the database file with another process (e.g. the sqlite3 CLI) while the server is running.
@@ -176,7 +176,7 @@ Uploaded files can be stored in the `database` or on `local disk`, selected in t
 
 - New installations default to `database`. Existing installations keep `local disk` unless the setting is changed.
 - Changing the storage mode does not migrate existing files, but files stored in the previous mode remain readable.
-- Database storage increases size by about 33% due to base64 encoding, growing the database and its backups. When the SQLite automatic backup (`back_up`) is enabled, uploaded files are included in the backup.
+- Database storage increases size by about 33% due to base64 encoding, growing the database and its backups. When the SQLite/Turso automatic backup (`back_up`) is enabled, uploaded files are included in the backup.
 - Wikis with large media (e.g. videos) should use `local disk`.
 
 ## Current status

@@ -210,8 +210,9 @@ func View_setting_main_data(db *sql.DB, config tool.Config, values map[string]st
 	ip_values := []string{"default", "HTTP_X_REAL_IP", "HTTP_CF_CONNECTING_IP", "REMOTE_ADDR"}
 	ip_labels := map[string]string{"default": lang("default")}
 
+	// 자동 백업은 로컬 파일 DB(SQLite/Turso)에서만 동작한다.
 	sqlite_only := ""
-	if tool.Get_DB_set()["db_type"] != "sqlite" {
+	if db_type := tool.Get_DB_set()["db_type"]; db_type != "sqlite" && db_type != "turso" {
 		sqlite_only = ` style="display:none;"`
 	}
 
@@ -302,7 +303,7 @@ func View_setting_main_data(db *sql.DB, config tool.Config, values map[string]st
 	data.WriteString(`<select id="update" name="update">` + Setting_options(values["update"], []string{"stable", "beta"}, nil) + `</select>` + Main_hr())
 	data.WriteString(`<label><input type="checkbox" name="auto_update" ` + Setting_checked(values["auto_update"]) + `> ` + lang("auto_update") + `</label>` + Main_hr())
 	data.WriteString(`<span` + sqlite_only + `>`)
-	data.WriteString(`<h3>` + lang("backup") + ` (` + lang("sqlite_only") + `)</h3>`)
+	data.WriteString(`<h3>` + lang("backup") + ` (` + lang("local_file_db_only") + `)</h3>`)
 	data.WriteString(`<span>` + lang("backup_warning") + ` (EX : data_YYYYMMDDHHMMSS.db)</span>` + Main_hr())
 	data.WriteString(`<label for="back_up">` + lang("backup_interval") + ` (` + lang("hour") + `) (` + lang("off") + ` : ` + lang("empty") + `)</label>` + Main_hr())
 	data.WriteString(Setting_input("back_up", values["back_up"], "text") + Main_hr())

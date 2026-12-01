@@ -417,6 +417,7 @@
     "upload_acl": "ファイルアップロードACL",
     "edit_request": "編集リクエスト",
     "sqlite_only": "SQLiteのみ",
+    "local_file_db_only": "ローカルファイルDB専用",
     "off": "オフ",
     "slow_edit": "編集速度制限時間",
     "requires_approval": "登録時に承認が必要",
