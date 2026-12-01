@@ -2,6 +2,7 @@ package route
 
 import (
 	"database/sql"
+	"errors"
 	"mime"
 	"net/http"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"opennamu/route/tool"
 
@@ -223,21 +225,6 @@ func View_view_image_file(c *gin.Context) {
 
 	mime_type := View_image_file_mime_type(file_name)
 
-	final_path := filepath.Join(tool.Get_file_main_dir(db), file_name)
-	file_info, err := os.Stat(final_path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			c.String(http.StatusNotFound, "")
-			return
-		}
-
-		c.String(http.StatusInternalServerError, "read error")
-		return
-	}
-	if file_info.IsDir() {
-		c.String(http.StatusNotFound, "")
-		return
-	}
 	if has_cache_version {
 		c.Header("Cache-Control", "private, max-age=31536000, immutable")
 	}
@@ -255,6 +242,56 @@ func View_view_image_file(c *gin.Context) {
 		if content_disposition != "" {
 			c.Header("Content-Disposition", content_disposition)
 		}
+	}
+
+	if tool.File_blob_available(db) {
+		blob_reader, open_err := tool.File_blob_open(db, document_name)
+		if open_err != nil {
+			if errors.Is(open_err, sql.ErrNoRows) {
+				// DB 저장 모드로 바꾸기 전에 저장된 로컬 파일은 그대로 제공한다.
+				if local_path, found := File_local_path(db, document_name); found {
+					c.File(local_path)
+					return
+				}
+
+				c.String(http.StatusNotFound, "")
+				return
+			}
+
+			c.String(http.StatusInternalServerError, "read error")
+			return
+		}
+		defer blob_reader.Close()
+
+		c.Header("ETag", `"`+blob_reader.Etag()+`"`)
+		http.ServeContent(c.Writer, c.Request, file_name, time.Time{}, blob_reader)
+		return
+	}
+
+	final_path := filepath.Join(tool.Get_file_main_dir(db), file_name)
+	file_info, err := os.Stat(final_path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 계속 제공한다.
+			blob_reader, open_err := tool.File_blob_open(db, document_name)
+			if open_err == nil {
+				defer blob_reader.Close()
+
+				c.Header("ETag", `"`+blob_reader.Etag()+`"`)
+				http.ServeContent(c.Writer, c.Request, file_name, time.Time{}, blob_reader)
+				return
+			}
+
+			c.String(http.StatusNotFound, "")
+			return
+		}
+
+		c.String(http.StatusInternalServerError, "read error")
+		return
+	}
+	if file_info.IsDir() {
+		c.String(http.StatusNotFound, "")
+		return
 	}
 
 	c.File(final_path)

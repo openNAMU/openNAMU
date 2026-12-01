@@ -25,6 +25,9 @@ func DB_table_list() map[string][]string {
 
 	create_data["data"] = []string{"title", "data", "type"}
 	create_data["history"] = []string{"id", "title", "data", "date", "ip", "send", "leng", "hide", "type"}
+
+	// file_storage = db 일 때 업로드 파일 바이트를 청크(base64)로 저장한다.
+	create_data["file_blob"] = []string{"doc_name", "chunk_no", "data", "blob_size", "blob_etag"}
 	create_data["rc"] = []string{"id", "title", "date", "type"}
 	create_data["acl"] = []string{"title", "data", "type"}
 
@@ -149,10 +152,13 @@ func DB_create_index(db *sql.DB) {
 		"create index data_set_document_index on data_set (doc_name, set_name, doc_rev)",
 		"create index data_set_list_index on data_set (set_name, doc_rev)",
 		"create index data_title_index on data (title)",
+		"create index file_blob_doc_chunk_index on file_blob (doc_name, chunk_no)",
+		"create unique index file_blob_doc_chunk_unique on file_blob (doc_name, chunk_no)",
 		"create index back_title_type_index on back (title, type)",
 		"create index back_type_title_index on back (type, title)",
 		"create index back_link_type_index on back (link, type)",
 		"create index user_set_id_name_index on user_set (id, name)",
+		"create index rb_band_ongoing_index on rb (band, ongoing)",
 		"create index ua_d_ip_name_date_index on ua_d (ip, name, today)",
 		"create index topic_code_id_index on topic (code, id)",
 		"create index external_host_check_host_index on external_host_check (host)",
@@ -173,10 +179,13 @@ func DB_create_index(db *sql.DB) {
 			"create index data_set_document_index on data_set (doc_name(191), set_name(191), doc_rev(191))",
 			"create index data_set_list_index on data_set (set_name(191), doc_rev(191))",
 			"create index data_title_index on data (title(191))",
+			"create index file_blob_doc_chunk_index on file_blob (doc_name(191), chunk_no(191))",
+			"create unique index file_blob_doc_chunk_unique on file_blob (doc_name(191), chunk_no(191))",
 			"create index back_title_type_index on back (title(191), type(191))",
 			"create index back_type_title_index on back (type(191), title(191))",
 			"create index back_link_type_index on back (link(191), type(191))",
 			"create index user_set_id_name_index on user_set (id(191), name(191))",
+			"create index rb_band_ongoing_index on rb (band(191), ongoing(191))",
 			"create index ua_d_ip_name_date_index on ua_d (ip(191), name(191), today(191))",
 			"create index topic_code_id_index on topic (code(191), id(191))",
 			"create index external_host_check_host_index on external_host_check (host(191))",
@@ -370,6 +379,21 @@ func First_init(db *sql.DB) {
 				v,
 			)
 		}
+	}
+
+	// 신규 설치 기본값: 업로드 파일은 DB에 저장한다. 관리자 설정에서 로컬로 바꿀 수 있고,
+	// 기존 설치에는 이 값을 심지 않으므로(Main_init의 First_init 분기) 동작이 바뀌지 않는다.
+	file_storage := ""
+	exists = QueryRow_DB(
+		db,
+		`select data from other where name = "file_storage"`,
+		[]any{&file_storage},
+	)
+	if !exists {
+		Exec_DB(
+			db,
+			`insert into other (name, data, coverage) values ('file_storage', 'db', '')`,
+		)
 	}
 
 	smtp_server := ""
@@ -1195,17 +1219,21 @@ func Always_init(db *sql.DB, version string) {
 		}
 	}
 
-	image_url := Get_image_url(db)
-	exists_folder := false
+	// DB 저장 모드에서는 업로드 파일이 file_blob 테이블에 들어가므로
+	// 로컬 이미지 디렉터리를 만들지 않는다(읽기 전용 파일시스템 대응).
+	if Get_file_storage_type(db) != "db" {
+		image_url := Get_image_url(db)
+		exists_folder := false
 
-	_, err := os.Stat(image_url)
-	if err == nil {
-		exists_folder = true
-	}
+		_, err := os.Stat(image_url)
+		if err == nil {
+			exists_folder = true
+		}
 
-	if !exists_folder {
-		if err := os.MkdirAll(image_url, 0o755); err != nil {
-			panic(fmt.Errorf("image directory creation failed: %w", err))
+		if !exists_folder {
+			if err := os.MkdirAll(image_url, 0o755); err != nil {
+				panic(fmt.Errorf("image directory creation failed: %w", err))
+			}
 		}
 	}
 

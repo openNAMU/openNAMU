@@ -2,7 +2,6 @@ package route
 
 import (
 	"net/url"
-	"path/filepath"
 
 	"opennamu/route/tool"
 )
@@ -14,7 +13,7 @@ func View_edit_file_delete(config tool.Config, doc_name string, values url.Value
 		if response == "require auth" {
 			db := tool.DB_connect()
 			defer tool.DB_close(db)
-			if _, valid := File_storage_path(tool.Get_file_main_dir(db), doc_name); !valid {
+			if _, valid := File_storage_name(doc_name); !valid {
 				return tool.Get_error_page(db, config, "invalid file")
 			}
 			return tool.Get_error_page(db, config, "auth")
@@ -45,11 +44,11 @@ func View_edit_file_delete(config tool.Config, doc_name string, values url.Value
 		return tool.Get_redirect("/list/file")
 	}
 
-	file_path, valid := File_storage_path(tool.Get_file_main_dir(db), doc_name)
+	storage_name, valid := File_storage_name(doc_name)
 	if !valid {
 		return tool.Get_error_page(db, config, "invalid file")
 	}
-	body := "<p><a href='/image/" + tool.Url_parser(filepath.Base(file_path)) + "'>" + tool.HTML_escape(doc_name) + "</a></p>"
+	body := "<p><a href='/image/" + tool.Url_parser(storage_name) + "'>" + tool.HTML_escape(doc_name) + "</a></p>"
 	body += "<form method='post'><input type='checkbox' name='with_doc' value='1' checked> " + tool.Get_language(db, "file_delete_with_document", true)
 	body += "<hr class=\"main_hr\">"
 	body += "<input name='send' placeholder='" + tool.Get_language(db, "why", true) + "'><hr class='main_hr'>"

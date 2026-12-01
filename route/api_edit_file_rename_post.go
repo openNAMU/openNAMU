@@ -52,24 +52,46 @@ func Api_edit_file_rename_post(config tool.Config, doc_name string, values url.V
 		return return_data
 	}
 
-	file_main_dir := tool.Get_file_main_dir(db)
-	old_path := filepath.Join(file_main_dir, tool.File_name_to_dir(old_base_name, extension))
-	new_path := filepath.Join(file_main_dir, tool.File_name_to_dir(new_base_name, extension))
-	if _, err := os.Stat(old_path); err != nil {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid file"
-		return return_data
-	}
-	if _, err := os.Stat(new_path); err == nil {
-		return_data["response"] = "error"
-		return_data["data"] = "already exist"
-		return return_data
-	}
+	storage_db := tool.File_blob_available(db)
+	old_path := ""
+	new_path := ""
+	if storage_db {
+		if !tool.File_blob_exists(db, doc_name) {
+			return_data["response"] = "error"
+			return_data["data"] = "invalid file"
+			return return_data
+		}
+		if tool.File_blob_exists(db, new_doc_name) {
+			return_data["response"] = "error"
+			return_data["data"] = "already exist"
+			return return_data
+		}
 
-	if err := os.Rename(old_path, new_path); err != nil {
-		return_data["response"] = "error"
-		return_data["data"] = "file rename error"
-		return return_data
+		if err := tool.File_blob_rename(db, doc_name, new_doc_name); err != nil {
+			return_data["response"] = "error"
+			return_data["data"] = "file rename error"
+			return return_data
+		}
+	} else {
+		file_main_dir := tool.Get_file_main_dir(db)
+		old_path = filepath.Join(file_main_dir, tool.File_name_to_dir(old_base_name, extension))
+		new_path = filepath.Join(file_main_dir, tool.File_name_to_dir(new_base_name, extension))
+		if _, err := os.Stat(old_path); err != nil {
+			return_data["response"] = "error"
+			return_data["data"] = "invalid file"
+			return return_data
+		}
+		if _, err := os.Stat(new_path); err == nil {
+			return_data["response"] = "error"
+			return_data["data"] = "already exist"
+			return return_data
+		}
+
+		if err := os.Rename(old_path, new_path); err != nil {
+			return_data["response"] = "error"
+			return_data["data"] = "file rename error"
+			return return_data
+		}
 	}
 
 	move_values := url.Values{}
@@ -83,7 +105,11 @@ func Api_edit_file_rename_post(config tool.Config, doc_name string, values url.V
 
 	move_data := Api_edit_move_post(config, doc_name, move_values)
 	if move_data["response"] != "ok" {
-		_ = os.Rename(new_path, old_path)
+		if storage_db {
+			_ = tool.File_blob_rename(db, new_doc_name, doc_name)
+		} else {
+			_ = os.Rename(new_path, old_path)
+		}
 		return move_data
 	}
 

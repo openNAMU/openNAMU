@@ -1,11 +1,14 @@
 package route
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
+	"io"
 	"net/http"
 	"os"
 	"path"
@@ -72,52 +75,98 @@ func View_image_thumbnail(c *gin.Context) {
 	}
 
 	image_dir := tool.Get_file_main_dir(db)
-	file_path := filepath.Join(image_dir, file_name)
-	file_info, err := os.Stat(file_path)
-	if err != nil || file_info.IsDir() {
-		c.String(http.StatusNotFound, "")
-		return
-	}
 
-	cache_key := strconv.FormatInt(file_info.ModTime().UnixNano(), 10)
+	// 원본 바이트의 위치는 저장 방식에 따라 다르지만, 썬네일 생성 경로는 하나로 유지한다.
+	var source_file io.ReadSeeker
+	var source_close func()
+	cache_dir := filepath.Join(image_dir, ".thumbnail")
+	cache_key := ""
+
+	if tool.File_blob_available(db) {
+		blob_reader, open_err := tool.File_blob_open(db, document_name)
+		if open_err == nil {
+			source_file = blob_reader
+			source_close = func() { _ = blob_reader.Close() }
+			cache_dir = filepath.Join("data", "cache", "thumbnail")
+			cache_key = blob_reader.Etag()
+		} else if errors.Is(open_err, sql.ErrNoRows) {
+			// DB 저장 모드로 바꾸기 전에 저장된 로컬 파일은 그대로 제공한다.
+			local_path, found := File_local_path(db, document_name)
+			if !found {
+				c.String(http.StatusNotFound, "")
+				return
+			}
+
+			file_info, stat_err := os.Stat(local_path)
+			file, file_err := os.Open(local_path)
+			if stat_err != nil || file_err != nil || file_info.IsDir() {
+				c.String(http.StatusNotFound, "")
+				return
+			}
+
+			source_file = file
+			source_close = func() { _ = file.Close() }
+			cache_key = strconv.FormatInt(file_info.ModTime().UnixNano(), 10)
+		} else {
+			c.String(http.StatusInternalServerError, "read error")
+			return
+		}
+	} else {
+		file_path := filepath.Join(image_dir, file_name)
+		file_info, stat_err := os.Stat(file_path)
+		if stat_err != nil || file_info.IsDir() {
+			// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 계속 제공한다.
+			blob_reader, open_err := tool.File_blob_open(db, document_name)
+			if open_err != nil {
+				c.String(http.StatusNotFound, "")
+				return
+			}
+
+			source_file = blob_reader
+			source_close = func() { _ = blob_reader.Close() }
+			cache_dir = filepath.Join("data", "cache", "thumbnail")
+			cache_key = blob_reader.Etag()
+		} else {
+			file, open_err := os.Open(file_path)
+			if open_err != nil {
+				c.String(http.StatusInternalServerError, "read error")
+				return
+			}
+
+			source_file = file
+			source_close = func() { _ = file.Close() }
+			cache_key = strconv.FormatInt(file_info.ModTime().UnixNano(), 10)
+		}
+	}
+	defer source_close()
+
 	if cache_version := view_image_file_cache_regex.FindString(raw_file_name); cache_version != "" {
 		cache_key = cache_version
 	}
-	cache_dir := filepath.Join(image_dir, ".thumbnail")
 	cache_path := filepath.Join(cache_dir, fmt.Sprintf("%d_%s_%s.png", size, cache_key, file_name))
 	if _, err := os.Stat(cache_path); err == nil {
 		Write_thumbnail_file(c, cache_path, view_image_file_cache_regex.MatchString(raw_file_name))
 		return
 	}
 
-	file, err := os.Open(file_path)
+	image_config, _, err := image.DecodeConfig(source_file)
 	if err != nil {
-		c.String(http.StatusInternalServerError, "read error")
-		return
-	}
-	image_config, _, err := image.DecodeConfig(file)
-	if err != nil {
-		_ = file.Close()
 		c.String(http.StatusUnsupportedMediaType, "")
 		return
 	}
 	if image_config.Width <= 0 || image_config.Height <= 0 || int64(image_config.Width)*int64(image_config.Height) > thumbnail_max_pixels {
-		_ = file.Close()
 		c.String(http.StatusRequestEntityTooLarge, "")
 		return
 	}
 	if image_config.Width <= size && image_config.Height <= size {
-		_ = file.Close()
 		Redirect_image_original(c, raw_file_name)
 		return
 	}
-	if _, err := file.Seek(0, 0); err != nil {
-		_ = file.Close()
+	if _, err := source_file.Seek(0, 0); err != nil {
 		c.String(http.StatusInternalServerError, "read error")
 		return
 	}
-	source, _, err := image.Decode(file)
-	_ = file.Close()
+	source, _, err := image.Decode(source_file)
 	if err != nil {
 		c.String(http.StatusUnsupportedMediaType, "")
 		return

@@ -16,6 +16,11 @@ func Api_setting_main_post(config tool.Config, form map[string]string) map[strin
 		return_data["response"] = "require auth"
 		return return_data
 	}
+	if file_storage, exists := form["file_storage"]; exists && file_storage != "" && file_storage != "db" {
+		return_data["response"] = "error"
+		return_data["data"] = "error"
+		return return_data
+	}
 	if !Acl_value_valid(db, form["user_document_view_acl_all"]) {
 		return_data["response"] = "error"
 		return_data["data"] = "error"

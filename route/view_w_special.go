@@ -6,6 +6,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -265,10 +266,60 @@ func View_w_file_data(db *sql.DB, doc_name string) string {
 
 	base_name := strings.TrimSuffix(file_name, filepath.Ext(file_name))
 	storage_name := tool.File_name_to_dir(base_name, extension)
-	file_path := filepath.Join(tool.Get_file_main_dir(db), storage_name)
-	file_info, err := os.Stat(file_path)
-	if err != nil || file_info.IsDir() {
-		return ""
+	var source_file io.ReadSeeker
+	var source_close func()
+	file_size := int64(0)
+
+	if tool.File_blob_available(db) {
+		blob_reader, open_err := tool.File_blob_open(db, doc_name)
+		if open_err == nil {
+			source_file = blob_reader
+			source_close = func() { _ = blob_reader.Close() }
+			file_size = blob_reader.Size()
+		} else {
+			// DB 저장 모드로 바꾸기 전에 저장된 로컬 파일은 그대로 표시한다.
+			local_path, found := File_local_path(db, doc_name)
+			if !found {
+				return ""
+			}
+
+			file_info, stat_err := os.Stat(local_path)
+			if stat_err != nil || file_info.IsDir() {
+				return ""
+			}
+			file_size = file_info.Size()
+
+			file, file_err := os.Open(local_path)
+			if file_err == nil {
+				source_file = file
+				source_close = func() { _ = file.Close() }
+			}
+		}
+	} else {
+		file_path := filepath.Join(tool.Get_file_main_dir(db), storage_name)
+		file_info, stat_err := os.Stat(file_path)
+		if stat_err != nil || file_info.IsDir() {
+			// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 계속 표시한다.
+			blob_reader, open_err := tool.File_blob_open(db, doc_name)
+			if open_err != nil {
+				return ""
+			}
+
+			source_file = blob_reader
+			source_close = func() { _ = blob_reader.Close() }
+			file_size = blob_reader.Size()
+		} else {
+			file_size = file_info.Size()
+
+			file, open_err := os.Open(file_path)
+			if open_err == nil {
+				source_file = file
+				source_close = func() { _ = file.Close() }
+			}
+		}
+	}
+	if source_close != nil {
+		defer source_close()
 	}
 
 	cache_revision := tool.Get_history_last_revision(db, doc_name)
@@ -283,9 +334,8 @@ func View_w_file_data(db *sql.DB, doc_name string) string {
 	resolution := "-"
 	if is_image {
 		resolution = "Vector"
-		if file, open_err := os.Open(file_path); open_err == nil {
-			image_config, _, decode_err := image.DecodeConfig(file)
-			_ = file.Close()
+		if source_file != nil {
+			image_config, _, decode_err := image.DecodeConfig(source_file)
 			if decode_err == nil {
 				resolution = strconv.Itoa(image_config.Width) + "x" + strconv.Itoa(image_config.Height)
 			}
@@ -305,7 +355,7 @@ func View_w_file_data(db *sql.DB, doc_name string) string {
 
 	return media + `<h2>` + tool.Get_language(db, "data", true) + `</h2>` +
 		`<div>` + tool.Get_language(db, "url", true) + `: <a href="/image/` + tool.Url_parser(storage_name) + `">` + tool.Get_language(db, "link", true) + `</a></div>` +
-		`<div>` + tool.Get_language(db, "volume", true) + `: ` + strconv.FormatFloat(float64(file_info.Size())/1000, 'f', 1, 64) + `KB</div>` +
+		`<div>` + tool.Get_language(db, "volume", true) + `: ` + strconv.FormatFloat(float64(file_size)/1000, 'f', 1, 64) + `KB</div>` +
 		`<div>` + tool.Get_language(db, "resolution", true) + `: ` + resolution + `</div>` +
 		`<h2>` + tool.Get_language(db, "content", true) + `</h2>`
 }

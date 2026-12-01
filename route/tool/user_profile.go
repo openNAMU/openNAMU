@@ -30,10 +30,15 @@ func Get_user_profile_image_name(db *sql.DB, value string) (string, bool) {
 		return "", false
 	}
 
+	if File_blob_available(db) && File_blob_exists(db, doc_name) {
+		return value, true
+	}
+
 	file_path := filepath.Join(Get_file_main_dir(db), File_name_to_dir(base_name, extension))
 	file_info, err := os.Stat(file_path)
 	if err != nil || file_info.IsDir() {
-		return "", false
+		// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 계속 사용한다.
+		return value, File_blob_exists(db, doc_name)
 	}
 
 	return value, true

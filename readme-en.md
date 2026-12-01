@@ -170,6 +170,15 @@ Selecting `turso` enables the MVCC journal mode (`journal_mode = mvcc`) by defau
 
 Always back up the database and configuration files before migrating an existing installation.
 
+## File storage
+
+Uploaded files can be stored in the `database` or on `local disk`, selected in the admin setting `File storage`.
+
+- New installations default to `database`. Existing installations keep `local disk` unless the setting is changed.
+- Changing the storage mode does not migrate existing files, but files stored in the previous mode remain readable.
+- Database storage increases size by about 33% due to base64 encoding, growing the database and its backups. When the SQLite automatic backup (`back_up`) is enabled, uploaded files are included in the backup.
+- Wikis with large media (e.g. videos) should use `local disk`.
+
 ## Current status
 
 openNAMU is currently in beta.

@@ -134,6 +134,7 @@ func Setting_main_fields() []setting_field {
 		{name: "frontpage", default_value: "FrontPage"},
 		{name: "frontpage_type", default_value: "document"},
 		{name: "upload", default_value: "2"},
+		{name: "file_storage", default_value: ""},
 		{name: "skin", default_value: ""},
 		{name: "reg", default_value: ""},
 		{name: "ip_view", default_value: ""},
@@ -321,6 +322,13 @@ func View_setting_main_data(db *sql.DB, config tool.Config, values map[string]st
 	data.WriteString(Setting_input("title_topic_max_length", values["title_topic_max_length"], "text") + Main_hr())
 	data.WriteString(`<label for="upload">` + lang("max_file_size") + ` (MB)</label>` + Main_hr())
 	data.WriteString(Setting_input("upload", values["upload"], "text") + Main_hr())
+	data.WriteString(`<label for="file_storage">` + lang("file_storage") + `</label>` + Main_hr())
+	file_storage_labels := map[string]string{
+		"":   lang("file_storage_local"),
+		"db": lang("file_storage_db"),
+	}
+	data.WriteString(`<select id="file_storage" name="file_storage">` + Setting_options(values["file_storage"], []string{"", "db"}, file_storage_labels) + `</select>` + Main_hr())
+	data.WriteString(`<span>` + lang("file_storage_db_warning") + `</span>` + Main_hr())
 	data.WriteString(`<label><input type="checkbox" name="history_recording_off" ` + Setting_checked(values["history_recording_off"]) + `> ` + lang("set_history_recording_off") + `</label>` + Main_hr())
 	data.WriteString(`<label><input type="checkbox" name="move_with_redirect" ` + Setting_checked(values["move_with_redirect"]) + `> ` + lang("move_with_redirect") + ` (` + lang("not_working") + `)</label>` + Main_hr())
 	data.WriteString(`<label for="slow_thread">` + lang("slow_thread") + ` (` + lang("second") + `) (` + lang("off") + ` : ` + lang("empty") + `)</label>` + Main_hr())
