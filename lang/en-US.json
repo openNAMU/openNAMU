@@ -1158,5 +1158,11 @@
     "bot_key_admin": "Bot key management",
     "bot_key_owner": "Owner",
     "bot_key_admin_help": "Every user's bot keys. Only owners can see this list, and revoking a key stops it immediately.",
-    "api_edit_authority": "API edit authority"
+    "api_edit_authority": "API edit authority",
+    "auto_link": "Automatic links",
+    "auto_link_help": "Links existing document titles found in plain text. Code blocks, existing links and labels are skipped, and documents the reader cannot view are never linked.",
+    "auto_link_max_count": "Maximum automatic links per document",
+    "auto_link_min_length": "Minimum title length for automatic links",
+    "auto_link_text_limit": "Maximum characters scanned for automatic links",
+    "auto_link_skip_over": "Skip automatic links for documents longer than this"
 }

@@ -196,6 +196,12 @@ type namu_ast struct {
 	// the root page so a link back to that page stays marked as the same link.
 	page_name   string
 	render_type string
+	// requester is the server derived identity used for the render permission
+	// checks (auto link targets).
+	requester string
+	// auto_link is created lazily, once per document render.
+	auto_link       *shared.Auto_link_state
+	auto_link_ready bool
 	// quote_depth counts the quote bodies being parsed. A heading inside a quote
 	// stays literal text, like the legacy renderer.
 	quote_depth        int
@@ -238,7 +244,27 @@ func (class *namu_ast) get_render_setting(name string) string {
 	return "default"
 }
 
-func (node *namu_text) namu_inline_source(*namu_ast) string {
+// auto_link_text links existing documents inside one plain text node. The
+// state is created once per render; a disabled feature leaves it nil.
+func (class *namu_ast) auto_link_text(data string) (string, bool) {
+	if !class.auto_link_ready {
+		class.auto_link_ready = true
+		class.auto_link = shared.New_auto_link_state(class.db, class.requester, class.page_name, class.data)
+	}
+	if class.auto_link == nil {
+		return "", false
+	}
+
+	return class.auto_link.Text(data)
+}
+
+func (node *namu_text) namu_inline_source(class *namu_ast) string {
+	if class != nil {
+		if html, linked := class.auto_link_text(node.value); linked {
+			return namu_ast_escape_macromark_text(html)
+		}
+	}
+
 	// A literal backslash survives macro argument unescaping via the sentinel
 	// MacroMark restores at the end of the presentation pass.
 	escaped := strings.ReplaceAll(shared.Namumark_html_escape(node.value), "\\", shared.Macromark_literal_backslash)

@@ -1073,5 +1073,11 @@
     "bot_key_admin": "봇 키 관리",
     "bot_key_owner": "소유자",
     "bot_key_admin_help": "모든 사용자의 봇 키 목록입니다. 소유자만 볼 수 있고, 폐기하면 즉시 사용할 수 없습니다.",
-    "api_edit_authority": "API 편집 권한"
+    "api_edit_authority": "API 편집 권한",
+    "auto_link": "자동 링크",
+    "auto_link_help": "본문의 일반 텍스트에서 이미 존재하는 문서 제목을 자동으로 링크합니다. 코드 블록·기존 링크·라벨은 제외되며, 열람 권한이 없는 문서는 링크하지 않습니다.",
+    "auto_link_max_count": "문서당 최대 자동 링크 수",
+    "auto_link_min_length": "자동 링크 최소 제목 길이",
+    "auto_link_text_limit": "자동 링크 검사 최대 글자 수",
+    "auto_link_skip_over": "이 글자 수를 넘는 문서는 자동 링크 생략"
 }

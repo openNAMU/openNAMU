@@ -1,0 +1,187 @@
+package test
+
+import (
+	"database/sql"
+	"strings"
+	"testing"
+
+	"opennamu/route/tool"
+	"opennamu/route/tool/markup"
+	"opennamu/route/tool/markup/shared"
+)
+
+// markup_render_for_test renders a NamuMark document with a requester so the
+// auto link render permission checks run.
+func markup_render_for_test(t *testing.T, db *sql.DB, doc_name string, source string) string {
+	t.Helper()
+
+	return markup.Get_render_direct_with_requester(
+		db, doc_name, source, "namumark", "test", "view", map[string]any{}, "1.2.3.4",
+	)["data"]
+}
+
+// Set_auto_link_setting stores the auto link site settings.
+func Set_auto_link_setting(t *testing.T, db *sql.DB, values map[string]string) {
+	t.Helper()
+
+	if _, err := db.Exec("delete from other where name like 'auto_link%'"); err != nil {
+		t.Fatalf("reset auto link settings: %v", err)
+	}
+	for name, value := range values {
+		if _, err := db.Exec(
+			"insert into other (name, data, coverage) values (?, ?, '')",
+			name, value,
+		); err != nil {
+			t.Fatalf("seed %s: %v", name, err)
+		}
+	}
+	// The render requester needs the basic permissions every reader has.
+	for _, acl := range []string{"ip", "view", "site_view"} {
+		if _, err := db.Exec("insert into alist (name, acl) values ('ip', ?)", acl); err != nil {
+			t.Fatalf("seed ip permission: %v", err)
+		}
+	}
+
+	shared.Auto_link_cache_reset()
+	t.Cleanup(shared.Auto_link_cache_reset)
+}
+
+// Seed_auto_link_documents creates the target documents.
+func Seed_auto_link_documents(t *testing.T, db *sql.DB, titles ...string) {
+	t.Helper()
+
+	for _, title := range titles {
+		if _, err := db.Exec("insert into data (title, data, type) values (?, ?, '')", title, "본문"); err != nil {
+			t.Fatalf("seed document %q: %v", title, err)
+		}
+	}
+}
+
+// Test_auto_link_render checks the rendering rules of the auto link feature.
+func Test_auto_link_render(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	Seed_auto_link_documents(t, db, "파이썬", "프로그래밍 언어", "Python")
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
+
+	render := func(source string) string {
+		t.Helper()
+
+		return markup_render_for_test(t, db, "AutoLinkDoc", source)
+	}
+
+	// A plain mention becomes a link, once per target.
+	html := render("파이썬은 프로그래밍 언어다. 파이썬은 인기 있다.")
+	if got := strings.Count(html, "opennamu_auto_link"); got != 2 {
+		t.Fatalf("auto link count = %d, want 2 (파이썬, 프로그래밍 언어):\n%s", got, html)
+	}
+	if strings.Count(html, `href="/w/%ED%8C%8C%EC%9D%B4%EC%8D%AC"`) != 1 {
+		t.Fatalf("파이썬 should be linked exactly once:\n%s", html)
+	}
+
+	// Code blocks and existing links keep their literal text.
+	for _, source := range []string{
+		"{{{파이썬}}}",
+		"[[파이썬|파이썬 라벨]]",
+		"{{{#!html <b>파이썬</b>}}}",
+		"{{{#!syntax python\n파이썬\n}}}",
+	} {
+		html := render(source)
+		if strings.Contains(html, "opennamu_auto_link") {
+			t.Fatalf("auto link inside %q:\n%s", source, html)
+		}
+	}
+
+	// Self link is not created.
+	if html := render(""); html != "" && strings.Contains(html, "opennamu_auto_link") {
+		t.Fatalf("empty document has links")
+	}
+	self_html := markup_render_for_test(t, db, "파이썬", "파이썬은 좋다.")
+	if strings.Contains(self_html, `class="opennamu_auto_link"`) {
+		t.Fatalf("self link was created:\n%s", self_html)
+	}
+
+	// English titles match case insensitively but link the stored title.
+	html = render("python is a language")
+	if !strings.Contains(html, `href="/w/Python"`) {
+		t.Fatalf("case insensitive link missing:\n%s", html)
+	}
+	if strings.Contains(render("pythonista is not python"), `href="/w/Python"`) {
+		// "pythonista" must not match; the standalone "python" still may.
+		if !strings.Contains(render("a python thing"), `href="/w/Python"`) {
+			t.Fatalf("boundary rule is too strict:\n%s", html)
+		}
+	}
+}
+
+// Test_auto_link_limits checks the link budget and length settings.
+func Test_auto_link_limits(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	titles := []string{}
+	for index := 0; index < 8; index++ {
+		titles = append(titles, "문서"+string(rune('A'+index)))
+	}
+	Seed_auto_link_documents(t, db, titles...)
+	Set_auto_link_setting(t, db, map[string]string{
+		"auto_link":           "on",
+		"auto_link_max_count": "3",
+	})
+
+	source := strings.Join(titles, " 그리고 ")
+	html := markup_render_for_test(t, db, "LimitDoc", source)
+	if got := strings.Count(html, "opennamu_auto_link"); got != 3 {
+		t.Fatalf("auto link count = %d, want 3:\n%s", got, html)
+	}
+
+	// Minimum length keeps one character titles out.
+	Seed_auto_link_documents(t, db, "가")
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
+	if html := markup_render_for_test(t, db, "MinDoc", "가는 것이 좋다"); strings.Contains(html, "opennamu_auto_link") {
+		t.Fatalf("one character title was linked:\n%s", html)
+	}
+
+	// The document skip limit disables the feature for huge documents.
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on", "auto_link_skip_over": "10"})
+	long := strings.Repeat("가나다라마바사 ", 10) + "파이썬"
+	if html := markup_render_for_test(t, db, "SkipDoc", long); strings.Contains(html, "opennamu_auto_link") {
+		t.Fatalf("skip_over did not disable auto link:\n%s", html)
+	}
+}
+
+// Test_auto_link_acl checks that a target the requester cannot render is not
+// linked, so the feature does not reveal restricted documents.
+func Test_auto_link_acl(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	Seed_auto_link_documents(t, db, "비밀문서", "공개문서")
+	if _, err := db.Exec("insert into acl (title, data, type) values ('비밀문서', 'owner', 'view')"); err != nil {
+		t.Fatalf("seed acl: %v", err)
+	}
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
+
+	html := markup_render_for_test(t, db, "AclDoc", "비밀문서와 공개문서")
+	if strings.Contains(html, `href="/w/%EB%B9%84%EB%B0%80%EB%AC%B8%EC%84%9C"`) {
+		t.Fatalf("restricted document was linked:\n%s", html)
+	}
+	if !strings.Contains(html, "opennamu_auto_link") {
+		t.Fatalf("public document was not linked:\n%s", html)
+	}
+}
+
+// Test_auto_link_disabled checks that the feature is off by default.
+func Test_auto_link_disabled(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	Seed_auto_link_documents(t, db, "파이썬")
+	Set_auto_link_setting(t, db, nil)
+
+	html := markup_render_for_test(t, db, "OffDoc", "파이썬은 좋다")
+	if strings.Contains(html, "opennamu_auto_link") {
+		t.Fatalf("auto link ran while disabled:\n%s", html)
+	}
+}

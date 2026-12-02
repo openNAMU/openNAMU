@@ -168,6 +168,11 @@ func Setting_main_fields() []setting_field {
 		{name: "user_document_view_acl_all", default_value: ""},
 		{name: "invite_required", default_value: ""},
 		{name: "link_case_insensitive", default_value: ""},
+		{name: "auto_link", default_value: ""},
+		{name: "auto_link_text_limit", default_value: "100000"},
+		{name: "auto_link_max_count", default_value: "10"},
+		{name: "auto_link_min_length", default_value: "2"},
+		{name: "auto_link_skip_over", default_value: "500000"},
 		{name: "move_with_redirect", default_value: ""},
 		{name: "slow_thread", default_value: ""},
 		{name: "edit_timeout", default_value: "5"},
@@ -271,6 +276,16 @@ func View_setting_main_data(db *sql.DB, config tool.Config, values map[string]st
 	data.WriteString(`<h2>` + lang("render_set") + `</h2>`)
 	data.WriteString(`<label><input type="checkbox" name="namumark_compatible" ` + Setting_checked(values["namumark_compatible"]) + `> ` + lang("namumark_fully_compatible_mode") + `</label>` + Main_hr())
 	data.WriteString(`<label><input type="checkbox" name="link_case_insensitive" ` + Setting_checked(values["link_case_insensitive"]) + `> ` + lang("link_case_insensitive") + `</label>` + Main_hr())
+	data.WriteString(`<label><input type="checkbox" name="auto_link" ` + Setting_checked(values["auto_link"]) + `> ` + lang("auto_link") + `</label>` + Main_hr())
+	data.WriteString(`<span>` + lang("auto_link_help") + `</span>` + Main_hr())
+	data.WriteString(`<label for="auto_link_max_count">` + lang("auto_link_max_count") + `</label>` + Main_hr())
+	data.WriteString(`<input type="number" id="auto_link_max_count" name="auto_link_max_count" min="1" max="50" value="` + tool.HTML_escape(values["auto_link_max_count"]) + `">` + Main_hr())
+	data.WriteString(`<label for="auto_link_min_length">` + lang("auto_link_min_length") + `</label>` + Main_hr())
+	data.WriteString(`<input type="number" id="auto_link_min_length" name="auto_link_min_length" min="1" max="10" value="` + tool.HTML_escape(values["auto_link_min_length"]) + `">` + Main_hr())
+	data.WriteString(`<label for="auto_link_text_limit">` + lang("auto_link_text_limit") + `</label>` + Main_hr())
+	data.WriteString(`<input type="number" id="auto_link_text_limit" name="auto_link_text_limit" min="10000" max="500000" step="10000" value="` + tool.HTML_escape(values["auto_link_text_limit"]) + `">` + Main_hr())
+	data.WriteString(`<label for="auto_link_skip_over">` + lang("auto_link_skip_over") + `</label>` + Main_hr())
+	data.WriteString(`<input type="number" id="auto_link_skip_over" name="auto_link_skip_over" min="0" max="5000000" step="10000" value="` + tool.HTML_escape(values["auto_link_skip_over"]) + `">` + Main_hr())
 	data.WriteString(`<label for="` + related_document_enabled_setting + `">` + lang("related_document") + `</label>` + Main_hr())
 	data.WriteString(`<span>` + lang("related_document_setting_description") + `</span>` + Main_hr())
 	data.WriteString(`<select id="` + related_document_enabled_setting + `" name="` + related_document_enabled_setting + `">` + Setting_options(values[related_document_enabled_setting], []string{"1", "0"}, map[string]string{"1": lang("on"), "0": lang("off")}) + `</select>` + Main_hr())

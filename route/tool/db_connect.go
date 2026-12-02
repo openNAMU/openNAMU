@@ -538,6 +538,12 @@ func Get_DB_type() string {
 	return db_set["db_type"]
 }
 
+// DB_identity describes the active database for identity keyed caches (the same
+// key the language pool uses).
+func DB_identity() string {
+	return db_identity_key()
+}
+
 func DB_change(data string) string {
 	if Get_DB_type() == "mysql" {
 		data = strings.Replace(data, "random()", "rand()", -1)

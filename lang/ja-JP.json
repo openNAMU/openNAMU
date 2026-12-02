@@ -1063,5 +1063,11 @@
     "bot_key_admin": "Bot キー管理",
     "bot_key_owner": "所有者",
     "bot_key_admin_help": "すべての利用者の Bot キーの一覧です。所有者のみ閲覧でき、失効させるとすぐに使えなくなります。",
-    "api_edit_authority": "API 編集権限"
+    "api_edit_authority": "API 編集権限",
+    "auto_link": "自動リンク",
+    "auto_link_help": "本文の通常テキストにある既存の文書名を自動でリンクします。コードブロック・既存リンク・ラベルは除外され、閲覧権限のない文書はリンクしません。",
+    "auto_link_max_count": "文書あたりの自動リンク上限",
+    "auto_link_min_length": "自動リンクの最小文書名長",
+    "auto_link_text_limit": "自動リンクを検査する最大文字数",
+    "auto_link_skip_over": "この文字数を超える文書は自動リンクを省略"
 }
