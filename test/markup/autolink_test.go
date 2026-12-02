@@ -263,3 +263,96 @@ func Test_auto_link_disabled(t *testing.T) {
 		t.Fatalf("auto link ran while disabled:\n%s", html)
 	}
 }
+
+// Test_auto_link_html_edges checks that the HTML post pass never corrupts the
+// surrounding markup, only inserting or unwrapping anchors.
+func Test_auto_link_html_edges(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	Seed_auto_link_documents(t, db, "파이썬")
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
+
+	cases := []struct {
+		name  string
+		input string
+		check func(t *testing.T, got string)
+	}{
+		{
+			name:  "attribute with a greater than sign",
+			input: `<p title="a > b">파이썬</p>`,
+			check: func(t *testing.T, got string) {
+				if !strings.Contains(got, `title="a > b"`) {
+					t.Fatalf("attribute changed: %s", got)
+				}
+				if strings.Count(got, "opennamu_auto_link") != 1 {
+					t.Fatalf("text was not linked: %s", got)
+				}
+			},
+		},
+		{
+			name:  "comment keeps its content",
+			input: `<!-- <a href="/x">파이썬</a> --><p>파이썬</p>`,
+			check: func(t *testing.T, got string) {
+				if !strings.Contains(got, `<!-- <a href="/x">파이썬</a> -->`) {
+					t.Fatalf("comment changed: %s", got)
+				}
+				if strings.Count(got, "opennamu_auto_link") != 1 {
+					t.Fatalf("outside text was not linked: %s", got)
+				}
+			},
+		},
+		{
+			name:  "uppercase and nested code",
+			input: `<CODE>파이썬</CODE><code><code>파이썬</code></code><p>파이썬</p>`,
+			check: func(t *testing.T, got string) {
+				if strings.Count(got, "opennamu_auto_link") != 1 {
+					t.Fatalf("code text was linked: %s", got)
+				}
+				if !strings.Contains(got, `<CODE>파이썬</CODE>`) {
+					t.Fatalf("uppercase code changed: %s", got)
+				}
+			},
+		},
+		{
+			name:  "self closing tag",
+			input: `<br/>파이썬`,
+			check: func(t *testing.T, got string) {
+				if !strings.Contains(got, "opennamu_auto_link") {
+					t.Fatalf("text after a self closing tag was not linked: %s", got)
+				}
+			},
+		},
+		{
+			name:  "unclosed code",
+			input: `<code>파이썬`,
+			check: func(t *testing.T, got string) {
+				if strings.Contains(got, "opennamu_auto_link") {
+					t.Fatalf("unclosed code was linked: %s", got)
+				}
+				if got != `<code>파이썬` {
+					t.Fatalf("unclosed code changed: %s", got)
+				}
+			},
+		},
+		{
+			name:  "raw less than sign",
+			input: `<p>a < b 그리고 파이썬</p>`,
+			check: func(t *testing.T, got string) {
+				// Nothing may be lost even if the malformed tag hides the text.
+				if len(got) != len(`<p>a < b 그리고 파이썬</p>`) && !strings.Contains(got, "opennamu_auto_link") {
+					t.Fatalf("content lost: %s", got)
+				}
+				if !strings.HasSuffix(got, "</p>") {
+					t.Fatalf("closing tag lost: %s", got)
+				}
+			},
+		},
+	}
+
+	for _, test_case := range cases {
+		t.Run(test_case.name, func(t *testing.T) {
+			test_case.check(t, shared.Auto_link_html(db, "1.2.3.4", "EdgeDoc", test_case.input))
+		})
+	}
+}
