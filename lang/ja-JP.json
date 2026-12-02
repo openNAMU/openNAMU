@@ -1062,5 +1062,6 @@
     "bot_key_created_notice": "このキーは一度だけ表示されます。安全な場所に保管してください。",
     "bot_key_admin": "Bot キー管理",
     "bot_key_owner": "所有者",
-    "bot_key_admin_help": "すべての利用者の Bot キーの一覧です。所有者のみ閲覧でき、失効させるとすぐに使えなくなります。"
+    "bot_key_admin_help": "すべての利用者の Bot キーの一覧です。所有者のみ閲覧でき、失効させるとすぐに使えなくなります。",
+    "api_edit_authority": "API 編集権限"
 }

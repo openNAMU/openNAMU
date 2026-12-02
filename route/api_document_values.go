@@ -19,6 +19,23 @@ func Api_document_captcha_check(config tool.Config, values url.Values) bool {
 	return tool.Captcha_check(db, config.Session, config.IP, Move_captcha_normal(values))
 }
 
+// Api_document_api_edit_allowed reports whether the requester may change
+// documents through the API. The web forms do not need this permission; it
+// exists so an owner can decide which accounts (for example an AI agent) may
+// edit through the API.
+func Api_document_api_edit_allowed(config tool.Config) bool {
+	db := tool.DB_connect()
+	defer tool.DB_close(db)
+
+	return tool.Check_permission(db, "api_edit", config.IP)
+}
+
+// Api_document_api_edit_denied is the shared response for a missing api_edit
+// permission.
+func Api_document_api_edit_denied() map[string]any {
+	return map[string]any{"response": "require auth", "data": "api_edit"}
+}
+
 // The *Values helpers normalize the JSON/form fields of the document API routes
 // so one canonical field name is stored in the handler and the aliases stay in
 // one place.
@@ -26,6 +43,10 @@ func Api_document_captcha_check(config tool.Config, values url.Values) bool {
 // Api_document_edit_values saves a document. expected_revision makes the edit
 // fail with "edit conflict" when the revision changed in the meantime.
 func Api_document_edit_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
 	data := ""
 	if values.Has("data") {
 		data = values.Get("data")
@@ -45,11 +66,19 @@ func Api_document_edit_values(config tool.Config, doc_name string, values url.Va
 
 // Api_document_delete_values deletes a document.
 func Api_document_delete_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
 	return Api_edit_delete_post(config, doc_name, values.Get("send"), Edit_agree_value(values))
 }
 
 // Api_document_revert_values reverts a document to the given revision.
 func Api_document_revert_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
 	return Api_edit_revert_post(
 		config,
 		doc_name,
@@ -61,6 +90,10 @@ func Api_document_revert_values(config tool.Config, doc_name string, values url.
 
 // Api_document_delete_multiple_values deletes the documents listed one per line.
 func Api_document_delete_multiple_values(config tool.Config, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
 	return Api_edit_delete_multiple_post(
 		config,
 		values.Get("data"),
@@ -71,6 +104,10 @@ func Api_document_delete_multiple_values(config tool.Config, values url.Values) 
 
 // Api_document_move_all_values moves every matching document to the target name.
 func Api_document_move_all_values(config tool.Config, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
 	return Api_edit_move_all_post(
 		config,
 		values.Get("source"),
@@ -99,4 +136,31 @@ func Edit_expected_revision_value(values url.Values) string {
 	}
 
 	return strings.TrimSpace(expected_revision)
+}
+
+// Api_document_move_values moves a document through the API.
+func Api_document_move_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
+	return Api_edit_move_post(config, doc_name, values)
+}
+
+// Api_file_delete_values deletes a file document through the API.
+func Api_file_delete_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
+	return Api_edit_file_delete_post(config, doc_name, values)
+}
+
+// Api_file_rename_values renames a file document through the API.
+func Api_file_rename_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+	if !Api_document_api_edit_allowed(config) {
+		return Api_document_api_edit_denied()
+	}
+
+	return Api_edit_file_rename_post(config, doc_name, values)
 }

@@ -1,6 +1,7 @@
 package test
 
 import (
+	"database/sql"
 	"net/url"
 	"testing"
 
@@ -140,5 +141,101 @@ func Test_api_document_captcha(t *testing.T) {
 	}
 	if !route.Api_document_captcha_check(Identifier_config("bot_owner"), values) {
 		t.Fatalf("captcha_pass permission did not exempt the user")
+	}
+}
+
+// Grant_api_edit_group gives the user a plain editor group without api_edit.
+func Grant_api_edit_group(t *testing.T, db *sql.DB, user_id string) {
+	t.Helper()
+
+	group := "api_edit_test_group"
+	if _, err := db.Exec("delete from alist where name = ?", group); err != nil {
+		t.Fatalf("reset group: %v", err)
+	}
+	for _, acl := range []string{"view", "site_view", "document", "edit", "new_make"} {
+		if _, err := db.Exec("insert into alist (name, acl) values (?, ?)", group, acl); err != nil {
+			t.Fatalf("seed group: %v", err)
+		}
+	}
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', ?, ?)", user_id, group); err != nil {
+		t.Fatalf("grant group: %v", err)
+	}
+}
+
+// Test_api_edit_permission checks that API document changes need the api_edit
+// permission while the web edit path does not.
+func Test_api_edit_permission(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	Grant_api_edit_group(t, db, "bot_owner")
+	config := Identifier_config("bot_owner")
+
+	// The permission is part of the auth group choices (admin UI).
+	if !tool.Auth_permission_name("api_edit") {
+		t.Fatalf("api_edit is not a known auth permission")
+	}
+
+	// The account may edit documents, but not through the API yet.
+	if route.Api_document_api_edit_allowed(config) {
+		t.Fatalf("api_edit was granted without the permission")
+	}
+	result := route.Api_document_edit_values(config, "ApiEditGateDoc", url.Values{"data": {"x"}, "agree": {"y"}})
+	if response, _ := result["response"].(string); response != "require auth" {
+		t.Fatalf("edit response = %v, want require auth", result)
+	}
+	if reason, _ := result["data"].(string); reason != "api_edit" {
+		t.Fatalf("deny reason = %q, want api_edit", reason)
+	}
+	if _, exists := tool.Get_data_content(db, "ApiEditGateDoc"); exists {
+		t.Fatalf("document was created without the api_edit permission")
+	}
+
+	// The web edit path (Api_edit_post) keeps working without api_edit.
+	web_result := route.Api_edit_post(config, "ApiEditGateDoc", "web path", "", "y", "")
+	if response, _ := web_result["response"].(string); response != "ok" {
+		t.Fatalf("web path edit response = %v", web_result)
+	}
+
+	// Granting api_edit allows the API path.
+	if _, err := db.Exec("insert into alist (name, acl) values ('api_edit_test_group', 'api_edit')"); err != nil {
+		t.Fatalf("grant api_edit: %v", err)
+	}
+	if !route.Api_document_api_edit_allowed(config) {
+		t.Fatalf("api_edit grant was not picked up")
+	}
+	api_result := route.Api_document_edit_values(config, "ApiEditGateDoc", url.Values{"data": {"api path"}, "agree": {"y"}})
+	if response, _ := api_result["response"].(string); response != "ok" {
+		t.Fatalf("api edit response = %v", api_result)
+	}
+
+	// The other API write helpers are gated as well.
+	for name, call := range map[string]func() map[string]any{
+		"delete": func() map[string]any {
+			return route.Api_document_delete_values(config, "ApiEditGateDoc", url.Values{"send": {"d"}, "agree": {"y"}})
+		},
+		"revert": func() map[string]any {
+			return route.Api_document_revert_values(config, "ApiEditGateDoc", url.Values{"rev": {"1"}, "agree": {"y"}})
+		},
+		"move": func() map[string]any {
+			return route.Api_document_move_values(config, "ApiEditGateDoc", url.Values{"title": {"ApiEditGateDoc2"}})
+		},
+		"file_del": func() map[string]any { return route.Api_file_delete_values(config, "file:x.png", url.Values{}) },
+	} {
+		if response, _ := call()["response"].(string); response == "require auth" {
+			// api_edit is granted now, so a require auth here would be a real failure
+			// only when it is caused by the gate; other ACLs may still deny.
+			if reason, _ := call()["data"].(string); reason == "api_edit" {
+				t.Fatalf("%s still denied by api_edit after the grant", name)
+			}
+		}
+	}
+
+	// An owner is exempt from the gate.
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_owner', 'owner')"); err != nil {
+		t.Fatalf("grant owner: %v", err)
+	}
+	if !route.Api_document_api_edit_allowed(config) {
+		t.Fatalf("owner did not get api_edit")
 	}
 }

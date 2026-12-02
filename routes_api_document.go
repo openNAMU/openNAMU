@@ -76,7 +76,7 @@ func Register_api_document_routes(r *gin.Engine) {
 	})
 
 	r.POST("/api/v2/document/move/*doc_name", func(c *gin.Context) {
-		data := route.Api_edit_move_post(Make_route_config(c), document_name(c), post_form(c))
+		data := route.Api_document_move_values(Make_route_config(c), document_name(c), post_form(c))
 		c.JSON(http.StatusOK, data)
 	})
 
@@ -109,12 +109,12 @@ func Register_api_document_routes(r *gin.Engine) {
 	})
 
 	r.POST("/api/v2/file/delete/*doc_name", func(c *gin.Context) {
-		data := route.Api_edit_file_delete_post(Make_route_config(c), document_name(c), post_form(c))
+		data := route.Api_file_delete_values(Make_route_config(c), document_name(c), post_form(c))
 		c.JSON(http.StatusOK, data)
 	})
 
 	r.POST("/api/v2/file/rename/*doc_name", func(c *gin.Context) {
-		data := route.Api_edit_file_rename_post(Make_route_config(c), document_name(c), post_form(c))
+		data := route.Api_file_rename_values(Make_route_config(c), document_name(c), post_form(c))
 		c.JSON(http.StatusOK, data)
 	})
 

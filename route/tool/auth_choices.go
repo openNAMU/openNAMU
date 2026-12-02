@@ -30,6 +30,7 @@ func Auth_choices() []Auth_choice {
 		{4, "image_view", "image_view_authority"},
 		{5, "site_view", "site_view_authority"},
 		{3, "upload", "upload_authority"},
+		{3, "api_edit", "api_edit_authority"},
 		{3, "vote", "vote_authority"},
 		{3, "calendar_create", "calendar_create_authority"},
 		{3, "bbs_use", "bbs_authority"},
