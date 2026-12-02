@@ -63,6 +63,7 @@ func Api_bbs_list(config tool.Config) map[string]any {
 	defer rows.Close()
 
 	items := make([]BBS_item, 0, 8)
+	auth_info := tool.Get_auth_info(db, config.IP)
 
 	for rows.Next() {
 		var id string
@@ -82,7 +83,7 @@ func Api_bbs_list(config tool.Config) map[string]any {
 			bbs_name = tool.Get_language(db, "report_bbs", true)
 		}
 
-		if !tool.Check_acl(db, id, "", "bbs_view", config.IP) {
+		if !tool.Check_acl_with_auth(db, id, "", "bbs_view", config.IP, auth_info) {
 			continue
 		}
 

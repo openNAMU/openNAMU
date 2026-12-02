@@ -31,6 +31,16 @@ type blame_revision struct {
 	send string
 }
 
+// blame_line is the internal line representation: a struct keeps the
+// attribution loop allocation light compared to one map per line.
+type blame_line struct {
+	text string
+	rev  string
+	ip   string
+	date string
+	send string
+}
+
 // Api_w_blame attributes every line of the document to the revision that last
 // changed it.
 func Api_w_blame(config tool.Config, doc_name string, rev string) map[string]any {
@@ -71,7 +81,7 @@ func Api_w_blame(config tool.Config, doc_name string, rev string) map[string]any
 	line_list := Get_blame_line_list(revision_list)
 
 	return_data["response"] = "ok"
-	return_data["data"] = line_list
+	return_data["data"] = Get_blame_line_map_list(line_list)
 	return_data["revision"] = revision_list[len(revision_list)-1].id
 	return_data["truncated"] = strconv.FormatBool(truncated)
 
@@ -208,14 +218,19 @@ func Get_blame_revision_data(db *sql.DB, doc_name string, revision_list []blame_
 
 // Get_blame_line_list walks the revisions from the oldest one and keeps the
 // attribution of unchanged lines, so the result describes the last revision.
-func Get_blame_line_list(revision_list []blame_revision) []map[string]string {
+func Get_blame_line_list(revision_list []blame_revision) []blame_line {
 	diff_tool := diffmatchpatch.New()
 
-	line_list := []map[string]string{}
+	line_list := []blame_line{}
 	current_text := ""
 	current_line_count := 0
 
 	for _, revision := range revision_list {
+		// 저장만 다시 한 리비전(내용 동일)은 diff를 계산할 필요가 없다.
+		if revision.data == current_text {
+			continue
+		}
+
 		revision_line_count := Get_blame_line_count(revision.data)
 		if current_line_count > blame_max_line || revision_line_count > blame_max_line {
 			// The diff line table cannot address this many lines, so skip the
@@ -249,8 +264,8 @@ func Get_blame_line_list(revision_list []blame_revision) []map[string]string {
 // Get_blame_step applies one revision diff and returns the new line list plus
 // the old and new text rebuilt from the diff, which the caller compares with
 // the real revisions.
-func Get_blame_step(diff_list []diffmatchpatch.Diff, line_list []map[string]string, revision blame_revision) ([]map[string]string, string, string, bool) {
-	next_list := make([]map[string]string, 0, len(line_list)+16)
+func Get_blame_step(diff_list []diffmatchpatch.Diff, line_list []blame_line, revision blame_revision) ([]blame_line, string, string, bool) {
+	next_list := make([]blame_line, 0, len(line_list)+16)
 	old_text := strings.Builder{}
 	new_text := strings.Builder{}
 	old_index := 0
@@ -281,12 +296,12 @@ func Get_blame_step(diff_list []diffmatchpatch.Diff, line_list []map[string]stri
 			new_text.WriteString(diff_data.Text)
 
 			for _, line := range line_part {
-				next_list = append(next_list, map[string]string{
-					"line": Get_blame_line_text(line),
-					"rev":  revision.id,
-					"ip":   revision.ip,
-					"date": revision.date,
-					"send": revision.send,
+				next_list = append(next_list, blame_line{
+					text: Get_blame_line_text(line),
+					rev:  revision.id,
+					ip:   revision.ip,
+					date: revision.date,
+					send: revision.send,
 				})
 			}
 		}
@@ -300,19 +315,35 @@ func Get_blame_step(diff_list []diffmatchpatch.Diff, line_list []map[string]stri
 }
 
 // Get_blame_line_list_all credits every line of the revision to that revision.
-func Get_blame_line_list_all(revision blame_revision) []map[string]string {
-	line_list := make([]map[string]string, 0, 16)
+func Get_blame_line_list_all(revision blame_revision) []blame_line {
+	line_list := make([]blame_line, 0, 16)
 	for _, line := range Get_blame_split_line(revision.data) {
-		line_list = append(line_list, map[string]string{
-			"line": Get_blame_line_text(line),
-			"rev":  revision.id,
-			"ip":   revision.ip,
-			"date": revision.date,
-			"send": revision.send,
+		line_list = append(line_list, blame_line{
+			text: Get_blame_line_text(line),
+			rev:  revision.id,
+			ip:   revision.ip,
+			date: revision.date,
+			send: revision.send,
 		})
 	}
 
 	return line_list
+}
+
+// Get_blame_line_map_list builds the API result: one map per line.
+func Get_blame_line_map_list(line_list []blame_line) []map[string]string {
+	map_list := make([]map[string]string, 0, len(line_list))
+	for _, line := range line_list {
+		map_list = append(map_list, map[string]string{
+			"line": line.text,
+			"rev":  line.rev,
+			"ip":   line.ip,
+			"date": line.date,
+			"send": line.send,
+		})
+	}
+
+	return map_list
 }
 
 // Get_blame_line_count returns how many lines the text has, counting a last

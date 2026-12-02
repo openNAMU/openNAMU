@@ -41,6 +41,7 @@ func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, s
 	defer rows.Close()
 
 	data_list := [][]string{}
+	auth_info := tool.Get_auth_info(db, config.IP)
 	for rows.Next() {
 		var title string
 		var sub string
@@ -53,7 +54,7 @@ func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, s
 		}
 
 		// 문서별 view ACL이 걸린 문서의 토론은 목록에서 제외한다.
-		if !tool.Check_acl(db, title, "", "render", config.IP) {
+		if !tool.Check_acl_with_auth(db, title, "", "render", config.IP, auth_info) {
 			continue
 		}
 

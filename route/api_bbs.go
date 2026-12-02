@@ -367,6 +367,7 @@ func Bbs_global_excellent_board_ids(db *sql.DB, ip string) []string {
 
 	board_ids := make([]string, 0)
 	seen := make(map[string]bool)
+	auth_info := tool.Get_auth_info(db, ip)
 	for rows.Next() {
 		var set_id string
 		if err := rows.Scan(&set_id); err != nil {
@@ -377,7 +378,7 @@ func Bbs_global_excellent_board_ids(db *sql.DB, ip string) []string {
 			continue
 		}
 		seen[set_id] = true
-		if tool.Check_acl(db, set_id, "", "bbs_view", ip) {
+		if tool.Check_acl_with_auth(db, set_id, "", "bbs_view", ip, auth_info) {
 			board_ids = append(board_ids, set_id)
 		}
 	}

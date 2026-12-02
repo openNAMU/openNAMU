@@ -51,7 +51,8 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 		[]any{&rc_count},
 		rc_count_values...,
 	)
-	history_auth := tool.Check_permission(db, "history_view", config.IP)
+	auth_info := tool.Get_auth_info(db, config.IP)
+	history_auth := tool.Check_permission_with_auth("history_view", auth_info)
 
 	id_title_list := [][]string{}
 	if page_int < rc_count {
@@ -68,7 +69,7 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 		}
 		rc_query += " order by date desc limit ?, ?"
 
-		for _, row := range Recent_change_scan(db, rc_query, rc_values, page_int, rc_limit, config.IP) {
+		for _, row := range Recent_change_scan(db, rc_query, rc_values, page_int, rc_limit, config.IP, auth_info) {
 			id_title_list = append(id_title_list, []string{row[0], row[1]})
 		}
 	}
@@ -95,14 +96,14 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 		) order by h.date desc limit ?, ?`
 		history_values = append(history_values, set_type)
 
-		for _, row := range Recent_change_scan(db, history_query, history_values, history_offset, history_limit, config.IP) {
+		for _, row := range Recent_change_scan(db, history_query, history_values, history_offset, history_limit, config.IP, auth_info) {
 			id_title_list = append(id_title_list, []string{row[0], row[1]})
 		}
 	}
 
 	data_list := [][]string{}
 
-	admin_auth := tool.Check_permission(db, "hidel", config.IP)
+	admin_auth := tool.Check_permission_with_auth("hidel", auth_info)
 	ip_parser_temp := map[string][]string{}
 
 	for _, id_title := range id_title_list {
@@ -164,7 +165,7 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 // Recent_change_scan reads recent change rows the requester may view. Rows of
 // documents whose view ACL denies the requester are skipped and later rows are
 // read instead, so one page still fills up.
-func Recent_change_scan(db *sql.DB, query string, values []any, offset int, want int, ip string) [][2]string {
+func Recent_change_scan(db *sql.DB, query string, values []any, offset int, want int, ip string, auth_info map[string]bool) [][2]string {
 	row_list := [][2]string{}
 	scan_offset := offset
 	more := true
@@ -183,7 +184,7 @@ func Recent_change_scan(db *sql.DB, query string, values []any, offset int, want
 			}
 
 			fetched++
-			if !tool.Check_acl(db, title, "", "render", ip) {
+			if !tool.Check_acl_with_auth(db, title, "", "render", ip, auth_info) {
 				continue
 			}
 

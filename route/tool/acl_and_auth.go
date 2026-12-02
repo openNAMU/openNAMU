@@ -622,7 +622,13 @@ func Get_auth_info(db *sql.DB, ip string) map[string]bool {
 }
 
 func Check_permission(db *sql.DB, permission string, ip string) bool {
-	return Get_auth_info(db, ip)[permission]
+	return Check_permission_with_auth(permission, Get_auth_info(db, ip))
+}
+
+// Check_permission_with_auth answers a permission check from an already
+// resolved auth info, so one request does not rebuild it per check.
+func Check_permission_with_auth(permission string, auth_info map[string]bool) bool {
+	return auth_info[permission]
 }
 
 func Get_auth_date(db *sql.DB, user_name string) string {
@@ -1026,8 +1032,14 @@ func Check_auth(auth_info map[string]bool) map[string]bool {
 
 // PASS is TRUE
 func Check_acl(db *sql.DB, name string, topic_number string, tool string, ip string) bool {
-	auth_info := Get_auth_info(db, ip)
+	return Check_acl_with_auth(db, name, topic_number, tool, ip, Get_auth_info(db, ip))
+}
 
+// Check_acl_with_auth checks an ACL with an already resolved auth info, so a
+// caller that checks many documents (search results, recent changes) does not
+// rebuild the same group information for every row. The auth info must come
+// from Get_auth_info for the same ip.
+func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool string, ip string, auth_info map[string]bool) bool {
 	ip_or_user := IP_or_user(ip)
 	if !auth_info["site_view"] {
 		return false
@@ -1084,7 +1096,7 @@ func Check_acl(db *sql.DB, name string, topic_number string, tool string, ip str
 	}
 
 	if tool == "" && name != "" {
-		if !Check_acl(db, name, "", "render", ip) {
+		if !Check_acl_with_auth(db, name, "", "render", ip, auth_info) {
 			return false
 		}
 
@@ -1122,13 +1134,13 @@ func Check_acl(db *sql.DB, name string, topic_number string, tool string, ip str
 	}
 
 	if Arr_in_str([]string{"document_edit", "document_move", "document_delete"}, tool) {
-		if !Check_acl(db, name, topic_number, "render", ip) {
+		if !Check_acl_with_auth(db, name, topic_number, "render", ip, auth_info) {
 			return false
-		} else if !Check_acl(db, name, topic_number, "", ip) {
+		} else if !Check_acl_with_auth(db, name, topic_number, "", ip, auth_info) {
 			return false
 		}
 	} else if Arr_in_str([]string{"bbs_edit", "bbs_comment"}, tool) {
-		if !Check_acl(db, name, topic_number, "bbs_view", ip) {
+		if !Check_acl_with_auth(db, name, topic_number, "bbs_view", ip, auth_info) {
 			return false
 		}
 	}

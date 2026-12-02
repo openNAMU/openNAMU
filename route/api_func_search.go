@@ -53,12 +53,13 @@ func Api_func_search_ui(config tool.Config, title_list []string, keyword string,
 		}
 	}
 
+	auth_info := tool.Get_auth_info(db, config.IP)
 	for _, title := range title_list {
 		temp_data := map[string]string{
 			"title":      title,
 			"title_html": Search_highlight(title, keyword),
 		}
-		if tool.Check_acl(db, title, "", "render", config.IP) {
+		if tool.Check_acl_with_auth(db, title, "", "render", config.IP, auth_info) {
 			temp_data["search_snippet_html"] = Search_snippet(data_map[title], keyword)
 		}
 		data_list = append(data_list, temp_data)
@@ -127,6 +128,9 @@ func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, s
 	source_decided := false
 	more := true
 
+	// 제목이 수백 개여도 권한 정보는 한 번만 조회한다.
+	auth_info := tool.Get_auth_info(db, config.IP)
+
 	for more && len(allowed_list) < want {
 		batch_list := []string{}
 
@@ -166,7 +170,7 @@ func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, s
 		scan_offset += len(batch_list)
 
 		for _, title := range batch_list {
-			if !tool.Check_acl(db, title, "", "render", config.IP) {
+			if !tool.Check_acl_with_auth(db, title, "", "render", config.IP, auth_info) {
 				continue
 			}
 
