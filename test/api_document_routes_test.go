@@ -90,3 +90,37 @@ func Test_api_document_route_permissions(t *testing.T) {
 		t.Fatalf("document created without permission")
 	}
 }
+
+// Test_api_document_captcha checks that the document API keeps the captcha the
+// web forms require for browser sessions and only exempts bot key requests.
+func Test_api_document_captcha(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	// Enable a captcha that cannot be satisfied without a valid response.
+	for _, row := range [][2]string{
+		{"recaptcha", "on"},
+		{"recaptcha_site_key", "test-key"},
+		{"recaptcha_secret_key", "test-secret"},
+	} {
+		if _, err := db.Exec(
+			"insert into other (name, data, coverage) values (?, ?, '')",
+			row[0], row[1],
+		); err != nil {
+			t.Fatalf("seed captcha: %v", err)
+		}
+	}
+
+	config := Identifier_config("bot_owner")
+	values := url.Values{"data": {"captcha test"}}
+
+	// A browser session (no bot key) must solve the captcha.
+	if route.Api_document_captcha_check(config, values, false) {
+		t.Fatalf("captcha was not required without a bot key")
+	}
+
+	// A bot key request is exempt.
+	if !route.Api_document_captcha_check(config, values, true) {
+		t.Fatalf("bot key request was asked for a captcha")
+	}
+}

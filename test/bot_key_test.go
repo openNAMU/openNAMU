@@ -89,8 +89,9 @@ func Test_bot_key_storage(t *testing.T) {
 		t.Fatalf("key is not parseable: %q", key)
 	}
 
+	prefix, _, _ := tool.Bot_key_parse(key)
 	data := ""
-	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", "bot_owner").Scan(&data); err != nil {
+	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", prefix).Scan(&data); err != nil {
 		t.Fatalf("stored row: %v", err)
 	}
 	if strings.Contains(data, secret) {
@@ -103,6 +104,9 @@ func Test_bot_key_storage(t *testing.T) {
 	}
 	if record["hash"] != tool.Bot_key_hash(secret) {
 		t.Fatalf("stored hash mismatch")
+	}
+	if record["owner"] != "bot_owner" {
+		t.Fatalf("stored owner = %v", record["owner"])
 	}
 	if record["label"] != "ci" {
 		t.Fatalf("label = %v", record["label"])
@@ -277,15 +281,16 @@ func Test_bot_key_last_used(t *testing.T) {
 	}
 
 	// A second verification within the interval does not rewrite the row.
+	key_prefix, _, _ := tool.Bot_key_parse(key)
 	before := ""
-	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", "bot_owner").Scan(&before); err != nil {
+	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", key_prefix).Scan(&before); err != nil {
 		t.Fatalf("read row: %v", err)
 	}
 	if _, _, valid := tool.Bot_key_verify(db, key); !valid {
 		t.Fatalf("second verify failed")
 	}
 	after := ""
-	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", "bot_owner").Scan(&after); err != nil {
+	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", key_prefix).Scan(&after); err != nil {
 		t.Fatalf("read row: %v", err)
 	}
 	if before != after {

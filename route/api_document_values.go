@@ -7,6 +7,20 @@ import (
 	"opennamu/route/tool"
 )
 
+// Api_document_captcha_check enforces the captcha the web edit forms require.
+// A request authenticated by a bot key is exempt, so an agent can edit while a
+// browser session still has to solve the captcha.
+func Api_document_captcha_check(config tool.Config, values url.Values, bot_key bool) bool {
+	if bot_key {
+		return true
+	}
+
+	db := tool.DB_connect()
+	defer tool.DB_close(db)
+
+	return tool.Captcha_check(db, config.Session, config.IP, Move_captcha_normal(values))
+}
+
 // The *Values helpers normalize the JSON/form fields of the document API routes
 // so one canonical field name is stored in the handler and the aliases stay in
 // one place.

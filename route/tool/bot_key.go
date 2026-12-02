@@ -28,6 +28,7 @@ const bot_key_touch_interval = time.Hour
 // a database leak does not expose usable keys.
 type Bot_key_record struct {
 	User      string `json:"-"`
+	Owner     string `json:"owner"`
 	Hash      string `json:"hash"`
 	Label     string `json:"label"`
 	Read_only bool   `json:"read_only"`
@@ -54,6 +55,20 @@ func Bot_key_clean_label(label string) string {
 	}
 
 	return strings.TrimSpace(label)
+}
+
+// Bot_key_secret returns a random key secret, or false when the system random
+// source fails. A failure must not silently produce a weak key.
+func Bot_key_secret() (string, bool) {
+	secret := Get_random_key(bot_key_secret_size)
+
+	// Get_random_key falls back to "0" when the system random source fails, so
+	// an all-zero secret means "no entropy" here.
+	if secret == "" || strings.Trim(secret, "0") == "" {
+		return "", false
+	}
+
+	return secret, true
 }
 
 // Bot_key_hash hashes a key secret for storage and comparison.
@@ -99,34 +114,48 @@ func Bot_key_make(db *sql.DB, user_id string, label string, read_only bool) (str
 
 	label = Bot_key_clean_label(label)
 
-	count := 0
-	rows := Query_DB(db, "select data from user_set where id = ? and name = ?", user_id, bot_key_user_set_name)
-	for rows.Next() {
-		count++
-	}
-	rows.Close()
+	count := len(Get_bot_key_list(db, user_id))
 	if count >= bot_key_max_count {
 		return "", "too many"
 	}
 
-	secret := Get_random_key(bot_key_secret_size)
-	record := Bot_key_record{
-		Hash:      Bot_key_hash(secret),
-		Label:     label,
-		Read_only: read_only,
-		Created:   time.Now().Format("2006-01-02 15:04:05"),
-	}
-	raw, err := json.Marshal(record)
-	if err != nil {
-		return "", "error"
-	}
+	secret := ""
+	for attempt := 0; attempt < 5; attempt++ {
+		generated, ok := Bot_key_secret()
+		if !ok {
+			return "", "error"
+		}
 
-	if _, err := db.Exec(
-		DB_change("insert into user_set (id, name, data) values (?, ?, ?)"),
-		user_id,
-		bot_key_user_set_name,
-		string(raw),
-	); err != nil {
+		candidate := Bot_key_record{
+			Owner:     user_id,
+			Hash:      Bot_key_hash(generated),
+			Label:     label,
+			Read_only: read_only,
+			Created:   time.Now().Format("2006-01-02 15:04:05"),
+		}
+		data, err := json.Marshal(candidate)
+		if err != nil {
+			return "", "error"
+		}
+
+		// The row id is the lookup prefix, so verification is one indexed read.
+		result, err := db.Exec(
+			DB_change("insert into user_set (id, name, data) values (?, ?, ?)"),
+			Bot_key_prefix(candidate.Hash),
+			bot_key_user_set_name,
+			string(data),
+		)
+		if err != nil {
+			continue
+		}
+		if count, err := result.RowsAffected(); err == nil && count == 0 {
+			continue
+		}
+
+		secret = generated
+		break
+	}
+	if secret == "" {
 		return "", "error"
 	}
 
@@ -142,44 +171,39 @@ func Bot_key_verify(db *sql.DB, key string) (string, bool, bool) {
 	}
 
 	hash := Bot_key_hash(secret)
-	rows := Query_DB(db, "select id, data from user_set where name = ?", bot_key_user_set_name)
-	defer rows.Close()
-
-	for rows.Next() {
-		var user_id string
-		var data string
-		if rows.Scan(&user_id, &data) != nil {
-			continue
-		}
-
-		record := Bot_key_record{}
-		if json.Unmarshal([]byte(data), &record) != nil {
-			continue
-		}
-		if Bot_key_prefix(record.Hash) != prefix {
-			continue
-		}
-		if subtle.ConstantTimeCompare([]byte(record.Hash), []byte(hash)) != 1 {
-			continue
-		}
-
-		// The account behind the key must still exist; a removed account must
-		// not keep acting with the anonymous IP permissions.
-		if !Get_user_set_exists(db, user_id, "pw") {
-			return "", false, false
-		}
-
-		Bot_key_touch(db, user_id, data)
-
-		return user_id, record.Read_only, true
+	data := ""
+	if !QueryRow_DB(
+		db,
+		"select data from user_set where id = ? and name = ? limit 1",
+		[]any{&data},
+		prefix,
+		bot_key_user_set_name,
+	) {
+		return "", false, false
 	}
 
-	return "", false, false
+	record := Bot_key_record{}
+	if json.Unmarshal([]byte(data), &record) != nil || record.Owner == "" {
+		return "", false, false
+	}
+	if subtle.ConstantTimeCompare([]byte(record.Hash), []byte(hash)) != 1 {
+		return "", false, false
+	}
+
+	// The account behind the key must still exist; a removed account must not
+	// keep acting with the anonymous IP permissions.
+	if !Get_user_set_exists(db, record.Owner, "pw") {
+		return "", false, false
+	}
+
+	Bot_key_touch(db, prefix, data)
+
+	return record.Owner, record.Read_only, true
 }
 
 // Bot_key_touch records the last use at most once per interval, so a busy bot
 // does not write on every request.
-func Bot_key_touch(db *sql.DB, user_id string, old_data string) {
+func Bot_key_touch(db *sql.DB, prefix string, old_data string) {
 	record := Bot_key_record{}
 	if json.Unmarshal([]byte(old_data), &record) != nil {
 		return
@@ -203,7 +227,7 @@ func Bot_key_touch(db *sql.DB, user_id string, old_data string) {
 	_, _ = db.Exec(
 		DB_change("update user_set set data = ? where id = ? and name = ? and data = ?"),
 		string(raw),
-		user_id,
+		prefix,
 		bot_key_user_set_name,
 		old_data,
 	)
@@ -214,10 +238,6 @@ func Bot_key_touch(db *sql.DB, user_id string, old_data string) {
 func Get_bot_key_list(db *sql.DB, user_id string) []Bot_key_record {
 	query := "select id, data from user_set where name = ?"
 	values := []any{bot_key_user_set_name}
-	if strings.TrimSpace(user_id) != "" {
-		query = "select id, data from user_set where name = ? and id = ?"
-		values = append(values, user_id)
-	}
 
 	rows := Query_DB(db, query, values...)
 	defer rows.Close()
@@ -225,14 +245,20 @@ func Get_bot_key_list(db *sql.DB, user_id string) []Bot_key_record {
 	data_list := []Bot_key_record{}
 	for rows.Next() {
 		record := Bot_key_record{}
+		prefix := ""
 		data := ""
-		if rows.Scan(&record.User, &data) != nil {
+		if rows.Scan(&prefix, &data) != nil {
 			continue
 		}
 		if json.Unmarshal([]byte(data), &record) != nil {
 			continue
 		}
-		record.Hash = Bot_key_prefix(record.Hash)
+		if user_id != "" && record.Owner != user_id {
+			continue
+		}
+
+		record.User = record.Owner
+		record.Hash = prefix
 		data_list = append(data_list, record)
 	}
 
@@ -242,27 +268,61 @@ func Get_bot_key_list(db *sql.DB, user_id string) []Bot_key_record {
 // Bot_key_revoke removes one key (prefix) or every key of the user. An empty
 // user_id together with an empty prefix removes every key.
 func Bot_key_revoke(db *sql.DB, user_id string, prefix string) int {
+	if strings.TrimSpace(prefix) != "" {
+		data := ""
+		if !QueryRow_DB(
+			db,
+			"select data from user_set where id = ? and name = ? limit 1",
+			[]any{&data},
+			prefix,
+			bot_key_user_set_name,
+		) {
+			return 0
+		}
+		record := Bot_key_record{}
+		if json.Unmarshal([]byte(data), &record) != nil {
+			return 0
+		}
+		if user_id != "" && record.Owner != user_id {
+			return 0
+		}
+
+		result, err := db.Exec(
+			DB_change("delete from user_set where id = ? and name = ? and data = ?"),
+			prefix,
+			bot_key_user_set_name,
+			data,
+		)
+		if err != nil {
+			return 0
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return 0
+		}
+
+		return int(count)
+	}
+
 	rows := Query_DB(db, "select id, data from user_set where name = ?", bot_key_user_set_name)
 	defer rows.Close()
 
 	matches := [][2]string{}
 	for rows.Next() {
-		var row_user string
+		var prefix_key string
 		var data string
-		if rows.Scan(&row_user, &data) != nil {
+		if rows.Scan(&prefix_key, &data) != nil {
 			continue
 		}
-		if user_id != "" && row_user != user_id {
+		record := Bot_key_record{}
+		if json.Unmarshal([]byte(data), &record) != nil {
 			continue
 		}
-		if prefix != "" {
-			record := Bot_key_record{}
-			if json.Unmarshal([]byte(data), &record) != nil || Bot_key_prefix(record.Hash) != prefix {
-				continue
-			}
+		if user_id != "" && record.Owner != user_id {
+			continue
 		}
 
-		matches = append(matches, [2]string{row_user, data})
+		matches = append(matches, [2]string{prefix_key, data})
 	}
 	rows.Close()
 

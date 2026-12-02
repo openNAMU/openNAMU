@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"opennamu/route"
+	"opennamu/route/tool"
 
 	"github.com/gin-gonic/gin"
 )
@@ -23,18 +24,44 @@ func Register_api_document_routes(r *gin.Engine) {
 
 		return c.Request.PostForm
 	}
+	is_bot := func(c *gin.Context) bool {
+		_, exists := c.Get(tool.Bot_identity_context_key)
+
+		return exists
+	}
+	captcha_ok := func(c *gin.Context) bool {
+		return route.Api_document_captcha_check(Make_route_config(c), post_form(c), is_bot(c))
+	}
+	captcha_error := func(c *gin.Context) {
+		c.JSON(http.StatusOK, map[string]any{"response": "error", "data": "recaptcha"})
+	}
 
 	r.POST("/api/v2/document/edit/*doc_name", func(c *gin.Context) {
+		if !captcha_ok(c) {
+			captcha_error(c)
+			return
+		}
+
 		data := route.Api_document_edit_values(Make_route_config(c), document_name(c), post_form(c))
 		c.JSON(http.StatusOK, data)
 	})
 
 	r.POST("/api/v2/document/delete/*doc_name", func(c *gin.Context) {
+		if !captcha_ok(c) {
+			captcha_error(c)
+			return
+		}
+
 		data := route.Api_document_delete_values(Make_route_config(c), document_name(c), post_form(c))
 		c.JSON(http.StatusOK, data)
 	})
 
 	r.POST("/api/v2/document/revert/*doc_name", func(c *gin.Context) {
+		if !captcha_ok(c) {
+			captcha_error(c)
+			return
+		}
+
 		data := route.Api_document_revert_values(Make_route_config(c), document_name(c), post_form(c))
 		c.JSON(http.StatusOK, data)
 	})
