@@ -47,7 +47,7 @@ func Emergency_print_menu() {
 	fmt.Println("30. Import MoniWiki pages")
 	fmt.Println("31. MySQL to SQLite")
 	fmt.Println("32. SQLite to Turso")
-	fmt.Println("33. Turso to SQLite")
+
 }
 
 func Emergency_input(reader *bufio.Reader, message string) string {
@@ -358,6 +358,9 @@ func Run_emergency_tool(arguments []string) int {
 	if choice == "turso_to_sqlite" {
 		choice = "33"
 	}
+	if choice == "bot_key" {
+		choice = "34"
+	}
 
 	if choice == "9" {
 		if err := Emergency_delete_file(filepath.Join("data", "set.json")); err != nil {
@@ -512,6 +515,10 @@ func Run_emergency_tool(arguments []string) int {
 		err = Emergency_db_convert(reader, "sqlite", "turso")
 	case "33":
 		err = Emergency_db_convert(reader, "turso", "sqlite")
+	case "34":
+		user_id := Emergency_input(reader, "User id (empty = every key) : ")
+		removed := tool.Bot_key_revoke(db, user_id, "")
+		fmt.Printf("Removed bot keys: %d\n", removed)
 	case "25":
 		err = Emergency_recalc_data_set(db)
 	case "26":

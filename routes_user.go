@@ -45,6 +45,14 @@ func Register_user_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_user_setting(Make_route_config(c), c.Request.PostForm)))
 	})
 
+	r.GET("/bot_key", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_bot_key(Make_route_config(c), nil)))
+	})
+	r.POST("/bot_key", func(c *gin.Context) {
+		_ = c.Request.ParseForm()
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_bot_key(Make_route_config(c), c.Request.PostForm)))
+	})
+
 	r.GET("/change/pw", func(c *gin.Context) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_user_password(Make_route_config(c), nil)))
 	})

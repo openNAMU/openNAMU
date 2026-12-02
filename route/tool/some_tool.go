@@ -100,6 +100,14 @@ func Get_ip_select(db *sql.DB) {
 }
 
 func Get_IP(c *gin.Context) string {
+	// A verified bot key (API paths only) establishes the key owner as the
+	// requester, so every permission check runs as that user.
+	if bot_user, exists := c.Get(Bot_identity_context_key); exists {
+		if bot_user_data, ok := bot_user.(string); ok && bot_user_data != "" {
+			return bot_user_data
+		}
+	}
+
 	// An authenticated session always keeps its own identity; the connection
 	// peer is irrelevant. This preserves the existing behaviour exactly.
 	user_id, ok := Get_session(c).Get("id").(string)

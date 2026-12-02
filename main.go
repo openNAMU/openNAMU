@@ -134,6 +134,7 @@ func main() {
 
 	r.Use(Error_handler())
 	r.Use(tool.Session_middleware())
+	r.Use(tool.Bot_key_middleware())
 	r.Use(Site_view_middleware())
 	r.Use(Wiki_access_middleware())
 	Pongo_init()

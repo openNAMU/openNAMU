@@ -1048,5 +1048,16 @@
     "blame_author": "作者",
     "blame_revision": "リビジョン",
     "blame_truncated": "リビジョンが多いため最近の範囲のみ計算しました。以前の行は「以前のリビジョン」と表示されます。",
-    "blame_too_large": "文書が大きすぎるため、行ごとの帰属を計算できません。"
+    "blame_too_large": "文書が大きすぎるため、行ごとの帰属を計算できません。",
+    "bot_key": "Bot キー",
+    "bot_key_help": "外部のボットやスクリプトがパスワードやセッションなしで API を呼び出すためのキーです。キーは作成時に一度だけ表示されます。所有者の権限に従い、失効させるとすぐに使えなくなります。",
+    "bot_key_label": "名前",
+    "bot_key_prefix": "キー先頭",
+    "bot_key_read_only": "読み取り専用",
+    "bot_key_make": "キーを作成",
+    "bot_key_revoke": "失効",
+    "bot_key_none": "キーがありません。",
+    "bot_key_created": "作成日",
+    "bot_key_last_used": "最終使用",
+    "bot_key_created_notice": "このキーは一度だけ表示されます。安全な場所に保管してください。"
 }

@@ -1,0 +1,323 @@
+package test
+
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
+	"github.com/gin-gonic/gin"
+
+	"opennamu/route"
+	"opennamu/route/tool"
+)
+
+// Setup_bot_key_db creates a wiki database with one named user (bot_owner).
+func Setup_bot_key_db(t *testing.T) *sql.DB {
+	t.Helper()
+
+	db := Setup_raw_test_db(t)
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('pw', 'bot_owner', 'x')"); err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+
+	return db
+}
+
+// Bot_key_router builds a tiny router with the bot key middleware, so the
+// identity it establishes can be observed without the whole site.
+func Bot_key_router(t *testing.T) *gin.Engine {
+	t.Helper()
+
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	// Get_IP reads the session, so the production middleware order is kept:
+	// sessions first, then the bot key.
+	store := cookie.NewStore([]byte("0123456789abcdef0123456789abcdef"))
+	router.Use(sessions.Sessions("opennamu", store))
+	router.Use(tool.Bot_key_middleware())
+	router.GET("/api/echo", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ip": tool.Get_IP(c)})
+	})
+	router.POST("/api/echo", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ip": tool.Get_IP(c)})
+	})
+	router.GET("/web/echo", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"ip": tool.Get_IP(c)})
+	})
+
+	return router
+}
+
+// Bot_key_request sends one request and returns the status and body.
+func Bot_key_request(t *testing.T, router *gin.Engine, method string, path string, headers map[string]string) (int, string) {
+	t.Helper()
+
+	request := httptest.NewRequest(method, path, nil)
+	for key, value := range headers {
+		request.Header.Set(key, value)
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, request)
+
+	return recorder.Code, recorder.Body.String()
+}
+
+// Test_bot_key_storage checks that only the hash is stored and the plain key is
+// returned once.
+func Test_bot_key_storage(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	key, response := tool.Bot_key_make(db, "bot_owner", "ci", false)
+	if response != "ok" {
+		t.Fatalf("make response = %q", response)
+	}
+	if !strings.HasPrefix(key, "onb_") {
+		t.Fatalf("key = %q", key)
+	}
+
+	_, secret, valid := tool.Bot_key_parse(key)
+	if !valid {
+		t.Fatalf("key is not parseable: %q", key)
+	}
+
+	data := ""
+	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", "bot_owner").Scan(&data); err != nil {
+		t.Fatalf("stored row: %v", err)
+	}
+	if strings.Contains(data, secret) {
+		t.Fatalf("stored data contains the plain secret: %q", data)
+	}
+
+	record := map[string]any{}
+	if err := json.Unmarshal([]byte(data), &record); err != nil {
+		t.Fatalf("stored data is not json: %v", err)
+	}
+	if record["hash"] != tool.Bot_key_hash(secret) {
+		t.Fatalf("stored hash mismatch")
+	}
+	if record["label"] != "ci" {
+		t.Fatalf("label = %v", record["label"])
+	}
+}
+
+// Test_bot_key_middleware checks the identity switch on API paths only.
+func Test_bot_key_middleware(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+	router := Bot_key_router(t)
+
+	key, response := tool.Bot_key_make(db, "bot_owner", "", false)
+	if response != "ok" {
+		t.Fatalf("make response = %q", response)
+	}
+
+	status, body := Bot_key_request(t, router, http.MethodGet, "/api/echo", map[string]string{
+		"Authorization": "Bearer " + key,
+	})
+	if status != http.StatusOK || !strings.Contains(body, "bot_owner") {
+		t.Fatalf("authorization header: status=%d body=%s", status, body)
+	}
+
+	// The bot key header is accepted as well.
+	status, body = Bot_key_request(t, router, http.MethodGet, "/api/echo", map[string]string{
+		"X-OpenNAMU-Bot-Key": key,
+	})
+	if status != http.StatusOK || !strings.Contains(body, "bot_owner") {
+		t.Fatalf("bot key header: status=%d body=%s", status, body)
+	}
+
+	// Web paths ignore the key, so the identity stays the client IP.
+	status, body = Bot_key_request(t, router, http.MethodGet, "/web/echo", map[string]string{
+		"Authorization": "Bearer " + key,
+	})
+	if status != http.StatusOK || strings.Contains(body, "bot_owner") {
+		t.Fatalf("web path changed identity: status=%d body=%s", status, body)
+	}
+
+	// An unknown key is rejected instead of silently falling back.
+	status, body = Bot_key_request(t, router, http.MethodGet, "/api/echo", map[string]string{
+		"Authorization": "Bearer onb_deadbeef_unknownsecret",
+	})
+	if status != http.StatusUnauthorized || !strings.Contains(body, "require auth") {
+		t.Fatalf("unknown key: status=%d body=%s", status, body)
+	}
+
+	// No key at all keeps the existing behaviour.
+	status, body = Bot_key_request(t, router, http.MethodGet, "/api/echo", nil)
+	if status != http.StatusOK || strings.Contains(body, "bot_owner") {
+		t.Fatalf("no key: status=%d body=%s", status, body)
+	}
+}
+
+// Test_bot_key_read_only checks that a read only key cannot use POST APIs.
+func Test_bot_key_read_only(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+	router := Bot_key_router(t)
+
+	key, response := tool.Bot_key_make(db, "bot_owner", "", true)
+	if response != "ok" {
+		t.Fatalf("make response = %q", response)
+	}
+
+	status, body := Bot_key_request(t, router, http.MethodGet, "/api/echo", map[string]string{
+		"Authorization": "Bearer " + key,
+	})
+	if status != http.StatusOK || !strings.Contains(body, "bot_owner") {
+		t.Fatalf("read only GET: status=%d body=%s", status, body)
+	}
+
+	status, body = Bot_key_request(t, router, http.MethodPost, "/api/echo", map[string]string{
+		"Authorization": "Bearer " + key,
+	})
+	if status != http.StatusForbidden || !strings.Contains(body, "read only") {
+		t.Fatalf("read only POST: status=%d body=%s", status, body)
+	}
+}
+
+// Test_bot_key_revoke checks that a revoked key stops working immediately.
+func Test_bot_key_revoke(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+	router := Bot_key_router(t)
+
+	key, _ := tool.Bot_key_make(db, "bot_owner", "", false)
+	_, secret, _ := tool.Bot_key_parse(key)
+
+	list := tool.Get_bot_key_list(db, "bot_owner")
+	if len(list) != 1 {
+		t.Fatalf("keys = %d, want 1", len(list))
+	}
+
+	if removed := tool.Bot_key_revoke(db, "bot_owner", list[0].Hash); removed != 1 {
+		t.Fatalf("removed = %d, want 1", removed)
+	}
+	if removed := tool.Bot_key_revoke(db, "bot_owner", list[0].Hash); removed != 0 {
+		t.Fatalf("second revoke removed %d", removed)
+	}
+
+	status, _ := Bot_key_request(t, router, http.MethodGet, "/api/echo", map[string]string{
+		"Authorization": "Bearer " + key,
+	})
+	if status != http.StatusUnauthorized {
+		t.Fatalf("revoked key status = %d, want 401", status)
+	}
+
+	// Another user's key is untouched by a revoke that names a different owner.
+	other, _ := tool.Bot_key_make(db, "bot_owner", "", false)
+	_, other_secret, _ := tool.Bot_key_parse(other)
+	if other_secret == secret {
+		t.Fatalf("two keys share a secret")
+	}
+	if removed := tool.Bot_key_revoke(db, "someone_else", ""); removed != 0 {
+		t.Fatalf("foreign revoke removed %d", removed)
+	}
+	if status, _ := Bot_key_request(t, router, http.MethodGet, "/api/echo", map[string]string{
+		"Authorization": "Bearer " + other,
+	}); status != http.StatusOK {
+		t.Fatalf("unrelated key revoked: status=%d", status)
+	}
+}
+
+// Test_bot_key_permissions checks that a bot follows the owner's permissions.
+func Test_bot_key_permissions(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	key, _ := tool.Bot_key_make(db, "bot_owner", "", false)
+	user_id, read_only, valid := tool.Bot_key_verify(db, key)
+	if !valid || user_id != "bot_owner" || read_only {
+		t.Fatalf("verify = %q %v %v", user_id, read_only, valid)
+	}
+
+	// The owner has no edit permission in this fresh wiki, so neither does the bot.
+	if tool.Check_permission(db, "edit", user_id) {
+		t.Fatalf("unexpected edit permission for the test user")
+	}
+
+	// A key of a user that does have permissions inherits them.
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_admin', 'owner')"); err != nil {
+		t.Fatalf("seed acl: %v", err)
+	}
+	admin_key, _ := tool.Bot_key_make(db, "bot_admin", "", false)
+	admin_id, _, admin_valid := tool.Bot_key_verify(db, admin_key)
+	if !admin_valid || admin_id != "bot_admin" {
+		t.Fatalf("admin verify = %q %v", admin_id, admin_valid)
+	}
+	if !tool.Check_permission(db, "edit", admin_id) {
+		t.Fatalf("owner bot lost its permissions")
+	}
+}
+
+// Test_bot_key_last_used checks the throttled last_used update.
+func Test_bot_key_last_used(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	key, _ := tool.Bot_key_make(db, "bot_owner", "", false)
+	if _, _, valid := tool.Bot_key_verify(db, key); !valid {
+		t.Fatalf("verify failed")
+	}
+
+	list := tool.Get_bot_key_list(db, "bot_owner")
+	if len(list) != 1 || list[0].Last_used == "" {
+		t.Fatalf("last_used not recorded: %+v", list)
+	}
+
+	// A second verification within the interval does not rewrite the row.
+	before := ""
+	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", "bot_owner").Scan(&before); err != nil {
+		t.Fatalf("read row: %v", err)
+	}
+	if _, _, valid := tool.Bot_key_verify(db, key); !valid {
+		t.Fatalf("second verify failed")
+	}
+	after := ""
+	if err := db.QueryRow("select data from user_set where id = ? and name = 'bot_key'", "bot_owner").Scan(&after); err != nil {
+		t.Fatalf("read row: %v", err)
+	}
+	if before != after {
+		t.Fatalf("row rewritten within the throttle interval")
+	}
+}
+
+// Test_api_bot_key covers the API surface used by the settings page.
+func Test_api_bot_key(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	// IP users have no account, so the API refuses them.
+	if response, _ := route.Api_bot_key_list(Identifier_config("1.2.3.4"))["response"].(string); response != "require auth" {
+		t.Fatalf("ip list response = %q", response)
+	}
+
+	config := Identifier_config("bot_owner")
+	created := route.Api_bot_key_post(config, "make", "ci", "", false)
+	if response, _ := created["response"].(string); response != "ok" {
+		t.Fatalf("make response = %q", response)
+	}
+	key, _ := created["key"].(string)
+	if !strings.HasPrefix(key, "onb_") {
+		t.Fatalf("created key = %q", key)
+	}
+
+	list_data := route.Api_bot_key_list(config)
+	list, _ := list_data["data"].([][]string)
+	if len(list) != 1 || list[0][1] != "ci" {
+		t.Fatalf("list = %v", list)
+	}
+
+	revoked := route.Api_bot_key_post(config, "revoke", "", list[0][0], false)
+	if response, _ := revoked["response"].(string); response != "ok" {
+		t.Fatalf("revoke response = %q", response)
+	}
+	if _, _, valid := tool.Bot_key_verify(db, key); valid {
+		t.Fatalf("revoked key still verifies")
+	}
+}

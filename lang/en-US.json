@@ -1143,5 +1143,16 @@
     "blame_author": "Author",
     "blame_revision": "Revision",
     "blame_truncated": "Too many revisions, so only the recent ones were used. Older lines are shown as 'Before revision'.",
-    "blame_too_large": "The document is too large to compute blame."
+    "blame_too_large": "The document is too large to compute blame.",
+    "bot_key": "Bot key",
+    "bot_key_help": "Keys let an external bot or script call the API without a password or session. A key is shown only once when it is created. It follows the permissions of its owner and stops working as soon as it is revoked.",
+    "bot_key_label": "Name",
+    "bot_key_prefix": "Key prefix",
+    "bot_key_read_only": "Read only",
+    "bot_key_make": "Create key",
+    "bot_key_revoke": "Revoke",
+    "bot_key_none": "No keys yet.",
+    "bot_key_created": "Created",
+    "bot_key_last_used": "Last used",
+    "bot_key_created_notice": "This key is shown only once. Store it somewhere safe."
 }

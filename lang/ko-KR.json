@@ -1058,5 +1058,16 @@
     "blame_author": "작성자",
     "blame_revision": "리비전",
     "blame_truncated": "리비전이 많아 최근 구간만 계산했습니다. 이전 줄은 '이전 리비전'으로 표시됩니다.",
-    "blame_too_large": "문서가 너무 커서 줄별 귀속을 계산할 수 없습니다."
+    "blame_too_large": "문서가 너무 커서 줄별 귀속을 계산할 수 없습니다.",
+    "bot_key": "봇 키",
+    "bot_key_help": "외부 봇이나 스크립트가 비밀번호·세션 없이 API를 호출할 때 쓰는 키입니다. 키는 만들 때 한 번만 표시되며, 이 화면에서는 다시 볼 수 없습니다. 키는 키 소유자의 권한을 그대로 따르고, 폐기하면 즉시 사용할 수 없습니다.",
+    "bot_key_label": "이름",
+    "bot_key_prefix": "키 앞자리",
+    "bot_key_read_only": "읽기 전용",
+    "bot_key_last_used": "마지막 사용",
+    "bot_key_created_notice": "아래 키는 지금 한 번만 표시됩니다. 안전한 곳에 보관하세요.",
+    "bot_key_make": "키 만들기",
+    "bot_key_revoke": "폐기",
+    "bot_key_none": "만든 키가 없습니다.",
+    "bot_key_created": "생성일"
 }

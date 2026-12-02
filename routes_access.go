@@ -45,6 +45,13 @@ func Wiki_access_middleware() gin.HandlerFunc {
 			return
 		}
 
+		// A verified bot key is an authenticated member (API only), so it does
+		// not need the site access password.
+		if _, exists := c.Get(tool.Bot_identity_context_key); exists {
+			c.Next()
+			return
+		}
+
 		db := tool.DB_connect()
 		defer tool.DB_close(db)
 		password_need := ""
