@@ -180,7 +180,6 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 		doc_name:    doc_name,
 		page_name:   page_name,
 		render_type: render_type,
-		requester:   requester,
 		inlines:     &namu_inline_parser{},
 		db:          db,
 		data:        seed,

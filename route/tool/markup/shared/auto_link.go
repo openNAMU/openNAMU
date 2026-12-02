@@ -321,7 +321,7 @@ type Auto_link_state struct {
 
 // New_auto_link_state returns nil when auto linking is off for this render, so
 // the caller can skip the work entirely.
-func New_auto_link_state(db *sql.DB, requester string, page_name string, data string) *Auto_link_state {
+func New_auto_link_state(db *sql.DB, requester string, page_name string) *Auto_link_state {
 	if db == nil || requester == "" || requester == tool.Invalid_remote_address {
 		return nil
 	}
@@ -331,33 +331,30 @@ func New_auto_link_state(db *sql.DB, requester string, page_name string, data st
 		return nil
 	}
 
-	state := &Auto_link_state{
+	return &Auto_link_state{
 		setting:   setting,
 		db:        db,
 		requester: requester,
 		page_name: page_name,
 		seen:      map[string]bool{},
 	}
-	if setting.SkipOver > 0 && len([]rune(data)) > setting.SkipOver {
-		state.skip = true
-	}
-
-	return state
 }
 
-// Text returns the auto linked HTML for one text node. The second result is
-// false when nothing was linked and the caller should keep the normal path.
-func (state *Auto_link_state) Text(data string) (string, bool) {
+// Auto_link_skip reports whether the document is too large for auto linking.
+func (state *Auto_link_state) Skip_document(length int) bool {
+	return state != nil && state.setting.SkipOver > 0 && length > state.setting.SkipOver
+}
+
+// Segment links documents inside one already HTML-escaped text segment. The
+// empty result means nothing was linked.
+func (state *Auto_link_state) Segment(data string) string {
 	if state == nil || state.skip || data == "" {
-		return "", false
+		return ""
 	}
 
 	runes := []rune(data)
-	if state.scanned >= state.setting.TextLimit {
-		return "", false
-	}
-	if state.count >= state.setting.MaxCount {
-		return "", false
+	if state.scanned >= state.setting.TextLimit || state.count >= state.setting.MaxCount {
+		return ""
 	}
 
 	limit := state.setting.TextLimit - state.scanned
@@ -372,15 +369,19 @@ func (state *Auto_link_state) Text(data string) (string, bool) {
 	}
 	matches := state.matcher.matches(search)
 	if len(matches) == 0 {
-		return "", false
+		return ""
 	}
 
+	protected := auto_link_entity_spans(search)
 	var builder strings.Builder
 	linked := 0
 	index := 0
 	for _, match := range matches {
 		if state.count >= state.setting.MaxCount {
 			break
+		}
+		if auto_link_span_overlaps(match.start, match.end, protected) {
+			continue
 		}
 
 		title := state.matcher.patterns[match.pattern]
@@ -391,8 +392,8 @@ func (state *Auto_link_state) Text(data string) (string, bool) {
 			continue
 		}
 
-		builder.WriteString(auto_link_escape(string(runes[index:match.start])))
-		builder.WriteString(`<a class="opennamu_auto_link" href="/w/` + Namumark_url_parser(title) + `" title="` + Namumark_html_escape(title) + `">` + Namumark_html_escape(string(runes[match.start:match.end])) + `</a>`)
+		builder.WriteString(string(runes[index:match.start]))
+		builder.WriteString(`<a class="opennamu_auto_link" href="/w/` + Namumark_url_parser(title) + `" title="` + Namumark_html_escape(title) + `">` + string(runes[match.start:match.end]) + `</a>`)
 
 		state.seen[title] = true
 		state.count++
@@ -400,12 +401,43 @@ func (state *Auto_link_state) Text(data string) (string, bool) {
 		index = match.end
 	}
 	if linked == 0 {
-		return "", false
+		return ""
 	}
 
-	builder.WriteString(auto_link_escape(string(runes[index:])))
+	builder.WriteString(string(runes[index:]))
 
-	return builder.String(), true
+	return builder.String()
+}
+
+// auto_link_entity_spans marks the HTML entity ranges in one text segment, so a
+// match never starts or ends inside "&amp;".
+func auto_link_entity_spans(runes []rune) [][2]int {
+	spans := make([][2]int, 0, 4)
+	for index := 0; index < len(runes); index++ {
+		if runes[index] != '&' {
+			continue
+		}
+		end := index + 1
+		for end < len(runes) && end-index <= 10 && runes[end] != ';' && (runes[end] == '#' || runes[end] == 'x' || (runes[end] >= '0' && runes[end] <= '9') || (runes[end] >= 'a' && runes[end] <= 'z') || (runes[end] >= 'A' && runes[end] <= 'Z')) {
+			end++
+		}
+		if end < len(runes) && runes[end] == ';' {
+			spans = append(spans, [2]int{index, end + 1})
+			index = end
+		}
+	}
+
+	return spans
+}
+
+func auto_link_span_overlaps(start int, end int, spans [][2]int) bool {
+	for _, span := range spans {
+		if start < span[1] && end > span[0] {
+			return true
+		}
+	}
+
+	return false
 }
 
 // allowed checks the render permission of the target document. The auth info is
@@ -421,4 +453,151 @@ func (state *Auto_link_state) allowed(title string) bool {
 // auto_link_escape matches the escaping of a plain text node.
 func auto_link_escape(data string) string {
 	return strings.ReplaceAll(Namumark_html_escape(data), "\\", Macromark_literal_backslash)
+}
+
+// Auto_link_html applies auto linking to the finished HTML of a render, so every
+// markup (NamuMark, MacroMark, Markdown, ...) shares one implementation.
+// Text inside links, code, preformatted blocks and attributes is never touched.
+func Auto_link_html(db *sql.DB, requester string, page_name string, html string) string {
+	state := New_auto_link_state(db, requester, page_name)
+	if state == nil || html == "" {
+		return html
+	}
+	if state.Skip_document(len([]rune(html))) {
+		return html
+	}
+
+	var builder strings.Builder
+	builder.Grow(len(html) + 64)
+
+	skip_depth := map[string]int{}
+	index := 0
+	text_start := 0
+	in_skip := func() bool {
+		for _, depth := range skip_depth {
+			if depth > 0 {
+				return true
+			}
+		}
+		return false
+	}
+
+	for index < len(html) {
+		next := strings.IndexByte(html[index:], '<')
+		if next < 0 {
+			break
+		}
+		next += index
+
+		// Flush the text in front of the tag.
+		if next > text_start {
+			segment := html[text_start:next]
+			if in_skip() {
+				builder.WriteString(segment)
+			} else if linked := state.Segment(segment); linked != "" {
+				builder.WriteString(linked)
+			} else {
+				builder.WriteString(segment)
+			}
+		}
+
+		tag_end := auto_link_tag_end(html, next)
+		if tag_end < 0 {
+			// Not a tag: treat the rest as text.
+			builder.WriteString(html[text_start:])
+			text_start = len(html)
+			break
+		}
+
+		tag := html[next:tag_end]
+		builder.WriteString(tag)
+
+		name, closing, self_closing := auto_link_tag_name(tag)
+		if name != "" && !self_closing {
+			if closing {
+				if skip_depth[name] > 0 {
+					skip_depth[name]--
+				}
+			} else if auto_link_skip_tag(name) {
+				skip_depth[name]++
+			}
+		}
+
+		index = tag_end
+		text_start = tag_end
+	}
+
+	if text_start < len(html) {
+		tail := html[text_start:]
+		if in_skip() {
+			builder.WriteString(tail)
+		} else if linked := state.Segment(tail); linked != "" {
+			builder.WriteString(linked)
+		} else {
+			builder.WriteString(tail)
+		}
+	}
+
+	return builder.String()
+}
+
+// auto_link_skip_tag lists the elements whose text must stay literal.
+func auto_link_skip_tag(name string) bool {
+	switch name {
+	case "a", "code", "pre", "syntax", "textarea", "script", "style", "option", "title",
+		"button", "select", "label", "svg", "math", "iframe", "canvas", "audio", "video",
+		"object", "noscript", "template":
+		return true
+	}
+
+	return false
+}
+
+// auto_link_tag_end returns the index after the tag that starts at start.
+func auto_link_tag_end(html string, start int) int {
+	if strings.HasPrefix(html[start:], "<!--") {
+		if end := strings.Index(html[start:], "-->"); end >= 0 {
+			return start + end + 3
+		}
+		return -1
+	}
+
+	quote := byte(0)
+	for index := start + 1; index < len(html); index++ {
+		letter := html[index]
+		if quote != 0 {
+			if letter == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch letter {
+		case '\'', '"':
+			quote = letter
+		case '>':
+			return index + 1
+		}
+	}
+
+	return -1
+}
+
+// auto_link_tag_name reads the tag name and direction of one tag.
+func auto_link_tag_name(tag string) (string, bool, bool) {
+	body := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(tag, "<"), ">"))
+	closing := strings.HasPrefix(body, "/")
+	body = strings.TrimPrefix(body, "/")
+	self_closing := strings.HasSuffix(body, "/")
+
+	name := ""
+	for index := 0; index < len(body); index++ {
+		letter := body[index]
+		if (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9') {
+			name += string(letter)
+			continue
+		}
+		break
+	}
+
+	return strings.ToLower(name), closing, self_closing
 }

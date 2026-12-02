@@ -134,7 +134,7 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 			return map[string]string{"data": rendered_data, "js_data": rendered["js_data"].(string)}
 		}
 		return map[string]string{
-			"data":    `<div class="opennamu_render_complete">` + rendered_data + `</div>`,
+			"data":    `<div class="opennamu_render_complete">` + shared.Auto_link_html(db, requester, doc_name, rendered_data) + `</div>`,
 			"js_data": rendered["js_data"].(string),
 		}
 	}
@@ -241,8 +241,13 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 		}
 	}
 
+	rendered_html := render_data["data"].(string)
+	if !backlink_mode {
+		rendered_html = shared.Auto_link_html(db, requester, doc_name, rendered_html)
+	}
+
 	return map[string]string{
-		"data":    "<div id=\"opennamu_render_complete\" class=\"opennamu_render_complete\">" + render_data["data"].(string) + "</div>",
+		"data":    "<div id=\"opennamu_render_complete\" class=\"opennamu_render_complete\">" + rendered_html + "</div>",
 		"js_data": render_data["js_data"].(string),
 	}
 }

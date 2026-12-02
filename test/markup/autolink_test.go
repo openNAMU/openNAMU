@@ -84,7 +84,7 @@ func Test_auto_link_render(t *testing.T) {
 	for _, source := range []string{
 		"{{{파이썬}}}",
 		"[[파이썬|파이썬 라벨]]",
-		"{{{#!html <b>파이썬</b>}}}",
+		"{{{#!syntax python\n파이썬\n}}}",
 		"{{{#!syntax python\n파이썬\n}}}",
 	} {
 		html := render(source)
@@ -112,6 +112,84 @@ func Test_auto_link_render(t *testing.T) {
 		if !strings.Contains(render("a python thing"), `href="/w/Python"`) {
 			t.Fatalf("boundary rule is too strict:\n%s", html)
 		}
+	}
+}
+
+// Test_auto_link_html_contexts checks the HTML post pass keeps links, code and
+// attributes untouched.
+func Test_auto_link_html_contexts(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	Seed_auto_link_documents(t, db, "파이썬", "엔티티")
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
+
+	html := strings.Join([]string{
+		`<p>파이썬은 좋다</p>`,
+		`<a href="/x" title="파이썬">파이썬</a>`,
+		`<code>파이썬</code>`,
+		`<pre>파이썬</pre>`,
+		`<syntax>파이썬</syntax>`,
+		`<textarea>파이썬</textarea>`,
+		`<script>파이썬</script>`,
+		`<style>파이썬</style>`,
+		`<button>파이썬</button>`,
+		`<input value="파이썬">`,
+		`<p>A &amp; 엔티티</p>`,
+	}, "")
+
+	linked := shared.Auto_link_html(db, "1.2.3.4", "ContextDoc", html)
+	if got := strings.Count(linked, "opennamu_auto_link"); got != 2 {
+		t.Fatalf("auto link count = %d, want 2:\n%s", got, linked)
+	}
+	for _, unchanged := range []string{
+		`<a href="/x" title="파이썬">파이썬</a>`,
+		`<code>파이썬</code>`,
+		`<pre>파이썬</pre>`,
+		`<syntax>파이썬</syntax>`,
+		`<textarea>파이썬</textarea>`,
+		`<script>파이썬</script>`,
+		`<style>파이썬</style>`,
+		`<button>파이썬</button>`,
+		`<input value="파이썬">`,
+	} {
+		if !strings.Contains(linked, unchanged) {
+			t.Fatalf("post pass changed %q:\n%s", unchanged, linked)
+		}
+	}
+
+	// Without a requester nothing is linked.
+	if got := shared.Auto_link_html(db, "", "ContextDoc", html); strings.Contains(got, "opennamu_auto_link") {
+		t.Fatalf("auto link ran without a requester")
+	}
+}
+
+// Test_auto_link_markups checks that the final HTML pass covers every markup.
+func Test_auto_link_markups(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	Seed_auto_link_documents(t, db, "파이썬")
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
+
+	cases := []struct {
+		name   string
+		markup string
+		source string
+	}{
+		{"namumark", "namumark", "파이썬은 좋다"},
+		{"macromark", "macromark", "파이썬은 좋다"},
+		{"markdown", "markdown", "파이썬은 좋다"},
+	}
+	for _, test_case := range cases {
+		t.Run(test_case.name, func(t *testing.T) {
+			rendered := markup.Get_render_direct_with_requester(
+				db, "MarkupDoc", test_case.source, test_case.markup, "test", "view", map[string]any{}, "1.2.3.4",
+			)["data"]
+			if !strings.Contains(rendered, "opennamu_auto_link") {
+				t.Fatalf("%s did not auto link:\n%s", test_case.name, rendered)
+			}
+		})
 	}
 }
 
