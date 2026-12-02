@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -365,4 +367,80 @@ func Test_view_bot_key(t *testing.T) {
 	if !strings.Contains(route.View_user_setting(config, nil), `href="/bot_key"`) {
 		t.Fatalf("user settings page misses the bot key link")
 	}
+}
+
+// Test_api_bot_key_admin checks the owner-only list and revocation of other
+// users' keys.
+func Test_api_bot_key_admin(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	// bot_owner is not an owner, so the admin API refuses it.
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_owner', 'admin')"); err != nil {
+		t.Fatalf("seed admin acl: %v", err)
+	}
+	if response, _ := route.Api_bot_key_admin_list(Identifier_config("bot_owner"))["response"].(string); response != "require auth" {
+		t.Fatalf("admin response = %q, want require auth", response)
+	}
+
+	// An owner can list and revoke every key.
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_root', 'owner')"); err != nil {
+		t.Fatalf("seed owner acl: %v", err)
+	}
+	config := Identifier_config("bot_root")
+
+	owner_key, _ := tool.Bot_key_make(db, "bot_owner", "ci", false)
+	second_key, _ := tool.Bot_key_make(db, "bot_owner", "ci2", true)
+
+	list_data := route.Api_bot_key_admin_list(config)
+	if response, _ := list_data["response"].(string); response != "ok" {
+		t.Fatalf("owner list response = %q", response)
+	}
+	list, _ := list_data["data"].([][]string)
+	if len(list) != 2 || list[0][0] != "bot_owner" {
+		t.Fatalf("admin list = %v", list)
+	}
+
+	// The manager menu needs the embedded version data the server sets.
+	if version_data, err := os.ReadFile(filepath.Join("..", "version.json")); err == nil {
+		tool.Set_builtin_version_data(version_data)
+	}
+
+	// The manager menu shows the admin page link only for owners.
+	if !strings.Contains(route.View_main_manager(config), "/bot_key_admin") {
+		t.Fatalf("owner manager menu misses the bot key admin link")
+	}
+	if strings.Contains(route.View_main_manager(Identifier_config("bot_owner")), "/bot_key_admin") {
+		t.Fatalf("non-owner manager menu shows the bot key admin link")
+	}
+
+	// The owner page renders the list and revoke buttons while keys exist.
+	page := route.View_bot_key_admin(config, nil)
+	if !strings.Contains(page, `name="prefix"`) || !strings.Contains(page, "bot_owner") {
+		t.Fatalf("admin page misses the revoke form")
+	}
+
+	// Revoke one key of another user by prefix.
+	revoked := route.Api_bot_key_admin_post(config, "bot_owner", list[0][1])
+	if response, _ := revoked["response"].(string); response != "ok" {
+		t.Fatalf("admin revoke response = %q", response)
+	}
+	verified := false
+	for _, key := range []string{owner_key, second_key} {
+		if _, _, valid := tool.Bot_key_verify(db, key); valid {
+			verified = true
+		}
+	}
+	if !verified {
+		t.Fatalf("every key was revoked, one should remain")
+	}
+
+	// An empty prefix removes the rest for that user.
+	if response, _ := route.Api_bot_key_admin_post(config, "bot_owner", "")["response"].(string); response != "ok" {
+		t.Fatalf("admin revoke all response = %q", response)
+	}
+	if len(tool.Get_bot_key_list(db, "bot_owner")) != 0 {
+		t.Fatalf("keys remain after revoke all")
+	}
+
 }

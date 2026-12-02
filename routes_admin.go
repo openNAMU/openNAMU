@@ -66,6 +66,13 @@ func Register_admin_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_auth_invite(Make_route_config(c), Admin_post_values(c))))
 	})
 
+	r.GET("/bot_key_admin", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_bot_key_admin(Make_route_config(c), nil)))
+	})
+	r.POST("/bot_key_admin", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_bot_key_admin(Make_route_config(c), Admin_post_values(c))))
+	})
+
 	r.GET("/auth/list", func(c *gin.Context) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_auth_list(Make_route_config(c))))
 	})

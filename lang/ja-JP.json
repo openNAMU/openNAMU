@@ -1059,5 +1059,8 @@
     "bot_key_none": "キーがありません。",
     "bot_key_created": "作成日",
     "bot_key_last_used": "最終使用",
-    "bot_key_created_notice": "このキーは一度だけ表示されます。安全な場所に保管してください。"
+    "bot_key_created_notice": "このキーは一度だけ表示されます。安全な場所に保管してください。",
+    "bot_key_admin": "Bot キー管理",
+    "bot_key_owner": "所有者",
+    "bot_key_admin_help": "すべての利用者の Bot キーの一覧です。所有者のみ閲覧でき、失効させるとすぐに使えなくなります。"
 }

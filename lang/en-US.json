@@ -1154,5 +1154,8 @@
     "bot_key_none": "No keys yet.",
     "bot_key_created": "Created",
     "bot_key_last_used": "Last used",
-    "bot_key_created_notice": "This key is shown only once. Store it somewhere safe."
+    "bot_key_created_notice": "This key is shown only once. Store it somewhere safe.",
+    "bot_key_admin": "Bot key management",
+    "bot_key_owner": "Owner",
+    "bot_key_admin_help": "Every user's bot keys. Only owners can see this list, and revoking a key stops it immediately."
 }

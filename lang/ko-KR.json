@@ -1069,5 +1069,8 @@
     "bot_key_make": "키 만들기",
     "bot_key_revoke": "폐기",
     "bot_key_none": "만든 키가 없습니다.",
-    "bot_key_created": "생성일"
+    "bot_key_created": "생성일",
+    "bot_key_admin": "봇 키 관리",
+    "bot_key_owner": "소유자",
+    "bot_key_admin_help": "모든 사용자의 봇 키 목록입니다. 소유자만 볼 수 있고, 폐기하면 즉시 사용할 수 없습니다."
 }
