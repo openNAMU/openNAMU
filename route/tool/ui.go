@@ -1,6 +1,7 @@
 package tool
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	"net/url"
 	"path/filepath"
@@ -17,6 +18,51 @@ import (
 // without internal synchronization, so concurrent page renders race on it.
 // Template execution (Execute) stays parallel.
 var template_parse_mutex sync.Mutex
+
+// template_cache keeps parsed skin templates: parsing a 15KB skin takes about
+// 300µs, while hashing it for the key takes about 10µs. The key is the content
+// hash, so an edited skin is reparsed on the next render without any explicit
+// invalidation. Execution stays parallel, so the template value is shared.
+var template_cache_mutex sync.RWMutex
+var template_cache = map[[sha256.Size]byte]*pongo2.Template{}
+
+const template_cache_max = 16
+
+func Get_parsed_template(template_data []byte) (*pongo2.Template, error) {
+	cache_key := sha256.Sum256(template_data)
+
+	template_cache_mutex.RLock()
+	cached, exists := template_cache[cache_key]
+	template_cache_mutex.RUnlock()
+	if exists {
+		return cached, nil
+	}
+
+	// Creating a template mutates shared pongo2 state, so parsing is serialized.
+	template_parse_mutex.Lock()
+	defer template_parse_mutex.Unlock()
+
+	template_cache_mutex.RLock()
+	cached, exists = template_cache[cache_key]
+	template_cache_mutex.RUnlock()
+	if exists {
+		return cached, nil
+	}
+
+	tpl, err := pongo2.FromString(string(template_data))
+	if err != nil {
+		return nil, err
+	}
+
+	template_cache_mutex.Lock()
+	if len(template_cache) >= template_cache_max {
+		template_cache = map[[sha256.Size]byte]*pongo2.Template{}
+	}
+	template_cache[cache_key] = tpl
+	template_cache_mutex.Unlock()
+
+	return tpl, nil
+}
 
 func Get_skin_route(skin_name string, route string) string {
 	return filepath.ToSlash(filepath.Join(skin_name, route))
@@ -238,9 +284,7 @@ func Get_template(db *sql.DB, config Config, name string, data string, other []a
 		panic(err)
 	}
 
-	template_parse_mutex.Lock()
-	tpl, err := pongo2.FromString(string(template_data))
-	template_parse_mutex.Unlock()
+	tpl, err := Get_parsed_template(template_data)
 	if err != nil {
 		panic(err)
 	}

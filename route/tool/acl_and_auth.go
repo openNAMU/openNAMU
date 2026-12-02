@@ -582,16 +582,24 @@ func Get_rankup_auth_info(db *sql.DB, ip string) map[string]bool {
 }
 
 func Get_auth_info(db *sql.DB, ip string) map[string]bool {
+	auth_info, _ := Get_auth_info_and_name(db, ip)
+	return auth_info
+}
+
+// Get_auth_info_and_name also returns the auth group name, so a caller that
+// needs both (e.g. the template header: permissions and the ban check) does not
+// resolve the same user twice.
+func Get_auth_info_and_name(db *sql.DB, ip string) (map[string]bool, string) {
 	// Fail closed: an invalid connection identity must receive no user, IP,
 	// admin, or document privilege. Return an explicit no-privilege set so the
 	// site-view gate and every permission/ACL check deny it unambiguously.
 	if ip == Invalid_remote_address {
-		return map[string]bool{"nothing": true}
+		return map[string]bool{"nothing": true}, ""
 	}
 	auth_name := Get_user_auth(db, ip)
 	auth_info := Get_auth_group_info(db, auth_name)
 	if Auth_group_name_ban(auth_name) {
-		return auth_info
+		return auth_info, auth_name
 	}
 	if !IP_or_user(ip) && auth_info["do_email_verified"] && !auth_info["email_verified"] {
 		email := ""
@@ -606,7 +614,7 @@ func Get_auth_info(db *sql.DB, ip string) map[string]bool {
 		}
 	}
 	if IP_or_user(ip) || auth_info["admin"] || auth_info["owner"] {
-		return auth_info
+		return auth_info, auth_name
 	}
 
 	if auth_info["rankup"] {
@@ -618,7 +626,7 @@ func Get_auth_info(db *sql.DB, ip string) map[string]bool {
 		}
 	}
 
-	return Check_auth(auth_info)
+	return Check_auth(auth_info), auth_name
 }
 
 func Check_permission(db *sql.DB, permission string, ip string) bool {

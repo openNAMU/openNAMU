@@ -52,6 +52,8 @@ func Get_ui_history(db *sql.DB, data_all [][]string) (string, string) {
 	data_html := ""
 	data_select := ""
 	tool_label := tool.HTML_escape(tool.Get_language(db, "tool", true))
+	// 같은 편집 유형이 행마다 반복되므로 번역 결과를 한 번만 조회한다.
+	edit_type_text := map[string]string{}
 
 	for _, in_data := range data_all {
 
@@ -110,7 +112,13 @@ func Get_ui_history(db *sql.DB, data_all [][]string) (string, string) {
 			edit_type = in_data[8]
 		}
 
-		right += tool.Get_language(db, edit_type, true) + " | "
+		if text, exists := edit_type_text[edit_type]; exists {
+			right += text + " | "
+		} else {
+			text := tool.Get_language(db, edit_type, true)
+			edit_type_text[edit_type] = text
+			right += text + " | "
+		}
 
 		date_ui, date_text, new_date_heading := tool.Get_date_list_ui(in_data[2], date_heading)
 		date_heading = new_date_heading

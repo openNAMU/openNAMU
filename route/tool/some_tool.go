@@ -297,6 +297,16 @@ func Get_domain(db *sql.DB, full_string bool) string {
 func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies string) []any {
 	skin_name := "_" + Get_use_skin_name_session(db, ip, session)
 
+	// 이름 사용자는 권한 정보와 인증 그룹 이름을 한 번에 구해 아래 검사에 함께 쓰고,
+	// IP 사용자는 기존처럼 그룹 이름만 조회한다.
+	auth_info := map[string]bool{}
+	user_auth := ""
+	if !IP_or_user(ip) {
+		auth_info, user_auth = Get_auth_info_and_name(db, ip)
+	} else {
+		user_auth = Get_user_auth(db, ip)
+	}
+
 	user_icon := 1
 	user_name := ip
 	user_head := ""
@@ -332,7 +342,7 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 			ip,
 		)
 
-		if Check_permission(db, "treat_as_admin", ip) {
+		if auth_info["treat_as_admin"] {
 			user_admin = "1"
 
 			acl_name := Get_user_auth(db, ip)
@@ -361,7 +371,6 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 	}
 
 	user_ban := "0"
-	user_auth := Get_user_auth(db, ip)
 	if Auth_group_name_ban(user_auth) {
 		user_ban = "1"
 	}
@@ -403,80 +412,127 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 	}
 }
 
+// Get_other_rows reads several other rows with one query. The key is
+// name + NUL + coverage, and the first row of a duplicated key wins, matching
+// the single row reads this replaces.
+func Get_other_rows(db *sql.DB, name_list []string, coverage_list []string) map[string]string {
+	if len(name_list) == 0 || len(coverage_list) == 0 {
+		return map[string]string{}
+	}
+
+	query := "select name, coverage, data from other where name in (" +
+		strings.TrimSuffix(strings.Repeat("?, ", len(name_list)), ", ") +
+		") and coverage in (" +
+		strings.TrimSuffix(strings.Repeat("?, ", len(coverage_list)), ", ") + ")"
+
+	values := make([]any, 0, len(name_list)+len(coverage_list))
+	for _, name := range name_list {
+		values = append(values, name)
+	}
+	for _, coverage := range coverage_list {
+		values = append(values, coverage)
+	}
+
+	rows := Query_DB(db, query, values...)
+	defer rows.Close()
+
+	data_map := map[string]string{}
+	for rows.Next() {
+		var name string
+		var coverage string
+		var data string
+		if err := rows.Scan(&name, &coverage, &data); err != nil {
+			panic(err)
+		}
+
+		key := name + "\x00" + coverage
+		if _, exists := data_map[key]; !exists {
+			data_map[key] = data
+		}
+	}
+
+	return data_map
+}
+
+// Get_other_first_rows reads the first other row per name without a coverage
+// condition, matching the single row reads it replaces.
+func Get_other_first_rows(db *sql.DB, name_list []string) map[string]string {
+	if len(name_list) == 0 {
+		return map[string]string{}
+	}
+
+	query := "select name, data from other where name in (" +
+		strings.TrimSuffix(strings.Repeat("?, ", len(name_list)), ", ") + ")"
+
+	values := make([]any, 0, len(name_list))
+	for _, name := range name_list {
+		values = append(values, name)
+	}
+
+	rows := Query_DB(db, query, values...)
+	defer rows.Close()
+
+	data_map := map[string]string{}
+	for rows.Next() {
+		var name string
+		var data string
+		if err := rows.Scan(&name, &data); err != nil {
+			panic(err)
+		}
+
+		if _, exists := data_map[name]; !exists {
+			data_map[name] = data
+		}
+	}
+
+	return data_map
+}
+
 func Get_wiki_set(db *sql.DB, ip string, session sessions.Session, cookies string) []any {
 	skin_name := Get_use_skin_name_session(db, ip, session)
 	data_list := []any{}
-
-	set_wiki_name := "Wiki"
-	QueryRow_DB(
-		db,
-		"select data from other where name = 'name'",
-		[]any{&set_wiki_name},
-	)
-
-	set_license := ""
-	QueryRow_DB(
-		db,
-		"select data from other where name = 'license'",
-		[]any{&set_license},
-	)
-
-	set_logo := ""
-	QueryRow_DB(
-		db,
-		"select data from other where name = 'logo' and coverage = ?",
-		[]any{&set_logo},
-		skin_name,
-	)
-
-	if set_logo == "" {
-		QueryRow_DB(
-			db,
-			"select data from other where name = 'logo' and coverage = ''",
-			[]any{&set_logo},
-		)
-	}
-
-	if set_logo == "" {
-		set_logo = set_wiki_name
-	}
-
-	set_head := ""
-	QueryRow_DB(
-		db,
-		"select data from other where name = 'head' and coverage = ''",
-		[]any{&set_head},
-	)
-
-	set_head_skin := ""
-	QueryRow_DB(
-		db,
-		"select data from other where name = 'head' and coverage = ?",
-		[]any{&set_head_skin},
-		skin_name,
-	)
-
-	set_head_dark := ""
 
 	cookie_map := Get_cookie_header(cookies)
 	if _, exists := cookie_map["main_css_darkmode"]; !exists && session != nil {
 		cookie_map["main_css_darkmode"], _ = session.Get("main_css_darkmode").(string)
 	}
-	if cookie_map["main_css_darkmode"] == "1" {
-		QueryRow_DB(
-			db,
-			"select data from other where name = 'head' and coverage = ?",
-			[]any{&set_head_dark},
-			skin_name+"-cssdark",
-		)
+
+	// 설정 11건을 한 번에 읽는다(기존에는 이름별로 각각 조회).
+	// coverage 조건이 없는 설정과 있는 설정을 나눠 기존 조회 의미를 그대로 유지한다.
+	other_data := Get_other_first_rows(
+		db,
+		[]string{"name", "license", "top_menu", "template_var_1", "template_var_2", "template_var_3"},
+	)
+	other_coverage_data := Get_other_rows(
+		db,
+		[]string{"logo", "head"},
+		[]string{"", skin_name, skin_name + "-cssdark"},
+	)
+
+	set_wiki_name := "Wiki"
+	if value, exists := other_data["name"]; exists {
+		set_wiki_name = value
 	}
 
-	set_top_menu := ""
-	QueryRow_DB(
-		db,
-		"select data from other where name = 'top_menu'",
-		[]any{&set_top_menu},
-	)
+	set_license := other_data["license"]
+
+	set_logo := other_coverage_data["logo\x00"+skin_name]
+	if set_logo == "" {
+		set_logo = other_coverage_data["logo\x00"]
+	}
+	if set_logo == "" {
+		set_logo = set_wiki_name
+	}
+
+	set_head := other_coverage_data["head\x00"]
+	set_head_skin := other_coverage_data["head\x00"+skin_name]
+
+	set_head_dark := ""
+	if cookie_map["main_css_darkmode"] == "1" {
+		set_head_dark = other_coverage_data["head\x00"+skin_name+"-cssdark"]
+	}
+
+	set_top_menu := other_data["top_menu"]
 
 	set_top_menu_user := ""
 	QueryRow_DB(
@@ -510,15 +566,7 @@ func Get_wiki_set(db *sql.DB, ip string, session sessions.Session, cookies strin
 
 	template_var := []any{}
 	for for_a := 1; for_a < 4; for_a++ {
-		template_var_tmp := ""
-		QueryRow_DB(
-			db,
-			"select data from other where name = ?",
-			[]any{&template_var_tmp},
-			"template_var_"+strconv.Itoa(for_a),
-		)
-
-		template_var = append(template_var, template_var_tmp)
+		template_var = append(template_var, other_data["template_var_"+strconv.Itoa(for_a)])
 	}
 
 	data_list = append(data_list, set_wiki_name)
