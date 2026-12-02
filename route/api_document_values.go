@@ -7,14 +7,12 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_document_captcha_check enforces the captcha the web edit forms require.
-// A request authenticated by a bot key is exempt, so an agent can edit while a
-// browser session still has to solve the captcha.
-func Api_document_captcha_check(config tool.Config, values url.Values, bot_key bool) bool {
-	if bot_key {
-		return true
-	}
-
+// Api_document_captcha_check enforces the same captcha the web edit forms
+// require, so the API routes do not weaken it. The existing captcha_pass
+// permission (and owner/admin default features) already exempts a user inside
+// Captcha_check, which keeps the bypass a deliberate permission instead of a
+// property of the authentication method.
+func Api_document_captcha_check(config tool.Config, values url.Values) bool {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 

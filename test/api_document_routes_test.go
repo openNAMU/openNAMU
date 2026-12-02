@@ -92,7 +92,8 @@ func Test_api_document_route_permissions(t *testing.T) {
 }
 
 // Test_api_document_captcha checks that the document API keeps the captcha the
-// web forms require for browser sessions and only exempts bot key requests.
+// web forms require and that only the captcha_pass permission exempts a user,
+// regardless of whether the request uses a bot key.
 func Test_api_document_captcha(t *testing.T) {
 	db := Setup_bot_key_db(t)
 	defer tool.DB_close(db)
@@ -111,16 +112,33 @@ func Test_api_document_captcha(t *testing.T) {
 		}
 	}
 
-	config := Identifier_config("bot_owner")
 	values := url.Values{"data": {"captcha test"}}
 
-	// A browser session (no bot key) must solve the captcha.
-	if route.Api_document_captcha_check(config, values, false) {
-		t.Fatalf("captcha was not required without a bot key")
+	// A user without captcha_pass must solve the captcha.
+	if route.Api_document_captcha_check(Identifier_config("bot_owner"), values) {
+		t.Fatalf("captcha was not required without the captcha_pass permission")
 	}
 
-	// A bot key request is exempt.
-	if !route.Api_document_captcha_check(config, values, true) {
-		t.Fatalf("bot key request was asked for a captcha")
+	// A bot key does not change the permission decision.
+	key, _ := tool.Bot_key_make(db, "bot_owner", "", false)
+	if user_id, _, valid := tool.Bot_key_verify(db, key); !valid || user_id != "bot_owner" {
+		t.Fatalf("bot key verify failed")
+	}
+	if route.Api_document_captcha_check(Identifier_config("bot_owner"), values) {
+		t.Fatalf("bot key bypassed the captcha without the permission")
+	}
+
+	// Granting captcha_pass exempts the user (session and bot key alike).
+	// captcha_pass works together with the site_view gate every normal user has.
+	for _, acl := range []string{"captcha_pass", "site_view"} {
+		if _, err := db.Exec("insert into alist (name, acl) values ('captcha_group', ?)", acl); err != nil {
+			t.Fatalf("seed captcha group: %v", err)
+		}
+	}
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_owner', 'captcha_group')"); err != nil {
+		t.Fatalf("grant captcha group: %v", err)
+	}
+	if !route.Api_document_captcha_check(Identifier_config("bot_owner"), values) {
+		t.Fatalf("captcha_pass permission did not exempt the user")
 	}
 }
