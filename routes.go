@@ -16,6 +16,7 @@ func Register_routes(r *gin.Engine) {
 	Register_record_compat_routes(r)
 	Register_record_page_compat_routes(r)
 	Register_api_post_routes(r)
+	Register_api_document_routes(r)
 	Register_api_watch_post_routes(r)
 	Register_list_routes(r)
 	Register_list_extra_routes(r)
