@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -319,5 +320,49 @@ func Test_api_bot_key(t *testing.T) {
 	}
 	if _, _, valid := tool.Bot_key_verify(db, key); valid {
 		t.Fatalf("revoked key still verifies")
+	}
+}
+
+// Test_view_bot_key checks the settings page renders the key list and that the
+// user settings page links to it.
+func Test_view_bot_key(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	// The pongo2 filters are registered by an init in this test package.
+	config := Identifier_config("bot_owner")
+
+	empty_page := route.View_bot_key(config, nil)
+	if !strings.Contains(empty_page, `name="make"`) || !strings.Contains(empty_page, "bot_key") && !strings.Contains(empty_page, "봇 키") {
+		t.Fatalf("bot key page misses the create form")
+	}
+
+	key, response := tool.Bot_key_make(db, "bot_owner", "ci-label", false)
+	if response != "ok" {
+		t.Fatalf("make response = %q", response)
+	}
+	_, _, valid := tool.Bot_key_parse(key)
+	if !valid {
+		t.Fatalf("key not parseable")
+	}
+
+	page := route.View_bot_key(config, nil)
+	if !strings.Contains(page, "ci-label") {
+		t.Fatalf("bot key page misses the key label")
+	}
+	// The page must not leak the secret itself.
+	_, secret, _ := tool.Bot_key_parse(key)
+	if strings.Contains(page, secret) {
+		t.Fatalf("bot key page leaks the secret")
+	}
+
+	// A newly created key is shown once in the response of the create POST.
+	created_page := route.View_bot_key(config, url.Values{"make": {"1"}, "label": {"second"}})
+	if !strings.Contains(created_page, "onb_") {
+		t.Fatalf("created key is not shown on the create response")
+	}
+
+	if !strings.Contains(route.View_user_setting(config, nil), `href="/bot_key"`) {
+		t.Fatalf("user settings page misses the bot key link")
 	}
 }
