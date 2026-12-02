@@ -21,6 +21,7 @@ const bot_key_user_set_name = "bot_key"
 const bot_key_prefix_size = 8
 const bot_key_secret_size = 43
 const bot_key_max_count = 10
+const bot_key_label_size = 64
 const bot_key_touch_interval = time.Hour
 
 // Bot_key_record is stored as JSON in user_set.data. Only the hash is kept, so
@@ -32,6 +33,27 @@ type Bot_key_record struct {
 	Read_only bool   `json:"read_only"`
 	Created   string `json:"created"`
 	Last_used string `json:"last_used"`
+}
+
+// Bot_key_clean_label keeps stored labels short and free of control characters.
+func Bot_key_clean_label(label string) string {
+	label = strings.Map(func(letter rune) rune {
+		if letter == '\n' || letter == '\r' || letter == '\t' {
+			return ' '
+		}
+		if letter < ' ' {
+			return -1
+		}
+
+		return letter
+	}, strings.TrimSpace(label))
+
+	letters := []rune(label)
+	if len(letters) > bot_key_label_size {
+		label = string(letters[:bot_key_label_size])
+	}
+
+	return strings.TrimSpace(label)
 }
 
 // Bot_key_hash hashes a key secret for storage and comparison.
@@ -71,9 +93,11 @@ func Bot_key_parse(key string) (string, string, bool) {
 // Bot_key_make issues a key for the user and returns the plain text once.
 func Bot_key_make(db *sql.DB, user_id string, label string, read_only bool) (string, string) {
 	user_id = strings.TrimSpace(user_id)
-	if user_id == "" {
+	if user_id == "" || !Get_user_set_exists(db, user_id, "pw") {
 		return "", "not exist"
 	}
+
+	label = Bot_key_clean_label(label)
 
 	count := 0
 	rows := Query_DB(db, "select data from user_set where id = ? and name = ?", user_id, bot_key_user_set_name)
@@ -88,7 +112,7 @@ func Bot_key_make(db *sql.DB, user_id string, label string, read_only bool) (str
 	secret := Get_random_key(bot_key_secret_size)
 	record := Bot_key_record{
 		Hash:      Bot_key_hash(secret),
-		Label:     strings.TrimSpace(label),
+		Label:     label,
 		Read_only: read_only,
 		Created:   time.Now().Format("2006-01-02 15:04:05"),
 	}
@@ -137,6 +161,12 @@ func Bot_key_verify(db *sql.DB, key string) (string, bool, bool) {
 		}
 		if subtle.ConstantTimeCompare([]byte(record.Hash), []byte(hash)) != 1 {
 			continue
+		}
+
+		// The account behind the key must still exist; a removed account must
+		// not keep acting with the anonymous IP permissions.
+		if !Get_user_set_exists(db, user_id, "pw") {
+			return "", false, false
 		}
 
 		Bot_key_touch(db, user_id, data)

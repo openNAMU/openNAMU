@@ -245,6 +245,9 @@ func Test_bot_key_permissions(t *testing.T) {
 	}
 
 	// A key of a user that does have permissions inherits them.
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('pw', 'bot_admin', 'x')"); err != nil {
+		t.Fatalf("seed admin user: %v", err)
+	}
 	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_admin', 'owner')"); err != nil {
 		t.Fatalf("seed acl: %v", err)
 	}
@@ -384,6 +387,9 @@ func Test_api_bot_key_admin(t *testing.T) {
 	}
 
 	// An owner can list and revoke every key.
+	if _, err := db.Exec("insert into user_set (name, id, data) values ('pw', 'bot_root', 'x')"); err != nil {
+		t.Fatalf("seed root user: %v", err)
+	}
 	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_root', 'owner')"); err != nil {
 		t.Fatalf("seed owner acl: %v", err)
 	}
@@ -443,4 +449,65 @@ func Test_api_bot_key_admin(t *testing.T) {
 		t.Fatalf("keys remain after revoke all")
 	}
 
+}
+
+// Test_bot_key_removed_account checks that a key stops working when the account
+// behind it disappears, so it cannot fall back to anonymous permissions.
+func Test_bot_key_removed_account(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+	router := Bot_key_router(t)
+
+	key, response := tool.Bot_key_make(db, "bot_owner", "", false)
+	if response != "ok" {
+		t.Fatalf("make response = %q", response)
+	}
+	if _, _, valid := tool.Bot_key_verify(db, key); !valid {
+		t.Fatalf("key should be valid before the account is removed")
+	}
+
+	if _, err := db.Exec("delete from user_set where id = 'bot_owner'"); err != nil {
+		t.Fatalf("delete account: %v", err)
+	}
+
+	if _, _, valid := tool.Bot_key_verify(db, key); valid {
+		t.Fatalf("key of a removed account is still valid")
+	}
+	status, _ := Bot_key_request(t, router, http.MethodGet, "/api/echo", map[string]string{
+		"Authorization": "Bearer " + key,
+	})
+	if status != http.StatusUnauthorized {
+		t.Fatalf("removed account key status = %d, want 401", status)
+	}
+}
+
+// Test_bot_key_label checks label cleanup and that a key needs an existing user.
+func Test_bot_key_label(t *testing.T) {
+	db := Setup_bot_key_db(t)
+	defer tool.DB_close(db)
+
+	if _, response := tool.Bot_key_make(db, "no_such_user", "x", false); response != "not exist" {
+		t.Fatalf("make for a missing user = %q, want not exist", response)
+	}
+
+	key, response := tool.Bot_key_make(db, "bot_owner", "  ci\nlabel\t "+strings.Repeat("a", 80), false)
+	if response != "ok" {
+		t.Fatalf("make response = %q", response)
+	}
+	_, _, valid := tool.Bot_key_parse(key)
+	if !valid {
+		t.Fatalf("key not parseable")
+	}
+
+	list := tool.Get_bot_key_list(db, "bot_owner")
+	if len(list) != 1 {
+		t.Fatalf("keys = %d", len(list))
+	}
+	label := list[0].Label
+	if len([]rune(label)) > 64 {
+		t.Fatalf("label not truncated: %d", len([]rune(label)))
+	}
+	if strings.ContainsAny(label, "\n\r\t") {
+		t.Fatalf("label keeps control characters: %q", label)
+	}
 }
