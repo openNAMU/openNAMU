@@ -33,23 +33,29 @@ func Api_history_language(db *sql.DB) map[string]string {
 	return language_data
 }
 
-func Api_history_auth(db *sql.DB, ip string) map[string]bool {
-	auth_info := tool.Get_auth_info(db, ip)
+func Api_history_auth_from_info(auth_info map[string]bool) map[string]bool {
 	return map[string]bool{
 		"owner": auth_info["owner"],
 		"hidel": auth_info["hidel"],
 	}
 }
 
+func Api_history_auth(db *sql.DB, ip string) map[string]bool {
+	return Api_history_auth_from_info(tool.Get_auth_info(db, ip))
+}
+
 func Api_list_history(config tool.Config, doc_name string, set_type string, num string) map[string]any {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	if !tool.Check_permission(db, "history_view", config.IP) {
+	// 요청자 권한 정보는 한 번만 조회해 검사와 응답에 함께 쓴다.
+	auth_info := tool.Get_auth_info(db, config.IP)
+
+	if !tool.Check_permission_with_auth("history_view", auth_info) {
 		return map[string]any{"response": "require auth", "data": [][]string{}}
 	}
 
-	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
+	if !tool.Check_acl_with_auth(db, doc_name, "", "render", config.IP, auth_info) {
 		return map[string]any{"response": "require auth", "data": [][]string{}}
 	}
 
@@ -83,7 +89,7 @@ func Api_list_history(config tool.Config, doc_name string, set_type string, num 
 
 	data_list := [][]string{}
 
-	admin_auth := tool.Check_permission(db, "hidel", config.IP)
+	admin_auth := tool.Check_permission_with_auth("hidel", auth_info)
 	ip_parser_temp := map[string][]string{}
 
 	for rows.Next() {
@@ -134,7 +140,7 @@ func Api_list_history(config tool.Config, doc_name string, set_type string, num 
 	return_data := make(map[string]any)
 	return_data["response"] = "ok"
 	return_data["language"] = Api_history_language(db)
-	return_data["auth"] = Api_history_auth(db, config.IP)
+	return_data["auth"] = Api_history_auth_from_info(auth_info)
 	return_data["data"] = data_list
 
 	return return_data
