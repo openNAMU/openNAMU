@@ -130,6 +130,7 @@ func main() {
 	tool.Search_bbs_index_start()
 	tool.Start_auto_backup_and_maintenance()
 	tool.Start_ext_host_check()
+	tool.Start_alarm_document_worker()
 	route.Start_ai_category_auto()
 
 	r.Use(Error_handler())

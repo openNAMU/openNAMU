@@ -188,6 +188,9 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 		{"xref/" + tool.Url_parser(doc_name), tool.Get_language(db, "backlink", true)},
 		{"acl/" + tool.Url_parser(doc_name), tool.Get_language(db, "setting", true), acl_color},
 	}
+	if status == http.StatusOK && tool.Check_permission(db, "alarm_send", config.IP) {
+		menu = append(menu, []any{"alarm_document/" + tool.Url_parser(doc_name), tool.Get_language(db, "alarm_send_contributors", true), 1})
+	}
 	if status == http.StatusNotFound {
 		menu[0][1] = tool.Get_language(db, "create", true)
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/url"
+	"strings"
 
 	"opennamu/route"
 
@@ -35,6 +36,23 @@ func Register_alarm_routes(r *gin.Engine) {
 	})
 	r.POST("/alarm/delete/:id", func(c *gin.Context) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_alarm(Make_route_config(c), "", url.Values{"delete": {c.Param("id")}})))
+	})
+
+	r.GET("/alarm_document", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_alarm_document(Make_route_config(c), "", nil)))
+	})
+	r.POST("/alarm_document", func(c *gin.Context) {
+		_ = c.Request.ParseForm()
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_alarm_document(Make_route_config(c), "", c.Request.PostForm)))
+	})
+	r.GET("/alarm_document/*doc_name", func(c *gin.Context) {
+		doc_name := strings.TrimPrefix(c.Param("doc_name"), "/")
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_alarm_document(Make_route_config(c), doc_name, nil)))
+	})
+	r.POST("/alarm_document/*doc_name", func(c *gin.Context) {
+		_ = c.Request.ParseForm()
+		doc_name := strings.TrimPrefix(c.Param("doc_name"), "/")
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_alarm_document(Make_route_config(c), doc_name, c.Request.PostForm)))
 	})
 
 	r.GET("/alarm_user/:user_name", func(c *gin.Context) {
