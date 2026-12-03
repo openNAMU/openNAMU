@@ -242,7 +242,9 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 	}
 
 	rendered_html := render_data["data"].(string)
-	if !backlink_mode {
+	// Included fragments are linked by the enclosing page pass, so one page
+	// keeps one link budget and one link per target.
+	if !backlink_mode && render_type != "include" {
 		rendered_html = shared.Auto_link_html(db, requester, doc_name, rendered_html)
 	}
 

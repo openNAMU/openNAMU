@@ -356,3 +356,23 @@ func Test_auto_link_html_edges(t *testing.T) {
 		})
 	}
 }
+
+// Test_auto_link_include checks that an included fragment does not spend its own
+// link budget: the enclosing page links each target once.
+func Test_auto_link_include(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	Seed_auto_link_documents(t, db, "파이썬", "틀:링크틀")
+	if _, err := db.Exec("update data set data = '틀 안의 파이썬' where title = '틀:링크틀'"); err != nil {
+		t.Fatalf("seed template: %v", err)
+	}
+	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
+
+	rendered := markup.Get_render_direct_with_requester(
+		db, "IncludeDoc", "[include(틀:링크틀)] 그리고 파이썬", "namumark", "test", "view", map[string]any{}, "1.2.3.4",
+	)["data"]
+	if got := strings.Count(rendered, "opennamu_auto_link"); got != 1 {
+		t.Fatalf("auto link count = %d, want 1 (template + body share one budget):\n%s", got, rendered)
+	}
+}
