@@ -30,9 +30,9 @@ func Get_image_file_document(db *sql.DB, stored_file_name string) (string, bool)
 	matched_document := ""
 	for rows.Next() {
 		document_name := ""
-		document_type := ""
+		document_type := sql.NullString{}
 		if err := rows.Scan(&document_name, &document_type); err != nil {
-			return "", false
+			continue
 		}
 
 		storage_path, valid := File_storage_path("", document_name)
@@ -215,19 +215,15 @@ func View_view_image_file(c *gin.Context) {
 
 	document_name, found := Get_image_file_document(db, file_name)
 	if !found {
-		c.String(http.StatusNotFound, "")
+		Image_file_error(c, http.StatusNotFound, "")
 		return
 	}
 	if !tool.Check_acl(db, document_name, "", "render", config.IP) {
-		c.Status(http.StatusForbidden)
+		Image_file_error(c, http.StatusForbidden, "")
 		return
 	}
 
 	mime_type := View_image_file_mime_type(file_name)
-
-	if has_cache_version {
-		c.Header("Cache-Control", "private, max-age=31536000, immutable")
-	}
 
 	is_inline := mime_type == "application/pdf" || (strings.HasPrefix(mime_type, "image/") && mime_type != "image/svg+xml") || strings.HasPrefix(mime_type, "video/") || strings.HasPrefix(mime_type, "audio/")
 	if is_inline {
@@ -250,19 +246,21 @@ func View_view_image_file(c *gin.Context) {
 			if errors.Is(open_err, sql.ErrNoRows) {
 				// DB 저장 모드로 바꾸기 전에 저장된 로컬 파일은 그대로 제공한다.
 				if local_path, found := File_local_path(db, document_name); found {
+					Image_file_set_cache(c, has_cache_version)
 					c.File(local_path)
 					return
 				}
 
-				c.String(http.StatusNotFound, "")
+				Image_file_error(c, http.StatusNotFound, "")
 				return
 			}
 
-			c.String(http.StatusInternalServerError, "read error")
+			Image_file_error(c, http.StatusInternalServerError, "read error")
 			return
 		}
 		defer blob_reader.Close()
 
+		Image_file_set_cache(c, has_cache_version)
 		c.Header("ETag", `"`+blob_reader.Etag()+`"`)
 		http.ServeContent(c.Writer, c.Request, file_name, time.Time{}, blob_reader)
 		return
@@ -277,22 +275,39 @@ func View_view_image_file(c *gin.Context) {
 			if open_err == nil {
 				defer blob_reader.Close()
 
+				Image_file_set_cache(c, has_cache_version)
 				c.Header("ETag", `"`+blob_reader.Etag()+`"`)
 				http.ServeContent(c.Writer, c.Request, file_name, time.Time{}, blob_reader)
 				return
 			}
 
-			c.String(http.StatusNotFound, "")
+			Image_file_error(c, http.StatusNotFound, "")
 			return
 		}
 
-		c.String(http.StatusInternalServerError, "read error")
+		Image_file_error(c, http.StatusInternalServerError, "read error")
 		return
 	}
 	if file_info.IsDir() {
-		c.String(http.StatusNotFound, "")
+		Image_file_error(c, http.StatusNotFound, "")
 		return
 	}
 
+	Image_file_set_cache(c, has_cache_version)
 	c.File(final_path)
+}
+
+func Image_file_set_cache(c *gin.Context, has_cache_version bool) {
+	if has_cache_version {
+		c.Header("Cache-Control", "private, max-age=31536000, immutable")
+	}
+}
+
+func Image_file_error(c *gin.Context, status int, body string) {
+	c.Header("Cache-Control", "no-store")
+	if body == "" {
+		c.Status(status)
+		return
+	}
+	c.String(status, body)
 }
