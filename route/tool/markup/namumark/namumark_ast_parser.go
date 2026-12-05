@@ -930,7 +930,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					depth:   len(match[1]),
 					kind:    marker_value[:1],
 					start:   start,
-					inlines: class.parse_inlines(body),
+					inlines: class.parse_list_item_body(body, lines, &index),
 				})
 			}
 			// A single ordered item is not a list in NamuMark; it stays text. The
@@ -1113,6 +1113,69 @@ func namu_ast_label_pipe(body string) int {
 }
 
 // namu_ast_brace_delta returns the change in {{{...}}} nesting for a line.
+// parse_list_item_body parses one list item body. A body that opens a multi-line
+// {{{ block keeps consuming the following lines until the block closes, so
+// "* {{{#!folding title" ... "}}}" stays inside the item (the legacy renderer
+// does the same). Text before the block and after its closing braces stays part
+// of the item.
+func (class *namu_ast) parse_list_item_body(body string, lines []string, index *int) []namu_inline {
+	open_index := strings.Index(body, "{{{")
+	if open_index < 0 || namu_ast_brace_delta(body) <= 0 {
+		return class.parse_inlines(body)
+	}
+
+	prefix := body[:open_index]
+	block := body[open_index:]
+	depth := namu_ast_brace_delta(block)
+	for depth > 0 && *index < len(lines) {
+		// A list line inside an open literal is not folded into the item body: it
+		// stays a list item of the enclosing list, so the item HTML stays valid.
+		if namumark_list_regex.MatchString(lines[*index]) {
+			break
+		}
+		block += "\n" + lines[*index]
+		depth += namu_ast_brace_delta(lines[*index])
+		*index++
+	}
+	if depth > 0 && *index < len(lines) && namumark_list_regex.MatchString(lines[*index]) {
+		return class.parse_inlines(body)
+	}
+	if depth > 0 {
+		// A block that never closes stays literal text.
+		return class.parse_inlines(body)
+	}
+
+	block_lines := strings.Split(block, "\n")
+	kind, attrs := parse_namu_middle_header(block_lines[0])
+
+	raw := ""
+	tail := ""
+	_, header_tail, header_depth, header_closed := namu_literal_line_split(strings.TrimPrefix(block_lines[0], "{{{"), 1)
+	if header_closed {
+		raw = header_tail
+	} else {
+		line_depth := header_depth
+		for _, line := range block_lines[1:] {
+			text, next_tail, next_depth, line_closed := namu_literal_line_split(line, line_depth)
+			line_depth = next_depth
+			if line_closed {
+				raw += text
+				tail = next_tail
+				break
+			}
+			raw += text + "\n"
+		}
+	}
+
+	inlines := class.parse_inlines(prefix)
+	inlines = append(inlines, &namu_inline_literal{kind: kind, attrs: attrs, raw: raw})
+	if strings.TrimSpace(tail) != "" {
+		inlines = append(inlines, class.parse_inlines(tail)...)
+	}
+
+	return inlines
+}
+
 func namu_ast_brace_delta(line string) int {
 	delta := 0
 	for index := 0; index < len(line); index++ {
