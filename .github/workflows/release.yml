@@ -66,11 +66,25 @@ jobs:
           # A release may already exist (for example a release created right
           # after tagging). Attach the freshly built binaries to it instead of
           # failing, so the update endpoint never sees a release without assets.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else
-            gh release create "${release_args[@]}"
-          fi
+          # The GitHub release API occasionally answers a transient 500 while
+          # assets are uploaded, so both paths retry a few times.
+          publish() {
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            else
+              gh release create "${release_args[@]}"
+            fi
+          }
+
+          for attempt in 1 2 3; do
+            if publish; then
+              exit 0
+            fi
+            echo "release publish attempt ${attempt} failed; retrying" >&2
+            sleep 10
+          done
+
+          exit 1
 
   docker:
     name: Publish Docker Hub image
