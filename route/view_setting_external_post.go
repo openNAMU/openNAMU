@@ -6,9 +6,9 @@ func View_setting_external_post(config tool.Config, form map[string]string) stri
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_setting_external_post(config, form)
-	if api_data["response"] == "error" && api_data["data"] == "captcha configuration" {
+	api_err := Api_setting_external_post(config, form)
+	if api_err != nil && api_err.Code == "captcha configuration" {
 		return tool.Get_error_page(db, config, "captcha configuration")
 	}
-	return tool.Api_post_redirect(db, config, api_data, "/setting/external")
+	return tool.Api_post_redirect_error(db, config, api_err, "/setting/external")
 }

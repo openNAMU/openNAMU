@@ -4,7 +4,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_user_setting_editor_delete(config tool.Config, data string) map[string]any {
+// Api_user_setting_editor_delete_result는 편집기 삭제 결과다.
+type Api_user_setting_editor_delete_result struct {
+	Response tool.Api_status   `json:"response"`
+	Language map[string]string `json:"language"`
+}
+
+func Api_user_setting_editor_delete(config tool.Config, data string) Api_user_setting_editor_delete_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -17,20 +23,18 @@ func Api_user_setting_editor_delete(config tool.Config, data string) map[string]
 			data,
 		)
 
-		return_data := make(map[string]any)
-		return_data["response"] = "ok"
-		return_data["language"] = map[string]string{
-			"delete": tool.Get_language(db, "delete", false),
+		return Api_user_setting_editor_delete_result{
+			Response: tool.Api_status_ok,
+			Language: map[string]string{
+				"delete": tool.Get_language(db, "delete", false),
+			},
 		}
-
-		return return_data
 	} else {
-		return_data := make(map[string]any)
-		return_data["response"] = "require auth"
-		return_data["language"] = map[string]string{
-			"authority_error": tool.Get_language(db, "authority_error", false),
+		return Api_user_setting_editor_delete_result{
+			Response: tool.Api_status_require_auth,
+			Language: map[string]string{
+				"authority_error": tool.Get_language(db, "authority_error", false),
+			},
 		}
-
-		return return_data
 	}
 }

@@ -13,7 +13,7 @@ func Test_Api_add_user_preserves_creation_and_invite_flow(t *testing.T) {
 	defer tool.DB_close(db)
 
 	ordinary_result := route.Api_add_user(tool.Config{}, "new_user", "ordinary-password", "user@example.test", "")
-	if ordinary_result["response"] != "ok" {
+	if ordinary_result != nil {
 		t.Fatalf("ordinary registration response = %v, want ok", ordinary_result)
 	}
 	if !tool.Password_check(db, "new_user", "ordinary-password") {
@@ -29,7 +29,7 @@ func Test_Api_add_user_preserves_creation_and_invite_flow(t *testing.T) {
 
 	hashed_password := tool.Password_encode(db, "prehashed-password", "sha256")
 	hash_result := route.Api_add_user_hash(tool.Config{}, "hashed_user", hashed_password, "", "sha256")
-	if hash_result["response"] != "ok" {
+	if hash_result != nil {
 		t.Fatalf("pre-hashed registration response = %v, want ok", hash_result)
 	}
 	if !tool.Password_check(db, "hashed_user", "prehashed-password") {
@@ -49,7 +49,7 @@ func Test_Api_add_user_preserves_creation_and_invite_flow(t *testing.T) {
 	}
 
 	invalid_result := route.Api_add_user_invite(tool.Config{}, "invalid_invite_user", "password", "", "", "invalid-invite-hash")
-	if invalid_result["response"] != "error" || invalid_result["data"] != "invite error" {
+	if invalid_result == nil || invalid_result.Status != tool.Api_status_error || invalid_result.Code != "invite error" {
 		t.Fatalf("invalid invite response = %v, want invite error", invalid_result)
 	}
 	var invalid_user_count int
@@ -61,7 +61,7 @@ func Test_Api_add_user_preserves_creation_and_invite_flow(t *testing.T) {
 	}
 
 	invite_result := route.Api_add_user_invite(tool.Config{}, "invited_user", "invited-password", "", "", invite_hash)
-	if invite_result["response"] != "ok" {
+	if invite_result != nil {
 		t.Fatalf("valid invite response = %v, want ok", invite_result)
 	}
 	if !tool.Password_check(db, "invited_user", "invited-password") {

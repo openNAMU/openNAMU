@@ -129,9 +129,9 @@ func Test_Api_category_suggest_requires_permissions(t *testing.T) {
 	defer tool.DB_close(db)
 
 	Category_suggest_seed(db, t, "Target", "target document")
-	out := route.Api_category_suggest(tool.Config{IP: "anonymous_ip"}, "Target")
-	if out["response"] != "require auth" {
-		t.Fatalf("anonymous response = %v, want require auth", out["response"])
+	_, api_err := route.Api_category_suggest(tool.Config{IP: "anonymous_ip"}, "Target")
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("anonymous error = %v, want require auth", api_err)
 	}
 }
 
@@ -177,14 +177,11 @@ func Test_Api_category_suggest_child(t *testing.T) {
 	}
 	tool.Search_index_set_ready(index)
 
-	out := route.Api_category_suggest(tool.Config{IP: "admin_ip"}, "Target")
-	if out["response"] != "ok" {
-		t.Fatalf("suggestion response = %v, want ok (%+v)", out["response"], out)
+	out, suggestion_err := route.Api_category_suggest(tool.Config{IP: "admin_ip"}, "Target")
+	if suggestion_err != nil {
+		t.Fatalf("suggestion error = %v, want ok", suggestion_err)
 	}
-	suggestions, ok := out["data"].([]route.Category_suggestion)
-	if !ok {
-		t.Fatalf("suggestion data type = %T, want []route.Category_suggestion", out["data"])
-	}
+	suggestions := out.Data
 	if len(suggestions) == 0 || suggestions[0].Name != "category:공통" {
 		t.Fatalf("suggestions = %+v, want category:공통 first", suggestions)
 	}

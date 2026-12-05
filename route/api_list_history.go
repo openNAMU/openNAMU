@@ -44,7 +44,15 @@ func Api_history_auth(db *sql.DB, ip string) map[string]bool {
 	return Api_history_auth_from_info(tool.Get_auth_info(db, ip))
 }
 
-func Api_list_history(config tool.Config, doc_name string, set_type string, num string) map[string]any {
+// Api_list_history_result는 문서 역사 목록 결과다.
+type Api_list_history_result struct {
+	Response tool.Api_status   `json:"response"`
+	Language map[string]string `json:"language,omitempty"`
+	Auth     map[string]bool   `json:"auth,omitempty"`
+	Data     [][]string        `json:"data"`
+}
+
+func Api_list_history(config tool.Config, doc_name string, set_type string, num string) Api_list_history_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -52,11 +60,11 @@ func Api_list_history(config tool.Config, doc_name string, set_type string, num 
 	auth_info := tool.Get_auth_info(db, config.IP)
 
 	if !tool.Check_permission_with_auth("history_view", auth_info) {
-		return map[string]any{"response": "require auth", "data": [][]string{}}
+		return Api_list_history_result{Response: tool.Api_status_require_auth, Data: [][]string{}}
 	}
 
 	if !tool.Check_acl_with_auth(db, doc_name, "", "render", config.IP, auth_info) {
-		return map[string]any{"response": "require auth", "data": [][]string{}}
+		return Api_list_history_result{Response: tool.Api_status_require_auth, Data: [][]string{}}
 	}
 
 	page_int := tool.Str_to_int(num)
@@ -137,11 +145,10 @@ func Api_list_history(config tool.Config, doc_name string, set_type string, num 
 		}
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["language"] = Api_history_language(db)
-	return_data["auth"] = Api_history_auth_from_info(auth_info)
-	return_data["data"] = data_list
-
-	return return_data
+	return Api_list_history_result{
+		Response: tool.Api_status_ok,
+		Language: Api_history_language(db),
+		Auth:     Api_history_auth_from_info(auth_info),
+		Data:     data_list,
+	}
 }

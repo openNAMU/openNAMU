@@ -20,11 +20,11 @@ func View_bbs_in_w_tool_post(config tool.Config, set_id string, set_code string,
 
 	switch values.Get("action") {
 	case "comment_close":
-		api_data := Api_bbs_w_comment_close(config, set_id, set_code, values.Get("comment_closed") == "1")
-		if api_data["response"] == "require auth" {
+		api_err := Api_bbs_w_comment_close(config, set_id, set_code, values.Get("comment_closed") == "1")
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if api_data["response"] != "ok" {
+		if api_err != nil {
 			return tool.Get_redirect("/bbs/main")
 		}
 	case "comment_delete":
@@ -32,14 +32,14 @@ func View_bbs_in_w_tool_post(config tool.Config, set_id string, set_code string,
 			if !bbs_comment_code_regex.MatchString(comment_code) {
 				continue
 			}
-			api_data := Api_bbs_w_comment_one_delete(config, set_id, set_code+"-"+comment_code)
-			if api_data["response"] == "require auth" {
+			api_err := Api_bbs_w_comment_one_delete(config, set_id, set_code+"-"+comment_code)
+			if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 				return tool.Get_error_page(db, config, "auth")
 			}
 		}
 	case "comment_delete_all":
-		api_data := Api_bbs_w_comment_all_delete(config, set_id, set_code)
-		if api_data["response"] == "require auth" {
+		api_err := Api_bbs_w_comment_all_delete(config, set_id, set_code)
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
 	case "excellent_exclusion":
@@ -47,22 +47,22 @@ func View_bbs_in_w_tool_post(config tool.Config, set_id string, set_code string,
 		if excluded_value != "0" && excluded_value != "1" {
 			return tool.Get_error_page(db, config, "error")
 		}
-		api_data := Api_bbs_excellent_exclusion_set(config, set_id, set_code, excluded_value == "1")
-		if api_data["response"] == "require auth" {
+		_, api_err := Api_bbs_excellent_exclusion_set(config, set_id, set_code, excluded_value == "1")
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if api_data["response"] != "ok" {
-			if api_data["response"] == "not exist" {
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_not_exist {
 				return tool.Get_redirect("/bbs/main")
 			}
 			return tool.Get_error_page(db, config, "error")
 		}
 	case "slow_mode_set":
-		api_data := Api_bbs_w_post_slow_mode_put(config, set_id, set_code, values.Get("slow_mode_seconds"))
-		if api_data["response"] == "require auth" {
+		api_err := Api_bbs_w_post_slow_mode_put(config, set_id, set_code, values.Get("slow_mode_seconds"))
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if api_data["response"] != "ok" {
+		if api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 	}

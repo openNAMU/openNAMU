@@ -4,7 +4,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_func_ban(config tool.Config, ip string, ban_type string) map[string]any {
+// Api_func_ban_result는 차단 상태 결과다.
+type Api_func_ban_result struct {
+	Response tool.Api_status `json:"response"`
+	Ban      string          `json:"ban"`
+	Ban_type string          `json:"ban_type"`
+}
+
+func Api_func_ban(config tool.Config, ip string, ban_type string) Api_func_ban_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -21,13 +28,10 @@ func Api_func_ban(config tool.Config, ip string, ban_type string) map[string]any
 		blocked = !auth_info["register_available"]
 	}
 
-	new_data := make(map[string]any)
-	new_data["response"] = "ok"
-	new_data["ban"] = ""
-	new_data["ban_type"] = ""
+	new_data := Api_func_ban_result{Response: tool.Api_status_ok, Ban: "", Ban_type: ""}
 	if blocked {
-		new_data["ban"] = "true"
-		new_data["ban_type"] = auth_name
+		new_data.Ban = "true"
+		new_data.Ban_type = auth_name
 	}
 
 	return new_data

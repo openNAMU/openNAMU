@@ -360,34 +360,31 @@ func Move_captcha_normal(values url.Values) string {
 	return tool.Captcha_response(values.Get("g-recaptcha"), values.Get("g-recaptcha-response"), values.Get("h-captcha-response"), values.Get("cf.turnstile-response"), values.Get("altcha"))
 }
 
-func Api_edit_move_post(config tool.Config, doc_name string, values url.Values) map[string]any {
+// Api_edit_move_result는 문서 이동 결과다.
+type Api_edit_move_result struct {
+	Response tool.Api_status `json:"response"`
+	New_name string          `json:"data"`
+}
+
+func Api_edit_move_post(config tool.Config, doc_name string, values url.Values) (Api_edit_move_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_edit_move_result{}
 	if !tool.Check_acl(db, doc_name, "", "document_move", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 	if !tool.Captcha_check(db, config.Session, config.IP, Move_captcha_normal(values)) {
-		return_data["response"] = "error"
-		return_data["data"] = "recaptcha"
-		return return_data
+		return return_data, tool.Api_error_general("recaptcha")
 	}
 	if !tool.Do_edit_slow_check(db, config, "edit") {
-		return_data["response"] = "error"
-		return_data["data"] = "slow edit limit"
-		return return_data
+		return return_data, tool.Api_error_general("slow edit limit")
 	}
 	if !tool.Do_edit_send_require_check(db, config, values.Get("send")) {
-		return_data["response"] = "error"
-		return_data["data"] = "send require"
-		return return_data
+		return return_data, tool.Api_error_general("send require")
 	}
 	if !tool.Do_edit_text_checkbox_check(db, config, values.Get("copyright_agreement")) {
-		return_data["response"] = "error"
-		return_data["data"] = "checkbox check require"
-		return return_data
+		return return_data, tool.Api_error_general("checkbox check require")
 	}
 
 	move_option := "normal"
@@ -415,12 +412,10 @@ func Api_edit_move_post(config tool.Config, doc_name string, values url.Values) 
 
 	new_name := strings.TrimSpace(values.Get("title"))
 	if err_name := Move_document_options(config, db, doc_name, new_name, values.Get("send"), move_option, topic_option, data_set_option); err_name != "" {
-		return_data["response"] = "error"
-		return_data["data"] = err_name
-		return return_data
+		return return_data, tool.Api_error_general(err_name)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = new_name
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.New_name = new_name
+	return return_data, nil
 }

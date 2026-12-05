@@ -35,17 +35,17 @@ func Test_Api_bbs_search_adapters_match_shared_operation(t *testing.T) {
 			config := tool.Config{IP: "admin_ip"}
 			for _, test_case := range []struct {
 				name        string
-				adapter     func() map[string]any
+				adapter     func() route.Api_bbs_rows_result
 				search_type string
 			}{
 				{
 					name:        "title",
-					adapter:     func() map[string]any { return route.Api_bbs_search(config, "needle", "2", "1") },
+					adapter:     func() route.Api_bbs_rows_result { return route.Api_bbs_search(config, "needle", "2", "1") },
 					search_type: "title",
 				},
 				{
 					name:        "data",
-					adapter:     func() map[string]any { return route.Api_bbs_search_data(config, "needle", "2", "1") },
+					adapter:     func() route.Api_bbs_rows_result { return route.Api_bbs_search_data(config, "needle", "2", "1") },
 					search_type: "data",
 				},
 			} {
@@ -55,7 +55,7 @@ func Test_Api_bbs_search_adapters_match_shared_operation(t *testing.T) {
 					if !reflect.DeepEqual(adapter_result, shared_result) {
 						t.Fatalf("adapter result=%v, shared result=%v", adapter_result, shared_result)
 					}
-					if adapter_result["response"] != "ok" {
+					if adapter_result.Response != tool.Api_status_ok {
 						t.Fatalf("search response=%v, want ok", adapter_result)
 					}
 				})

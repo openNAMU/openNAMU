@@ -56,8 +56,8 @@ func audit_http_server(t *testing.T, panic_cnt *atomic.Int64) *httptest.Server {
 	})
 	r.POST("/edit/*doc_name", func(c *gin.Context) {
 		// The captcha form value is empty here: the seeded owner binding passes the
-// recaptcha ACL check inside Captcha_check before any captcha response is
-// evaluated, mirroring a logged-in admin session in production.
+		// recaptcha ACL check inside Captcha_check before any captcha response is
+		// evaluated, mirroring a logged-in admin session in production.
 		data := route.View_edit_post(
 			config_of(c),
 			strings.TrimPrefix(c.Param("doc_name"), "/"),
@@ -216,20 +216,17 @@ func Test_audit_http_routes(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					result := route.Api_edit_post(
+					api_err := route.Api_edit_post(
 						tool.Config{IP: "admin_ip", Session: &emptySession{}},
 						"audit_http_c", "content", "audit c", "yes", "0",
 					)
-					switch result["data"] {
-					case "edit conflict":
+					if api_err == nil {
+						ok_cnt.Add(1)
+					} else if api_err.Code == "edit conflict" {
 						conflict_cnt.Add(1)
-					default:
-						if result["response"] == "ok" {
-							ok_cnt.Add(1)
-						} else {
-							other_cnt.Add(1)
-							t.Logf("C-http %s unexpected: %v", backend, result)
-						}
+					} else {
+						other_cnt.Add(1)
+						t.Logf("C-http %s unexpected: %v", backend, api_err)
 					}
 				}()
 			}
@@ -253,9 +250,9 @@ func Test_audit_http_routes(t *testing.T) {
 		}
 
 		// C-http-2: 8 concurrent same-doc edits without expected_revision via the
-// real HTTP route. All must succeed (serialized by the app-level save
-// section); revision ids must be strictly increasing with no duplicates.
-// The document already has 1 revision from C-http-1, so ids end at 9.
+		// real HTTP route. All must succeed (serialized by the app-level save
+		// section); revision ids must be strictly increasing with no duplicates.
+		// The document already has 1 revision from C-http-1, so ids end at 9.
 		{
 			var ok_cnt, bad_cnt atomic.Int64
 			var wg sync.WaitGroup
@@ -263,15 +260,15 @@ func Test_audit_http_routes(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					result := route.Api_edit_post(
+					api_err := route.Api_edit_post(
 						tool.Config{IP: "admin_ip", Session: &emptySession{}},
 						"audit_http_c", "content", "audit c", "yes", "",
 					)
-					if result["response"] == "ok" {
+					if api_err == nil {
 						ok_cnt.Add(1)
 					} else {
 						bad_cnt.Add(1)
-						t.Logf("C-http2 %s unexpected: %v", backend, result)
+						t.Logf("C-http2 %s unexpected: %v", backend, api_err)
 					}
 				}()
 			}

@@ -25,8 +25,7 @@ func View_user_head_skin(config tool.Config, skin_name string, values url.Values
 		}
 		if User_auth(db, config) {
 			api_data := Api_user_head_skin_post(config, storage_name, content)
-			response, _ := api_data["response"].(string)
-			if response != "ok" {
+			if api_data != nil {
 				return tool.Get_error_page(db, config, "error")
 			}
 		}

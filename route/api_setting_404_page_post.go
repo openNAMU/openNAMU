@@ -6,14 +6,12 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_setting_404_page_post(config tool.Config, page string, content string) map[string]any {
+func Api_setting_404_page_post(config tool.Config, page string, content string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "setting_404", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		Setting_save_value(tx, "manage_404_page", "", page)
@@ -23,6 +21,5 @@ func Api_setting_404_page_post(config tool.Config, page string, content string) 
 	}); err != nil {
 		panic(err)
 	}
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

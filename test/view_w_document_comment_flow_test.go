@@ -79,13 +79,13 @@ func Test_http_w_document_comment_flow(t *testing.T) {
 				t.Fatalf("comment code=%q, matching post count=%d; want one stable comment post", comment_code, comment_post_count)
 			}
 
-			legacy_ui := route.Api_w_comment_ui(config, "CommentFlowDoc")
-			legacy_comment_html, ok := legacy_ui["data"].(string)
-			if !ok {
-				t.Fatalf("legacy comment UI data has type %T, want string", legacy_ui["data"])
+			legacy_ui, legacy_err := route.Api_w_comment_ui(config, "CommentFlowDoc")
+			if legacy_err != nil {
+				t.Fatalf("legacy comment UI error = %v", legacy_err)
 			}
-			comment_api := route.Api_w_comment(config, "CommentFlowDoc")
-			comment_code, _ = comment_api["data"].(string)
+			legacy_comment_html := legacy_ui.Data
+			comment_api, _ := route.Api_w_comment(config, "CommentFlowDoc")
+			comment_code = comment_api.Data
 			comment_html := route.View_bbs_in_w_comment(db, config, "0", comment_code, "", 1)
 			if comment_html != legacy_comment_html {
 				t.Fatal("direct API/View composition differs from the retained legacy UI adapter")

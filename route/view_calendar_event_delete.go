@@ -7,20 +7,19 @@ func View_calendar_event_delete(config tool.Config, id string, code string, do_d
 	defer tool.DB_close(db)
 
 	if !do_delete {
-		api_data := Api_calendar_event(config, id, code)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if response != "ok" {
+		api_data, api_err := Api_calendar_event(config, id, code)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
 			return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 		}
 
-		event_data, ok := api_data["data"].(map[string]string)
-		if !ok {
+		event_data := api_data.Data
+		if event_data == nil {
 			return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 		}
-		editable, _ := api_data["editable"].(bool)
+		editable := api_data.Editable
 		if !editable {
 			return tool.Get_error_page(db, config, "auth")
 		}
@@ -46,20 +45,19 @@ func View_calendar_event_delete(config tool.Config, id string, code string, do_d
 		)
 	}
 
-	api_data := Api_calendar_event_delete(config, id, code)
-	response, _ := api_data["response"].(string)
-	if response == "ok" {
-		month, _ := api_data["month"].(string)
+	api_data, api_err := Api_calendar_event_delete(config, id, code)
+	if api_err == nil {
+		month := api_data.Month
 		if month != "" {
 			return tool.Get_redirect("/calendar/" + tool.Url_parser(id) + "/month/" + tool.Url_parser(month))
 		}
 
 		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 	}
-	if response == "require auth" {
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if response == "not exist" {
+	if api_err.Status == tool.Api_status_not_exist {
 		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 	}
 

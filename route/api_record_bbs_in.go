@@ -2,15 +2,15 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_record_bbs_in(config tool.Config, user_name string, set_id string, page string) map[string]any {
+func Api_record_bbs_in(config tool.Config, user_name string, set_id string, page string) (Api_record_list_flat_result, *tool.Api_error) {
 	if !Record_bbs_allowed(config, user_name) {
-		return map[string]any{"response": "require auth", "data": []string{}}
+		return Api_record_list_flat_result{Data: []string{}}, tool.Api_error_require_auth("")
 	}
 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 	if Bbs_is_special_board(set_id) && set_id != "0" && set_id != thread_bbs_id {
-		return map[string]any{"response": "require auth", "data": []string{}}
+		return Api_record_list_flat_result{Data: []string{}}, tool.Api_error_require_auth("")
 	}
 
 	page_int := tool.Str_to_int(page)
@@ -46,9 +46,9 @@ func Api_record_bbs_in(config tool.Config, user_name string, set_id string, page
 		data_list = append(data_list, set_code)
 	}
 
-	result_data := make(map[string]any)
-	result_data["response"] = "ok"
-	result_data["data"] = data_list
+	result_data := Api_record_list_flat_result{Data: []string{}}
+	result_data.Response = tool.Api_status_ok
+	result_data.Data = data_list
 
-	return result_data
+	return result_data, nil
 }

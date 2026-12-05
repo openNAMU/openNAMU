@@ -6,18 +6,16 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_setting_phrase_post(config tool.Config, form map[string]string) map[string]any {
+func Api_setting_phrase_post(config tool.Config, form map[string]string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "setting_phrase", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	for _, field := range Setting_phrase_fields() {
 		if field.markup && !Setting_markup_trusted_value_valid(Setting_form_value(form, field.name+"_markup", "")) {
-			return map[string]any{"response": "error", "data": "invalid data"}
+			return tool.Api_error_general("invalid data")
 		}
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -32,6 +30,5 @@ func Api_setting_phrase_post(config tool.Config, form map[string]string) map[str
 	}); err != nil {
 		panic(err)
 	}
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

@@ -31,28 +31,29 @@ func View_category_ai_suggest(config tool.Config, doc_name string) string {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	api_data := Api_category_suggest_ai(config, doc_name)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
-	}
-	if response == "not exist" {
-		return tool.Get_error_page(db, config, "not found")
+	api_data, api_err := Api_category_suggest_ai(config, doc_name)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
+		if api_err.Status == tool.Api_status_not_exist {
+			return tool.Get_error_page(db, config, "not found")
+		}
 	}
 
 	data := strings.Builder{}
 	data.WriteString(`<h2>` + tool.Get_language(db, "category_ai_suggestion", true) + `</h2>`)
 	data.WriteString(`<p>` + tool.HTML_escape(doc_name) + `</p>`)
 
-	if response == "ok" {
-		suggestions, _ := api_data["data"].([]Category_suggestion)
+	if api_err == nil {
+		suggestions := api_data.Data
 		if suggestion_html := Category_suggestion_html(db, doc_name, suggestions, "category_ai_suggestion"); suggestion_html != "" {
 			data.WriteString(`<div>` + suggestion_html + `</div>`)
 		} else {
 			data.WriteString(`<p>` + tool.Get_language(db, "category_ai_no_result", true) + `</p>`)
 		}
 	} else {
-		error_code, _ := api_data["data"].(string)
+		error_code := api_err.Code
 		if error_code == "no categories" {
 			data.WriteString(`<p>` + tool.Get_language(db, "category_ai_no_result", true) + `</p>`)
 		} else {

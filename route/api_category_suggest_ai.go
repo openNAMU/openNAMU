@@ -23,79 +23,72 @@ type category_ai_response struct {
 // Api_category_suggest_ai asks the local Ollama model to choose categories
 // from the wiki's existing category vocabulary. It only returns validated
 // category names and never writes to the database.
-func Api_category_suggest_ai(config tool.Config, doc_name string) map[string]any {
+// Api_category_suggest_ai_result는 AI 분류 추천 결과다.
+type Api_category_suggest_ai_result struct {
+	Response tool.Api_status       `json:"response"`
+	Data     []Category_suggestion `json:"data"`
+}
+
+func Api_category_suggest_ai(config tool.Config, doc_name string) (Api_category_suggest_ai_result, *tool.Api_error) {
 	return Api_category_suggest_ai_at(config, doc_name, ollama_default_url)
 }
 
 // Api_category_suggest_ai_at is the testable form of Api_category_suggest_ai.
 // The URL must point at an Ollama-compatible server.
-func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url string) (return_data map[string]any) {
-	return_data = map[string]any{
-		"response": "error",
-		"data":     []Category_suggestion{},
-	}
+func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url string) (return_data Api_category_suggest_ai_result, api_err *tool.Api_error) {
+	return_data = Api_category_suggest_ai_result{Response: tool.Api_status_error, Data: []Category_suggestion{}}
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			return_data = map[string]any{
-				"response": "error",
-				"data":     []Category_suggestion{},
-			}
+			return_data = Api_category_suggest_ai_result{Response: tool.Api_status_error, Data: []Category_suggestion{}}
+			api_err = tool.Api_error_general("")
 		}
 	}()
 
 	doc_name = strings.TrimSpace(doc_name)
 	if doc_name == "" || Related_is_namespace(doc_name) {
-		return_data["data"] = "invalid document"
-		return return_data
+		return return_data, tool.Api_error_general("invalid document")
 	}
 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 	if !tool.Check_permission(db, "ai_use", config.IP) ||
 		!tool.Check_permission(db, "category_manual", config.IP) ||
 		!tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 	if !Ai_enabled(db) {
-		return_data["data"] = "ai disabled"
-		return return_data
+		return return_data, tool.Api_error_general("ai disabled")
 	}
 	if Ai_provider(db) != "ollama" {
-		return_data["data"] = "provider"
-		return return_data
+		return return_data, tool.Api_error_general("provider")
 	}
 
 	raw_data, exists := tool.Get_data_content(db, doc_name)
 	if !exists {
-		return_data["response"] = "not exist"
-		return return_data
+		return return_data, tool.Api_error_not_exist("")
 	}
 	if strings.TrimSpace(raw_data) == "" {
-		return_data["data"] = "empty document"
-		return return_data
+		return return_data, tool.Api_error_general("empty document")
 	}
 
 	candidates := Category_ai_candidates(db, doc_name)
 	if len(candidates) == 0 {
-		return_data["data"] = "no categories"
-		return return_data
+		return return_data, tool.Api_error_general("no categories")
 	}
 
 	suggestions, error_code := Category_ai_classify(db, doc_name, raw_data, candidates, ollama_url)
 	if error_code != "" {
-		return_data["data"] = error_code
-		return return_data
+		return return_data, tool.Api_error_general(error_code)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = suggestions
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = suggestions
+
+	return return_data, nil
 }
 
 // Category_ai_classify runs the model call and validates every returned name

@@ -14,8 +14,7 @@ func View_user_check_delete(config tool.Config, user_name string, user_ip string
 	}
 	if values != nil {
 		api_data := Api_user_check_delete_post(config, user_name, user_ip, today)
-		response, _ := api_data["response"].(string)
-		if response != "ok" {
+		if api_data != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/list/user/check/" + tool.Url_parser(func() string {

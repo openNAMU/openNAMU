@@ -8,64 +8,68 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_report_post(config tool.Config, set_id string, set_code string, comment_code string, reason string, captcha string) map[string]any {
+// Api_bbs_report_post_result는 신고 접수 결과다.
+type Api_bbs_report_post_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data"`
+}
+
+func Api_bbs_report_post(config tool.Config, set_id string, set_code string, comment_code string, reason string, captcha string) (Api_bbs_report_post_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_comment", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_report_post_result{}, tool.Api_error_require_auth("")
 	}
 	if set_id == report_bbs_id {
-		return map[string]any{"response": "not exist", "data": "post"}
+		return Api_bbs_report_post_result{}, tool.Api_error_not_exist("post")
 	}
 
 	reason = strings.TrimSpace(strings.ReplaceAll(reason, "\r", ""))
 	if reason == "" || tool.Get_len(reason) > 1000 {
-		return map[string]any{"response": "error", "data": "report reason"}
+		return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status("error"), "report reason")
 	}
 	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
-		return map[string]any{"response": "error", "data": "recaptcha"}
+		return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status("error"), "recaptcha")
 	}
 	if !tool.Do_edit_filter(db, config, "", reason) {
-		return map[string]any{"response": "error", "data": "edit filter (content)"}
+		return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status("error"), "edit filter (content)")
 	}
 	if !tool.Do_bbs_max_length_check(db, config, reason) {
-		return map[string]any{"response": "error", "data": "bbs overflow max length"}
+		return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status("error"), "bbs overflow max length")
 	}
 
 	target_api := Api_bbs_w(config, set_id, set_code)
-	if target_api["response"] != "ok" {
-		return map[string]any{"response": target_api["response"], "data": "post"}
+	if target_api.Response != tool.Api_status_ok {
+		return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status(string(target_api.Response)), "post")
 	}
-	target_data, _ := target_api["data"].(map[string]string)
-	target_title := target_data["title"]
+	target_title := target_api.Data["title"]
 	if target_title == "" {
-		return map[string]any{"response": "not exist", "data": "post"}
+		return Api_bbs_report_post_result{}, tool.Api_error_not_exist("post")
 	}
 
 	target_path := "/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code)
 	report_prefix := tool.Get_language(db, "report_post", true)
 	if comment_code != "" {
 		if !bbs_comment_code_regex.MatchString(comment_code) {
-			return map[string]any{"response": "not exist", "data": "comment"}
+			return Api_bbs_report_post_result{}, tool.Api_error_not_exist("comment")
 		}
 		comment_api := Api_bbs_w_comment_one(config, false, "", set_id+"-"+set_code+"-"+comment_code)
-		comment_list, _ := comment_api["data"].([]map[string]string)
-		if comment_api["response"] != "ok" || len(comment_list) == 0 || comment_list[0]["comment"] == "" {
-			return map[string]any{"response": comment_api["response"], "data": "comment"}
+		if comment_api.Response != tool.Api_status_ok || len(comment_api.Data) == 0 || comment_api.Data[0]["comment"] == "" {
+			return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status(string(comment_api.Response)), "comment")
 		}
 		target_path += "/comment/" + tool.Url_parser(comment_code)
 		report_prefix = tool.Get_language(db, "report_comment", true)
 	}
 	if !tool.Check_daily_limit(db, config.IP, "bbs_edit") {
-		return map[string]any{"response": "error", "data": "daily limit"}
+		return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status("error"), "daily limit")
 	}
 
 	set_code_new, err := Report_create(db, config.IP, target_title, target_path, report_prefix, reason)
 	if err != nil {
-		return map[string]any{"response": "error", "data": "error"}
+		return Api_bbs_report_post_result{}, tool.New_api_error(tool.Api_status("error"), "error")
 	}
-	return map[string]any{"response": "ok", "data": set_code_new}
+	return Api_bbs_report_post_result{Response: tool.Api_status_ok, Data: set_code_new}, nil
 }
 
 func Report_create(db *sql.DB, ip string, target_title string, target_path string, report_prefix string, reason string) (string, error) {

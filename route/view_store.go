@@ -11,13 +11,12 @@ func View_store(config tool.Config) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_store_list(config)
-	data, ok := api_data["data"].(map[string]any)
-	if api_data["response"] != "ok" || !ok {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	point, _ := data["point"].(int)
-	items, _ := data["items"].([]map[string]string)
+	point := api_data.Data.Point
+	items := api_data.Data.Items
 	body := `<h2>` + tool.Get_language(db, "point", true) + `</h2><div>` + strconv.Itoa(point) + `</div><hr class="main_hr"><h2>` + tool.Get_language(db, "store", true) + `</h2>`
 	if len(items) == 0 {
 		body += `<div>` + tool.Get_language(db, "store_empty", true) + `</div>`

@@ -18,13 +18,12 @@ func View_delete_multiple(config tool.Config, values url.Values) string {
 		if !tool.Captcha_check(db, config.Session, config.IP, tool.Captcha_response(values.Get("g-recaptcha"), values.Get("g-recaptcha-response"), values.Get("h-captcha-response"), values.Get("cf-turnstile-response"), values.Get("altcha"))) {
 			return tool.Get_error_page(db, config, "recaptcha")
 		}
-		api_data := Api_edit_delete_multiple_post(config, values.Get("content"), values.Get("send"), values.Get("copyright_agreement"))
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if response != "ok" {
-			error_name, _ := api_data["data"].(string)
+		api_err := Api_edit_delete_multiple_post(config, values.Get("content"), values.Get("send"), values.Get("copyright_agreement"))
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
+			error_name := api_err.Code
 			if error_name == "" {
 				error_name = "error"
 			}

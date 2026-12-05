@@ -7,11 +7,9 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_delete(config tool.Config, set_id string) map[string]any {
+func Api_bbs_delete(config tool.Config, set_id string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-
-	return_data := make(map[string]any)
 
 	bbs_name := ""
 	if !tool.QueryRow_DB(
@@ -20,23 +18,15 @@ func Api_bbs_delete(config tool.Config, set_id string) map[string]any {
 		[]any{&bbs_name},
 		set_id,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "bbs"
-
-		return return_data
+		return tool.Api_error_not_exist("bbs")
 	}
 
 	if Bbs_is_special_board(set_id) {
-		return_data["response"] = "error"
-		return_data["data"] = "not allowed"
-
-		return return_data
+		return tool.Api_error_general("not allowed")
 	}
 
 	if !tool.Check_permission(db, "bbs_delete", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	if err := Bbs_board_write_transaction(db, set_id, "", func(tx *sql.Tx) error {
@@ -76,15 +66,11 @@ func Api_bbs_delete(config tool.Config, set_id string) map[string]any {
 		return nil
 	}); err != nil {
 		if errors.Is(err, bbs_board_missing_error) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "bbs"
-			return return_data
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
 	tool.Search_bbs_index_delete_set(db, set_id)
 
-	return_data["response"] = "ok"
-
-	return return_data
+	return nil
 }

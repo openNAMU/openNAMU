@@ -56,7 +56,7 @@ func View_main_search(config tool.Config, keyword string, num string, search_typ
 	}
 
 	data_api_exist := Api_w_raw(config, keyword, "true", "")
-	data_api_exist_in, _ := data_api_exist["data"].(string)
+	data_api_exist_in := data_api_exist.Data_string()
 
 	main_document_name := keyword
 	link_id := `class="opennamu_not_exist_link"`
@@ -74,11 +74,11 @@ func View_main_search(config tool.Config, keyword string, num string, search_typ
     `
 
 	data_api := Api_func_search(config, keyword, num, search_type)
-	data_api_in, _ := data_api["data"].([]string)
+	data_api_in := data_api.Data
 	data_list := Api_func_search_ui(config, data_api_in, keyword, search_type)
 
 	data_html += "<ul>"
-	has_next, _ := data_api["has_next"].(bool)
+	has_next := data_api.Has_next
 	if len(data_list) == 0 {
 		data_html += "<li>" + tool.Get_language(db, "search_no_result", true) + "</li>"
 	}
@@ -117,24 +117,22 @@ func View_main_search(config tool.Config, keyword string, num string, search_typ
 
 	// 검색 결과 첫 문서의 관련 문서를 문서 하단과 같은 파이프라인으로 보여준다.
 	if len(data_api_in) > 0 {
-		related_api := Api_func_search_related(config, data_api_in[0])
-		if related_response, ok := related_api["response"].(string); ok && related_response == "ok" {
-			if related_names, ok := related_api["data"].([]string); ok {
-				shown_titles := map[string]bool{main_document_name: true}
-				for _, title := range data_api_in {
-					shown_titles[title] = true
-				}
+		related_api, related_err := Api_func_search_related(config, data_api_in[0])
+		if related_err == nil {
+			shown_titles := map[string]bool{main_document_name: true}
+			for _, title := range data_api_in {
+				shown_titles[title] = true
+			}
 
-				filtered_names := make([]string, 0, len(related_names))
-				for _, name := range related_names {
-					if !shown_titles[name] {
-						filtered_names = append(filtered_names, name)
-					}
+			filtered_names := make([]string, 0, len(related_api.Data))
+			for _, name := range related_api.Data {
+				if !shown_titles[name] {
+					filtered_names = append(filtered_names, name)
 				}
+			}
 
-				if related_html := View_related_documents_html(db, config, data_api_in[0], filtered_names); related_html != "" {
-					data_html += related_html
-				}
+			if related_html := View_related_documents_html(db, config, data_api_in[0], filtered_names); related_html != "" {
+				data_html += related_html
 			}
 		}
 	}

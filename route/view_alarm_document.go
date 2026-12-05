@@ -73,30 +73,28 @@ func View_alarm_document(config tool.Config, doc_name string, values url.Values)
 	// 확인 단계.
 	if values.Get("confirm") == "" {
 		result := Api_alarm_document_preview(config, doc_name, values.Get("data"), scope, recent_days)
-		response, _ := result["response"].(string)
 
-		switch response {
-		case "require auth":
+		switch result.Response {
+		case tool.Api_status_require_auth:
 			return tool.Get_error_page(db, config, "auth")
-		case "too_many":
-			count, _ := result["count"].(int)
-			body := `<p>` + lang("alarm_send_too_many") + ` : ` + strconv.Itoa(count) + `</p>`
+		case tool.Api_status("too_many"):
+			body := `<p>` + lang("alarm_send_too_many") + ` : ` + strconv.Itoa(result.Count) + `</p>`
 			return tool.Get_template(db, config, lang("alarm_send_contributors"), body,
 				[]any{}, [][]any{{"alarm_document/" + tool.Url_parser(doc_name), lang("return")}}, map[string]string{})
-		case "ok":
+		case tool.Api_status_ok:
 		default:
 			return tool.Get_error_page(db, config, "alarm_send_invalid")
 		}
 
-		title, _ := result["title"].(string)
-		exists, _ := result["exists"].(bool)
-		message, _ := result["message"].(string)
-		recipients, _ := result["data"].([]string)
-		total, _ := result["total"].(int)
-		count, _ := result["count"].(int)
-		skipped, _ := result["skipped"].(int)
-		normalized_scope, _ := result["scope"].(string)
-		normalized_days, _ := result["recent_days"].(int)
+		title := result.Title
+		exists := result.Exists
+		message := result.Message
+		recipients := result.Recipients
+		total := result.Total
+		count := result.Count
+		skipped := result.Skipped
+		normalized_scope := result.Scope
+		normalized_days := result.Recent_days
 
 		scope_label := lang("alarm_send_scope_all")
 		if normalized_scope == "recent" {
@@ -136,22 +134,19 @@ func View_alarm_document(config tool.Config, doc_name string, values url.Values)
 
 	// 전송 단계(비동기 대기열 등록).
 	result := Api_alarm_document_send(config, doc_name, values.Get("data"), scope, recent_days)
-	response, _ := result["response"].(string)
 
-	switch response {
-	case "require auth":
+	switch result.Response {
+	case tool.Api_status_require_auth:
 		return tool.Get_error_page(db, config, "auth")
-	case "ok":
-		count, _ := result["count"].(int)
-		body := `<p>` + lang("alarm_send_queued") + ` : ` + strconv.Itoa(count) + `</p>`
+	case tool.Api_status_ok:
+		body := `<p>` + lang("alarm_send_queued") + ` : ` + strconv.Itoa(result.Count) + `</p>`
 		return tool.Get_template(db, config, lang("alarm_send_contributors"), body,
 			[]any{}, return_link, map[string]string{})
-	case "too_many":
-		count, _ := result["count"].(int)
-		body := `<p>` + lang("alarm_send_too_many") + ` : ` + strconv.Itoa(count) + `</p>`
+	case tool.Api_status("too_many"):
+		body := `<p>` + lang("alarm_send_too_many") + ` : ` + strconv.Itoa(result.Count) + `</p>`
 		return tool.Get_template(db, config, lang("alarm_send_contributors"), body,
 			[]any{}, return_link, map[string]string{})
-	case "busy":
+	case tool.Api_status("busy"):
 		return tool.Get_error_page(db, config, "alarm_send_busy")
 	default:
 		return tool.Get_error_page(db, config, "alarm_send_invalid")

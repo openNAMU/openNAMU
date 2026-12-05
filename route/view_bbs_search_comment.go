@@ -30,8 +30,7 @@ func View_bbs_search_comment(config tool.Config, set_id string, keyword string, 
 	bbs_id_to_name := map[string]string{}
 
 	if set_id != "" {
-		bbs_name_data := Api_bbs_num_to_name(db, set_id)
-		bbs_name, _ = bbs_name_data["data"].(string)
+		bbs_name = Api_bbs_num_to_name(db, set_id).Data
 		if bbs_name == "" {
 			return tool.Get_redirect("/bbs/main")
 		}
@@ -65,10 +64,10 @@ func View_bbs_search_comment(config tool.Config, set_id string, keyword string, 
 
 	if keyword != "" {
 		data_api := Api_bbs_search_comment(config, keyword, set_id, strconv.Itoa(page_int))
-		data_list, _ := data_api["data"].([]map[string]string)
+		data_list := data_api.Data
 		data_html += Get_bbs_list_ui(db, config, data_list, bbs_id_to_name)
 
-		has_next, _ := data_api["has_next"].(bool)
+		has_next := data_api.Has_next
 		if len(data_list) == 0 {
 			data_html += `<div>` + tool.Get_language(db, "search_no_result", true) + `</div><hr class="main_hr">`
 		}

@@ -30,15 +30,11 @@ func record_blind_test_seed_post(db *sql.DB, t *testing.T, bbs_id, post_code, au
 }
 
 func record_bbs_comment_in_data(t *testing.T, config tool.Config, user_name, bbs_id, page string) [][]string {
-	res := route.Api_record_bbs_comment_in(config, user_name, bbs_id, page)
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res)
+	res, api_err := route.Api_record_bbs_comment_in(config, user_name, bbs_id, page)
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	data, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
-	return data
+	return res.Data
 }
 
 func record_bbs_comment_in_old_visible_count(db *sql.DB, config tool.Config, user_name, bbs_id, page string) int {
@@ -99,7 +95,7 @@ func record_blind_test_scenario(db *sql.DB, t *testing.T) {
 func sc_pre_fix_visible_missing(db *sql.DB, t *testing.T) {
 	record_blind_test_scenario(db, t)
 
-	regular_old := record_bbs_comment_in_old_visible_count(db, 	tool.Config{IP: "hidel_user"}, "alice", "5", "1")
+	regular_old := record_bbs_comment_in_old_visible_count(db, tool.Config{IP: "hidel_user"}, "alice", "5", "1")
 	if regular_old != 0 {
 		t.Fatalf("pre-fix regular page 1 visible count = %d, want 0 (old code must have hidden the visible comment)", regular_old)
 	}
@@ -113,7 +109,7 @@ func sc_pre_fix_visible_missing(db *sql.DB, t *testing.T) {
 func sc_regular_visible_after_blind(db *sql.DB, t *testing.T) {
 	record_blind_test_scenario(db, t)
 
-	regular := record_bbs_comment_in_data(t, 	tool.Config{IP: "hidel_user"}, "alice", "5", "1")
+	regular := record_bbs_comment_in_data(t, tool.Config{IP: "hidel_user"}, "alice", "5", "1")
 	if len(regular) != 1 {
 		t.Fatalf("regular page 1 len = %d, want 1 visible comment", len(regular))
 	}
@@ -150,9 +146,9 @@ func sc_visible_pagination_boundary_after_blind(db *sql.DB, t *testing.T) {
 		record_test_seed_comment(db, t, "5-4", fmt.Sprintf("%d", i), "2026-10-10 00:00:00", "alice")
 	}
 
-	page1 := record_bbs_comment_in_data(t, 	tool.Config{IP: "hidel_user"}, "alice", "5", "1")
-	page2 := record_bbs_comment_in_data(t, 	tool.Config{IP: "hidel_user"}, "alice", "5", "2")
-	page3 := record_bbs_comment_in_data(t, 	tool.Config{IP: "hidel_user"}, "alice", "5", "3")
+	page1 := record_bbs_comment_in_data(t, tool.Config{IP: "hidel_user"}, "alice", "5", "1")
+	page2 := record_bbs_comment_in_data(t, tool.Config{IP: "hidel_user"}, "alice", "5", "2")
+	page3 := record_bbs_comment_in_data(t, tool.Config{IP: "hidel_user"}, "alice", "5", "3")
 
 	if len(page1) != 50 {
 		t.Fatalf("regular page 1 len = %d, want 50", len(page1))
@@ -203,7 +199,7 @@ func sc_nested_blind_hidden_for_regular(db *sql.DB, t *testing.T) {
 	record_test_seed_comment(db, t, "5-7-1", "2", "2026-10-15 11:00:00", "alice")
 	record_test_seed_comment(db, t, "5-8", "1", "2026-10-15 10:00:00", "alice")
 
-	regular := record_bbs_comment_in_data(t, 	tool.Config{IP: "hidel_user"}, "alice", "5", "1")
+	regular := record_bbs_comment_in_data(t, tool.Config{IP: "hidel_user"}, "alice", "5", "1")
 	if len(regular) != 1 {
 		t.Fatalf("regular nested page 1 len = %d, want 1 visible comment", len(regular))
 	}
@@ -225,7 +221,7 @@ func sc_minus1_blind_pagination(db *sql.DB, t *testing.T) {
 	record_blind_test_seed_post(db, t, "-1", "2026", "author", "2026-10-15 00:00:00", "")
 	record_test_seed_comment(db, t, "-1-2026", "1", "2026-10-15 11:00:00", "alice")
 
-	regular := record_bbs_comment_in_data(t, 	tool.Config{IP: "hidel_user"}, "alice", "-1", "1")
+	regular := record_bbs_comment_in_data(t, tool.Config{IP: "hidel_user"}, "alice", "-1", "1")
 	if len(regular) != 1 {
 		t.Fatalf("minus1 regular page 1 len = %d, want 1 visible comment", len(regular))
 	}

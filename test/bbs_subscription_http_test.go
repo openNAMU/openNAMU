@@ -28,7 +28,7 @@ func Test_bbs_subscription_registered_http_routes(t *testing.T) {
 
 	admin_config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	initial_post := route.Api_bbs_w_edit_post(admin_config, "88", "", "", "HTTP initial post", "initial body", "", "", "")
-	if initial_post["response"] != "ok" || initial_post["data"] != "1" {
+	if initial_post.Response != "ok" || initial_post.Data != "1" {
 		t.Fatalf("create initial post: %#v", initial_post)
 	}
 
@@ -184,10 +184,10 @@ func Test_bbs_subscription_registered_http_routes(t *testing.T) {
 		t.Fatalf("notification title was not HTML-escaped: %q", notice_data)
 	}
 
-	if comment := route.Api_bbs_w_comment_post(admin_config, "88", "2", "", "ordinary comment"); comment["response"] != "ok" {
+	if comment := route.Api_bbs_w_comment_post(admin_config, "88", "2", "", "ordinary comment"); comment.Response != tool.Api_status_ok {
 		t.Fatalf("create comment after tagged post: %#v", comment)
 	}
-	if edited := route.Api_bbs_w_edit_post(admin_config, "88", "2", "", "HTTP tagged post edited", "edited body", "", tag, ""); edited["response"] != "ok" {
+	if edited := route.Api_bbs_w_edit_post(admin_config, "88", "2", "", "HTTP tagged post edited", "edited body", "", tag, ""); edited.Response != tool.Api_status_ok {
 		t.Fatalf("edit tagged post: %#v", edited)
 	}
 	if count := Bbs_user_notice_count(db, t, "http_watcher_one"); count != 1 {

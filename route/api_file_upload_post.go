@@ -13,10 +13,10 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-func Api_file_upload_post(config tool.Config, file_name string, file_data string, file_ext string) map[string]any {
+func Api_file_upload_post(config tool.Config, file_name string, file_data string, file_ext string) (Api_file_upload_result, *tool.Api_error) {
 	decoded, err := tool.Get_base64_decode(strings.TrimSpace(file_data))
 	if err != nil || len(decoded) == 0 {
-		return map[string]any{"response": "error", "data": "invalid data"}
+		return Api_file_upload_result{}, tool.Api_error_general("invalid data")
 	}
 	return Api_file_upload_post_internal(config, file_name, []byte(decoded), file_ext, "direct_input", "", "", false, false, false)
 }
@@ -47,7 +47,7 @@ func Api_file_upload_make_document(db *sql.DB, doc_name string, doc_data string,
 	return true
 }
 
-func Api_file_upload_post_internal(config tool.Config, file_name string, file_data []byte, file_ext string, license string, license_text string, captcha string, check_captcha bool, many_upload bool, replace bool) map[string]any {
+func Api_file_upload_post_internal(config tool.Config, file_name string, file_data []byte, file_ext string, license string, license_text string, captcha string, check_captcha bool, many_upload bool, replace bool) (Api_file_upload_result, *tool.Api_error) {
 	return Api_file_upload_post_reader(config, file_name, bytes.NewReader(file_data), file_ext, license, license_text, captcha, check_captcha, many_upload, replace)
 }
 
@@ -71,18 +71,15 @@ func File_upload_document_data(db *sql.DB, doc_name string, license string, lice
 
 // File_upload_store_db 는 file_storage = db 모드에서 파일 바이트와 문서 기록을
 // 한 트랜잭션으로 저장한다. 로컬 백엔드와 달리 보상 삭제가 필요한 중간 상태가 없다.
-func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_reader io.Reader, file_max_bytes int64, old_doc_exists bool, replace bool, license string, license_text string) map[string]any {
-	return_value := make(map[string]any)
+func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_reader io.Reader, file_max_bytes int64, old_doc_exists bool, replace bool, license string, license_text string) (Api_file_upload_result, *tool.Api_error) {
+	var return_value Api_file_upload_result
 
 	blob_exists := tool.File_blob_exists(db, doc_name)
 	if blob_exists && !replace {
-		return_value["response"] = "error"
-		return_value["data"] = "already exist"
-		return return_value
+		return return_value, tool.Api_error_general("already exist")
 	} else if blob_exists && !old_doc_exists && !tool.Check_permission(db, "file_delete", config.IP) {
 		// 페이지가 없이 남은 파일을 덮어쓰면 되돌릴 기록이 없으므로 삭제 권한을 요구한다.
-		return_value["response"] = "require auth"
-		return return_value
+		return return_value, tool.Api_error_require_auth("")
 	}
 
 	doc_data := ""
@@ -123,18 +120,12 @@ func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_
 	}()
 	if store_err != nil {
 		if errors.Is(store_err, tool.File_blob_err_too_large) {
-			return_value["response"] = "error"
-			return_value["data"] = "file too large"
-			return return_value
+			return return_value, tool.Api_error_general("file too large")
 		} else if errors.Is(store_err, tool.File_blob_err_empty) {
-			return_value["response"] = "error"
-			return_value["data"] = "invalid data"
-			return return_value
+			return return_value, tool.Api_error_general("invalid data")
 		}
 
-		return_value["response"] = "error"
-		return_value["data"] = "file write fail"
-		return return_value
+		return return_value, tool.Api_error_general("file write fail")
 	}
 
 	if !old_doc_exists {
@@ -142,12 +133,18 @@ func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_
 		markup.Get_render(db, doc_name, doc_data, "backlink")
 	}
 
-	return_value["response"] = "ok"
-	return_value["data"] = doc_name
-	return return_value
+	return_value.Response = tool.Api_status_ok
+	return_value.Doc_name = doc_name
+	return return_value, nil
 }
 
-func Api_file_upload_post_reader(config tool.Config, file_name string, file_reader io.Reader, file_ext string, license string, license_text string, captcha string, check_captcha bool, many_upload bool, replace bool) map[string]any {
+// Api_file_upload_result는 업로드 성공 결과다. JSON에서는 data 키로 문서명이 나간다.
+type Api_file_upload_result struct {
+	Response tool.Api_status `json:"response"`
+	Doc_name string          `json:"data"`
+}
+
+func Api_file_upload_post_reader(config tool.Config, file_name string, file_reader io.Reader, file_ext string, license string, license_text string, captcha string, check_captcha bool, many_upload bool, replace bool) (Api_file_upload_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -155,31 +152,20 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 	file_ext = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(file_ext)), ".")
 
 	allowed_ext := tool.Get_ext_allow_list(db)
-	return_value := make(map[string]any)
+	var return_value Api_file_upload_result
 
 	if file_reader == nil || file_name == "" || file_ext == "" {
-		return_value["response"] = "error"
-		return_value["data"] = "invalid data"
-		return return_value
+		return return_value, tool.Api_error_general("invalid data")
 	} else if strings.ContainsAny(file_name, `/\`) || strings.Contains(file_name, ".") || strings.ContainsAny(file_name, "[]{}|\r\n") {
-		return_value["response"] = "error"
-		return_value["data"] = "unallowed file name"
-		return return_value
+		return return_value, tool.Api_error_general("unallowed file name")
 	} else if _, ok := allowed_ext[file_ext]; !ok {
-		return_value["response"] = "error"
-		return_value["data"] = "unallowed ext"
-		return return_value
+		return return_value, tool.Api_error_general("unallowed ext")
 	} else if tool.Get_file_name_unallow_check(db, file_name+"."+file_ext) {
-		return_value["response"] = "error"
-		return_value["data"] = "unallowed file name"
-		return return_value
+		return return_value, tool.Api_error_general("unallowed file name")
 	} else if !tool.Check_permission(db, "upload", config.IP) || (many_upload && !tool.Check_permission(db, "multiple_upload", config.IP)) {
-		return_value["response"] = "require auth"
-		return return_value
+		return return_value, tool.Api_error_require_auth("")
 	} else if check_captcha && !tool.Captcha_check(db, config.Session, config.IP, captcha) {
-		return_value["response"] = "error"
-		return_value["data"] = "recaptcha"
-		return return_value
+		return return_value, tool.Api_error_general("recaptcha")
 	}
 
 	file_max_size := tool.Get_file_max_size_by_extension(db, file_ext)
@@ -195,13 +181,10 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 	var old_doc_name string
 	old_doc_exists := tool.QueryRow_DB(db, "select title from data where title = ?", []any{&old_doc_name}, doc_name)
 	if old_doc_exists && !replace {
-		return_value["response"] = "error"
-		return_value["data"] = "already exist"
-		return return_value
+		return return_value, tool.Api_error_general("already exist")
 	} else if old_doc_exists && !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
 		// 기존 파일 페이지의 파일을 덮어쓰는 것은 그 페이지를 편집하는 것과 같다.
-		return_value["response"] = "require auth"
-		return return_value
+		return return_value, tool.Api_error_require_auth("")
 	}
 
 	if tool.File_blob_available(db) {
@@ -210,34 +193,25 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 
 	main_dir := tool.Get_file_main_dir(db)
 	if err := os.MkdirAll(main_dir, 0o755); err != nil {
-		return_value["response"] = "error"
-		return_value["data"] = "directory create fail"
-		return return_value
+		return return_value, tool.Api_error_general("directory create fail")
 	}
 
 	file_full_dir := tool.File_name_to_dir(file_name, file_ext)
 	dst_path := filepath.Join(main_dir, file_full_dir)
 	if _, err := os.Stat(dst_path); err == nil {
 		if !replace {
-			return_value["response"] = "error"
-			return_value["data"] = "already exist"
-			return return_value
+			return return_value, tool.Api_error_general("already exist")
 		} else if !old_doc_exists && !tool.Check_permission(db, "file_delete", config.IP) {
 			// 페이지가 없이 남은 파일을 덮어쓰면 되돌릴 기록이 없으므로 삭제 권한을 요구한다.
-			return_value["response"] = "require auth"
-			return return_value
+			return return_value, tool.Api_error_require_auth("")
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return_value["response"] = "error"
-		return_value["data"] = "exist check fail"
-		return return_value
+		return return_value, tool.Api_error_general("exist check fail")
 	}
 
 	temp_file, err := os.CreateTemp(main_dir, ".opennamu-upload-*")
 	if err != nil {
-		return_value["response"] = "error"
-		return_value["data"] = "file create fail"
-		return return_value
+		return return_value, tool.Api_error_general("file create fail")
 	}
 	temp_path := temp_file.Name()
 	temp_closed := false
@@ -253,30 +227,20 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 
 	written, err := io.Copy(temp_file, io.LimitReader(file_reader, file_max_bytes+1))
 	if err != nil {
-		return_value["response"] = "error"
-		return_value["data"] = "file write fail"
-		return return_value
+		return return_value, tool.Api_error_general("file write fail")
 	}
 	if written == 0 {
-		return_value["response"] = "error"
-		return_value["data"] = "invalid data"
-		return return_value
+		return return_value, tool.Api_error_general("invalid data")
 	}
 	if written > file_max_bytes {
-		return_value["response"] = "error"
-		return_value["data"] = "file too large"
-		return return_value
+		return return_value, tool.Api_error_general("file too large")
 	}
 	if err := temp_file.Chmod(0o644); err != nil {
-		return_value["response"] = "error"
-		return_value["data"] = "file write fail"
-		return return_value
+		return return_value, tool.Api_error_general("file write fail")
 	}
 	if err := temp_file.Close(); err != nil {
 		temp_closed = true
-		return_value["response"] = "error"
-		return_value["data"] = "file write fail"
-		return return_value
+		return return_value, tool.Api_error_general("file write fail")
 	}
 	temp_closed = true
 
@@ -287,9 +251,7 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 		}
 	}
 	if rename_err != nil {
-		return_value["response"] = "error"
-		return_value["data"] = "file write fail"
-		return return_value
+		return return_value, tool.Api_error_general("file write fail")
 	}
 	temp_removed = false
 
@@ -299,21 +261,19 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 		tool.QueryRow_DB(db, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
 		tool.Do_add_history(db, doc_name, old_doc_data, tool.Get_time(), config.IP, "", "0", "upload", "")
 
-		return_value["response"] = "ok"
-		return_value["data"] = doc_name
-		return return_value
+		return_value.Response = tool.Api_status_ok
+		return_value.Doc_name = doc_name
+		return return_value, nil
 	}
 
 	doc_data := File_upload_document_data(db, doc_name, license, license_text)
 
 	if !Api_file_upload_make_document(db, doc_name, doc_data, config.IP) {
 		_ = os.Remove(dst_path)
-		return_value["response"] = "error"
-		return_value["data"] = "document create fail"
-		return return_value
+		return return_value, tool.Api_error_general("document create fail")
 	}
 
-	return_value["response"] = "ok"
-	return_value["data"] = doc_name
-	return return_value
+	return_value.Response = tool.Api_status_ok
+	return_value.Doc_name = doc_name
+	return return_value, nil
 }

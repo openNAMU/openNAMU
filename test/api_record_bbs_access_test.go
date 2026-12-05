@@ -65,27 +65,27 @@ func seed_record_access_posts(db *sql.DB, t *testing.T) {
 	record_test_seed_post(db, t, "999", "3", "alice", "Access Post", "2026-03-01 00:00:00")
 }
 
-func assert_api_denied(t *testing.T, name string, res map[string]any) {
-	if response := res["response"]; response != "require auth" {
-		t.Fatalf("%s response = %v, want require auth", name, res)
+func assert_api_denied(t *testing.T, name string, api_err *tool.Api_error) {
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("%s error = %v, want require auth", name, api_err)
 	}
 }
 
-func assert_api_ok(t *testing.T, name string, res map[string]any, data_len int) {
-	if response := res["response"]; response != "ok" {
-		t.Fatalf("%s response = %v, want ok", name, res)
+func assert_record_rows_ok(t *testing.T, name string, res route.Api_record_list_result, api_err *tool.Api_error, data_len int) {
+	if api_err != nil {
+		t.Fatalf("%s error = %v, want ok", name, api_err)
 	}
-	switch v := res["data"].(type) {
-	case [][]string:
-		if len(v) < data_len {
-			t.Fatalf("%s data len = %d, want >= %d", name, len(v), data_len)
-		}
-	case []string:
-		if len(v) < data_len {
-			t.Fatalf("%s data len = %d, want >= %d", name, len(v), data_len)
-		}
-	default:
-		t.Fatalf("%s data type = %T, want [][]string or []string", name, res["data"])
+	if len(res.Data) < data_len {
+		t.Fatalf("%s data len = %d, want >= %d", name, len(res.Data), data_len)
+	}
+}
+
+func assert_record_flat_ok(t *testing.T, name string, res route.Api_record_list_flat_result, api_err *tool.Api_error, data_len int) {
+	if api_err != nil {
+		t.Fatalf("%s error = %v, want ok", name, api_err)
+	}
+	if len(res.Data) < data_len {
+		t.Fatalf("%s data len = %d, want >= %d", name, len(res.Data), data_len)
 	}
 }
 
@@ -105,105 +105,105 @@ func Test_record_bbs_access(t *testing.T) {
 
 			t.Run("Api_record_bbs_denied_regular", func(t *testing.T) {
 				for _, page := range []string{"1", "2"} {
-					res := route.Api_record_bbs(tool.Config{IP: "regular"}, "alice", page)
-					assert_api_denied(t, "Api_record_bbs regular "+page, res)
+					_, api_err := route.Api_record_bbs(tool.Config{IP: "regular"}, "alice", page)
+					assert_api_denied(t, "Api_record_bbs regular "+page, api_err)
 				}
 			})
 			t.Run("Api_record_bbs_allowed_self", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs(tool.Config{IP: "alice"}, "alice", page)
-					assert_api_ok(t, "Api_record_bbs self "+page, res, min_len)
+					res, api_err := route.Api_record_bbs(tool.Config{IP: "alice"}, "alice", page)
+					assert_record_rows_ok(t, "Api_record_bbs self "+page, res, api_err, min_len)
 				}
 			})
 			t.Run("Api_record_bbs_allowed_hidel", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs(tool.Config{IP: "hidel_user"}, "alice", page)
-					assert_api_ok(t, "Api_record_bbs hidel "+page, res, min_len)
+					res, api_err := route.Api_record_bbs(tool.Config{IP: "hidel_user"}, "alice", page)
+					assert_record_rows_ok(t, "Api_record_bbs hidel "+page, res, api_err, min_len)
 				}
 			})
 
 			t.Run("Api_record_bbs_in_denied_regular", func(t *testing.T) {
 				for _, page := range []string{"1", "2"} {
-					res := route.Api_record_bbs_in(tool.Config{IP: "regular"}, "alice", "200", page)
-					assert_api_denied(t, "Api_record_bbs_in regular "+page, res)
+					_, api_err := route.Api_record_bbs_in(tool.Config{IP: "regular"}, "alice", "200", page)
+					assert_api_denied(t, "Api_record_bbs_in regular "+page, api_err)
 				}
 			})
 			t.Run("Api_record_bbs_in_allowed_self", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "200", page)
-					assert_api_ok(t, "Api_record_bbs_in self "+page, res, min_len)
+					res, api_err := route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "200", page)
+					assert_record_flat_ok(t, "Api_record_bbs_in self "+page, res, api_err, min_len)
 				}
 			})
 			t.Run("Api_record_bbs_in_allowed_hidel", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "200", page)
-					assert_api_ok(t, "Api_record_bbs_in hidel "+page, res, min_len)
+					res, api_err := route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "200", page)
+					assert_record_flat_ok(t, "Api_record_bbs_in hidel "+page, res, api_err, min_len)
 				}
 			})
 			t.Run("Api_record_bbs_in_special_report_denied_even_hidel", func(t *testing.T) {
-				res := route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "-2", "1")
-				assert_api_denied(t, "Api_record_bbs_in -2 hidel", res)
-				res = route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "-2", "1")
-				assert_api_denied(t, "Api_record_bbs_in -2 self", res)
-				res = route.Api_record_bbs_in(tool.Config{IP: "regular"}, "alice", "-2", "1")
-				assert_api_denied(t, "Api_record_bbs_in -2 regular", res)
+				_, api_err := route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "-2", "1")
+				assert_api_denied(t, "Api_record_bbs_in -2 hidel", api_err)
+				_, api_err = route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "-2", "1")
+				assert_api_denied(t, "Api_record_bbs_in -2 self", api_err)
+				_, api_err = route.Api_record_bbs_in(tool.Config{IP: "regular"}, "alice", "-2", "1")
+				assert_api_denied(t, "Api_record_bbs_in -2 regular", api_err)
 			})
 			t.Run("Api_record_bbs_in_special_thread_allowed_ok_empty", func(t *testing.T) {
-				res := route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "-1", "1")
-				if res["response"] != "ok" {
-					t.Fatalf("Api_record_bbs_in -1 self response = %v, want ok", res)
+				_, api_err := route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "-1", "1")
+				if api_err != nil {
+					t.Fatalf("Api_record_bbs_in -1 self error = %v, want ok", api_err)
 				}
-				res = route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "-1", "1")
-				if res["response"] != "ok" {
-					t.Fatalf("Api_record_bbs_in -1 hidel response = %v, want ok", res)
+				_, api_err = route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "-1", "1")
+				if api_err != nil {
+					t.Fatalf("Api_record_bbs_in -1 hidel error = %v, want ok", api_err)
 				}
 			})
 			t.Run("Api_record_bbs_in_special_wiki_allowed_ok_empty", func(t *testing.T) {
-				res := route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "0", "1")
-				if res["response"] != "ok" {
-					t.Fatalf("Api_record_bbs_in 0 self response = %v, want ok", res)
+				_, api_err := route.Api_record_bbs_in(tool.Config{IP: "alice"}, "alice", "0", "1")
+				if api_err != nil {
+					t.Fatalf("Api_record_bbs_in 0 self error = %v, want ok", api_err)
 				}
-				res = route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "0", "1")
-				if res["response"] != "ok" {
-					t.Fatalf("Api_record_bbs_in 0 hidel response = %v, want ok", res)
+				_, api_err = route.Api_record_bbs_in(tool.Config{IP: "hidel_user"}, "alice", "0", "1")
+				if api_err != nil {
+					t.Fatalf("Api_record_bbs_in 0 hidel error = %v, want ok", api_err)
 				}
 			})
 
 			t.Run("Api_record_bbs_comment_denied_regular", func(t *testing.T) {
 				for _, page := range []string{"1", "2"} {
-					res := route.Api_record_bbs_comment(tool.Config{IP: "regular"}, "alice", page)
-					assert_api_denied(t, "Api_record_bbs_comment regular "+page, res)
+					_, api_err := route.Api_record_bbs_comment(tool.Config{IP: "regular"}, "alice", page)
+					assert_api_denied(t, "Api_record_bbs_comment regular "+page, api_err)
 				}
 			})
 			t.Run("Api_record_bbs_comment_allowed_self", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs_comment(tool.Config{IP: "alice"}, "alice", page)
-					assert_api_ok(t, "Api_record_bbs_comment self "+page, res, min_len)
+					res, api_err := route.Api_record_bbs_comment(tool.Config{IP: "alice"}, "alice", page)
+					assert_record_rows_ok(t, "Api_record_bbs_comment self "+page, res, api_err, min_len)
 				}
 			})
 			t.Run("Api_record_bbs_comment_allowed_hidel", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs_comment(tool.Config{IP: "hidel_user"}, "alice", page)
-					assert_api_ok(t, "Api_record_bbs_comment hidel "+page, res, min_len)
+					res, api_err := route.Api_record_bbs_comment(tool.Config{IP: "hidel_user"}, "alice", page)
+					assert_record_rows_ok(t, "Api_record_bbs_comment hidel "+page, res, api_err, min_len)
 				}
 			})
 
 			t.Run("Api_record_bbs_comment_in_denied_regular", func(t *testing.T) {
 				for _, page := range []string{"1", "2"} {
-					res := route.Api_record_bbs_comment_in(tool.Config{IP: "regular"}, "alice", "200", page)
-					assert_api_denied(t, "Api_record_bbs_comment_in regular "+page, res)
+					_, api_err := route.Api_record_bbs_comment_in(tool.Config{IP: "regular"}, "alice", "200", page)
+					assert_api_denied(t, "Api_record_bbs_comment_in regular "+page, api_err)
 				}
 			})
 			t.Run("Api_record_bbs_comment_in_allowed_self", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs_comment_in(tool.Config{IP: "alice"}, "alice", "200", page)
-					assert_api_ok(t, "Api_record_bbs_comment_in self "+page, res, min_len)
+					res, api_err := route.Api_record_bbs_comment_in(tool.Config{IP: "alice"}, "alice", "200", page)
+					assert_record_rows_ok(t, "Api_record_bbs_comment_in self "+page, res, api_err, min_len)
 				}
 			})
 			t.Run("Api_record_bbs_comment_in_allowed_hidel", func(t *testing.T) {
 				for page, min_len := range map[string]int{"1": 1, "2": 1} {
-					res := route.Api_record_bbs_comment_in(tool.Config{IP: "hidel_user"}, "alice", "200", page)
-					assert_api_ok(t, "Api_record_bbs_comment_in hidel "+page, res, min_len)
+					res, api_err := route.Api_record_bbs_comment_in(tool.Config{IP: "hidel_user"}, "alice", "200", page)
+					assert_record_rows_ok(t, "Api_record_bbs_comment_in hidel "+page, res, api_err, min_len)
 				}
 			})
 
@@ -246,5 +246,3 @@ func Test_record_bbs_access(t *testing.T) {
 		})
 	}
 }
-
-

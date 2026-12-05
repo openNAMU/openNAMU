@@ -72,14 +72,11 @@ func Test_namumark_include_acl_uses_server_requester_not_render_parameters(t *te
 
 	for _, test_case := range include_cases {
 		t.Run(test_case.name, func(t *testing.T) {
-			result := route.Api_w_render(regular_config, "PublicDoc", test_case.data, "api_view", test_case.option)
-			if result["response"] != "ok" {
-				t.Fatalf("render failed: %v", result)
+			result, api_err := route.Api_w_render(regular_config, "PublicDoc", test_case.data, "api_view", test_case.option)
+			if api_err != nil {
+				t.Fatalf("render failed: %v", api_err)
 			}
-			rendered, ok := result["data"].(string)
-			if !ok {
-				t.Fatalf("render data has unexpected type %T", result["data"])
-			}
+			rendered := result.Data
 			if strings.Contains(rendered, secret_marker) {
 				t.Fatalf("restricted include leaked to regular_ip: %s", rendered)
 			}
@@ -89,11 +86,11 @@ func Test_namumark_include_acl_uses_server_requester_not_render_parameters(t *te
 	// 공식 문법상 include는 중첩되지 않으므로, 열람 권한이 있는 요청자라도
 	// 틀 속의 틀(BridgeDoc -> RestrictedDoc)은 확장되지 않는다. 중첩 확장이
 	// 다시 생기면 이 검사가 실패해 ACL 우회 경로가 되살아난 것을 알린다.
-	admin_result := route.Api_w_render(admin_config, "PublicDoc", "before [include(BridgeDoc)] after", "api_view", "")
-	admin_rendered, ok := admin_result["data"].(string)
-	if admin_result["response"] != "ok" || !ok {
-		t.Fatalf("admin render failed: %v", admin_result)
+	admin_result, admin_err := route.Api_w_render(admin_config, "PublicDoc", "before [include(BridgeDoc)] after", "api_view", "")
+	if admin_err != nil {
+		t.Fatalf("admin render failed: %v", admin_err)
 	}
+	admin_rendered := admin_result.Data
 	if strings.Contains(admin_rendered, secret_marker) {
 		t.Fatalf("nested include expanded for an authorized requester: %s", admin_rendered)
 	}
@@ -102,22 +99,22 @@ func Test_namumark_include_acl_uses_server_requester_not_render_parameters(t *te
 	}
 
 	for _, identity := range []string{"", tool.Invalid_remote_address} {
-		result := route.Api_w_render(
+		result, api_err := route.Api_w_render(
 			tool.Config{IP: identity, Session: &emptySession{}},
 			"PublicDoc",
 			"[include(RestrictedDoc)]",
 			"api_view",
 			`{"ip":"admin_ip"}`,
 		)
-		rendered, ok := result["data"].(string)
-		if result["response"] != "ok" || !ok || strings.Contains(rendered, secret_marker) {
+		rendered := result.Data
+		if api_err != nil || strings.Contains(rendered, secret_marker) {
 			t.Fatalf("untrusted requester %q should fail closed, result=%v", identity, result)
 		}
 	}
 
-	thread_result := route.Api_w_render(regular_config, "PublicDoc", "[include(RestrictedDoc)]", "api_thread", "")
-	thread_rendered, ok := thread_result["data"].(string)
-	if thread_result["response"] != "ok" || !ok || strings.Contains(thread_rendered, secret_marker) || !strings.Contains(thread_rendered, "/include/") {
+	thread_result, thread_err := route.Api_w_render(regular_config, "PublicDoc", "[include(RestrictedDoc)]", "api_thread", "")
+	thread_rendered := thread_result.Data
+	if thread_err != nil || strings.Contains(thread_rendered, secret_marker) || !strings.Contains(thread_rendered, "/include/") {
 		t.Fatalf("thread mode should retain a non-expanding include link: %v", thread_result)
 	}
 	bbs_rendered := route.Get_bbs_render(db, "unset_board", "[include(RestrictedDoc)]", "bbs", regular_config)
@@ -221,15 +218,15 @@ func Test_namumark_include_acl_sqlite_and_embedded_turso(t *testing.T) {
 			exec(`insert into data (title, data, type) values ('RestrictedDoc', 'RESTRICTED_INCLUDE_MARKER', '')`)
 			exec(`insert into acl (title, data, type) values ('RestrictedDoc', 'owner', 'view')`)
 
-			result := route.Api_w_render(
+			result, api_err := route.Api_w_render(
 				tool.Config{IP: "regular_ip", Session: &emptySession{}},
 				"PublicDoc",
 				"[include(RestrictedDoc)]",
 				"api_view",
 				`{"ip":"admin_ip"}`,
 			)
-			rendered, ok := result["data"].(string)
-			if result["response"] != "ok" || !ok || strings.Contains(rendered, "RESTRICTED_INCLUDE_MARKER") {
+			rendered := result.Data
+			if api_err != nil || strings.Contains(rendered, "RESTRICTED_INCLUDE_MARKER") {
 				t.Fatalf("%s leaked restricted include through a forged option: %v", backend, result)
 			}
 		})
@@ -287,7 +284,12 @@ func Test_namumark_include_acl_http_end_to_end(t *testing.T) {
 		}
 	}
 	router.POST("/api/render", func(c *gin.Context) {
-		c.JSON(http.StatusOK, route.Api_w_render(request_config(c), c.PostForm("name"), c.PostForm("data"), "api_view", c.PostForm("option")))
+		route_data, api_err := route.Api_w_render(request_config(c), c.PostForm("name"), c.PostForm("data"), "api_view", c.PostForm("option"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, route_data)
 	})
 	router.POST("/api/render/:tool", func(c *gin.Context) {
 		render_type := "api_thread"
@@ -299,7 +301,12 @@ func Test_namumark_include_acl_http_end_to_end(t *testing.T) {
 		case "backlink":
 			render_type = "backlink"
 		}
-		c.JSON(http.StatusOK, route.Api_w_render(request_config(c), c.PostForm("name"), c.PostForm("data"), render_type, c.PostForm("option")))
+		route_data, api_err := route.Api_w_render(request_config(c), c.PostForm("name"), c.PostForm("data"), render_type, c.PostForm("option"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, route_data)
 	})
 	router.GET("/w/*doc_name", func(c *gin.Context) {
 		page, status := route.View_w(c, request_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), "")

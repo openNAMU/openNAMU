@@ -7,28 +7,22 @@ func View_bbs_excellent(config tool.Config, page string) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_bbs(config, "", page, "excellent")
-	if api_data["response"] == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if api_data["response"] != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	posts, ok := api_data["data"].([]map[string]string)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
-	has_next, ok := api_data["has_next"].(bool)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
+	posts := api_data.Data
+	has_next := api_data.Has_next
 
 	board_api_data := Api_bbs_list(config)
-	if board_api_data["response"] == "require auth" {
+	if board_api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	boards, ok := board_api_data["data"].([][]string)
-	if !ok || board_api_data["response"] != "ok" {
+	boards := board_api_data.Data
+	if board_api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 	board_names := make(map[string]string, len(boards))

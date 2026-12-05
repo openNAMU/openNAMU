@@ -8,11 +8,11 @@ func View_alarm_read(config tool.Config, user_name string) string {
 	if user_name == "" {
 		user_name = config.IP
 	}
-	result := Api_alarm_read_post(config, user_name)
-	if result["response"] == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
-	}
-	if result["response"] != "ok" {
+	api_err := Api_alarm_read_post(config, user_name)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
 		return tool.Get_error_page(db, config, "error")
 	}
 	return_path := "/alarm"

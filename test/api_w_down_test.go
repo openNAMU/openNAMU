@@ -74,13 +74,12 @@ func Test_api_w_down(t *testing.T) {
 	regular := tool.Config{IP: "regular_ip", Session: &emptySession{}}
 	anon := tool.Config{IP: "anon_ip", Session: &emptySession{}}
 
-	setEq := func(name string, got map[string]any, want []string) {
-		if got["response"] != "ok" {
-			t.Fatalf("%s: response = %v, want ok", name, got["response"])
+	setEq := func(name string, got route.Api_w_down_result, want []string) {
+		if got.Response != tool.Api_status_ok {
+			t.Fatalf("%s: response = %v, want ok", name, got.Response)
 		}
-		got_data := got["data"].([]string)
-		if !reflect.DeepEqual(got_data, want) {
-			t.Errorf("%s: data = %v, want %v", name, got_data, want)
+		if !reflect.DeepEqual(got.Data, want) {
+			t.Errorf("%s: data = %v, want %v", name, got.Data, want)
 		}
 	}
 
@@ -124,10 +123,10 @@ func Test_api_w_down(t *testing.T) {
 
 	// 7c. Unauthorized user -> require auth, empty data.
 	out := route.Api_w_down(anon, "Test")
-	if out["response"] != "require auth" {
-		t.Fatalf("anonymous: response = %v, want require auth", out["response"])
+	if out.Response != tool.Api_status_require_auth {
+		t.Fatalf("anonymous: response = %v, want require auth", out.Response)
 	}
-	if len(out["data"].([]string)) != 0 {
-		t.Fatalf("anonymous: data should be empty, got %v", out["data"].([]string))
+	if len(out.Data) != 0 {
+		t.Fatalf("anonymous: data should be empty, got %v", out.Data)
 	}
 }

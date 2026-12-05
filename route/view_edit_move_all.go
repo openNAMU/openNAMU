@@ -95,9 +95,8 @@ func View_edit_move_all(config tool.Config, values url.Values) string {
 	body += "<option value=\"include\"" + Move_all_selected(match_type, "include") + ">" + tool.Get_language(db, "title_include_document", true) + "</option>"
 	body += "</select><hr class=\"main_hr\"><button type=\"submit\">" + tool.Get_language(db, "move", true) + "</button></form>"
 	if execute {
-		api_data := Api_edit_move_all_post(config, source, target, match_type, send)
-		response, _ := api_data["response"].(string)
-		if response == "ok" {
+		_, api_err := Api_edit_move_all_post(config, source, target, match_type, send)
+		if api_err == nil {
 			body += "<hr class=\"main_hr\"><p>" + tool.Get_language(db, "multiple_move_complete", true) + "</p>"
 		} else {
 			body += "<hr class=\"main_hr\"><p>" + tool.Get_language(db, "move_error", true) + "</p>"

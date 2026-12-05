@@ -7,16 +7,12 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_make(config tool.Config, bbs_name string, bbs_type string) map[string]any {
+func Api_bbs_make(config tool.Config, bbs_name string, bbs_type string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-
 	if !tool.Check_permission(db, "bbs_create", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	if !tool.Arr_in_str([]string{"comment", "thread"}, bbs_type) {
@@ -53,7 +49,5 @@ func Api_bbs_make(config tool.Config, bbs_name string, bbs_type string) map[stri
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-
-	return return_data
+	return nil
 }

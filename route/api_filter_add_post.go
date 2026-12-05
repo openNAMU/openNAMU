@@ -12,19 +12,16 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-func Api_filter_add_post(config tool.Config, kind string, name string, values url.Values) map[string]any {
+func Api_filter_add_post(config tool.Config, kind string, name string, values url.Values) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	spec, ok := Get_filter_spec(kind)
 	if !ok {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 	if !tool.Check_permission(db, "filter_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	title := values.Get("title")
@@ -51,8 +48,7 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 		title = strings.ToLower(strings.TrimSpace(title))
 		parsed, err := url.Parse("https://" + title)
 		if title == "" || err != nil || parsed.Host != title || parsed.Hostname() == "" || parsed.Port() != "" || parsed.User != nil {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		run_write(func(tx tool.DB_runner) {
 			if name != "" && name != title {
@@ -64,8 +60,7 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 	} else if kind == "html" {
 		title = strings.ToLower(strings.TrimSpace(title))
 		if !html_filter_tag_regex.MatchString(title) || html_filter_blocked_tags[title] {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		run_write(func(tx tool.DB_runner) {
 			if name != "" && name != title {
@@ -92,8 +87,7 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 	} else if kind == "edit_filter" {
 		content := values.Get("content")
 		if _, err := regexp.Compile(content); err != nil {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		filter_name := name
 		if filter_name == "" {
@@ -109,17 +103,14 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 		})
 	} else if kind == "replace_filter" {
 		if title == "" {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		r, err := regexp2.Compile(title, 0)
 		if err != nil {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		if _, err := r.Replace("", values.Get("replacement"), -1, -1); err != nil {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		run_write(func(tx tool.DB_runner) {
 			if name != "" && name != title {
@@ -131,17 +122,14 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 	} else if kind == "document" {
 		acl_data, acl_ok := Document_filter_acl_data(db, values.Get("acl"))
 		if !acl_ok {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		doc_name := values.Get("name")
 		if doc_name == "" {
-			return_data["response"] = "redirect"
-			return return_data
+			return tool.New_api_error(tool.Api_status("redirect"), "")
 		}
 		if _, err := regexp2.Compile(values.Get("regex"), 0); err != nil {
-			return_data["response"] = "error"
-			return return_data
+			return tool.Api_error_general("")
 		}
 		run_write(func(tx tool.DB_runner) {
 			if name != "" && name != doc_name {
@@ -155,8 +143,7 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 		switch kind {
 		case "name_filter", "file_filter":
 			if _, err := regexp.Compile(title); err != nil {
-				return_data["response"] = "error"
-				return return_data
+				return tool.Api_error_general("")
 			}
 		case "extension_filter":
 			plus = regexp.MustCompile(`[^0-9]`).ReplaceAllString(values.Get("max_file_size"), "")
@@ -175,6 +162,5 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 	}
 
 	tool.Do_insert_auth_history(db, config.IP, "filter_save ("+kind+")")
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

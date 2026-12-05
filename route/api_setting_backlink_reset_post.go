@@ -149,26 +149,31 @@ func Restore_backlink_backup(db *sql.DB, doc_name string, backup *backlink_backu
 	})
 }
 
-func Api_setting_backlink_reset_post(config tool.Config) map[string]any {
+// Api_setting_backlink_reset_result는 backlink 재생성 결과다.
+type Api_setting_backlink_reset_result struct {
+	Response       tool.Api_status `json:"response"`
+	Document_total int             `json:"document_total"`
+	Document_count int             `json:"document_count"`
+	Error_count    int             `json:"error_count"`
+}
+
+func Api_setting_backlink_reset_post(config tool.Config) (Api_setting_backlink_reset_result, *tool.Api_error) {
 	return Api_setting_backlink_reset_post_internal(config, "")
 }
 
-func Api_setting_backlink_reset_post_internal(config tool.Config, load string) map[string]any {
+func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (Api_setting_backlink_reset_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_setting_backlink_reset_result{}
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	// Reject a concurrent full rebuild (same process). Two rebuilds wiping the
 	// index at once would double-delete and race; only one may run at a time.
 	if !Try_start_rebuild() {
-		return_data["response"] = "partial_failure"
-		return return_data
+		return Api_setting_backlink_reset_result{Response: tool.Api_status_partial_failure}, nil
 	}
 	defer finish_rebuild()
 
@@ -195,15 +200,13 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) m
 			doc_name := ""
 			if err := rows.Scan(&doc_name); err != nil {
 				rows.Close()
-				return_data["response"] = "error"
-				return return_data
+				return return_data, tool.Api_error_general("")
 			}
 			title_list = append(title_list, doc_name)
 		}
 		if err := rows.Err(); err != nil {
 			rows.Close()
-			return_data["response"] = "error"
-			return return_data
+			return return_data, tool.Api_error_general("")
 		}
 		rows.Close()
 
@@ -216,8 +219,7 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) m
 
 	backup, err := Take_backlink_backup(db)
 	if err != nil {
-		return_data["response"] = "error"
-		return return_data
+		return return_data, tool.Api_error_general("")
 	}
 
 	document_count := 0
@@ -230,15 +232,15 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) m
 
 	for _, doc_name := range all_titles {
 		raw_data := Api_w_raw(config, doc_name, "", "")
-		response, ok := raw_data["response"].(string)
-		if !ok || response != "ok" {
+		if raw_data.Response != tool.Api_status_ok || raw_data.Data == nil {
 			error_count++
 			failed_docs = append(failed_docs, doc_name)
 			continue
 		}
+		document_data := raw_data.Data_string()
 		parameter_data := map[string]any{}
 		parameter_data["__opennamu_skin_set"] = Get_render_setting_parameter(db, config)
-		markup.Get_render(db, doc_name, raw_data["data"].(string), "backlink", parameter_data)
+		markup.Get_render(db, doc_name, document_data, "backlink", parameter_data)
 		document_count++
 		if delay > 0 {
 			time.Sleep(delay)
@@ -263,22 +265,22 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) m
 	}
 
 	if backup_err {
-		return_data["response"] = "error"
+		return return_data, tool.Api_error_general("")
 	} else if total_count == 0 {
 		// Genuine 0-doc: the backup step wiped the stale auto backlinks and
 		// there is nothing left to rebuild; nothing was lost.
-		return_data["response"] = "ok"
+		return_data.Response = tool.Api_status_ok
 	} else if error_count == 0 {
-		return_data["response"] = "ok"
+		return_data.Response = tool.Api_status_ok
 	} else if document_count == 0 {
 		// Documents existed but every rebuild failed.
-		return_data["response"] = "failure"
+		return_data.Response = tool.Api_status_failure
 	} else {
-		return_data["response"] = "partial_failure"
+		return_data.Response = tool.Api_status_partial_failure
 	}
-	return_data["document_total"] = total_count
-	return_data["document_count"] = document_count
-	return_data["error_count"] = error_count
+	return_data.Document_total = total_count
+	return_data.Document_count = document_count
+	return_data.Error_count = error_count
 
-	return return_data
+	return return_data, nil
 }

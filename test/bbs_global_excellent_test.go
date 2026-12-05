@@ -56,8 +56,8 @@ func Test_Api_bbs_global_excellent_ranking_exclusion_and_cleanup(t *testing.T) {
 			first_page := route.Api_bbs(config, "", "1", "excellent")
 			posts := Bbs_global_excellent_posts(t, first_page)
 			want_keys := []string{"302-1", "303-1", "301-1", "304-1"}
-			if len(posts) != len(want_keys) || first_page["has_next"] != false {
-				t.Fatalf("global excellent result = %#v, has_next=%v; want %d eligible posts and no next page", posts, first_page["has_next"], len(want_keys))
+			if len(posts) != len(want_keys) || first_page.Has_next != false {
+				t.Fatalf("global excellent result = %#v, has_next=%v; want %d eligible posts and no next page", posts, first_page.Has_next, len(want_keys))
 			}
 			for index, want_key := range want_keys {
 				got_key := posts[index]["set_id"] + "-" + posts[index]["set_code"]
@@ -86,11 +86,11 @@ func Test_Api_bbs_global_excellent_ranking_exclusion_and_cleanup(t *testing.T) {
 				t.Fatalf("existing pinned-plus-ordinary per-board behavior changed: %#v", board_posts)
 			}
 
-			if response := route.Api_bbs_excellent_exclusion_set(config, "301", "1", true); response["response"] != "ok" || response["data"] != "excluded" {
+			if response, api_err := route.Api_bbs_excellent_exclusion_set(config, "301", "1", true); api_err != nil || response.Data != "excluded" {
 				t.Fatalf("exclude post response = %#v, want excluded", response)
 			}
-			if response := route.Api_bbs_excellent_exclusion_set(config, "301", "1", true); response["response"] != "ok" {
-				t.Fatalf("repeat explicit exclude response = %#v, want ok", response)
+			if _, api_err := route.Api_bbs_excellent_exclusion_set(config, "301", "1", true); api_err != nil {
+				t.Fatalf("repeat explicit exclude error = %#v, want nil", api_err)
 			}
 			if count := Bbs_global_excellent_marker_count(t, db, "301", "1"); count != 1 {
 				t.Fatalf("repeated exclude left %d marker rows, want exactly one", count)
@@ -105,11 +105,11 @@ func Test_Api_bbs_global_excellent_ranking_exclusion_and_cleanup(t *testing.T) {
 				t.Fatal("excellent exclusion changed the existing tabom-sorted list")
 			}
 
-			if response := route.Api_bbs_excellent_exclusion_set(config, "301", "1", false); response["response"] != "ok" || response["data"] != "restored" {
+			if response, api_err := route.Api_bbs_excellent_exclusion_set(config, "301", "1", false); api_err != nil || response.Data != "restored" {
 				t.Fatalf("restore post response = %#v, want restored", response)
 			}
-			if response := route.Api_bbs_excellent_exclusion_set(config, "301", "1", false); response["response"] != "ok" {
-				t.Fatalf("repeat explicit restore response = %#v, want ok", response)
+			if _, api_err := route.Api_bbs_excellent_exclusion_set(config, "301", "1", false); api_err != nil {
+				t.Fatalf("repeat explicit restore error = %#v, want nil", api_err)
 			}
 			if count := Bbs_global_excellent_marker_count(t, db, "301", "1"); count != 0 {
 				t.Fatalf("restored post left %d marker rows, want none", count)
@@ -118,31 +118,31 @@ func Test_Api_bbs_global_excellent_ranking_exclusion_and_cleanup(t *testing.T) {
 				t.Fatalf("restored global post appeared %d times, want once", count)
 			}
 
-			unauthorized := route.Api_bbs_excellent_exclusion_set(tool.Config{IP: "ordinary_ip"}, "301", "1", true)
-			if unauthorized["response"] != "require auth" || Bbs_global_excellent_marker_count(t, db, "301", "1") != 0 {
+			_, unauthorized := route.Api_bbs_excellent_exclusion_set(tool.Config{IP: "ordinary_ip"}, "301", "1", true)
+			if unauthorized == nil || unauthorized.Status != tool.Api_status_require_auth || Bbs_global_excellent_marker_count(t, db, "301", "1") != 0 {
 				t.Fatalf("unauthorized exclusion response/state = %#v / %d marker rows", unauthorized, Bbs_global_excellent_marker_count(t, db, "301", "1"))
 			}
 			for _, target := range [][2]string{{"invalid", "1"}, {"301", "01"}, {"301", "999"}, {"999", "1"}} {
-				response := route.Api_bbs_excellent_exclusion_set(config, target[0], target[1], true)
-				if response["response"] != "not exist" {
-					t.Errorf("tampered/missing identifier %q/%q response = %#v, want not exist", target[0], target[1], response)
+				_, response_err := route.Api_bbs_excellent_exclusion_set(config, target[0], target[1], true)
+				if response_err == nil || response_err.Status != tool.Api_status_not_exist {
+					t.Errorf("tampered/missing identifier %q/%q error = %#v, want not exist", target[0], target[1], response_err)
 				}
 			}
 
-			if response := route.Api_bbs_excellent_exclusion_set(config, "301", "1", true); response["response"] != "ok" {
-				t.Fatalf("exclude before post deletion = %#v", response)
+			if _, api_err := route.Api_bbs_excellent_exclusion_set(config, "301", "1", true); api_err != nil {
+				t.Fatalf("exclude before post deletion error = %#v", api_err)
 			}
-			if response := route.Api_bbs_w_delete(config, "301", "1"); response["response"] != "ok" {
-				t.Fatalf("post delete response = %#v", response)
+			if response := route.Api_bbs_w_delete(config, "301", "1"); response != nil {
+				t.Fatalf("post delete error = %#v", response)
 			}
 			if count := Bbs_global_excellent_marker_count(t, db, "301", "1"); count != 0 {
 				t.Fatalf("post deletion retained %d exclusion markers", count)
 			}
 
-			if response := route.Api_bbs_excellent_exclusion_set(config, "304", "1", true); response["response"] != "ok" {
-				t.Fatalf("exclude before board deletion = %#v", response)
+			if _, api_err := route.Api_bbs_excellent_exclusion_set(config, "304", "1", true); api_err != nil {
+				t.Fatalf("exclude before board deletion error = %#v", api_err)
 			}
-			if response := route.Api_bbs_delete(config, "304"); response["response"] != "ok" {
+			if response := route.Api_bbs_delete(config, "304"); response != nil {
 				t.Fatalf("board delete response = %#v", response)
 			}
 			if count := Bbs_global_excellent_marker_count(t, db, "304", "1"); count != 0 {
@@ -181,8 +181,8 @@ func Test_Api_bbs_global_excellent_visibility_and_pagination(t *testing.T) {
 
 			first_result := route.Api_bbs(member, "", "1", "excellent")
 			first_page := Bbs_global_excellent_posts(t, first_result)
-			if len(first_page) != 50 || first_result["has_next"] != true {
-				t.Fatalf("member page 1 = %d posts, has_next=%v; want exactly 50 visible posts and a next page", len(first_page), first_result["has_next"])
+			if len(first_page) != 50 || first_result.Has_next != true {
+				t.Fatalf("member page 1 = %d posts, has_next=%v; want exactly 50 visible posts and a next page", len(first_page), first_result.Has_next)
 			}
 			for _, post := range first_page {
 				if strings.Contains(post["title"], "must not leak") || post["title"] == "member owned private post" {
@@ -191,8 +191,8 @@ func Test_Api_bbs_global_excellent_visibility_and_pagination(t *testing.T) {
 			}
 			second_result := route.Api_bbs(member, "", "2", "excellent")
 			second_page := Bbs_global_excellent_posts(t, second_result)
-			if len(second_page) != 1 || second_result["has_next"] != false || second_page[0]["title"] != "member owned private post" {
-				t.Fatalf("member page 2 = %#v, has_next=%v; want only their visible private post", second_page, second_result["has_next"])
+			if len(second_page) != 1 || second_result.Has_next != false || second_page[0]["title"] != "member owned private post" {
+				t.Fatalf("member page 2 = %#v, has_next=%v; want only their visible private post", second_page, second_result.Has_next)
 			}
 
 			Bbs_global_excellent_seed_board(t, db, "410", "normal", "")
@@ -206,8 +206,8 @@ func Test_Api_bbs_global_excellent_visibility_and_pagination(t *testing.T) {
 			page_one_again := Bbs_global_excellent_posts(t, route.Api_bbs(member, "", "1", "excellent"))
 			page_two := Bbs_global_excellent_posts(t, page_two_result)
 			page_three := Bbs_global_excellent_posts(t, page_three_result)
-			if len(page_one) != 50 || len(page_two) != 50 || len(page_three) != 6 || page_one_result["has_next"] != true || page_two_result["has_next"] != true || page_three_result["has_next"] != false {
-				t.Fatalf("pagination lengths/statuses = %d/%v, %d/%v, %d/%v; want 50/true, 50/true, 6/false", len(page_one), page_one_result["has_next"], len(page_two), page_two_result["has_next"], len(page_three), page_three_result["has_next"])
+			if len(page_one) != 50 || len(page_two) != 50 || len(page_three) != 6 || page_one_result.Has_next != true || page_two_result.Has_next != true || page_three_result.Has_next != false {
+				t.Fatalf("pagination lengths/statuses = %d/%v, %d/%v, %d/%v; want 50/true, 50/true, 6/false", len(page_one), page_one_result.Has_next, len(page_two), page_two_result.Has_next, len(page_three), page_three_result.Has_next)
 			}
 			if fmt.Sprint(Bbs_global_excellent_posts_tie_keys(page_one)) != fmt.Sprint(Bbs_global_excellent_posts_tie_keys(page_one_again)) {
 				t.Fatalf("equal-score order is unstable: %v vs %v", Bbs_global_excellent_posts_tie_keys(page_one), Bbs_global_excellent_posts_tie_keys(page_one_again))
@@ -237,22 +237,23 @@ func Test_bbs_global_excellent_concurrent_explicit_exclusion_is_idempotent(t *te
 
 			const workers = 8
 			start := make(chan struct{})
-			results := make(chan map[string]any, workers)
+			results := make(chan *tool.Api_error, workers)
 			var wait_group sync.WaitGroup
 			for worker := 0; worker < workers; worker++ {
 				wait_group.Add(1)
 				go func() {
 					defer wait_group.Done()
 					<-start
-					results <- route.Api_bbs_excellent_exclusion_set(tool.Config{IP: "admin_ip"}, "501", "1", true)
+					_, api_err := route.Api_bbs_excellent_exclusion_set(tool.Config{IP: "admin_ip"}, "501", "1", true)
+					results <- api_err
 				}()
 			}
 			close(start)
 			wait_group.Wait()
 			close(results)
 			for result := range results {
-				if result["response"] != "ok" {
-					t.Fatalf("concurrent exclusion response = %#v, want ok", result)
+				if result != nil {
+					t.Fatalf("concurrent exclusion error = %#v, want nil", result)
 				}
 			}
 			if count := Bbs_global_excellent_marker_count(t, db, "501", "1"); count != 1 {
@@ -430,14 +431,14 @@ func Bbs_global_excellent_seed_post(t *testing.T, db *sql.DB, board_id string, p
 	}
 }
 
-func Bbs_global_excellent_posts(t *testing.T, response map[string]any) []map[string]string {
+func Bbs_global_excellent_posts(t *testing.T, response route.Api_bbs_rows_result) []map[string]string {
 	t.Helper()
-	if response["response"] != "ok" {
+	if response.Response != tool.Api_status_ok {
 		t.Fatalf("global excellent response = %#v, want ok", response)
 	}
-	posts, ok := response["data"].([]map[string]string)
-	if !ok {
-		t.Fatalf("global excellent data type = %T, want []map[string]string", response["data"])
+	posts := response.Data
+	if posts == nil {
+		t.Fatalf("global excellent data missing")
 	}
 	return posts
 }
@@ -450,12 +451,12 @@ func Bbs_global_excellent_posts_tie_keys(posts []map[string]string) []string {
 	return keys
 }
 
-func Bbs_global_excellent_has_post(t *testing.T, response map[string]any, set_id string, set_code string) bool {
+func Bbs_global_excellent_has_post(t *testing.T, response route.Api_bbs_rows_result, set_id string, set_code string) bool {
 	t.Helper()
 	return Bbs_global_excellent_post_count(t, response, set_id, set_code) > 0
 }
 
-func Bbs_global_excellent_post_count(t *testing.T, response map[string]any, set_id string, set_code string) int {
+func Bbs_global_excellent_post_count(t *testing.T, response route.Api_bbs_rows_result, set_id string, set_code string) int {
 	t.Helper()
 	count := 0
 	for _, post := range Bbs_global_excellent_posts(t, response) {

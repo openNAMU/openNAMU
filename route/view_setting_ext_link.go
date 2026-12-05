@@ -34,12 +34,10 @@ func View_setting_ext_link_data(db *sql.DB, config tool.Config, values map[strin
 
 	status_counts := map[string]int{}
 	last_checked := "-"
-	if status_data := Api_external_host_check_status(config); status_data["response"] == "ok" {
-		if counts, ok := status_data["counts"].(map[string]int); ok {
-			status_counts = counts
-		}
-		if value, ok := status_data["last_checked"].(string); ok && value != "" {
-			last_checked = value
+	if status_data := Api_external_host_check_status(config); status_data.Response == tool.Api_status_ok {
+		status_counts = status_data.Counts
+		if status_data.Last_checked != "" {
+			last_checked = status_data.Last_checked
 		}
 	}
 
@@ -65,22 +63,18 @@ func View_setting_ext_link_data(db *sql.DB, config tool.Config, values map[strin
 	return Setting_page(db, config, lang("ext_link_check"), data.String(), "setting")
 }
 
-func Api_setting_ext_link_post(config tool.Config, form map[string]string) map[string]any {
+func Api_setting_ext_link_post(config tool.Config, form map[string]string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	dead_days_raw := strings.TrimSpace(form["ext_link_check_dead_days"])
 	dead_days, err := strconv.Atoi(dead_days_raw)
 	if err != nil || dead_days < 1 || dead_days > 365 {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid dead days"
-		return return_data
+		return tool.Api_error_general("invalid dead days")
 	}
 	form["ext_link_check_dead_days"] = strconv.Itoa(dead_days)
 	if _, exists := form["ext_link_check"]; exists {
@@ -102,6 +96,5 @@ func Api_setting_ext_link_post(config tool.Config, form map[string]string) map[s
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

@@ -68,7 +68,7 @@ func View_ollama(config tool.Config, question string, model string) string {
 
 func Ollama_document_context(db *sql.DB, config tool.Config, question string) (string, []string) {
 	search_data := Api_func_search(config, question, "1", "data")
-	title_list, _ := search_data["data"].([]string)
+	title_list := search_data.Data
 	if len(title_list) > 3 {
 		title_list = title_list[:3]
 	}

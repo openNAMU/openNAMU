@@ -30,10 +30,8 @@ func Api_document_api_edit_allowed(config tool.Config) bool {
 	return tool.Check_permission(db, "api_edit", config.IP)
 }
 
-// Api_document_api_edit_denied is the shared response for a missing api_edit
-// permission.
-func Api_document_api_edit_denied() map[string]any {
-	return map[string]any{"response": "require auth", "data": "api_edit"}
+func Api_document_api_edit_denied_error() *tool.Api_error {
+	return tool.Api_error_require_auth("api_edit")
 }
 
 // The *Values helpers normalize the JSON/form fields of the document API routes
@@ -42,9 +40,9 @@ func Api_document_api_edit_denied() map[string]any {
 
 // Api_document_edit_values saves a document. expected_revision makes the edit
 // fail with "edit conflict" when the revision changed in the meantime.
-func Api_document_edit_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+func Api_document_edit_values(config tool.Config, doc_name string, values url.Values) *tool.Api_error {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_document_api_edit_denied_error()
 	}
 
 	data := ""
@@ -65,18 +63,18 @@ func Api_document_edit_values(config tool.Config, doc_name string, values url.Va
 }
 
 // Api_document_delete_values deletes a document.
-func Api_document_delete_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+func Api_document_delete_values(config tool.Config, doc_name string, values url.Values) *tool.Api_error {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_document_api_edit_denied_error()
 	}
 
 	return Api_edit_delete_post(config, doc_name, values.Get("send"), Edit_agree_value(values))
 }
 
 // Api_document_revert_values reverts a document to the given revision.
-func Api_document_revert_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+func Api_document_revert_values(config tool.Config, doc_name string, values url.Values) *tool.Api_error {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_document_api_edit_denied_error()
 	}
 
 	return Api_edit_revert_post(
@@ -89,9 +87,9 @@ func Api_document_revert_values(config tool.Config, doc_name string, values url.
 }
 
 // Api_document_delete_multiple_values deletes the documents listed one per line.
-func Api_document_delete_multiple_values(config tool.Config, values url.Values) map[string]any {
+func Api_document_delete_multiple_values(config tool.Config, values url.Values) *tool.Api_error {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_document_api_edit_denied_error()
 	}
 
 	return Api_edit_delete_multiple_post(
@@ -103,9 +101,9 @@ func Api_document_delete_multiple_values(config tool.Config, values url.Values) 
 }
 
 // Api_document_move_all_values moves every matching document to the target name.
-func Api_document_move_all_values(config tool.Config, values url.Values) map[string]any {
+func Api_document_move_all_values(config tool.Config, values url.Values) (Api_edit_move_all_result, *tool.Api_error) {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_edit_move_all_result{}, Api_document_api_edit_denied_error()
 	}
 
 	return Api_edit_move_all_post(
@@ -139,27 +137,27 @@ func Edit_expected_revision_value(values url.Values) string {
 }
 
 // Api_document_move_values moves a document through the API.
-func Api_document_move_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+func Api_document_move_values(config tool.Config, doc_name string, values url.Values) (Api_edit_move_result, *tool.Api_error) {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_edit_move_result{}, Api_document_api_edit_denied_error()
 	}
 
 	return Api_edit_move_post(config, doc_name, values)
 }
 
 // Api_file_delete_values deletes a file document through the API.
-func Api_file_delete_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+func Api_file_delete_values(config tool.Config, doc_name string, values url.Values) (Api_file_delete_result, *tool.Api_error) {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_file_delete_result{}, Api_document_api_edit_denied_error()
 	}
 
 	return Api_edit_file_delete_post(config, doc_name, values)
 }
 
 // Api_file_rename_values renames a file document through the API.
-func Api_file_rename_values(config tool.Config, doc_name string, values url.Values) map[string]any {
+func Api_file_rename_values(config tool.Config, doc_name string, values url.Values) (Api_file_rename_result, *tool.Api_error) {
 	if !Api_document_api_edit_allowed(config) {
-		return Api_document_api_edit_denied()
+		return Api_file_rename_result{}, Api_document_api_edit_denied_error()
 	}
 
 	return Api_edit_file_rename_post(config, doc_name, values)

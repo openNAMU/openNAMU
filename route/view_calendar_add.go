@@ -35,13 +35,11 @@ func View_calendar_add(config tool.Config, values url.Values) string {
 		)
 	}
 
-	api_data := Api_calendar_add(config, values.Get("name"), values.Get("subject"))
-	response, _ := api_data["response"].(string)
-	if response == "ok" {
-		id, _ := api_data["data"].(string)
-		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
+	api_data, api_err := Api_calendar_add(config, values.Get("name"), values.Get("subject"))
+	if api_err == nil {
+		return tool.Get_redirect("/calendar/" + tool.Url_parser(api_data.Id))
 	}
-	if response == "require auth" {
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
 

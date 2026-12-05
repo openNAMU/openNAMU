@@ -47,10 +47,8 @@ func Test_api_edit_delete_multiple_post_preserves_original_name(t *testing.T) {
 			// Only the leading-space names are requested. An empty line and a
 			// whitespace-only line are present and must be skipped.
 			content := " DocA\n\n   \n Bar"
-			out := route.Api_edit_delete_multiple_post(config, content, "ok", "yes")
-			response, _ := out["response"].(string)
-			if response != "ok" {
-				t.Fatalf("multiple delete response %q, want ok; full %v", response, out)
+			if api_err := route.Api_edit_delete_multiple_post(config, content, "ok", "yes"); api_err != nil {
+				t.Fatalf("multiple delete error %v, want ok", api_err)
 			}
 
 			if doc_exists(db, " DocA", t) {

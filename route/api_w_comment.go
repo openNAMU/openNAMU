@@ -7,7 +7,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_comment(config tool.Config, doc_name string) map[string]any {
+// Api_w_comment_result는 문서 댓글 코드 결과다.
+type Api_w_comment_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data"`
+}
+
+func Api_w_comment(config tool.Config, doc_name string) (Api_w_comment_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -62,7 +68,7 @@ func Api_w_comment(config tool.Config, doc_name string) map[string]any {
 
 	if db_code_str == "" {
 		if !tool.Check_permission(db, "bbs_comment", "Tool:System") {
-			return map[string]any{"response": "require auth"}
+			return Api_w_comment_result{}, tool.Api_error_require_auth("")
 		}
 
 		created_comment_post := false
@@ -140,9 +146,5 @@ func Api_w_comment(config tool.Config, doc_name string) map[string]any {
 		}
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = db_code_str
-
-	return return_data
+	return Api_w_comment_result{Response: tool.Api_status_ok, Data: db_code_str}, nil
 }

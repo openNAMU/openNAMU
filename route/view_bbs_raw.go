@@ -37,8 +37,8 @@ func View_bbs_raw(config tool.Config, set_id string, set_code string, comment_co
 			"",
 			set_id+"-"+set_code+"-"+comment_code,
 		)
-		comment_list, ok := comment_data["data"].([]map[string]string)
-		if !ok || len(comment_list) == 0 {
+		comment_list := comment_data.Data
+		if len(comment_list) == 0 {
 			return tool.Get_redirect("/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code))
 		}
 		if comment_list[0]["blind"] == "O" && !tool.Check_permission(db, "bbs_comment_manage", config.IP) {

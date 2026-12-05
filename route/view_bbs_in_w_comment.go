@@ -17,7 +17,7 @@ func View_bbs_in_w_comment(db *sql.DB, config tool.Config, set_id string, set_co
 		page = 1
 	}
 	data_api := Api_bbs_w_comment_page(config, set_id+"-"+set_code, true, "around", page)
-	data_api_in, _ := data_api["data"].([]map[string]string)
+	data_api_in := data_api.Data
 	post_user, _ := tool.Get_bbs_data_value(db, set_id, set_code, "user_id")
 	if post_user != "" {
 		post_user = tool.IP_preprocess(db, post_user, config.IP)[0]
@@ -46,11 +46,11 @@ func View_bbs_in_w_comment(db *sql.DB, config tool.Config, set_id string, set_co
 	}
 
 	tabom_count_api := Api_bbs_w_tabom(config, set_id, set_code)
-	tabom_count, _ := tabom_count_api["data"].(string)
-	tabom_down_count, _ := tabom_count_api["down_data"].(string)
+	tabom_count := tabom_count_api.Data
+	tabom_down_count := tabom_count_api.Down_data
 
 	if bbs_comment_acl {
-		my_vote, _ := tabom_count_api["my_vote"].(string)
+		my_vote := tabom_count_api.My_vote
 		vote_action := "/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code) + "/tabom"
 		data_html += `<hr class="main_hr">` + Bbs_vote_controls_html(db, vote_action, my_vote, tabom_count, tabom_down_count)
 	}
@@ -77,7 +77,7 @@ func View_bbs_in_w_comment(db *sql.DB, config tool.Config, set_id string, set_co
 
 	if page == 1 {
 		best_comment_api := Api_bbs_w_comment_best(config, set_id, set_code)
-		if best_comments, ok := best_comment_api["data"].([]map[string]string); ok && best_comment_api["response"] == "ok" {
+		if best_comments := best_comment_api.Data; best_comment_api.Response == tool.Api_status_ok {
 			best_comment_html := ""
 			for _, v := range best_comments {
 				comment_code := strings.TrimPrefix(v["id"]+"-"+v["code"], comment_prefix)

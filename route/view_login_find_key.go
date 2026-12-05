@@ -21,8 +21,7 @@ func View_login_find_key(config tool.Config, values url.Values) string {
 		if password == "" || password != values.Get("password_check") {
 			return tool.Get_error_page(db, config, "password different")
 		}
-		result := Api_login_find_key_post(config, user_id, password)
-		if result["response"] != "ok" {
+		if api_err := Api_login_find_key_post(config, user_id, password); api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		config.Session.Delete("reset_id")

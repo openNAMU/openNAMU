@@ -61,8 +61,8 @@ func Setup_thread_document_acl_db(t *testing.T) (*sql.DB, string, string) {
 		{document: "PublicDoc", marker: thread_public_marker, title: "Public thread"},
 	} {
 		result := route.Api_thread_bbs_post(owner, "0", "", create.marker+" body", create.document, create.title)
-		if response, _ := result["response"].(string); response != "ok" {
-			t.Fatalf("create thread for %s: %v", create.document, result)
+		if result.Response != tool.Api_status_ok {
+			t.Fatalf("create thread for %s: %+v", create.document, result)
 		}
 	}
 
@@ -78,6 +78,11 @@ func Setup_thread_document_acl_db(t *testing.T) (*sql.DB, string, string) {
 }
 
 // Thread_result_text flattens an API payload for substring checks.
+func Thread_topic_api_data(config tool.Config, topic_num string) any {
+	result, _ := route.Api_topic(config, "", topic_num, "", "")
+	return result
+}
+
 func Thread_result_text(t *testing.T, value any) string {
 	t.Helper()
 
@@ -132,18 +137,18 @@ func Test_thread_reads_require_document_view_permission(t *testing.T) {
 			}{
 				{
 					name:   "thread by id",
-					secret: route.Api_topic(test_case.config, "", secret_code, "", "")["data"],
-					public: route.Api_topic(test_case.config, "", public_code, "", "")["data"],
+					secret: Thread_topic_api_data(test_case.config, secret_code),
+					public: Thread_topic_api_data(test_case.config, public_code),
 				},
 				{
 					name:   "thread comments",
-					secret: route.Api_bbs_w_comment_all(test_case.config, "-1-"+secret_code, false, "around")["data"],
-					public: route.Api_bbs_w_comment_all(test_case.config, "-1-"+public_code, false, "around")["data"],
+					secret: route.Api_bbs_w_comment_all(test_case.config, "-1-"+secret_code, false, "around").Data,
+					public: route.Api_bbs_w_comment_all(test_case.config, "-1-"+public_code, false, "around").Data,
 				},
 				{
 					name:   "comment search",
-					secret: route.Api_bbs_search_comment(test_case.config, thread_secret_marker, "-1", "1")["data"],
-					public: route.Api_bbs_search_comment(test_case.config, thread_public_marker, "-1", "1")["data"],
+					secret: route.Api_bbs_search_comment(test_case.config, thread_secret_marker, "-1", "1").Data,
+					public: route.Api_bbs_search_comment(test_case.config, thread_public_marker, "-1", "1").Data,
 				},
 			}
 
@@ -194,8 +199,8 @@ func Test_thread_reads_require_document_view_permission(t *testing.T) {
 
 			// 목록 계열
 			list_reads := map[string]string{
-				"board list":     Thread_result_text(t, route.Api_bbs(test_case.config, "-1", "1", "")["data"]),
-				"recent discuss": Thread_result_text(t, route.Api_list_recent_discuss(test_case.config, "50", "1", "normal")["data"]),
+				"board list":     Thread_result_text(t, route.Api_bbs(test_case.config, "-1", "1", "").Data),
+				"recent discuss": Thread_result_text(t, route.Api_list_recent_discuss(test_case.config, "50", "1", "normal").Data),
 			}
 			for name, list_text := range list_reads {
 				if !Contains_text(list_text, "PublicDoc") {

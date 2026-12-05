@@ -6,40 +6,38 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_setting_sitemap_post(config tool.Config) map[string]any {
+// Api_setting_sitemap_result는 사이트맵 생성 결과다.
+type Api_setting_sitemap_result struct {
+	Response       tool.Api_status `json:"response"`
+	Sitemap_count  int             `json:"sitemap_count"`
+	Document_count int             `json:"document_count"`
+}
+
+func Api_setting_sitemap_post(config tool.Config) (Api_setting_sitemap_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-
+	return_data := Api_setting_sitemap_result{}
 	if !tool.Check_permission(db, "setting_sitemap", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	sitemap_count, document_count, err := tool.Make_sitemap(db)
 	if err != nil {
 		if errors.Is(err, tool.Err_sitemap_domain_require) {
-			return_data["response"] = "error"
-			return_data["data"] = "sitemap domain require"
-
-			return return_data
+			return return_data, tool.Api_error_general("sitemap domain require")
 		}
 
 		if !errors.Is(err, tool.Err_sitemap_file_write) && !errors.Is(err, tool.Err_sitemap_file_remove) {
 			panic(err)
 		}
 
-		return_data["response"] = "error"
-		return_data["error"] = err.Error()
-
-		return return_data
+		return return_data, tool.Api_error_general(err.Error())
 	}
 
-	return_data["response"] = "ok"
-	return_data["sitemap_count"] = sitemap_count
-	return_data["document_count"] = document_count
+	return_data.Response = tool.Api_status_ok
+	return_data.Sitemap_count = sitemap_count
+	return_data.Document_count = document_count
 
-	return return_data
+	return return_data, nil
 }

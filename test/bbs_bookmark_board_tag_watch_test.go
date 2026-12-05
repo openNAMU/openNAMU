@@ -31,8 +31,8 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 
 			outsider := tool.Config{IP: "subscription_outsider", Session: &emptySession{}}
 			denied := route.Api_bbs_board_watch_post(outsider, "88")
-			if denied["response"] != "require auth" {
-				t.Fatalf("private board watch response = %#v, want require auth", denied)
+			if denied == nil || denied.Status != tool.Api_status_require_auth {
+				t.Fatalf("private board watch error = %#v, want require auth", denied)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_board_watchlist", outsider.IP, "88"); count != 0 {
 				t.Fatalf("private-board watch created %d rows, want 0", count)
@@ -45,7 +45,7 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			for _, watcher := range watchers {
 				config := tool.Config{IP: watcher, Session: &emptySession{}}
 				if watcher == "watch_all" || watcher == "board_only" || watcher == "tag_both" || watcher == "admin_ip" {
-					if result := route.Api_bbs_board_watch_post(config, "88"); result["response"] != "ok" {
+					if result := route.Api_bbs_board_watch_post(config, "88"); result != nil {
 						t.Fatalf("board watch for %q = %#v, want ok", watcher, result)
 					}
 				}
@@ -58,18 +58,18 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			} {
 				config := tool.Config{IP: watcher, Session: &emptySession{}}
 				for _, tag := range tags {
-					if result := route.Api_bbs_tag_watch_post(config, "88", tag); result["response"] != "ok" {
+					if result := route.Api_bbs_tag_watch_post(config, "88", tag); result != nil {
 						t.Fatalf("tag watch for %q / %q = %#v, want ok", watcher, tag, result)
 					}
 				}
 			}
-			if result := route.Api_bbs_tag_watch_post(outsider, "88", "bad,tag"); result["response"] != "error" {
+			if result := route.Api_bbs_tag_watch_post(outsider, "88", "bad,tag"); result == nil || result.Status != tool.Api_status_error {
 				t.Fatalf("invalid tag watch response = %#v, want error", result)
 			}
 
 			author := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 			created := route.Api_bbs_w_edit_post(author, "88", "", "", "Tagged post", "post body", "", "release,security", "")
-			if created["response"] != "ok" || created["data"] != "1" {
+			if created.Response != "ok" || created.Data != "1" {
 				t.Fatalf("create tagged post response = %#v, want ok/1", created)
 			}
 			for _, expected := range []struct {
@@ -88,10 +88,10 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			}
 
 			watcher_config := tool.Config{IP: "watch_all", Session: &emptySession{}}
-			if result := route.Api_bbs_watch_post(watcher_config, "88", "1"); result["response"] != "ok" {
+			if result := route.Api_bbs_watch_post(watcher_config, "88", "1"); result != nil {
 				t.Fatalf("comment subscription toggle = %#v, want ok", result)
 			}
-			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result["response"] != "ok" {
+			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result != nil {
 				t.Fatalf("bookmark toggle = %#v, want ok", result)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_bookmark", watcher_config.IP, "88-1"); count != 1 {
@@ -101,7 +101,7 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 				t.Fatalf("comment subscription row count = %d, want 1", count)
 			}
 			legacy_watch_list := route.Api_user_watch_list(watcher_config, watcher_config.IP, "1", "bbs_watchlist")
-			legacy_json, err := json.Marshal(legacy_watch_list["data"])
+			legacy_json, err := json.Marshal(legacy_watch_list.Data)
 			if err != nil {
 				t.Fatalf("marshal legacy BBS watch list: %v", err)
 			}
@@ -111,12 +111,12 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 
 			for _, watch_type := range []string{"bbs_bookmark", "bbs_board_watchlist", "bbs_tag_watchlist"} {
 				result := route.Api_user_watch_list(watcher_config, watcher_config.IP, "1", watch_type)
-				if result["response"] != "ok" {
+				if result.Response != tool.Api_status_ok {
 					t.Fatalf("watch list %q response = %#v, want ok", watch_type, result)
 				}
-				items, ok := result["data"].([]route.User_watch_item)
-				if !ok || len(items) == 0 {
-					t.Fatalf("watch list %q data = %#v, want non-empty []User_watch_item", watch_type, result["data"])
+				items := result.Data
+				if len(items) == 0 {
+					t.Fatalf("watch list %q data = %#v, want non-empty []User_watch_item", watch_type, result.Data)
 				}
 			}
 
@@ -162,7 +162,7 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 				t.Fatalf("BBS board HTML lacks board-watch control: %s", board_html)
 			}
 
-			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result["response"] != "ok" {
+			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result != nil {
 				t.Fatalf("bookmark removal = %#v, want ok", result)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_bookmark", watcher_config.IP, "88-1"); count != 0 {
@@ -171,7 +171,7 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			if count := Bbs_subscription_count(db, t, "bbs_watchlist", watcher_config.IP, "88-1"); count != 1 {
 				t.Fatalf("bookmark removal changed comment subscription: %d rows, want 1", count)
 			}
-			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result["response"] != "ok" {
+			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result != nil {
 				t.Fatalf("restore bookmark = %#v, want ok", result)
 			}
 
@@ -179,7 +179,7 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 				t.Fatalf("make board private: %v", err)
 			}
 			private_post := route.Api_bbs_w_edit_post(author, "88", "", "", "Private tagged post", "private body", "", "release,security", "")
-			if private_post["response"] != "ok" || private_post["data"] != "2" {
+			if private_post.Response != "ok" || private_post.Data != "2" {
 				t.Fatalf("create private post response = %#v, want ok/2", private_post)
 			}
 			for _, user := range []string{"watch_all", "board_only", "tag_only", "tag_both"} {
@@ -189,8 +189,8 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			}
 			for _, watch_type := range []string{"bbs_bookmark", "bbs_board_watchlist"} {
 				result := route.Api_user_watch_list(watcher_config, watcher_config.IP, "1", watch_type)
-				items, ok := result["data"].([]route.User_watch_item)
-				if result["response"] != "ok" || !ok || len(items) == 0 {
+				items := result.Data
+				if result.Response != tool.Api_status_ok || len(items) == 0 {
 					t.Errorf("inaccessible %s list = %#v, want removable placeholder", watch_type, result)
 					continue
 				}
@@ -210,7 +210,7 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			if !strings.Contains(stale_bookmark_control, "접근할 수 없는 게시글") || !strings.Contains(stale_bookmark_control, "게시글 북마크 해제") {
 				t.Errorf("stale bookmark control should explain and allow removal: %s", stale_bookmark_control)
 			}
-			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result["response"] != "ok" {
+			if result := route.Api_bbs_bookmark_post(watcher_config, "88", "1"); result != nil {
 				t.Fatalf("remove inaccessible bookmark = %#v, want ok", result)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_bookmark", watcher_config.IP, "88-1"); count != 0 {
@@ -219,16 +219,15 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			if count := Bbs_subscription_count(db, t, "bbs_watchlist", watcher_config.IP, "88-1"); count != 1 {
 				t.Fatalf("inaccessible bookmark removal changed comment subscription: %d rows", count)
 			}
-			if result := route.Api_bbs_board_watch_post(watcher_config, "88"); result["response"] != "ok" {
+			if result := route.Api_bbs_board_watch_post(watcher_config, "88"); result != nil {
 				t.Fatalf("remove inaccessible board watch = %#v, want ok", result)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_board_watchlist", watcher_config.IP, "88"); count != 0 {
 				t.Fatalf("inaccessible board-watch removal left %d rows", count)
 			}
 
-			post_deleted := route.Api_bbs_w_delete(author, "88", "1")
-			if post_deleted["response"] != "ok" {
-				t.Fatalf("delete bookmarked post = %#v, want ok", post_deleted)
+			if post_deleted := route.Api_bbs_w_delete(author, "88", "1"); post_deleted != nil {
+				t.Fatalf("delete bookmarked post error = %#v, want nil", post_deleted)
 			}
 			for _, watch_type := range []string{"bbs_bookmark", "bbs_watchlist"} {
 				if count := Bbs_subscription_count(db, t, watch_type, watcher_config.IP, "88-1"); count != 0 {
@@ -236,9 +235,8 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 				}
 			}
 
-			deleted := route.Api_bbs_delete(author, "88")
-			if deleted["response"] != "ok" {
-				t.Fatalf("delete subscription test board = %#v, want ok", deleted)
+			if deleted := route.Api_bbs_delete(author, "88"); deleted != nil {
+				t.Fatalf("delete subscription test board error = %#v, want nil", deleted)
 			}
 			for _, entry := range []struct {
 				name string
@@ -260,23 +258,23 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 			thread_board_watcher := tool.Config{IP: "thread_board_watcher", Session: &emptySession{}}
 			thread_tag_watcher := tool.Config{IP: "thread_tag_watcher", Session: &emptySession{}}
 			thread_multi_watcher := tool.Config{IP: "thread_multi_watcher", Session: &emptySession{}}
-			if result := route.Api_bbs_board_watch_post(thread_board_watcher, "-1"); result["response"] != "ok" {
+			if result := route.Api_bbs_board_watch_post(thread_board_watcher, "-1"); result != nil {
 				t.Fatalf("thread board watch = %#v, want ok", result)
 			}
-			if result := route.Api_bbs_tag_watch_post(thread_tag_watcher, "-1", "Discussion page"); result["response"] != "ok" {
+			if result := route.Api_bbs_tag_watch_post(thread_tag_watcher, "-1", "Discussion page"); result != nil {
 				t.Fatalf("thread tag watch = %#v, want ok", result)
 			}
-			if result := route.Api_bbs_board_watch_post(thread_multi_watcher, "-1"); result["response"] != "ok" {
+			if result := route.Api_bbs_board_watch_post(thread_multi_watcher, "-1"); result != nil {
 				t.Fatalf("thread board watch for combined watcher = %#v, want ok", result)
 			}
-			if result := route.Api_bbs_tag_watch_post(thread_multi_watcher, "-1", "Discussion page"); result["response"] != "ok" {
+			if result := route.Api_bbs_tag_watch_post(thread_multi_watcher, "-1", "Discussion page"); result != nil {
 				t.Fatalf("thread tag watch for combined watcher = %#v, want ok", result)
 			}
 			if _, err := db.Exec(`insert into user_set (id, name, data) values (?, 'thread_watchlist', '1')`, thread_multi_watcher.IP); err != nil {
 				t.Fatalf("seed legacy thread-comment watcher for deduplication: %v", err)
 			}
 			thread_post := route.Api_thread_bbs_post(author, "0", "Discussion page", "thread starter", "", "New discussion")
-			if thread_post["response"] != "ok" || thread_post["topic_num"] != "1" {
+			if thread_post.Response != "ok" || thread_post.Topic_num != "1" {
 				t.Fatalf("create thread topic response = %#v, want ok/1", thread_post)
 			}
 			if count := Bbs_user_notice_count(db, t, thread_board_watcher.IP); count != 1 {
@@ -328,30 +326,29 @@ func Test_bbs_tag_watch_global_scope_exactness_and_visibility(t *testing.T) {
 				{special_watcher, "88", "C++ & 'release'"},
 				{author, "88", "release"},
 			} {
-				if result := route.Api_bbs_tag_watch_post(test_case.config, test_case.board, test_case.tag); result["response"] != "ok" {
+				if result := route.Api_bbs_tag_watch_post(test_case.config, test_case.board, test_case.tag); result != nil {
 					t.Fatalf("tag subscribe %q on board %s = %#v", test_case.tag, test_case.board, result)
 				}
 			}
-			if result := route.Api_bbs_board_watch_post(multi_watcher, "89"); result["response"] != "ok" {
+			if result := route.Api_bbs_board_watch_post(multi_watcher, "89"); result != nil {
 				t.Fatalf("board watch on second board = %#v", result)
 			}
 
 			status := route.Api_bbs_tag_watch_view(global_watcher, "89", "release")
-			status_data, ok := status["data"].(map[string]string)
-			if status["response"] != "ok" || !ok || status_data["watched"] != "true" {
+			if status.Response != tool.Api_status_ok || status.Data["watched"] != "true" {
 				t.Fatalf("global tag state from another board = %#v, want watched", status)
 			}
 			user_tags := route.Api_user_watch_list(global_watcher, global_watcher.IP, "1", "bbs_tag_watchlist")
-			items, ok := user_tags["data"].([]route.User_watch_item)
-			if !ok || len(items) != 1 || items[0].Tag != "release" || items[0].Set_id != "" || items[0].Display != "#release" {
-				t.Fatalf("global tag list item = %#v, want board-independent release", user_tags["data"])
+			items := user_tags.Data
+			if len(items) != 1 || items[0].Tag != "release" || items[0].Set_id != "" || items[0].Display != "#release" {
+				t.Fatalf("global tag list item = %#v, want board-independent release", user_tags.Data)
 			}
 
 			if _, err := db.Exec(`update bbs_set set set_data = 'Cross & board' where set_id = '89' and set_name = 'bbs_name'`); err != nil {
 				t.Fatalf("set escaped notification board name: %v", err)
 			}
 			created := route.Api_bbs_w_edit_post(author, "89", "", "", "Global & tag post", "post body", "", "release,설명,C++ & 'release'", "")
-			if created["response"] != "ok" || created["data"] != "1" {
+			if created.Response != "ok" || created.Data != "1" {
 				t.Fatalf("create tagged post on second board = %#v", created)
 			}
 			for _, expected := range []struct {
@@ -369,7 +366,7 @@ func Test_bbs_tag_watch_global_scope_exactness_and_visibility(t *testing.T) {
 					t.Errorf("global tag notices for %q = %d, want %d", expected.user, count, expected.count)
 				}
 			}
-			if result := route.Api_bbs_tag_watch_post(case_watcher, "", "Release"); result["response"] != "ok" {
+			if result := route.Api_bbs_tag_watch_post(case_watcher, "", "Release"); result != nil {
 				t.Fatalf("remove exact-case Release watch = %#v", result)
 			}
 			for _, test_case := range []struct {
@@ -378,8 +375,7 @@ func Test_bbs_tag_watch_global_scope_exactness_and_visibility(t *testing.T) {
 				state  string
 			}{{case_watcher, "Release", "false"}, {case_watcher, "release", "true"}} {
 				state_result := route.Api_bbs_tag_watch_view(test_case.config, "", test_case.tag)
-				state_data, _ := state_result["data"].(map[string]string)
-				if state_result["response"] != "ok" || state_data["watched"] != test_case.state {
+				if state_result.Response != tool.Api_status_ok || state_result.Data["watched"] != test_case.state {
 					t.Errorf("exact-case state for %q = %#v, want %s", test_case.tag, state_result, test_case.state)
 				}
 			}
@@ -393,15 +389,15 @@ func Test_bbs_tag_watch_global_scope_exactness_and_visibility(t *testing.T) {
 			}
 
 			commented := route.Api_bbs_w_comment_post(author, "89", "1", "", "A comment does not create a new-post notification.")
-			if commented["response"] != "ok" {
+			if commented.Response != "ok" {
 				t.Fatalf("create comment under watched post = %#v", commented)
 			}
 			edited := route.Api_bbs_w_edit_post(author, "89", "1", "", "Global tag post edited", "edited body", "", "release,설명", "")
-			if edited["response"] != "ok" {
+			if edited.Response != "ok" {
 				t.Fatalf("edit tagged post = %#v", edited)
 			}
 			private_created := route.Api_bbs_w_edit_post(author, "90", "", "", "Private tagged post", "private body", "", "release", "")
-			if private_created["response"] != "ok" {
+			if private_created.Response != "ok" {
 				t.Fatalf("create private tagged post = %#v", private_created)
 			}
 			for _, user := range []string{global_watcher.IP, multi_watcher.IP, case_watcher.IP, unicode_watcher.IP} {
@@ -425,25 +421,24 @@ func Test_bbs_tag_watch_global_scope_exactness_and_visibility(t *testing.T) {
 				}
 			}
 			legacy_status := route.Api_bbs_tag_watch_view(legacy_watcher, "", "legacy")
-			legacy_data, ok := legacy_status["data"].(map[string]string)
-			if legacy_status["response"] != "ok" || !ok || legacy_data["watched"] != "true" {
+			if legacy_status.Response != tool.Api_status_ok || legacy_status.Data["watched"] != "true" {
 				t.Fatalf("legacy tag status = %#v, want watched", legacy_status)
 			}
 			legacy_list := route.View_user_watch_list(legacy_watcher, "1", "bbs_tag_watchlist")
 			legacy_items_data := route.Api_user_watch_list(legacy_watcher, legacy_watcher.IP, "1", "bbs_tag_watchlist")
-			legacy_items, ok := legacy_items_data["data"].([]route.User_watch_item)
-			if !strings.Contains(legacy_list, "#legacy") || strings.Contains(legacy_list, `/bbs/in/88`) || !strings.Contains(legacy_list, "/bbs_tag_watch/") || legacy_items_data["response"] != "ok" || !ok || len(legacy_items) != 2 {
+			legacy_items := legacy_items_data.Data
+			if !strings.Contains(legacy_list, "#legacy") || strings.Contains(legacy_list, `/bbs/in/88`) || !strings.Contains(legacy_list, "/bbs_tag_watch/") || legacy_items_data.Response != tool.Api_status_ok || len(legacy_items) != 2 {
 				t.Fatalf("legacy and canonical tags should deduplicate while unrelated tag remains: html=%s data=%#v", legacy_list, legacy_items_data)
 			}
 			legacy_post := route.Api_bbs_w_edit_post(author, "88", "", "", "Legacy scoped post", "legacy body", "", "legacy", "")
-			if legacy_post["response"] != "ok" {
+			if legacy_post.Response != "ok" {
 				t.Fatalf("create legacy-tag post on watched board = %#v", legacy_post)
 			}
 			if count := Bbs_user_notice_count(db, t, legacy_watcher.IP); count != 1 {
 				t.Errorf("legacy-form tag notice count on first board = %d, want 1", count)
 			}
-			if deleted := route.Api_bbs_delete(author, "88"); deleted["response"] != "ok" {
-				t.Fatalf("delete legacy source board = %#v", deleted)
+			if deleted := route.Api_bbs_delete(author, "88"); deleted != nil {
+				t.Fatalf("delete legacy source board error = %#v, want nil", deleted)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_tag_watchlist", legacy_watcher.IP, route.Bbs_tag_watch_key("88", "legacy")); count != 1 {
 				t.Errorf("deleting source board removed global legacy tag watch: %d", count)
@@ -452,13 +447,13 @@ func Test_bbs_tag_watch_global_scope_exactness_and_visibility(t *testing.T) {
 				t.Errorf("deleting source board removed canonical equivalent tag watch: %d", count)
 			}
 			legacy_elsewhere := route.Api_bbs_w_edit_post(author, "89", "", "", "Other legacy-tag post", "other body", "", "legacy", "")
-			if legacy_elsewhere["response"] != "ok" {
+			if legacy_elsewhere.Response != "ok" {
 				t.Fatalf("create legacy tag on another board = %#v", legacy_elsewhere)
 			}
 			if count := Bbs_user_notice_count(db, t, legacy_watcher.IP); count != 2 {
 				t.Errorf("legacy-form and canonical tag watches should produce one notice per post: notices = %d, want 2", count)
 			}
-			if result := route.Api_bbs_tag_watch_post(legacy_watcher, "", "legacy"); result["response"] != "ok" {
+			if result := route.Api_bbs_tag_watch_post(legacy_watcher, "", "legacy"); result != nil {
 				t.Fatalf("remove legacy tag watch globally = %#v", result)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_tag_watchlist", legacy_watcher.IP, route.Bbs_tag_watch_key("88", "legacy")); count != 0 {
@@ -494,13 +489,13 @@ func Test_bbs_subscription_notifications_recheck_visibility_and_delivery_errors(
 			watcher := tool.Config{IP: "visibility_watcher", Session: &emptySession{}}
 
 			created := route.Api_bbs_w_edit_post(author, "88", "", "", "Visibility recheck", "body", "", "recheck", "")
-			if created["response"] != "ok" || created["data"] != "1" {
+			if created.Response != "ok" || created.Data != "1" {
 				t.Fatalf("create visibility test post: %#v", created)
 			}
-			if result := route.Api_bbs_board_watch_post(watcher, "88"); result["response"] != "ok" {
+			if result := route.Api_bbs_board_watch_post(watcher, "88"); result != nil {
 				t.Fatalf("subscribe to board after post creation: %#v", result)
 			}
-			if result := route.Api_bbs_tag_watch_post(watcher, "", "recheck"); result["response"] != "ok" {
+			if result := route.Api_bbs_tag_watch_post(watcher, "", "recheck"); result != nil {
 				t.Fatalf("subscribe to tag after post creation: %#v", result)
 			}
 
@@ -558,7 +553,7 @@ func Test_bbs_subscription_notifications_recheck_visibility_and_delivery_errors(
 					t.Fatalf("create delivery-failure trigger: %v", err)
 				}
 				post := route.Api_bbs_w_edit_post(author, "88", "", "", "Delivery failure isolation", "body", "", "delivery", "")
-				if post["response"] != "ok" || post["data"] != "2" {
+				if post.Response != "ok" || post.Data != "2" {
 					t.Fatalf("delivery failure changed committed post result: %#v", post)
 				}
 				if count := Bbs_user_notice_count(db, t, "delivery_fail"); count != 0 {
@@ -622,7 +617,7 @@ func Test_bbs_tag_watch_concurrent_cross_board_toggle(t *testing.T) {
 						if index%2 == 1 {
 							board_id = "89"
 						}
-						if result := route.Api_bbs_tag_watch_post(watcher, board_id, "cross-board"); result["response"] != "ok" {
+						if result := route.Api_bbs_tag_watch_post(watcher, board_id, "cross-board"); result != nil {
 							failures <- fmt.Sprintf("board %s: %#v", board_id, result)
 							return
 						}
@@ -668,7 +663,7 @@ func Test_bbs_tag_watch_concurrent_cross_board_toggle(t *testing.T) {
 						defer independent_group.Done()
 						<-start_independent
 						config := tool.Config{IP: test_case.user, Session: &emptySession{}}
-						if result := route.Api_bbs_tag_watch_post(config, test_case.board, test_case.tag); result["response"] != "ok" {
+						if result := route.Api_bbs_tag_watch_post(config, test_case.board, test_case.tag); result != nil {
 							independent_failures <- fmt.Sprintf("user=%s board=%s tag=%q: %#v", test_case.user, test_case.board, test_case.tag, result)
 						}
 					}(test_case)
@@ -710,13 +705,11 @@ func Test_bbs_subscription_management_pagination_and_stale_removal(t *testing.T)
 
 	for _, watch_type := range []string{"bbs_bookmark", "bbs_board_watchlist", "bbs_tag_watchlist"} {
 		first_page := route.Api_user_watch_list(watcher, watcher.IP, "1", watch_type)
-		first_items, ok := first_page["data"].([]route.User_watch_item)
-		if first_page["response"] != "ok" || !ok || len(first_items) != 50 || first_page["has_next"] != true {
+		if first_page.Response != tool.Api_status_ok || len(first_page.Data) != 50 || first_page.Has_next == nil || !*first_page.Has_next {
 			t.Errorf("first page of %s = %#v, want 50 items and next page", watch_type, first_page)
 		}
 		second_page := route.Api_user_watch_list(watcher, watcher.IP, "2", watch_type)
-		second_items, ok := second_page["data"].([]route.User_watch_item)
-		if second_page["response"] != "ok" || !ok || len(second_items) != 3 || second_page["has_next"] != false {
+		if second_page.Response != tool.Api_status_ok || len(second_page.Data) != 3 || second_page.Has_next == nil || *second_page.Has_next {
 			t.Errorf("second page of %s = %#v, want 3 items and no next page", watch_type, second_page)
 		}
 	}
@@ -730,20 +723,19 @@ func Test_bbs_subscription_management_pagination_and_stale_removal(t *testing.T)
 	}
 
 	missing_board_state := route.Api_bbs_board_watch_view(watcher, "2001")
-	missing_board_data, ok := missing_board_state["data"].(map[string]string)
-	if missing_board_state["response"] != "ok" || !ok || missing_board_data["available"] != "false" {
+	if missing_board_state.Response != tool.Api_status_ok || missing_board_state.Data["available"] != "false" {
 		t.Errorf("stale board watch state = %#v, want removable unavailable state", missing_board_state)
 	}
-	if result := route.Api_bbs_board_watch_post(watcher, "2001"); result["response"] != "ok" {
+	if result := route.Api_bbs_board_watch_post(watcher, "2001"); result != nil {
 		t.Errorf("remove stale board watch = %#v, want ok", result)
 	}
-	if result := route.Api_bbs_bookmark_post(watcher, "2001", "1"); result["response"] != "ok" {
+	if result := route.Api_bbs_bookmark_post(watcher, "2001", "1"); result != nil {
 		t.Errorf("remove stale bookmark = %#v, want ok", result)
 	}
-	if result := route.Api_bbs_bookmark_post(watcher, "invalid", "1"); result["response"] != "not exist" {
+	if result := route.Api_bbs_bookmark_post(watcher, "invalid", "1"); result == nil || result.Status != tool.Api_status_not_exist {
 		t.Errorf("invalid bookmark identifier response = %#v, want not exist", result)
 	}
-	if result := route.Api_bbs_board_watch_post(watcher, "invalid"); result["response"] != "not exist" {
+	if result := route.Api_bbs_board_watch_post(watcher, "invalid"); result == nil || result.Status != tool.Api_status_not_exist {
 		t.Errorf("invalid board identifier response = %#v, want not exist", result)
 	}
 }
@@ -815,7 +807,7 @@ func Test_bbs_tag_watch_local_lock_without_report_board_settings(t *testing.T) {
 				t.Fatalf("test DB unexpectedly has %d report-board setting rows", report_board_rows)
 			}
 			watcher := tool.Config{IP: "anchor_watcher", Session: &emptySession{}}
-			if result := route.Api_bbs_tag_watch_post(watcher, "", "anchor"); result["response"] != "ok" {
+			if result := route.Api_bbs_tag_watch_post(watcher, "", "anchor"); result != nil {
 				t.Fatalf("global tag toggle with absent report-board settings = %#v", result)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_tag_watchlist", watcher.IP, "anchor"); count != 1 {
@@ -839,7 +831,7 @@ func Test_bbs_tag_watch_local_lock_uses_user_anchor(t *testing.T) {
 			}
 
 			watcher := tool.Config{IP: user_id, Session: &emptySession{}}
-			if result := route.Api_bbs_tag_watch_post(watcher, "", "scoped"); result["response"] != "ok" {
+			if result := route.Api_bbs_tag_watch_post(watcher, "", "scoped"); result != nil {
 				t.Fatalf("tag toggle with per-user anchor = %#v", result)
 			}
 			if count := Bbs_subscription_count(db, t, "bbs_tag_watchlist", user_id, "scoped"); count != 1 {

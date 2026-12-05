@@ -17,8 +17,7 @@ func View_auth_group_delete(config tool.Config, name string, values url.Values) 
 		return tool.Get_error_page(db, config, "auth")
 	}
 	if values != nil {
-		result := Api_auth_group_delete_post(config, name)
-		if result["response"] != "ok" {
+		if api_err := Api_auth_group_delete_post(config, name); api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/auth/list")

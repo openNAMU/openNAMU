@@ -12,14 +12,13 @@ func View_external_docs_for_host(config tool.Config, host string, page_str strin
 	defer tool.DB_close(db)
 
 	api_data := Api_external_docs_for_host(config, page_str, host)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" {
+	} else if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	data_list, _ := api_data["data"].([][]string)
+	data_list := api_data.Data
 	data_html := ""
 	page_url := ""
 
@@ -59,14 +58,13 @@ func View_external_hosts_of_doc(config tool.Config, doc_name string) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_external_hosts_of_doc(config, doc_name)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" {
+	} else if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	hosts, _ := api_data["data"].([]string)
+	hosts := api_data.Data
 	data_html := ""
 
 	data_html += `<a href="/w/` + tool.Url_parser(doc_name) + `">(` + tool.Get_language(db, "normal", true) + `)</a><hr class="main_hr">`
@@ -94,12 +92,11 @@ func View_external_count_for_host(config tool.Config, host string) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_external_count_for_host(config, host)
-	response, _ := api_data["response"].(string)
-	if response != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	count, _ := api_data["count"].(int)
+	count := api_data.Count
 	data_html := ""
 
 	data_html += `<a href="/ext_backlink/` + tool.Url_parser(strings.TrimSpace(host)) + `">(` + tool.Get_language(db, "backlink", true) + `)</a><hr class="main_hr">`
@@ -125,14 +122,13 @@ func View_external_all_hosts(config tool.Config, page_str string) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_external_all_hosts(config, page_str)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" {
+	} else if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	data_list, _ := api_data["data"].([][]string)
+	data_list := api_data.Data
 	data_html := ""
 	page_url := "/ext_backlink_hosts/{}"
 

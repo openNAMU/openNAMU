@@ -11,27 +11,25 @@ func View_bbs_watch(config tool.Config, set_id string, set_code string, values u
 	defer tool.DB_close(db)
 
 	watch_data := Api_bbs_watch_view(config, set_id, set_code)
-	response, _ := watch_data["response"].(string)
-	if response == "require auth" {
+	if watch_data.Response == tool.Api_status_require_auth {
 		return tool.Get_redirect("/login")
 	}
-	if response != "ok" {
+	if watch_data.Response != tool.Api_status_ok {
 		return tool.Get_redirect("/bbs/main")
 	}
-	watch_info, ok := watch_data["data"].(map[string]string)
-	if !ok {
+	watch_info := watch_data.Data
+	if len(watch_info) == 0 {
 		return tool.Get_redirect("/bbs/main")
 	}
 	bbs_name := watch_info["bbs_name"]
 	title := watch_info["title"]
 
 	if values != nil {
-		api_data := Api_bbs_watch_post(config, set_id, set_code)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		api_err := Api_bbs_watch_post(config, set_id, set_code)
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_redirect("/login")
 		}
-		if response != "ok" {
+		if api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code))

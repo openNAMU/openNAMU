@@ -4,7 +4,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_random(config tool.Config) map[string]any {
+// Api_w_random_result는 무작위 문서 결과다.
+type Api_w_random_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data"`
+}
+
+func Api_w_random(config tool.Config) Api_w_random_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -15,19 +21,16 @@ func Api_w_random(config tool.Config) map[string]any {
 		[]any{&title},
 	)
 
-	new_data := map[string]any{}
+	new_data := Api_w_random_result{Response: tool.Api_status_not_exist, Data: ""}
 	if exist {
-		new_data["response"] = "ok"
-		new_data["data"] = title
-	} else {
-		new_data["response"] = "not exist"
-		new_data["data"] = ""
+		new_data.Response = tool.Api_status_ok
+		new_data.Data = title
 	}
 
 	return new_data
 }
 
-func Api_w_random_category(config tool.Config, category_name string) map[string]any {
+func Api_w_random_category(config tool.Config, category_name string) Api_w_random_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -39,9 +42,5 @@ func Api_w_random_category(config tool.Config, category_name string) map[string]
 		category_name,
 	)
 
-	new_data := map[string]any{}
-	new_data["response"] = "ok"
-	new_data["data"] = title
-
-	return new_data
+	return Api_w_random_result{Response: tool.Api_status_ok, Data: title}
 }

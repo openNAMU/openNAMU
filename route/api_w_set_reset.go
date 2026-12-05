@@ -6,7 +6,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_set_reset(config tool.Config, doc_name string) map[string]any {
+// Api_w_set_reset_result는 문서 설정 초기화 결과다.
+type Api_w_set_reset_result struct {
+	Response tool.Api_status   `json:"response"`
+	Language map[string]string `json:"language"`
+}
+
+func Api_w_set_reset(config tool.Config, doc_name string) Api_w_set_reset_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -30,20 +36,18 @@ func Api_w_set_reset(config tool.Config, doc_name string) map[string]any {
 			panic(err)
 		}
 
-		return_data := make(map[string]any)
-		return_data["response"] = "ok"
-		return_data["language"] = map[string]string{
-			"reset": tool.Get_language(db, "reset", false),
+		return Api_w_set_reset_result{
+			Response: tool.Api_status_ok,
+			Language: map[string]string{
+				"reset": tool.Get_language(db, "reset", false),
+			},
 		}
-
-		return return_data
 	} else {
-		return_data := make(map[string]any)
-		return_data["response"] = "require auth"
-		return_data["language"] = map[string]string{
-			"authority_error": tool.Get_language(db, "authority_error", false),
+		return Api_w_set_reset_result{
+			Response: tool.Api_status_require_auth,
+			Language: map[string]string{
+				"authority_error": tool.Get_language(db, "authority_error", false),
+			},
 		}
-
-		return return_data
 	}
 }

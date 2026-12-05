@@ -6,16 +6,16 @@ func View_bbs_delete_post(config tool.Config, set_id string, set_code string, co
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	var api_data map[string]any
+	var api_err *tool.Api_error
 	if set_code == "" {
-		api_data = Api_bbs_delete(config, set_id)
+		api_err = Api_bbs_delete(config, set_id)
 	} else if comment_code == "" {
-		api_data = Api_bbs_w_delete(config, set_id, set_code)
+		api_err = Api_bbs_w_delete(config, set_id, set_code)
 	} else {
-		api_data = Api_bbs_w_comment_one_delete(config, set_id, set_code+"-"+comment_code)
+		api_err = Api_bbs_w_comment_one_delete(config, set_id, set_code+"-"+comment_code)
 	}
 
-	if api_data["response"] == "ok" {
+	if api_err == nil {
 		if set_code == "" {
 			return tool.Get_redirect("/bbs/main")
 		}
@@ -25,7 +25,7 @@ func View_bbs_delete_post(config tool.Config, set_id string, set_code string, co
 		return tool.Get_redirect("/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code))
 	}
 
-	if api_data["response"] == "require auth" {
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_redirect("/bbs/in/" + tool.Url_parser(set_id))
 	}
 

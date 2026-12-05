@@ -51,8 +51,8 @@ func Test_api_acl_post_preserves_owner_document_settings(t *testing.T) {
 				"document_editor_top_markup": {"markdown"},
 				"why":                        {"ACL update"},
 			})
-			if response, _ := result["response"].(string); response != "ok" {
-				t.Fatalf("ACL save response = %#v, want ok", result)
+			if result != nil {
+				t.Fatalf("ACL save error = %#v, want ok", result)
 			}
 
 			for set_name, want := range protected_settings {

@@ -6,14 +6,12 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_login_find_key_post(config tool.Config, user_id string, password string) map[string]any {
+func Api_login_find_key_post(config tool.Config, user_id string, password string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if user_id == "" || password == "" {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 	password_hash := tool.Password_encode(db, password, tool.Get_user_encode(db, user_id))
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -27,6 +25,5 @@ func Api_login_find_key_post(config tool.Config, user_id string, password string
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

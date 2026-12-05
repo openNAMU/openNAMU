@@ -246,15 +246,15 @@ func Bbs_search_comment_sql_data(db *sql.DB, config tool.Config, keyword string,
 	return data_list, has_next
 }
 
-func Api_bbs_search_comment(config tool.Config, keyword string, set_id string, page string) map[string]any {
+func Api_bbs_search_comment(config tool.Config, keyword string, set_id string, page string) Api_bbs_rows_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if set_id == "" && !tool.Check_permission(db, "bbs_main_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": []map[string]string{}, "has_next": false}
+		return Api_bbs_rows_result{Response: tool.Api_status_require_auth, Data: []map[string]string{}, Has_next: false}
 	}
 	if set_id != "" && !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": []map[string]string{}, "has_next": false}
+		return Api_bbs_rows_result{Response: tool.Api_status_require_auth, Data: []map[string]string{}, Has_next: false}
 	}
 
 	keyword = strings.TrimSpace(keyword)
@@ -274,9 +274,5 @@ func Api_bbs_search_comment(config tool.Config, keyword string, set_id string, p
 		}
 	}
 
-	return map[string]any{
-		"response": "ok",
-		"data":     data_list,
-		"has_next": has_next,
-	}
+	return Api_bbs_rows_result{Response: tool.Api_status_ok, Data: data_list, Has_next: has_next}
 }

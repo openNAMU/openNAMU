@@ -31,7 +31,7 @@ func newEditServer(t *testing.T, adminIP string) *httptest.Server {
 
 	r.POST("/w/:doc_name/edit", func(c *gin.Context) {
 		config := tool.Config{IP: adminIP, Session: &emptySession{}}
-		out := route.Api_edit_post(
+		api_err := route.Api_edit_post(
 			config,
 			c.Param("doc_name"),
 			c.PostForm("content"),
@@ -40,7 +40,7 @@ func newEditServer(t *testing.T, adminIP string) *httptest.Server {
 			c.PostForm("ver"),
 		)
 		c.Header("Content-Type", "application/json")
-		c.JSON(http.StatusOK, out)
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 	r.POST("/setting/backlink_reset", func(c *gin.Context) {
 		config := tool.Config{IP: adminIP, Session: &emptySession{}}
@@ -48,8 +48,12 @@ func newEditServer(t *testing.T, adminIP string) *httptest.Server {
 		if load == "" {
 			load = "normal"
 		}
-		api := route.Api_setting_backlink_reset_post_internal(config, load)
+		api, api_err := route.Api_setting_backlink_reset_post_internal(config, load)
 		c.Header("Content-Type", "application/json")
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, api)
 	})
 	return httptest.NewServer(r)

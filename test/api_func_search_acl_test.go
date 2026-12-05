@@ -62,16 +62,11 @@ func Search_acl_titles(t *testing.T, config tool.Config, keyword string, search_
 	t.Helper()
 
 	result := route.Api_func_search(config, keyword, "1", search_type)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("search %q: response = %v, want ok", keyword, result["response"])
+	if result.Response != tool.Api_status_ok {
+		t.Fatalf("search %q: response = %v, want ok", keyword, result.Response)
 	}
 
-	title_list, ok := result["data"].([]string)
-	if !ok {
-		t.Fatalf("search %q: data type = %T, want []string", keyword, result["data"])
-	}
-
-	return title_list
+	return result.Data
 }
 
 // Test_search_data_skips_unviewable_documents locks the fix for the content
@@ -121,11 +116,11 @@ func Test_search_data_skips_unviewable_documents(t *testing.T) {
 
 	// 5. 열람 불가 문서를 건너뛰어도 한 페이지가 채워진다.
 	result := route.Api_func_search(anon, "zebrakey", "1", "data")
-	title_list, _ := result["data"].([]string)
+	title_list := result.Data
 	if len(title_list) != 50 {
 		t.Fatalf("page size = %d, want 50", len(title_list))
 	}
-	if has_next, _ := result["has_next"].(bool); !has_next {
+	if has_next := result.Has_next; !has_next {
 		t.Fatalf("has_next = false, want true")
 	}
 

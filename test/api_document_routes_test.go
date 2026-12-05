@@ -26,7 +26,7 @@ func Test_api_document_values(t *testing.T) {
 		"send":  {"create"},
 		"agree": {"y"},
 	})
-	if response, _ := created["response"].(string); response != "ok" {
+	if created != nil {
 		t.Fatalf("create response = %v", created)
 	}
 
@@ -38,7 +38,7 @@ func Test_api_document_values(t *testing.T) {
 		"copyright_agreement": {"y"},
 		"ver":                 {revision},
 	})
-	if response, _ := updated["response"].(string); response != "ok" {
+	if updated != nil {
 		t.Fatalf("update response = %v", updated)
 	}
 
@@ -52,11 +52,11 @@ func Test_api_document_values(t *testing.T) {
 		"data":              {"충돌 본문"},
 		"expected_revision": {revision},
 	})
-	if response, _ := stale["response"].(string); response != "error" {
+	if stale == nil || stale.Status != tool.Api_status_error {
 		t.Fatalf("conflict response = %v", stale)
 	}
-	if error_name, _ := stale["data"].(string); error_name != "edit conflict" {
-		t.Fatalf("conflict error = %q", error_name)
+	if stale.Code != "edit conflict" {
+		t.Fatalf("conflict error = %q", stale.Code)
 	}
 	if data, _ := tool.Get_data_content(db, "ApiDocTest"); data != "둘째 본문" {
 		t.Fatalf("conflicting edit overwrote the document: %q", data)
@@ -67,7 +67,7 @@ func Test_api_document_values(t *testing.T) {
 		"send":  {"delete"},
 		"agree": {"y"},
 	})
-	if response, _ := deleted["response"].(string); response != "ok" {
+	if deleted != nil {
 		t.Fatalf("delete response = %v", deleted)
 	}
 	if _, exists := tool.Get_data_content(db, "ApiDocTest"); exists {
@@ -84,8 +84,8 @@ func Test_api_document_route_permissions(t *testing.T) {
 	// bot_owner has no edit permission in this fresh wiki.
 	config := Identifier_config("bot_owner")
 	result := route.Api_document_edit_values(config, "NoPermissionDoc", url.Values{"data": {"x"}})
-	if response, _ := result["response"].(string); response == "ok" {
-		t.Fatalf("edit without permission succeeded")
+	if result == nil || result.Status != tool.Api_status_require_auth {
+		t.Fatalf("edit without permission did not fail with require auth: %v", result)
 	}
 	if _, exists := tool.Get_data_content(db, "NoPermissionDoc"); exists {
 		t.Fatalf("document created without permission")
@@ -181,11 +181,11 @@ func Test_api_edit_permission(t *testing.T) {
 		t.Fatalf("api_edit was granted without the permission")
 	}
 	result := route.Api_document_edit_values(config, "ApiEditGateDoc", url.Values{"data": {"x"}, "agree": {"y"}})
-	if response, _ := result["response"].(string); response != "require auth" {
+	if result == nil || result.Status != tool.Api_status_require_auth {
 		t.Fatalf("edit response = %v, want require auth", result)
 	}
-	if reason, _ := result["data"].(string); reason != "api_edit" {
-		t.Fatalf("deny reason = %q, want api_edit", reason)
+	if result.Code != "api_edit" {
+		t.Fatalf("deny reason = %q, want api_edit", result.Code)
 	}
 	if _, exists := tool.Get_data_content(db, "ApiEditGateDoc"); exists {
 		t.Fatalf("document was created without the api_edit permission")
@@ -193,7 +193,7 @@ func Test_api_edit_permission(t *testing.T) {
 
 	// The web edit path (Api_edit_post) keeps working without api_edit.
 	web_result := route.Api_edit_post(config, "ApiEditGateDoc", "web path", "", "y", "")
-	if response, _ := web_result["response"].(string); response != "ok" {
+	if web_result != nil {
 		t.Fatalf("web path edit response = %v", web_result)
 	}
 
@@ -204,28 +204,32 @@ func Test_api_edit_permission(t *testing.T) {
 	if !route.Api_document_api_edit_allowed(config) {
 		t.Fatalf("api_edit grant was not picked up")
 	}
-	api_result := route.Api_document_edit_values(config, "ApiEditGateDoc", url.Values{"data": {"api path"}, "agree": {"y"}})
-	if response, _ := api_result["response"].(string); response != "ok" {
-		t.Fatalf("api edit response = %v", api_result)
+	api_err := route.Api_document_edit_values(config, "ApiEditGateDoc", url.Values{"data": {"api path"}, "agree": {"y"}})
+	if api_err != nil {
+		t.Fatalf("api edit response = %v", api_err)
 	}
 
 	// The other API write helpers are gated as well.
-	for name, call := range map[string]func() map[string]any{
-		"delete": func() map[string]any {
+	for name, call := range map[string]func() *tool.Api_error{
+		"delete": func() *tool.Api_error {
 			return route.Api_document_delete_values(config, "ApiEditGateDoc", url.Values{"send": {"d"}, "agree": {"y"}})
 		},
-		"revert": func() map[string]any {
+		"revert": func() *tool.Api_error {
 			return route.Api_document_revert_values(config, "ApiEditGateDoc", url.Values{"rev": {"1"}, "agree": {"y"}})
 		},
-		"move": func() map[string]any {
-			return route.Api_document_move_values(config, "ApiEditGateDoc", url.Values{"title": {"ApiEditGateDoc2"}})
+		"move": func() *tool.Api_error {
+			_, api_err := route.Api_document_move_values(config, "ApiEditGateDoc", url.Values{"title": {"ApiEditGateDoc2"}})
+			return api_err
 		},
-		"file_del": func() map[string]any { return route.Api_file_delete_values(config, "file:x.png", url.Values{}) },
+		"file_del": func() *tool.Api_error {
+			_, api_err := route.Api_file_delete_values(config, "file:x.png", url.Values{})
+			return api_err
+		},
 	} {
-		if response, _ := call()["response"].(string); response == "require auth" {
+		if api_err := call(); api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			// api_edit is granted now, so a require auth here would be a real failure
 			// only when it is caused by the gate; other ACLs may still deny.
-			if reason, _ := call()["data"].(string); reason == "api_edit" {
+			if api_err.Code == "api_edit" {
 				t.Fatalf("%s still denied by api_edit after the grant", name)
 			}
 		}

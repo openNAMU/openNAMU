@@ -77,8 +77,7 @@ func View_auth_give(config tool.Config, mode string, user_name string, target_ty
 		}
 
 		if mode == "total" {
-			result := Api_give_auth_patch(config, values.Get("auth"), change_auth, "", "", "", "normal", "", false)
-			if result["response"] != "ok" {
+			if api_err := Api_give_auth_patch(config, values.Get("auth"), change_auth, "", "", "", "normal", "", false); api_err != nil {
 				return tool.Get_error_page(db, config, "auth")
 			}
 		} else {
@@ -91,8 +90,7 @@ func View_auth_give(config tool.Config, mode string, user_name string, target_ty
 				if name == "" {
 					continue
 				}
-				result := Api_give_auth_patch(config, "", change_auth, name, values.Get("end_date"), values.Get("end_period"), target_type, values.Get("why"), release)
-				if result["response"] != "ok" {
+				if api_err := Api_give_auth_patch(config, "", change_auth, name, values.Get("end_date"), values.Get("end_period"), target_type, values.Get("why"), release); api_err != nil {
 					return tool.Get_error_page(db, config, "auth")
 				}
 			}

@@ -42,14 +42,19 @@ func Document_backup_string(value sql.NullString) string {
 	return ""
 }
 
-func Api_document_backup_export(config tool.Config) map[string]any {
+// Api_document_backup_export_result는 문서 백업 내보내기 결과다.
+type Api_document_backup_export_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []byte          `json:"-"`
+}
+
+func Api_document_backup_export(config tool.Config) (Api_document_backup_export_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_document_backup_export_result{}
 	if !tool.Check_permission(db, "admin", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	backup := document_backup_file{
@@ -110,29 +115,33 @@ func Api_document_backup_export(config tool.Config) map[string]any {
 
 	raw_data, err := stdjson.MarshalIndent(backup, "", "  ")
 	if err != nil {
-		return_data["response"] = "error"
-		return return_data
+		return return_data, tool.Api_error_general("")
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = raw_data
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = raw_data
+	return return_data, nil
 }
 
-func Api_document_backup_import(config tool.Config, raw_data []byte) map[string]any {
+// Api_document_backup_import_result는 문서 백업 가져오기 결과다.
+type Api_document_backup_import_result struct {
+	Response tool.Api_status `json:"response"`
+	Imported int             `json:"imported,omitempty"`
+	Skipped  int             `json:"skipped,omitempty"`
+}
+
+func Api_document_backup_import(config tool.Config, raw_data []byte) (Api_document_backup_import_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_document_backup_import_result{}
 	if !tool.Check_permission(db, "admin", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	backup := document_backup_file{}
 	if err := stdjson.Unmarshal(raw_data, &backup); err != nil || backup.Version != 1 {
-		return_data["response"] = "error"
-		return return_data
+		return return_data, tool.Api_error_general("")
 	}
 
 	return Document_backup_apply(db, backup)
@@ -151,20 +160,18 @@ func Document_backup_write_json(path string, backup document_backup_file) error 
 	return os.WriteFile(path, raw, 0o644)
 }
 
-func Document_backup_apply(db *sql.DB, backup document_backup_file) map[string]any {
-	return_data := make(map[string]any)
+func Document_backup_apply(db *sql.DB, backup document_backup_file) (Api_document_backup_import_result, *tool.Api_error) {
+	return_data := Api_document_backup_import_result{}
 
 	seen := map[string]bool{}
 	for _, document := range backup.Documents {
 		if document.Title == "" || strings.ContainsAny(document.Title, "\r\n") || seen[document.Title] {
-			return_data["response"] = "error"
-			return return_data
+			return return_data, tool.Api_error_general("")
 		}
 		seen[document.Title] = true
 		for _, history := range document.History {
 			if history.ID == "" {
-				return_data["response"] = "error"
-				return return_data
+				return return_data, tool.Api_error_general("")
 			}
 		}
 	}
@@ -229,8 +236,7 @@ func Document_backup_apply(db *sql.DB, backup document_backup_file) map[string]a
 		}
 		return nil
 	}); err != nil {
-		return_data["response"] = "error"
-		return return_data
+		return return_data, tool.Api_error_general("")
 	}
 
 	for _, title := range imported_titles {
@@ -241,8 +247,9 @@ func Document_backup_apply(db *sql.DB, backup document_backup_file) map[string]a
 		}
 	}
 
-	return_data["response"] = "ok"
-	return_data["imported"] = imported
-	return_data["skipped"] = skipped
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Imported = imported
+	return_data.Skipped = skipped
+
+	return return_data, nil
 }

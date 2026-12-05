@@ -6,22 +6,18 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_auth_group_delete_post(config tool.Config, name string) map[string]any {
+func Api_auth_group_delete_post(config tool.Config, name string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if tool.Auth_group_name_default(name) {
-		return_data["response"] = "default"
-		return return_data
+		return tool.New_api_error(tool.Api_status("default"), "")
 	}
 	if !tool.Check_permission(db, "auth_group_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if tool.Auth_group_in_use(db, name) {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(tool.DB_change("delete from alist where name = ?"), name); err != nil {
@@ -33,6 +29,5 @@ func Api_auth_group_delete_post(config tool.Config, name string) map[string]any 
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

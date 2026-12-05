@@ -2405,17 +2405,24 @@ func (class *macromark) Render_last() {
 	class.render_data = string_data
 }
 
-func (class macromark) Main() map[string]any {
+// Render_result는 렌더러 출력이다.
+type Render_result struct {
+	Data       string
+	Js_data    string
+	Backlink   [][]string
+	Link_count int
+}
+
+func (class macromark) Main() Render_result {
 	class.Render_text()
 	class.Render_last()
 
-	end_data := make(map[string]any)
-	end_data["data"] = class.render_data
-	end_data["js_data"] = class.render_data_js
-	end_data["backlink"] = class.backlink
-	end_data["link_count"] = class.link_count
-
-	return end_data
+	return Render_result{
+		Data:       class.render_data,
+		Js_data:    class.render_data_js,
+		Backlink:   class.backlink,
+		Link_count: class.link_count,
+	}
 }
 
 // Macromark_macro_aliases maps the short spellings MacroMark documents use to

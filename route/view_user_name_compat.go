@@ -24,14 +24,13 @@ func View_user_name_for(config tool.Config, target string, values url.Values) st
 			value = values.Get("data")
 		}
 		api_data := Api_user_name_post(config, target, value)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 			if target == config.IP {
 				return tool.Get_redirect("/login")
 			}
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if response != "ok" {
+		if api_data != nil {
 			return tool.Get_error_page(db, config, "user name error")
 		}
 		if target != config.IP {

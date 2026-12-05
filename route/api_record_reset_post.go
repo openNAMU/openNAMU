@@ -6,18 +6,15 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_record_reset_post(config tool.Config, user_name string) map[string]any {
+func Api_record_reset_post(config tool.Config, user_name string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "record_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if user_name == "" {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(tool.DB_change("delete from history where ip = ?"), user_name); err != nil {
@@ -28,6 +25,5 @@ func Api_record_reset_post(config tool.Config, user_name string) map[string]any 
 	}); err != nil {
 		panic(err)
 	}
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

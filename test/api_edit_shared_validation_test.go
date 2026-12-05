@@ -25,23 +25,23 @@ func Test_Api_edit_and_revert_share_content_validation(t *testing.T) {
 
 			config := tool.Config{IP: "admin_ip"}
 			responses := []struct {
-				name     string
-				response map[string]any
+				name    string
+				api_err *tool.Api_error
 			}{
 				{
-					name:     "edit",
-					response: route.Api_edit_post(config, "Example", "too long", "", "", ""),
+					name:    "edit",
+					api_err: route.Api_edit_post(config, "Example", "too long", "", "", ""),
 				},
 				{
-					name:     "revert",
-					response: route.Api_edit_revert_post(config, "Example", "1", "", ""),
+					name:    "revert",
+					api_err: route.Api_edit_revert_post(config, "Example", "1", "", ""),
 				},
 			}
 
 			for _, test_case := range responses {
 				t.Run(test_case.name, func(t *testing.T) {
-					if test_case.response["response"] != "error" || test_case.response["data"] != "overflow max length" {
-						t.Fatalf("response=%v, want overflow max length", test_case.response)
+					if test_case.api_err == nil || test_case.api_err.Status != tool.Api_status_error || test_case.api_err.Code != "overflow max length" {
+						t.Fatalf("response=%v, want overflow max length", test_case.api_err)
 					}
 				})
 			}
@@ -50,15 +50,15 @@ func Test_Api_edit_and_revert_share_content_validation(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, test_case := range []struct {
-				name     string
-				response map[string]any
+				name    string
+				api_err *tool.Api_error
 			}{
-				{name: "edit checkbox precedence", response: route.Api_edit_post(config, "Example", "too long", "", "", "")},
-				{name: "revert checkbox precedence", response: route.Api_edit_revert_post(config, "Example", "1", "", "")},
+				{name: "edit checkbox precedence", api_err: route.Api_edit_post(config, "Example", "too long", "", "", "")},
+				{name: "revert checkbox precedence", api_err: route.Api_edit_revert_post(config, "Example", "1", "", "")},
 			} {
 				t.Run(test_case.name, func(t *testing.T) {
-					if test_case.response["response"] != "error" || test_case.response["data"] != "checkbox check require" {
-						t.Fatalf("response=%v, want checkbox validation before max length", test_case.response)
+					if test_case.api_err == nil || test_case.api_err.Status != tool.Api_status_error || test_case.api_err.Code != "checkbox check require" {
+						t.Fatalf("response=%v, want checkbox validation before max length", test_case.api_err)
 					}
 				})
 			}

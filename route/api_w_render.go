@@ -8,12 +8,19 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-func Api_w_render(config tool.Config, doc_name string, raw_data string, render_type string, option string) map[string]any {
+// Api_w_render_result는 렌더 결과다.
+type Api_w_render_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data"`
+	Js_data  string          `json:"js_data"`
+}
+
+func Api_w_render(config tool.Config, doc_name string, raw_data string, render_type string, option string) (Api_w_render_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if render_type == "backlink" && !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_w_render_result{}, tool.Api_error_require_auth("")
 	}
 
 	parameter_data := map[string]any{}
@@ -34,7 +41,7 @@ func Api_w_render(config tool.Config, doc_name string, raw_data string, render_t
 
 		saved_data := ""
 		if !tool.QueryRow_DB(db, "select data from data where "+tool.Exact_binary_eq("title"), []any{&saved_data}, doc_name) {
-			return map[string]any{"response": "not exist"}
+			return Api_w_render_result{}, tool.Api_error_not_exist("")
 		}
 		raw_data = saved_data
 	}
@@ -46,11 +53,5 @@ func Api_w_render(config tool.Config, doc_name string, raw_data string, render_t
 		rendered_data = Apply_render_setting_data(db, config, rendered_data)
 		data["data"] = Get_render_setting_css(db, config) + rendered_data
 	}
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	for key, value := range data {
-		return_data[key] = value
-	}
-
-	return return_data
+	return Api_w_render_result{Response: tool.Api_status_ok, Data: data["data"], Js_data: data["js_data"]}, nil
 }

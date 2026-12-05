@@ -188,12 +188,12 @@ func Test_TLS_setting_fallback_semantics(t *testing.T) {
 		env  string // "<unset>" => env not present; "" or other => explicit value
 		want string
 	}{
-		{"set.json no key + env unset -> off", `{}`, "<unset>", "off"},                                                                 // default
-		{"set.json no key + env empty -> off (empty falls back to set.json/default)", ``, "", "off"},                                  // empty env triggers fallback
-		{"set.json mode=auto + env unset -> auto", `{"mode":"auto"}`, "<unset>", "auto"},                                            // env absent => use set.json
-		{"set.json mode=auto + env empty -> auto (empty falls back to set.json)", `{"mode":"auto"}`, "", "auto"},                   // KEY row: empty env beats default, uses set.json value
-		{"set.json mode=auto + env off -> off (non-empty env beats both set.json and default)", `{"mode":"auto"}`, "off", "off"},   // explicit env
-		{"set.json mode=off + env unset -> off", `{"mode":"off"}`, "<unset>", "off"},                                                // set.json value used
+		{"set.json no key + env unset -> off", `{}`, "<unset>", "off"},                                                           // default
+		{"set.json no key + env empty -> off (empty falls back to set.json/default)", ``, "", "off"},                             // empty env triggers fallback
+		{"set.json mode=auto + env unset -> auto", `{"mode":"auto"}`, "<unset>", "auto"},                                         // env absent => use set.json
+		{"set.json mode=auto + env empty -> auto (empty falls back to set.json)", `{"mode":"auto"}`, "", "auto"},                 // KEY row: empty env beats default, uses set.json value
+		{"set.json mode=auto + env off -> off (non-empty env beats both set.json and default)", `{"mode":"auto"}`, "off", "off"}, // explicit env
+		{"set.json mode=off + env unset -> off", `{"mode":"off"}`, "<unset>", "off"},                                             // set.json value used
 	}
 
 	for _, c := range cases {

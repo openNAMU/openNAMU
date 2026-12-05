@@ -7,14 +7,12 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_user_setting_post(config tool.Config, values url.Values) map[string]any {
+func Api_user_setting_post(config tool.Config, values url.Values) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if tool.IP_or_user(config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	language_list := User_language_list(db)
@@ -25,9 +23,7 @@ func Api_user_setting_post(config tool.Config, values url.Values) map[string]any
 		var valid bool
 		profile_image, valid = tool.Get_user_profile_image_name(db, values.Get("profile_image"))
 		if !valid {
-			return_data["response"] = "error"
-			return_data["data"] = "invalid file"
-			return return_data
+			return tool.Api_error_general("invalid file")
 		}
 	}
 
@@ -42,9 +38,7 @@ func Api_user_setting_post(config tool.Config, values url.Values) map[string]any
 		case "on":
 			twofa_password = values.Get("2fa_pw")
 			if twofa_password == "" && User_value(db, config.IP, "2fa_pw") == "" {
-				return_data["response"] = "error"
-				return_data["data"] = "password empty"
-				return return_data
+				return tool.Api_error_general("password empty")
 			}
 			if twofa_password != "" {
 				twofa_encode = tool.Get_user_encode(db, config.IP)
@@ -52,14 +46,10 @@ func Api_user_setting_post(config tool.Config, values url.Values) map[string]any
 			}
 		case "email":
 			if User_value(db, config.IP, "email") == "" {
-				return_data["response"] = "error"
-				return_data["data"] = "not found"
-				return return_data
+				return tool.Api_error_general("not found")
 			}
 		default:
-			return_data["response"] = "error"
-			return_data["data"] = "invalid data"
-			return return_data
+			return tool.Api_error_general("invalid data")
 		}
 	} else if values.Has("2fa_pw") {
 		twofa_password = values.Get("2fa_pw")
@@ -72,9 +62,7 @@ func Api_user_setting_post(config tool.Config, values url.Values) map[string]any
 	if values.Has("online_status") {
 		online_status = values.Get("online_status")
 		if online_status != "" && online_status != "on" {
-			return_data["response"] = "error"
-			return_data["data"] = "invalid data"
-			return return_data
+			return tool.Api_error_general("invalid data")
 		}
 	}
 
@@ -158,6 +146,5 @@ func Api_user_setting_post(config tool.Config, values url.Values) map[string]any
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

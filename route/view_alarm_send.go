@@ -11,11 +11,11 @@ func View_alarm_send(config tool.Config, user_name string, values url.Values) st
 	defer tool.DB_close(db)
 
 	if values != nil {
-		result := Api_alarm_send_post(config, user_name, values.Get("data"))
-		switch result["response"] {
-		case "require auth":
+		api_err := Api_alarm_send_post(config, user_name, values.Get("data"))
+		switch {
+		case api_err != nil && api_err.Status == tool.Api_status_require_auth:
 			return tool.Get_error_page(db, config, "auth")
-		case "ok":
+		case api_err == nil:
 			body := "<p>" + tool.Get_language(db, "alarm_send_done", true) + "</p>"
 			return tool.Get_template(
 				db,

@@ -49,7 +49,13 @@ func Bbs_comment_page_data(db *sql.DB, config tool.Config, sub_code string, alre
 	}
 }
 
-func Api_bbs_w_comment_page(config tool.Config, sub_code string, already_auth_check bool, do_type string, page int) map[string]any {
+// Api_bbs_comment_list_result는 댓글 목록 결과다.
+type Api_bbs_comment_list_result struct {
+	Response tool.Api_status     `json:"response"`
+	Data     []map[string]string `json:"data"`
+}
+
+func Api_bbs_w_comment_page(config tool.Config, sub_code string, already_auth_check bool, do_type string, page int) Api_bbs_comment_list_result {
 	if page < 1 {
 		page = 1
 	}
@@ -61,10 +67,7 @@ func Api_bbs_w_comment_page(config tool.Config, sub_code string, already_auth_ch
 	}
 	Api_bbs_w_comment_page_data(config, sub_code, already_auth_check, do_type, state)
 
-	return map[string]any{
-		"response": "ok",
-		"data":     state.data,
-	}
+	return Api_bbs_comment_list_result{Response: tool.Api_status_ok, Data: state.data}
 }
 
 func Api_bbs_w_comment_pinned_data(config tool.Config, set_id string, set_code string) []map[string]string {
@@ -114,12 +117,9 @@ func Bbs_comment_all_data(db *sql.DB, config tool.Config, sub_code string, alrea
 	return data
 }
 
-func Api_bbs_w_comment_all(config tool.Config, sub_code string, already_auth_check bool, do_type string) map[string]any {
+func Api_bbs_w_comment_all(config tool.Config, sub_code string, already_auth_check bool, do_type string) Api_bbs_comment_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return map[string]any{
-		"response": "ok",
-		"data":     Bbs_comment_all_data(db, config, sub_code, already_auth_check, do_type),
-	}
+	return Api_bbs_comment_list_result{Response: tool.Api_status_ok, Data: Bbs_comment_all_data(db, config, sub_code, already_auth_check, do_type)}
 }

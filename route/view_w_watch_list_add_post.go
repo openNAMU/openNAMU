@@ -22,11 +22,10 @@ func View_w_watch_list_add_post(config tool.Config, doc_name string, do_type str
 
 	api_data := Api_w_watch_list_post(config, doc_name, do_type)
 
-	response, _ := api_data["response"].(string)
 	out := ""
-	if response == "require auth" {
+	if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 		out = tool.Get_redirect("/login")
-	} else if response != "ok" {
+	} else if api_data != nil {
 		out = tool.Get_error_page(db, config, "error")
 	} else {
 		if name_from {

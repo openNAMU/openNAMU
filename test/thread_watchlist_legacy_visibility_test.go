@@ -38,10 +38,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 				}
 
 				res := route.Api_user_watch_list(tool.Config{IP: "legacy_user", Session: &emptySession{}}, "legacy_user", "1", "bbs_watchlist")
-				items, ok := res["data"].([]route.User_watch_item)
-				if !ok {
-					t.Fatalf("api data is not []route.User_watch_item")
-				}
+				items := res.Data
 				if len(items) != 1 {
 					t.Fatalf("legacy only items = %d, want 1", len(items))
 				}
@@ -53,7 +50,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 				}
 
 				legacy_post := route.Api_bbs_watch_post(tool.Config{IP: "legacy_user", Session: &emptySession{}}, "-1", "1")
-				if legacy_post["response"] != "ok" {
+				if legacy_post != nil {
 					t.Fatalf("unwatch legacy: %v", legacy_post)
 				}
 				if count_user_watch_rows(db, "thread_watchlist", "legacy_user", "1") != 0 {
@@ -73,10 +70,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 				}
 
 				res := route.Api_user_watch_list(tool.Config{IP: "new_user", Session: &emptySession{}}, "new_user", "1", "bbs_watchlist")
-				items, ok := res["data"].([]route.User_watch_item)
-				if !ok {
-					t.Fatalf("api data is not []route.User_watch_item")
-				}
+				items := res.Data
 				if len(items) != 1 {
 					t.Fatalf("new bbs items = %d, want 1", len(items))
 				}
@@ -85,7 +79,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 				}
 
 				new_bbs_post := route.Api_bbs_watch_post(tool.Config{IP: "new_user", Session: &emptySession{}}, "-1", "2")
-				if new_bbs_post["response"] != "ok" {
+				if new_bbs_post != nil {
 					t.Fatalf("unwatch new bbs: %v", new_bbs_post)
 				}
 				if count_user_watch_rows(db, "bbs_watchlist", "new_user", "-1-2") != 0 {
@@ -103,10 +97,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 				}
 
 				res := route.Api_user_watch_list(tool.Config{IP: "dup_user", Session: &emptySession{}}, "dup_user", "1", "bbs_watchlist")
-				items, ok := res["data"].([]route.User_watch_item)
-				if !ok {
-					t.Fatalf("api data is not []route.User_watch_item")
-				}
+				items := res.Data
 				if len(items) != 1 {
 					t.Fatalf("duplicate items = %d, want 1", len(items))
 				}
@@ -115,7 +106,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 				}
 
 				dup_post := route.Api_bbs_watch_post(tool.Config{IP: "dup_user", Session: &emptySession{}}, "-1", "3")
-				if dup_post["response"] != "ok" {
+				if dup_post != nil {
 					t.Fatalf("unwatch duplicate: %v", dup_post)
 				}
 				if count_user_watch_rows(db, "thread_watchlist", "dup_user", "3") != 0 {
@@ -133,7 +124,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 				}
 
 				add_thread_post := route.Api_bbs_watch_post(tool.Config{IP: "new_user", Session: &emptySession{}}, "-1", "3")
-				if add_thread_post["response"] != "ok" {
+				if add_thread_post != nil {
 					t.Fatalf("add thread 3: %v", add_thread_post)
 				}
 				if count_user_watch_rows(db, "bbs_watchlist", "new_user", "-1-3") != 1 {

@@ -10,9 +10,9 @@ func View_setting_head_post(config tool.Config, kind string, skin_name string, c
 	if !ok {
 		return tool.Get_error_page(db, config, "error")
 	}
-	api_data := Api_setting_head_post(config, name, coverage, content)
+	api_err := Api_setting_head_post(config, name, coverage, content)
 	if skin_name != "" {
 		action += "/" + tool.Url_parser(skin_name)
 	}
-	return tool.Api_post_redirect(db, config, api_data, action)
+	return tool.Api_post_redirect_error(db, config, api_err, action)
 }

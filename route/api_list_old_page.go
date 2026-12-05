@@ -4,15 +4,21 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_list_old_page(config tool.Config, num string, set_type string, filter string) map[string]any {
+// Api_list_old_page_result는 오래된 문서 목록 결과다.
+type Api_list_old_page_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_list_old_page(config tool.Config, num string, set_type string, filter string) Api_list_old_page_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	// invalid filter는 DB 조회 전에 명시적으로 오류 반환 (API 입력 검증)
 	if filter != "" && filter != "normal" {
-		return map[string]any{
-			"response": "error",
-			"data":     [][]string{},
+		return Api_list_old_page_result{
+			Response: tool.Api_status_error,
+			Data:     [][]string{},
 		}
 	}
 
@@ -59,9 +65,5 @@ func Api_list_old_page(config tool.Config, num string, set_type string, filter s
 		data_list = append(data_list, []string{doc_name, date, is_redirect})
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-
-	return return_data
+	return Api_list_old_page_result{Response: tool.Api_status_ok, Data: data_list}
 }

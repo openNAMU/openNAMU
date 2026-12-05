@@ -6,17 +6,23 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_thread_comment_notice_post(config tool.Config, topic_num string, comment_num string) map[string]any {
+// Api_thread_comment_notice_result는 댓글 공지 토글 결과다.
+type Api_thread_comment_notice_result struct {
+	Response tool.Api_status `json:"response"`
+	Top      string          `json:"data,omitempty"`
+}
+
+func Api_thread_comment_notice_post(config tool.Config, topic_num string, comment_num string) Api_thread_comment_notice_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_comment_manage", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_thread_comment_notice_result{Response: tool.Api_status_require_auth}
 	}
 	comment_set_id := thread_bbs_id + "-" + topic_num
 	comment := ""
 	if !tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?", []any{&comment}, comment_set_id, comment_num) {
-		return map[string]any{"response": "not exist", "data": "comment"}
+		return Api_thread_comment_notice_result{Response: tool.Api_status_not_exist, Top: "comment"}
 	}
 
 	top := ""
@@ -39,5 +45,5 @@ func Api_thread_comment_notice_post(config tool.Config, topic_num string, commen
 	}); err != nil {
 		panic(err)
 	}
-	return map[string]any{"response": "ok", "data": top}
+	return Api_thread_comment_notice_result{Response: tool.Api_status_ok, Top: top}
 }

@@ -28,18 +28,18 @@ func View_category_manual_post(config tool.Config, action string, values url.Val
 		return_name = doc_name
 	}
 
-	api_data := Api_category_manual_post(config, action, category_name, doc_name)
-	response, _ := api_data["response"].(string)
-	switch response {
-	case "ok":
+	api_err := Api_category_manual_post(config, action, category_name, doc_name)
+	if api_err == nil {
 		return tool.Get_redirect("/w/" + tool.Url_parser(return_name))
-	case "require auth":
+	}
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	case "not exist":
+	}
+	if api_err.Status == tool.Api_status_not_exist {
 		return tool.Get_error_page(db, config, "not found")
 	}
 
-	error_name, _ := api_data["data"].(string)
+	error_name := api_err.Code
 	if error_name == "" {
 		error_name = "error"
 	}

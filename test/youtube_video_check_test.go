@@ -115,11 +115,11 @@ func Test_Ext_video_check_candidates_and_api(t *testing.T) {
 
 	config := tool.Config{IP: "203.0.113.7", Session: &emptySession{}}
 
-	result := route.Api_w_video_check(config, "YouTubeDoc")
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("Api_w_video_check response = %v", result["response"])
+	result, api_err := route.Api_w_video_check(config, "YouTubeDoc")
+	if api_err != nil || result.Response != tool.Api_status_ok {
+		t.Fatalf("Api_w_video_check response = %v, error = %v", result.Response, api_err)
 	}
-	video_ids, _ := result["data"].([]string)
+	video_ids := result.Data
 	if len(video_ids) != 1 || video_ids[0] != "dQw4w9WgXcQ" {
 		t.Fatalf("dead video ids = %v, want [dQw4w9WgXcQ]", video_ids)
 	}

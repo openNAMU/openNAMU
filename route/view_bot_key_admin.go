@@ -21,7 +21,7 @@ func View_bot_key_admin(config tool.Config, values url.Values) string {
 		prefix := strings.TrimSpace(values.Get("prefix"))
 		if user_id != "" {
 			result := Api_bot_key_admin_post(config, user_id, prefix)
-			if response, _ := result["response"].(string); response == "require auth" {
+			if result.Response == tool.Api_status_require_auth {
 				return tool.Get_error_page(db, config, "auth")
 			}
 
@@ -30,10 +30,10 @@ func View_bot_key_admin(config tool.Config, values url.Values) string {
 	}
 
 	api_data := Api_bot_key_admin_list(config)
-	if response, _ := api_data["response"].(string); response != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	key_list, _ := api_data["data"].([][]string)
+	key_list := api_data.Data
 
 	lang := func(name string) string {
 		return tool.Get_language(db, name, true)

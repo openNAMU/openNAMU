@@ -18,18 +18,17 @@ func View_bbs_edit(config tool.Config, set_id string, set_code string, comment_c
 		}
 	}
 
-	api_data := Api_bbs_w_edit_view(config, set_id, set_code, comment_code)
-	response, _ := api_data["response"].(string)
-	if response != "ok" {
-		if response == "require auth" {
+	api_data, api_err := Api_bbs_w_edit_view(config, set_id, set_code, comment_code)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
 
 		return tool.Get_redirect("/bbs/main")
 	}
 
-	data, ok := api_data["data"].(map[string]string)
-	if !ok {
+	data := api_data.Data
+	if data == nil {
 		return tool.Get_redirect("/bbs/main")
 	}
 

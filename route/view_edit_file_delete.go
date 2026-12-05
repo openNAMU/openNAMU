@@ -8,18 +8,17 @@ import (
 
 func View_edit_file_delete(config tool.Config, doc_name string, values url.Values) string {
 	if values != nil {
-		result := Api_edit_file_delete_post(config, doc_name, values)
-		response, _ := result["response"].(string)
-		if response == "require auth" {
-			db := tool.DB_connect()
-			defer tool.DB_close(db)
-			if _, valid := File_storage_name(doc_name); !valid {
-				return tool.Get_error_page(db, config, "invalid file")
+		_, api_err := Api_edit_file_delete_post(config, doc_name, values)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				db := tool.DB_connect()
+				defer tool.DB_close(db)
+				if _, valid := File_storage_name(doc_name); !valid {
+					return tool.Get_error_page(db, config, "invalid file")
+				}
+				return tool.Get_error_page(db, config, "auth")
 			}
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if response != "ok" {
-			error_name, _ := result["data"].(string)
+			error_name := api_err.Code
 			if error_name != "delete error" && error_name != "invalid file" {
 				error_name = "file delete error"
 			}

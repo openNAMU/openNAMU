@@ -157,7 +157,7 @@ func Test_user_notice_pagination_order(t *testing.T) {
 					t.Errorf("id 2 readme = %q, want 1", rows[1].readme)
 				}
 
-				html := view_page( tool.Config{IP: user, Session: &emptySession{}}, user, 1)
+				html := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
 				if !strings.Contains(html, "style=\"opacity: 0.75;\"") {
 					t.Error("view missing read notification opacity style")
 				}
@@ -189,7 +189,7 @@ func Test_user_notice_pagination_order(t *testing.T) {
 				exec_user_notice(t, db, "bob1", "2", "bob_data_2", "2026-01-01 12:00:00", "")
 				exec_user_notice(t, db, "alice", "1", "alice_data_1", "2026-01-01 12:00:00", "")
 
-				html := view_page( tool.Config{IP: "admin_ip", Session: &emptySession{}}, "bob1", 1)
+				html := view_page(tool.Config{IP: "admin_ip", Session: &emptySession{}}, "bob1", 1)
 				if strings.Contains(html, "alice_data_1") {
 					t.Errorf("owner viewing another user leaked alice's notification into bob's inbox")
 				}
@@ -208,9 +208,8 @@ func Test_user_notice_pagination_order(t *testing.T) {
 				}
 
 				delete_id := "75"
-				out := route.Api_alarm_delete_post(tool.Config{IP: "admin_ip", Session: &emptySession{}}, user, delete_id, false)
-				if out["response"] != "ok" {
-					t.Fatalf("delete response = %v, want ok", out)
+				if api_err := route.Api_alarm_delete_post(tool.Config{IP: "admin_ip", Session: &emptySession{}}, user, delete_id, false); api_err != nil {
+					t.Fatalf("delete response = %v, want ok", api_err)
 				}
 
 				page1 := user_notice_ids(db, user, 0)
@@ -232,8 +231,8 @@ func Test_user_notice_pagination_order(t *testing.T) {
 					t.Errorf("post-delete pagination missing or duplicated IDs")
 				}
 
-				html1 := view_page( tool.Config{IP: user, Session: &emptySession{}}, user, 1)
-				html2 := view_page( tool.Config{IP: user, Session: &emptySession{}}, user, 2)
+				html1 := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
+				html2 := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 2)
 				if !has_next(html1, db) {
 					t.Errorf("page 1 after deletion should have next link because 100 records remain")
 				}
@@ -251,7 +250,7 @@ func Test_user_notice_pagination_order(t *testing.T) {
 				exec_user_notice(t, db, user, "2", "two", "2026-01-01 12:00:00", "1")
 				exec_user_notice(t, db, user, "3", "three", "2026-01-01 12:00:00", "")
 
-				html := view_page( tool.Config{IP: user, Session: &emptySession{}}, user, 1)
+				html := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
 				for _, id := range []string{"3", "2", "1"} {
 					if !strings.Contains(html, `/alarm/delete/`+id) {
 						t.Errorf("missing delete link for notification %s", id)

@@ -33,14 +33,11 @@ func sc_date_correctness(db *sql.DB, t *testing.T) {
 	comment_date := "2026-10-15 12:00:00"
 	record_test_seed_comment(db, t, "5-3", "1", comment_date, "admin_ip")
 
-	res := route.Api_record_bbs_comment_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs_comment_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	got, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
+	got := res.Data
 	if len(got) != 1 {
 		t.Fatalf("len = %d, want 1", len(got))
 	}
@@ -98,14 +95,11 @@ func sc_comment_in_legacy_missing_date(db *sql.DB, t *testing.T) {
 		t.Errorf("pre-fix INNER JOIN probe = %v, want [5-7] (legacy 5-3/2 dropped)", buggy)
 	}
 
-	res := route.Api_record_bbs_comment_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs_comment_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	got, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
+	got := res.Data
 	if len(got) != 2 {
 		t.Fatalf("len = %d, want 2 (dated + legacy)", len(got))
 	}
@@ -132,11 +126,11 @@ func sc_comment_in_legacy_missing_date(db *sql.DB, t *testing.T) {
 // view used the same comment_code for its anchor).
 func sc_anchor_helper(db *sql.DB, t *testing.T) {
 	cases := []struct {
-		name       string
-		set_id     string
-		set_code   string
-		wantCode   string
-		wantValid  bool
+		name      string
+		set_id    string
+		set_code  string
+		wantCode  string
+		wantValid bool
 	}{
 		{"general", "5-3", "1", "1", true},
 		{"nested", "5-3-1", "2", "1-2", true},

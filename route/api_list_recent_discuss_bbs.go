@@ -2,12 +2,18 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, set_type string) map[string]any {
+// Api_list_recent_discuss_result는 최근 토론 목록 결과다.
+type Api_list_recent_discuss_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, set_type string) Api_list_recent_discuss_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, thread_bbs_id, "", "bbs_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": [][]string{}}
+		return Api_list_recent_discuss_result{Response: tool.Api_status_require_auth, Data: [][]string{}}
 	}
 
 	limit_int := tool.Str_to_int(limit)
@@ -73,5 +79,5 @@ func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, s
 		data_list = append(data_list, []string{title, sub, date, code, stop, ip_pre, ip_render, id, agree})
 	}
 
-	return map[string]any{"response": "ok", "data": data_list}
+	return Api_list_recent_discuss_result{Response: tool.Api_status_ok, Data: data_list}
 }

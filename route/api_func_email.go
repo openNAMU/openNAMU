@@ -4,25 +4,24 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_func_email_post(config tool.Config, who string, title string, data string) map[string]any {
+// Api_func_email_post_result는 메일 발송 테스트 결과다.
+type Api_func_email_post_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data,omitempty"`
+}
+
+func Api_func_email_post(config tool.Config, who string, title string, data string) Api_func_email_post_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "setting_email_test", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_func_email_post_result{Response: tool.Api_status_require_auth}
 	}
 
 	err := tool.Send_email(db, config.IP, who, title, data)
 	if err == nil {
-		new_data := make(map[string]any)
-		new_data["response"] = "ok"
-
-		return new_data
+		return Api_func_email_post_result{Response: tool.Api_status_ok}
 	}
 
-	new_data := make(map[string]any)
-	new_data["response"] = "err"
-	new_data["data"] = err.Error()
-
-	return new_data
+	return Api_func_email_post_result{Response: tool.Api_status("err"), Data: err.Error()}
 }

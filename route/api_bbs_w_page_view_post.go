@@ -2,19 +2,17 @@ package route
 
 import (
 	"database/sql"
+	"errors"
 
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_page_view_post(config tool.Config, set_id string, set_code string) map[string]any {
+func Api_bbs_w_page_view_post(config tool.Config, set_id string, set_code string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
@@ -41,11 +39,11 @@ func Api_bbs_w_page_view_post(config tool.Config, set_id string, set_code string
 		)
 		return err
 	}); err != nil {
-		if Bbs_board_missing_response(return_data, err, "bbs") {
-			return return_data
+		if errors.Is(err, bbs_board_missing_error) {
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
 
-	return return_data
+	return nil
 }

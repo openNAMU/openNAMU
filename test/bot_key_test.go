@@ -304,29 +304,29 @@ func Test_api_bot_key(t *testing.T) {
 	defer tool.DB_close(db)
 
 	// IP users have no account, so the API refuses them.
-	if response, _ := route.Api_bot_key_list(Identifier_config("1.2.3.4"))["response"].(string); response != "require auth" {
-		t.Fatalf("ip list response = %q", response)
+	if got := route.Api_bot_key_list(Identifier_config("1.2.3.4")).Response; got != tool.Api_status_require_auth {
+		t.Fatalf("ip list response = %q", got)
 	}
 
 	config := Identifier_config("bot_owner")
 	created := route.Api_bot_key_post(config, "make", "ci", "", false)
-	if response, _ := created["response"].(string); response != "ok" {
-		t.Fatalf("make response = %q", response)
+	if created.Response != tool.Api_status_ok {
+		t.Fatalf("make response = %q", created.Response)
 	}
-	key, _ := created["key"].(string)
+	key := created.Key
 	if !strings.HasPrefix(key, "onb_") {
 		t.Fatalf("created key = %q", key)
 	}
 
 	list_data := route.Api_bot_key_list(config)
-	list, _ := list_data["data"].([][]string)
+	list := list_data.Data
 	if len(list) != 1 || list[0][1] != "ci" {
 		t.Fatalf("list = %v", list)
 	}
 
 	revoked := route.Api_bot_key_post(config, "revoke", "", list[0][0], false)
-	if response, _ := revoked["response"].(string); response != "ok" {
-		t.Fatalf("revoke response = %q", response)
+	if revoked.Response != tool.Api_status_ok {
+		t.Fatalf("revoke response = %q", revoked.Response)
 	}
 	if _, _, valid := tool.Bot_key_verify(db, key); valid {
 		t.Fatalf("revoked key still verifies")
@@ -387,8 +387,8 @@ func Test_api_bot_key_admin(t *testing.T) {
 	if _, err := db.Exec("insert into user_set (name, id, data) values ('acl', 'bot_owner', 'admin')"); err != nil {
 		t.Fatalf("seed admin acl: %v", err)
 	}
-	if response, _ := route.Api_bot_key_admin_list(Identifier_config("bot_owner"))["response"].(string); response != "require auth" {
-		t.Fatalf("admin response = %q, want require auth", response)
+	if got := route.Api_bot_key_admin_list(Identifier_config("bot_owner")).Response; got != tool.Api_status_require_auth {
+		t.Fatalf("admin response = %q, want require auth", got)
 	}
 
 	// An owner can list and revoke every key.
@@ -404,10 +404,10 @@ func Test_api_bot_key_admin(t *testing.T) {
 	second_key, _ := tool.Bot_key_make(db, "bot_owner", "ci2", true)
 
 	list_data := route.Api_bot_key_admin_list(config)
-	if response, _ := list_data["response"].(string); response != "ok" {
-		t.Fatalf("owner list response = %q", response)
+	if list_data.Response != tool.Api_status_ok {
+		t.Fatalf("owner list response = %q", list_data.Response)
 	}
-	list, _ := list_data["data"].([][]string)
+	list := list_data.Data
 	if len(list) != 2 || list[0][0] != "bot_owner" {
 		t.Fatalf("admin list = %v", list)
 	}
@@ -433,8 +433,8 @@ func Test_api_bot_key_admin(t *testing.T) {
 
 	// Revoke one key of another user by prefix.
 	revoked := route.Api_bot_key_admin_post(config, "bot_owner", list[0][1])
-	if response, _ := revoked["response"].(string); response != "ok" {
-		t.Fatalf("admin revoke response = %q", response)
+	if revoked.Response != tool.Api_status_ok {
+		t.Fatalf("admin revoke response = %q", revoked.Response)
 	}
 	verified := false
 	for _, key := range []string{owner_key, second_key} {
@@ -447,8 +447,8 @@ func Test_api_bot_key_admin(t *testing.T) {
 	}
 
 	// An empty prefix removes the rest for that user.
-	if response, _ := route.Api_bot_key_admin_post(config, "bot_owner", "")["response"].(string); response != "ok" {
-		t.Fatalf("admin revoke all response = %q", response)
+	if got := route.Api_bot_key_admin_post(config, "bot_owner", "").Response; got != tool.Api_status_ok {
+		t.Fatalf("admin revoke all response = %q", got)
 	}
 	if len(tool.Get_bot_key_list(db, "bot_owner")) != 0 {
 		t.Fatalf("keys remain after revoke all")

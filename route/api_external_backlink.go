@@ -87,23 +87,37 @@ func Viewable_external_doc_names(db *sql.DB, config tool.Config, normalized_host
 	return result
 }
 
-func Api_external_docs_for_host(config tool.Config, page_str string, host string) map[string]any {
+// Api_external_docs_result는 호스트별 문서 목록 결과다.
+type Api_external_docs_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+// Api_external_hosts_result는 문서별 호스트 목록 결과다.
+type Api_external_hosts_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+}
+
+// Api_external_count_result는 호스트별 링크 수 결과다.
+type Api_external_count_result struct {
+	Response tool.Api_status `json:"response"`
+	Count    int             `json:"count"`
+}
+
+func Api_external_docs_for_host(config tool.Config, page_str string, host string) Api_external_docs_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_external_docs_result{Response: tool.Api_status_ok, Data: [][]string{}}
 
 	normalized_host := backlink_parser.Normalize_external_host(strings.TrimSpace(host))
 	if normalized_host == "" {
-		return_data["response"] = "ok"
-		return_data["data"] = [][]string{}
 		return return_data
 	}
 
 	doc_names := Viewable_external_doc_names(db, config, normalized_host)
 	if len(doc_names) == 0 {
-		return_data["response"] = "ok"
-		return_data["data"] = [][]string{}
 		return return_data
 	}
 
@@ -112,20 +126,19 @@ func Api_external_docs_for_host(config tool.Config, page_str string, host string
 		exact_rows = append(exact_rows, []string{name, normalized_host})
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = Paginate_external_backlink(page_str, exact_rows)
+	return_data.Data = Paginate_external_backlink(page_str, exact_rows)
+
 	return return_data
 }
 
-func Api_external_hosts_of_doc(config tool.Config, doc_name string) map[string]any {
+func Api_external_hosts_of_doc(config tool.Config, doc_name string) Api_external_hosts_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_external_hosts_result{Response: tool.Api_status_ok, Data: []string{}}
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = []string{}
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 
@@ -137,7 +150,7 @@ func Api_external_hosts_of_doc(config tool.Config, doc_name string) map[string]a
 	defer candidates.Close()
 
 	host_set := map[string]bool{}
-	var hosts []string
+	hosts := []string{}
 	for candidates.Next() {
 		link := ""
 		title := ""
@@ -159,38 +172,35 @@ func Api_external_hosts_of_doc(config tool.Config, doc_name string) map[string]a
 
 	sort.Strings(hosts)
 
-	return_data["response"] = "ok"
-	return_data["data"] = hosts
+	return_data.Data = hosts
+
 	return return_data
 }
 
-func Api_external_count_for_host(config tool.Config, host string) map[string]any {
+func Api_external_count_for_host(config tool.Config, host string) Api_external_count_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_external_count_result{Response: tool.Api_status_ok}
 
 	normalized_host := backlink_parser.Normalize_external_host(strings.TrimSpace(host))
 	if normalized_host == "" {
-		return_data["response"] = "ok"
-		return_data["count"] = 0
 		return return_data
 	}
 
 	doc_names := Viewable_external_doc_names(db, config, normalized_host)
-	return_data["response"] = "ok"
-	return_data["count"] = len(doc_names)
+	return_data.Count = len(doc_names)
+
 	return return_data
 }
 
-func Api_external_all_hosts(config tool.Config, page_str string) map[string]any {
+func Api_external_all_hosts(config tool.Config, page_str string) Api_external_docs_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_external_docs_result{Response: tool.Api_status_ok, Data: [][]string{}}
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = [][]string{}
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 
@@ -249,8 +259,8 @@ func Api_external_all_hosts(config tool.Config, page_str string) map[string]any 
 		exact_rows = append(exact_rows, []string{host, strconv.Itoa(host_counts[host])})
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = Paginate_external_backlink(page_str, exact_rows)
+	return_data.Data = Paginate_external_backlink(page_str, exact_rows)
+
 	return return_data
 }
 

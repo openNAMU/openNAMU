@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-func Api_bbs_watch_view(config tool.Config, set_id string, set_code string) map[string]any {
+func Api_bbs_watch_view(config tool.Config, set_id string, set_code string) Api_bbs_subscription_view_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -23,10 +23,10 @@ func Api_bbs_watch_view(config tool.Config, set_id string, set_code string) map[
 		set_id,
 		set_code,
 	) {
-		return map[string]any{"response": "not exist"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 	}
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_require_auth}
 	}
 
 	watching := false
@@ -37,9 +37,9 @@ func Api_bbs_watch_view(config tool.Config, set_id string, set_code string) map[
 			watching = watching || tool.Get_user_set_data_match(db, config.IP, "thread_watchlist", set_code) || tool.Get_user_set_data_match(db, config.IP, "thread_watchlist", key)
 		}
 	}
-	return map[string]any{
-		"response": "ok",
-		"data": map[string]string{
+	return Api_bbs_subscription_view_result{
+		Response: tool.Api_status_ok,
+		Data: map[string]string{
 			"bbs_name": bbs_name,
 			"title":    title,
 			"watched":  strconv.FormatBool(watching),

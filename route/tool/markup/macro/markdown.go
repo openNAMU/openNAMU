@@ -71,10 +71,10 @@ func (class *markdown) Render_last() {
 		"include":     class.data["include"],
 	}, "html", class.parameter)
 	result := renderer.Main()
-	class.render_data, _ = result["data"].(string)
+	class.render_data = result.Data
 }
 
-func (class *markdown) Main() map[string]any {
+func (class *markdown) Main() Render_result {
 	class.Render_last()
 
 	backlink_list, link_count, _ := backlink_parser.Get_backlink(class.data["data"], "markdown")
@@ -85,15 +85,15 @@ func (class *markdown) Main() map[string]any {
 		}
 	}
 
-	return map[string]any{
-		"data":       class.render_data,
-		"js_data":    "",
-		"backlink":   backlinks,
-		"link_count": link_count,
+	return Render_result{
+		Data:       class.render_data,
+		Js_data:    "",
+		Backlink:   backlinks,
+		Link_count: link_count,
 	}
 }
 
-func Markdown(db *sql.DB, data map[string]string, parameters ...map[string]any) map[string]any {
+func Markdown(db *sql.DB, data map[string]string, parameters ...map[string]any) Render_result {
 	class := Markdown_new(db, data)
 	if len(parameters) > 0 && parameters[0] != nil {
 		class.parameter = parameters[0]

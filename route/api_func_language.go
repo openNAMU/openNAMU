@@ -6,40 +6,43 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_func_language(config tool.Config, data string, safe_string string, legacy string) map[string]any {
+// Api_func_language_result는 언어 문자열 결과다.
+type Api_func_language_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     map[string]string `json:"data"`
+}
+
+// Api_func_language_legacy_result는 레거시(목록형) 언어 문자열 결과다.
+type Api_func_language_legacy_result struct {
+	Data []string `json:"data"`
+}
+
+func Api_func_language(config tool.Config, data string, safe_string string) Api_func_language_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	temp_list := strings.Split(data, " ")
+	safe := safe_string != ""
 
-	safe := false
-	if safe_string != "" {
-		safe = true
+	data_list := map[string]string{}
+	for _, language_name := range temp_list {
+		data_list[language_name] = tool.Get_language(db, language_name, safe)
 	}
 
-	if legacy != "" {
-		data_list := make(map[string]any)
-		tmp_list := []string{}
+	return Api_func_language_result{Response: tool.Api_status_ok, Data: data_list}
+}
 
-		for for_a := 0; for_a < len(temp_list); for_a++ {
-			tmp_list = append(tmp_list, tool.Get_language(db, temp_list[for_a], safe))
-		}
+func Api_func_language_legacy(config tool.Config, data string, safe_string string) Api_func_language_legacy_result {
+	db := tool.DB_connect()
+	defer tool.DB_close(db)
 
-		data_list["data"] = tmp_list
+	temp_list := strings.Split(data, " ")
+	safe := safe_string != ""
 
-		return data_list
-	} else {
-		new_data := make(map[string]any)
-		new_data["response"] = "ok"
-
-		data_list := map[string]string{}
-
-		for for_a := 0; for_a < len(temp_list); for_a++ {
-			data_list[temp_list[for_a]] = tool.Get_language(db, temp_list[for_a], safe)
-		}
-
-		new_data["data"] = data_list
-
-		return new_data
+	data_list := []string{}
+	for _, language_name := range temp_list {
+		data_list = append(data_list, tool.Get_language(db, language_name, safe))
 	}
+
+	return Api_func_language_legacy_result{Data: data_list}
 }

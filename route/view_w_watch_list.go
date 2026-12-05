@@ -15,11 +15,11 @@ func View_w_watch_list(config tool.Config, doc_name string, num string, do_type 
 		do_type = "star_doc"
 	}
 
-	if api_data["response"] != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "auth")
 	} else {
 		data_html += "<ul>"
-		data_list, _ := api_data["data"].([][]string)
+		data_list := api_data.Data
 		for _, user_data := range data_list {
 			data_html += "<li>" + user_data[1] + "</li>"
 		}

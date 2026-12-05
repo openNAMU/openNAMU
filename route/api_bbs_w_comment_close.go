@@ -2,15 +2,14 @@ package route
 
 import (
 	"database/sql"
+	"errors"
 
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_comment_close(config tool.Config, set_id string, set_code string, closed bool) map[string]any {
+func Api_bbs_w_comment_close(config tool.Config, set_id string, set_code string, closed bool) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-
-	return_data := make(map[string]any)
 
 	title := ""
 	if !tool.QueryRow_DB(
@@ -20,18 +19,14 @@ func Api_bbs_w_comment_close(config tool.Config, set_id string, set_code string,
 		set_id,
 		set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
-		return return_data
+		return tool.Api_error_not_exist("post")
 	}
 
 	if !tool.Check_permission(db, "bbs_comment_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if set_id == thread_bbs_id || (Bbs_is_special_board(set_id) && set_id != "0") {
-		return_data["response"] = "not allowed"
-		return return_data
+		return tool.Api_error_general("not allowed")
 	}
 
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
@@ -46,12 +41,11 @@ func Api_bbs_w_comment_close(config tool.Config, set_id string, set_code string,
 		Bbs_post_last_activity_update(tx, set_id, set_code, tool.Get_time())
 		return nil
 	}); err != nil {
-		if Bbs_board_missing_response(return_data, err, "bbs") {
-			return return_data
+		if errors.Is(err, bbs_board_missing_error) {
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

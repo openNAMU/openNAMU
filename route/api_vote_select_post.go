@@ -8,11 +8,10 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_vote_select_post(config tool.Config, id string, vote_data string) map[string]any {
+func Api_vote_select_post(config tool.Config, id string, vote_data string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	name, subject, data, type_data := "", "", "", ""
 	if !tool.QueryRow_DB(
 		db,
@@ -20,18 +19,14 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) map[s
 		[]any{&name, &subject, &data, &type_data},
 		id,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "vote"
-		return return_data
+		return tool.Api_error_not_exist("vote")
 	}
 
 	if type_data == "close" || type_data == "n_close" || type_data == "secret_close" {
-		return_data["response"] = "closed"
-		return return_data
+		return tool.New_api_error(tool.Api_status("closed"), "")
 	}
 	if !tool.Check_acl(db, "", id, "vote", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	end_date := ""
@@ -43,16 +38,13 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) map[s
 	)
 	now_time := tool.Get_time()
 	if end_date != "" && !strings.HasPrefix(now_time, end_date) && strings.Split(now_time, " ")[0] > strings.Split(end_date, " ")[0] {
-		return_data["response"] = "closed"
-		return return_data
+		return tool.New_api_error(tool.Api_status("closed"), "")
 	}
 
 	options := Vote_options(data)
 	choice, err := strconv.Atoi(vote_data)
 	if err != nil || choice < 0 || choice >= len(options) {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid data"
-		return return_data
+		return tool.Api_error_general("invalid data")
 	}
 
 	identity_key := tool.Vote_identity_key(db, id, type_data, config.IP)
@@ -75,10 +67,8 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) map[s
 		panic(err)
 	}
 	if already_voted {
-		return_data["response"] = "already voted"
-		return return_data
+		return tool.New_api_error(tool.Api_status("already voted"), "")
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

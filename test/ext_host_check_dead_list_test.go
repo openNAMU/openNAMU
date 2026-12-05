@@ -48,35 +48,35 @@ func Test_Api_external_host_check_dead_list_permissions_and_pagination(t *testin
 
 			admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 			result := route.Api_external_host_check_dead_list(admin, "1")
-			if response, _ := result["response"].(string); response != "ok" {
+			if result.Response != tool.Api_status("ok") {
 				t.Fatalf("dead list response = %v, want ok", result)
 			}
-			data, _ := result["data"].([][]string)
+			data := result.Data
 			if len(data) != 50 {
 				t.Fatalf("page 1 rows = %d, want 50", len(data))
 			}
-			total, _ := result["total"].(int)
+			total := result.Total
 			if total != 51 {
 				t.Fatalf("total = %d, want 51", total)
 			}
 
 			result = route.Api_external_host_check_dead_list(admin, "2")
-			data, _ = result["data"].([][]string)
+			data = result.Data
 			if len(data) != 1 {
 				t.Fatalf("page 2 rows = %d, want 1", len(data))
 			}
 
 			non_admin := tool.Config{IP: "198.51.100.9", Session: &emptySession{}}
 			result = route.Api_external_host_check_dead_list(non_admin, "1")
-			if response, _ := result["response"].(string); response != "require auth" {
-				t.Fatalf("non-admin response = %q, want require auth", response)
+			if result.Response != tool.Api_status("require auth") {
+				t.Fatalf("non-admin response = %q, want require auth", result.Response)
 			}
 
 			if _, err := db.Exec("delete from data where title = 'DeadDoc00'"); err != nil {
 				t.Fatalf("delete document: %v", err)
 			}
 			result = route.Api_external_host_check_dead_list(admin, "1")
-			total, _ = result["total"].(int)
+			total = result.Total
 			if total != 50 {
 				t.Fatalf("total after document delete = %d, want 50", total)
 			}
@@ -89,12 +89,12 @@ func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
 	audit_seed_auth(db, t)
 
 	admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
-	result := route.Api_setting_ext_link_post(admin, map[string]string{
+	api_err := route.Api_setting_ext_link_post(admin, map[string]string{
 		"ext_link_check":           "on",
 		"ext_link_check_dead_days": "7",
 	})
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("save response = %v, want ok", result)
+	if api_err != nil {
+		t.Fatalf("save error = %v, want ok", api_err)
 	}
 	if got := tool.Get_setting_value(db, "ext_link_check", "", ""); got != "on" {
 		t.Fatalf("ext_link_check = %q, want on", got)
@@ -105,11 +105,11 @@ func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
 
 	// Invalid values are rejected and the previous setting is preserved.
 	for _, invalid := range []string{"", "0", "366", "abc"} {
-		result = route.Api_setting_ext_link_post(admin, map[string]string{
+		api_err = route.Api_setting_ext_link_post(admin, map[string]string{
 			"ext_link_check_dead_days": invalid,
 		})
-		if response, _ := result["response"].(string); response != "error" {
-			t.Fatalf("invalid days %q response = %q, want error", invalid, response)
+		if api_err == nil {
+			t.Fatalf("invalid days %q accepted, want error", invalid)
 		}
 	}
 	if got := tool.Get_setting_value(db, "ext_link_check_dead_days", "", ""); got != "7" {
@@ -117,11 +117,11 @@ func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
 	}
 
 	// Unchecked box clears the setting.
-	result = route.Api_setting_ext_link_post(admin, map[string]string{
+	api_err = route.Api_setting_ext_link_post(admin, map[string]string{
 		"ext_link_check_dead_days": "10",
 	})
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("uncheck response = %v, want ok", result)
+	if api_err != nil {
+		t.Fatalf("uncheck error = %v, want ok", api_err)
 	}
 	if got := tool.Get_setting_value(db, "ext_link_check", "", ""); got != "" {
 		t.Fatalf("ext_link_check after uncheck = %q, want empty", got)
@@ -131,11 +131,11 @@ func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
 	}
 
 	non_admin := tool.Config{IP: "198.51.100.9", Session: &emptySession{}}
-	result = route.Api_setting_ext_link_post(non_admin, map[string]string{
+	api_err = route.Api_setting_ext_link_post(non_admin, map[string]string{
 		"ext_link_check_dead_days": "7",
 	})
-	if response, _ := result["response"].(string); response != "require auth" {
-		t.Fatalf("non-admin save response = %q, want require auth", response)
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("non-admin save error = %v, want require auth", api_err)
 	}
 }
 
@@ -159,20 +159,20 @@ func Test_Api_external_host_check_status_counts(t *testing.T) {
 
 	admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	result := route.Api_external_host_check_status(admin)
-	if response, _ := result["response"].(string); response != "ok" {
+	if result.Response != tool.Api_status("ok") {
 		t.Fatalf("status response = %v, want ok", result)
 	}
-	counts, _ := result["counts"].(map[string]int)
+	counts := result.Counts
 	if counts["dead"] != 1 || counts["alive"] != 1 || counts["fail"] != 1 || counts["blocked"] != 1 {
 		t.Fatalf("counts = %v, want one of each status", counts)
 	}
-	if last_checked, _ := result["last_checked"].(string); last_checked != "2026-11-30 00:00:00" {
+	if last_checked := result.Last_checked; last_checked != "2026-11-30 00:00:00" {
 		t.Fatalf("last_checked = %q, want 2026-11-30 00:00:00", last_checked)
 	}
 
 	non_admin := tool.Config{IP: "198.51.100.9", Session: &emptySession{}}
 	result = route.Api_external_host_check_status(non_admin)
-	if response, _ := result["response"].(string); response != "require auth" {
-		t.Fatalf("non-admin status response = %q, want require auth", response)
+	if result.Response != tool.Api_status("require auth") {
+		t.Fatalf("non-admin status response = %q, want require auth", result.Response)
 	}
 }

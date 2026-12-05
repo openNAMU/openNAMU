@@ -4,22 +4,25 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_tabom(config tool.Config, set_id string, set_code string) map[string]any {
+// Api_bbs_w_tabom_result는 투표 수 결과다.
+type Api_bbs_w_tabom_result struct {
+	Response  tool.Api_status `json:"response"`
+	Data      string          `json:"data"`
+	Down_data string          `json:"down_data"`
+	My_vote   string          `json:"my_vote,omitempty"`
+	Error     string          `json:"error,omitempty"`
+}
+
+func Api_bbs_w_tabom(config tool.Config, set_id string, set_code string) Api_bbs_w_tabom_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return_data["response"] = "require auth"
-		return_data["data"] = "0"
-		return_data["down_data"] = "0"
-		return return_data
+		return Api_bbs_w_tabom_result{Response: tool.Api_status_require_auth, Data: "0", Down_data: "0"}
 	}
 
 	if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = "0"
-		return_data["down_data"] = "0"
+		return Api_bbs_w_tabom_result{Response: tool.Api_status_require_auth, Data: "0", Down_data: "0"}
 	} else {
 		tabom_count := "0"
 		tool.QueryRow_DB(
@@ -43,18 +46,9 @@ func Api_bbs_w_tabom(config tool.Config, set_id string, set_code string) map[str
 
 		my_vote, err := Bbs_tabom_vote_state(db, config.IP, set_id, set_code)
 		if err != nil {
-			return_data["response"] = "error"
-			return_data["data"] = tabom_count
-			return_data["down_data"] = tabom_down_count
-			return_data["error"] = "database"
-			return return_data
+			return Api_bbs_w_tabom_result{Response: tool.Api_status_error, Data: tabom_count, Down_data: tabom_down_count, Error: "database"}
 		}
 
-		return_data["response"] = "ok"
-		return_data["data"] = tabom_count
-		return_data["down_data"] = tabom_down_count
-		return_data["my_vote"] = my_vote
+		return Api_bbs_w_tabom_result{Response: tool.Api_status_ok, Data: tabom_count, Down_data: tabom_down_count, My_vote: my_vote}
 	}
-
-	return return_data
 }

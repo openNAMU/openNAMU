@@ -4,7 +4,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w(config tool.Config, set_id string, set_code string) map[string]any {
+// Api_bbs_w_result는 게시글 데이터 결과다.
+type Api_bbs_w_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     map[string]string `json:"data"`
+}
+
+func Api_bbs_w(config tool.Config, set_id string, set_code string) Api_bbs_w_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -51,15 +57,9 @@ func Api_bbs_w(config tool.Config, set_id string, set_code string) map[string]an
 		}
 	}
 
-	return_data := make(map[string]any)
-
 	if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) || !Bbs_post_view_allowed(db, set_id, set_code, user_id, config.IP, nil) || !Bbs_thread_document_viewable(db, set_id, set_code, config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = map[string]string{}
-	} else {
-		return_data["response"] = "ok"
-		return_data["data"] = data_list
+		return Api_bbs_w_result{Response: tool.Api_status_require_auth, Data: map[string]string{}}
 	}
 
-	return return_data
+	return Api_bbs_w_result{Response: tool.Api_status_ok, Data: data_list}
 }

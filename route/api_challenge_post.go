@@ -12,14 +12,12 @@ func Challenge_is_complete_tx(db tool.DB_runner, id string, name string) bool {
 	return tool.QueryRow_DB(db, "select data from user_set where id = ? and name = ? limit 1", []any{&value}, id, name) && value != ""
 }
 
-func Api_challenge_post(config tool.Config) map[string]any {
+func Api_challenge_post(config tool.Config) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !User_auth(db, config) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	edit_count := tool.Str_to_int(tool.Get_history_count(db, config.IP))
@@ -89,6 +87,5 @@ func Api_challenge_post(config tool.Config) map[string]any {
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

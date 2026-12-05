@@ -39,12 +39,12 @@ func Bbs_comment_read_access(db *sql.DB, config tool.Config, sub_code string) st
 	return ""
 }
 
-func Api_bbs_w_comment_one(config tool.Config, already_auth_check bool, do_type string, sub_code string) map[string]any {
+func Api_bbs_w_comment_one(config tool.Config, already_auth_check bool, do_type string, sub_code string) Api_bbs_comment_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 	if !already_auth_check {
 		if response := Bbs_comment_read_access(db, config, sub_code); response != "" {
-			return map[string]any{"response": response, "data": []map[string]string{}}
+			return Api_bbs_comment_list_result{Response: tool.Api_status(response), Data: []map[string]string{}}
 		}
 	}
 
@@ -54,7 +54,7 @@ func Api_bbs_w_comment_one(config tool.Config, already_auth_check bool, do_type 
 			data_list = []map[string]string{data_list[0]}
 		}
 	}
-	return map[string]any{"response": "ok", "data": data_list}
+	return Api_bbs_comment_list_result{Response: tool.Api_status_ok, Data: data_list}
 }
 
 func Bbs_comment_one_data(db *sql.DB, config tool.Config, do_type string, sub_code string) []map[string]string {

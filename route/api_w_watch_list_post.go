@@ -7,12 +7,12 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_watch_list_post(config tool.Config, name string, do_type string) map[string]any {
+func Api_w_watch_list_post(config tool.Config, name string, do_type string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 	if do_type != "watchlist" && do_type != "star_doc" && do_type != "thread_watchlist" && do_type != "bbs_watchlist" {
 		do_type = "star_doc"
@@ -26,7 +26,7 @@ func Api_w_watch_list_post(config tool.Config, name string, do_type string) map[
 	if do_type == "bbs_watchlist" {
 		separator := strings.LastIndex(name, "-")
 		if separator <= 0 || separator == len(name)-1 {
-			return map[string]any{"response": "not exist", "data": "post"}
+			return tool.Api_error_not_exist("post")
 		}
 		err = Bbs_board_write_transaction(db, name[:separator], name[separator+1:], toggle)
 	} else {
@@ -34,12 +34,12 @@ func Api_w_watch_list_post(config tool.Config, name string, do_type string) map[
 	}
 	if err != nil {
 		if do_type == "bbs_watchlist" && err == bbs_board_missing_error {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
 
-	return map[string]any{"response": "ok"}
+	return nil
 }
 
 func User_watch_list_toggle(tx *sql.Tx, user_id string, watch_type string, name string) error {

@@ -10,9 +10,9 @@ func View_vote_list(config tool.Config, type_str string, num_str string) string 
 		type_str = "open"
 	}
 
-	api_data := Api_vote_list(config, type_str, num_str)
-	data_list, _ := api_data["data"].([][]string)
-	has_next, _ := api_data["has_next"].(bool)
+	api_data, _ := Api_vote_list(config, type_str, num_str)
+	data_list := api_data.Data
+	has_next := api_data.Has_next
 
 	data_html := ""
 	sub := any(0)

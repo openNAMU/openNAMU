@@ -26,7 +26,7 @@ func Test_bbs_edit_post_workflow_contract(t *testing.T) {
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	post_edit := route.Api_bbs_w_edit_post(config, board_id, post_code, "", "updated title", "updated post", "", "", "")
-	if post_edit["response"] != "ok" || post_edit["data"] != post_code {
+	if post_edit.Response != "ok" || post_edit.Data != post_code {
 		t.Fatalf("existing post edit response = %#v, want ok with post code %q", post_edit, post_code)
 	}
 	if title, _ := tool.Get_bbs_data_value(db, board_id, post_code, "title"); title != "updated title" {
@@ -37,7 +37,7 @@ func Test_bbs_edit_post_workflow_contract(t *testing.T) {
 	}
 
 	comment_edit := route.Api_bbs_w_edit_post(config, board_id, post_code, "1", "", "updated comment", "", "", "")
-	if comment_edit["response"] != "ok" || comment_edit["data"] != post_code {
+	if comment_edit.Response != "ok" || comment_edit.Data != post_code {
 		t.Fatalf("comment edit response = %#v, want ok with parent post code %q", comment_edit, post_code)
 	}
 	if comment, _ := tool.Get_bbs_data_value(db, board_id+"-"+post_code, "1", "comment"); comment != "updated comment" {
@@ -45,7 +45,7 @@ func Test_bbs_edit_post_workflow_contract(t *testing.T) {
 	}
 
 	new_post := route.Api_bbs_w_edit_post(config, board_id, "", "", "new title", "new body", "", "", "")
-	if new_post["response"] != "ok" || new_post["data"] != "2" {
+	if new_post.Response != "ok" || new_post.Data != "2" {
 		t.Fatalf("new post response = %#v, want ok with post code 2", new_post)
 	}
 	if body, _ := tool.Get_bbs_data_value(db, board_id, "2", "data"); body != "new body" {

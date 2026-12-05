@@ -156,7 +156,7 @@ func Test_markdown_ast_preserves_direct_macromark_calls_as_opaque_nodes(t *testi
 		{name: "escaped call opener remains literal", input: "\\[b(literal)]", want: "[b(literal)]"},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
-			got := macro.Markdown(nil, map[string]string{"data": test_case.input})["data"].(string)
+			got := macro.Markdown(nil, map[string]string{"data": test_case.input}).Data
 			if !strings.Contains(got, test_case.want) {
 				t.Fatalf("Markdown HTML = %q, want to contain %q", got, test_case.want)
 			}
@@ -192,11 +192,11 @@ func Test_markdown_multiline_emphasis_within_paragraph(t *testing.T) {
 		})
 	}
 
-	rendered := macro.Markdown(nil, map[string]string{"data": "**Trusted\nproxies**"})["data"].(string)
+	rendered := macro.Markdown(nil, map[string]string{"data": "**Trusted\nproxies**"}).Data
 	if !strings.Contains(rendered, "<b>Trusted proxies</b>") {
 		t.Fatalf("multiline emphasis did not render across a soft line break: %q", rendered)
 	}
-	triple_rendered := macro.Markdown(nil, map[string]string{"data": "***Trusted\nproxies***"})["data"].(string)
+	triple_rendered := macro.Markdown(nil, map[string]string{"data": "***Trusted\nproxies***"}).Data
 	if !strings.Contains(triple_rendered, "<b><i>Trusted proxies</i></b>") {
 		t.Fatalf("triple asterisk emphasis did not render as bold and italic: %q", triple_rendered)
 	}
@@ -218,7 +218,7 @@ func Test_markdown_gfm_single_column_table(t *testing.T) {
 		t.Fatalf("single-column table was not converted: %q", source)
 	}
 
-	rendered := macro.Markdown(nil, map[string]string{"data": input})["data"].(string)
+	rendered := macro.Markdown(nil, map[string]string{"data": input}).Data
 	if !strings.Contains(rendered, `<div class="table_safe" style=""><table class="" style=""><tr style=""><th colspan="1" rowspan="" style="text-align: left;">Header</th></tr>`) || !strings.Contains(rendered, `<td colspan="1" rowspan="" style="text-align: left;">Cell</td>`) {
 		t.Fatalf("single-column table did not render: %q", rendered)
 	}
@@ -334,11 +334,11 @@ func Test_markdown_additional_extensions_convert_to_macromark(t *testing.T) {
 		t.Fatalf("unclosed front matter was silently removed: %q", got)
 	}
 
-	comment_rendered := macro.Markdown(nil, map[string]string{"data": "<!-- hidden -->"})["data"].(string)
+	comment_rendered := macro.Markdown(nil, map[string]string{"data": "<!-- hidden -->"}).Data
 	if strings.Contains(comment_rendered, "hidden") || strings.Contains(comment_rendered, "&lt;!--") {
 		t.Fatalf("HTML comment was visible after rendering: %q", comment_rendered)
 	}
-	raw_html_rendered := macro.Markdown(nil, map[string]string{"data": "<b>escaped HTML</b>"})["data"].(string)
+	raw_html_rendered := macro.Markdown(nil, map[string]string{"data": "<b>escaped HTML</b>"}).Data
 	if strings.Contains(raw_html_rendered, "<b>escaped HTML</b>") || !strings.Contains(raw_html_rendered, "&lt;b&gt;escaped HTML&lt;/b&gt;") {
 		t.Fatalf("raw HTML was not kept escaped: %q", raw_html_rendered)
 	}
@@ -356,14 +356,14 @@ func Test_markdown_additional_extensions_convert_to_macromark(t *testing.T) {
 		{input: `[math(x^2,display=true)]`, want: `<span class="opennamu_math katex-display" data-math="\displaystyle x^2">x^2</span>`},
 	} {
 		result := macro.Macromark_new(nil, map[string]string{"data": test_case.input}, "html").Main()
-		got, _ := result["data"].(string)
+		got := result.Data
 		if got != test_case.want {
 			t.Errorf("Macromark render(%q) = %q, want %q", test_case.input, got, test_case.want)
 		}
 	}
 
 	unsafe_math := macro.Macromark_new(nil, map[string]string{"data": `[math(</code><script>alert(1)</script>)]`}, "html").Main()
-	unsafe_math_html, _ := unsafe_math["data"].(string)
+	unsafe_math_html := unsafe_math.Data
 	if strings.Contains(unsafe_math_html, "<script>") || !strings.Contains(unsafe_math_html, "&lt;script&gt;") {
 		t.Fatalf("math expression was not escaped for HTML: %q", unsafe_math_html)
 	}
@@ -384,14 +384,14 @@ func Test_markdown_additional_extensions_convert_to_macromark(t *testing.T) {
 		{name: "display math", input: "$$\nx^2\n$$", want: `<span class="opennamu_math katex-display" data-math="\displaystyle x^2">x^2</span>`},
 	} {
 		t.Run("render "+test_case.name, func(t *testing.T) {
-			got := macro.Markdown(nil, map[string]string{"data": test_case.input})["data"].(string)
+			got := macro.Markdown(nil, map[string]string{"data": test_case.input}).Data
 			if !strings.Contains(got, test_case.want) {
 				t.Fatalf("Markdown HTML = %q, want to contain %q", got, test_case.want)
 			}
 		})
 	}
 
-	code_comment := macro.Markdown(nil, map[string]string{"data": "`<!-- code comment -->`"})["data"].(string)
+	code_comment := macro.Markdown(nil, map[string]string{"data": "`<!-- code comment -->`"}).Data
 	if !strings.Contains(code_comment, "&lt;!-- code comment --&gt;") {
 		t.Fatalf("HTML comment syntax in code span was removed: %q", code_comment)
 	}
@@ -404,7 +404,7 @@ func Test_markdown_footnotes_convert_to_macromark_ref(t *testing.T) {
 		t.Fatalf("Markdown footnotes were not converted with inline formatting: %q", source)
 	}
 
-	rendered := macro.Markdown(nil, map[string]string{"data": input})["data"].(string)
+	rendered := macro.Markdown(nil, map[string]string{"data": input}).Data
 	if strings.Count(rendered, "<footnote_title") != 1 || !strings.Contains(rendered, "<b>bold</b>") || !strings.Contains(rendered, "https://example.test/path") {
 		t.Fatalf("converted Markdown footnote did not render: %q", rendered)
 	}
@@ -413,13 +413,13 @@ func Test_markdown_footnotes_convert_to_macromark_ref(t *testing.T) {
 	}
 
 	escaped_input := "See[^note].\n\n[^note]: literal \\[brackets\\] and a\\,b"
-	escaped_rendered := macro.Markdown(nil, map[string]string{"data": escaped_input})["data"].(string)
+	escaped_rendered := macro.Markdown(nil, map[string]string{"data": escaped_input}).Data
 	if !strings.Contains(escaped_rendered, "literal [brackets] and a,b") {
 		t.Fatalf("escaped MacroMark delimiters in a Markdown footnote were not preserved: %q", escaped_rendered)
 	}
 
 	unsafe_input := "See[^html].\n\n[^html]: <script>alert(1)</script>"
-	unsafe_rendered := macro.Markdown(nil, map[string]string{"data": unsafe_input})["data"].(string)
+	unsafe_rendered := macro.Markdown(nil, map[string]string{"data": unsafe_input}).Data
 	if strings.Contains(unsafe_rendered, "<script>") || !strings.Contains(unsafe_rendered, "&lt;script&gt;") {
 		t.Fatalf("Markdown footnote HTML was not escaped: %q", unsafe_rendered)
 	}
@@ -427,7 +427,7 @@ func Test_markdown_footnotes_convert_to_macromark_ref(t *testing.T) {
 
 func Test_markdown_footnotes_support_continuations_and_blocks(t *testing.T) {
 	input := "Reference[^note].\n\n[^note]: first paragraph\n    continued **bold**\n\n    - first item\n    - second item\n\n    | Header |\n    | --- |\n    | Cell |\n\n    ```go\n    fmt.Println(1)\n    ```\n        indented code"
-	rendered := macro.Markdown(nil, map[string]string{"data": input})["data"].(string)
+	rendered := macro.Markdown(nil, map[string]string{"data": input}).Data
 	if strings.Count(rendered, "<footnote_title") != 1 || !strings.Contains(rendered, "first paragraph continued <b>bold</b>") {
 		t.Fatalf("multiline Markdown footnote paragraph was not rendered: %q", rendered)
 	}
@@ -445,7 +445,7 @@ func Test_markdown_footnotes_support_continuations_and_blocks(t *testing.T) {
 	}
 
 	empty_body_input := "Reference[^empty].\n\n[^empty]:\n    continuation body"
-	empty_body_rendered := macro.Markdown(nil, map[string]string{"data": empty_body_input})["data"].(string)
+	empty_body_rendered := macro.Markdown(nil, map[string]string{"data": empty_body_input}).Data
 	if !strings.Contains(empty_body_rendered, "continuation body") {
 		t.Fatalf("empty-first-line Markdown footnote body was not collected: %q", empty_body_rendered)
 	}
@@ -453,7 +453,7 @@ func Test_markdown_footnotes_support_continuations_and_blocks(t *testing.T) {
 
 func Test_markdown_footnote_reference_inside_nested_block_macro_is_rendered(t *testing.T) {
 	input := "- Reference[^note]\n\n[^note]: note body"
-	rendered := macro.Markdown(nil, map[string]string{"data": input})["data"].(string)
+	rendered := macro.Markdown(nil, map[string]string{"data": input}).Data
 	if !strings.Contains(rendered, `Reference<sup><a title="note body" id="open_namu_fn_`) || !strings.Contains(rendered, "note body") || !strings.Contains(rendered, "<footnote_title") {
 		t.Fatalf("nested footnote reference was not rendered: %q", rendered)
 	}
@@ -467,7 +467,7 @@ func Test_markdown_footnote_reference_inside_nested_block_macro_is_rendered(t *t
 
 func Test_markdown_footnotes_first_definition_wins_and_unused_definitions_are_omitted(t *testing.T) {
 	input := "Reference[^note].\n\n[^note]: first body\n[^note]: duplicate body\n\n[^unused]: unused body"
-	rendered := macro.Markdown(nil, map[string]string{"data": input})["data"].(string)
+	rendered := macro.Markdown(nil, map[string]string{"data": input}).Data
 	if strings.Count(rendered, "<footnote_title") != 1 || !strings.Contains(rendered, "first body") || strings.Contains(rendered, "duplicate body") || strings.Contains(rendered, "unused body") {
 		t.Fatalf("footnote definition precedence or orphan handling changed: %q", rendered)
 	}
@@ -480,7 +480,7 @@ func Test_markdown_footnotes_ignore_link_and_image_destinations(t *testing.T) {
 		t.Fatalf("footnote syntax in link/image destinations was converted: %q", source)
 	}
 
-	rendered := macro.Markdown(nil, map[string]string{"data": input})["data"].(string)
+	rendered := macro.Markdown(nil, map[string]string{"data": input}).Data
 	if !strings.Contains(rendered, `href="https://example.test/auto/[^note]"`) || !strings.Contains(rendered, `href="https://example.test/[^note]"`) || !strings.Contains(rendered, `src="https://example.test/image/[^note].png"`) {
 		t.Fatalf("link or image destination was changed by footnote parsing: %q", rendered)
 	}
@@ -603,22 +603,22 @@ func Test_markdown_macromark_nested_block_conversion(t *testing.T) {
 		})
 	}
 
-	nested_list_html := macro.Markdown(nil, map[string]string{"data": "- outer\n  - inner"})["data"].(string)
+	nested_list_html := macro.Markdown(nil, map[string]string{"data": "- outer\n  - inner"}).Data
 	if !strings.Contains(nested_list_html, `<ul><li style="margin-left: 0px;" class="opennamu_list_1">outer</li><li style="margin-left: 20px;" class="opennamu_list_2">inner</li></ul>`) {
 		t.Fatalf("nested list HTML structure is incorrect: %q", nested_list_html)
 	}
 
-	three_level_list_html := macro.Markdown(nil, map[string]string{"data": "- a\n  - b\n    - c"})["data"].(string)
+	three_level_list_html := macro.Markdown(nil, map[string]string{"data": "- a\n  - b\n    - c"}).Data
 	if !strings.Contains(three_level_list_html, `<ul><li style="margin-left: 0px;" class="opennamu_list_1">a</li><li style="margin-left: 20px;" class="opennamu_list_2">b</li><li style="margin-left: 40px;" class="opennamu_list_3">c</li></ul>`) {
 		t.Fatalf("three-level Markdown list lost its nesting depth: %q", three_level_list_html)
 	}
 
-	nested_quote_html := macro.Markdown(nil, map[string]string{"data": "> outer\n> > inner"})["data"].(string)
+	nested_quote_html := macro.Markdown(nil, map[string]string{"data": "> outer\n> > inner"}).Data
 	if !strings.Contains(nested_quote_html, `<hr class="mini_hr"><blockquote><div>outer<hr class="mini_hr"><blockquote><div>inner</div></blockquote><hr class="mini_hr"></div></blockquote><hr class="mini_hr">`) {
 		t.Fatalf("nested blockquote HTML structure is incorrect: %q", nested_quote_html)
 	}
 
-	task_list_html := macro.Markdown(nil, map[string]string{"data": "- [ ] pending\n- [x] complete"})["data"].(string)
+	task_list_html := macro.Markdown(nil, map[string]string{"data": "- [ ] pending\n- [x] complete"}).Data
 	if !strings.Contains(task_list_html, `<input disabled="" type="checkbox"> pending`) || !strings.Contains(task_list_html, `<input checked="" disabled="" type="checkbox"> complete`) {
 		t.Fatalf("task list did not render checked and unchecked boxes: %q", task_list_html)
 	}
@@ -723,7 +723,7 @@ func Test_macromark_render_escaped_delimiters_and_named_arguments(t *testing.T) 
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			result := macro.Macromark_new(nil, map[string]string{"data": test_case.input}, "html").Main()
-			got, _ := result["data"].(string)
+			got := result.Data
 			if got != test_case.want {
 				t.Fatalf("Macromark render = %q, want %q", got, test_case.want)
 			}
@@ -734,7 +734,7 @@ func Test_macromark_render_escaped_delimiters_and_named_arguments(t *testing.T) 
 func Test_macromark_ref_macro_renders_numbered_footnotes(t *testing.T) {
 	input := "First [ref(123)] and second [ref([b(note)])]."
 	result := macro.Macromark_new(nil, map[string]string{"data": input}, "html").Main()
-	rendered, _ := result["data"].(string)
+	rendered := result.Data
 
 	first_reference := strings.Index(rendered, `rfn_1" href="#`)
 	second_reference := strings.Index(rendered, `rfn_2" href="#`)
@@ -750,13 +750,13 @@ func Test_macromark_ref_macro_renders_numbered_footnotes(t *testing.T) {
 	}
 
 	repeated_result := macro.Macromark_new(nil, map[string]string{"data": "[ref(shared)] [ref(shared)]"}, "html").Main()
-	repeated_rendered, _ := repeated_result["data"].(string)
+	repeated_rendered := repeated_result.Data
 	if strings.Count(repeated_rendered, "<footnote_title") != 1 || !strings.Contains(repeated_rendered, `rfn_1" href="#`) || !strings.Contains(repeated_rendered, `rfn_2" href="#`) {
 		t.Fatalf("identical anonymous footnotes were not grouped like NamuMark: %q", repeated_rendered)
 	}
 
 	unsafe_result := macro.Macromark_new(nil, map[string]string{"data": `[ref(<script>alert(1)</script>)]`}, "html").Main()
-	unsafe_rendered, _ := unsafe_result["data"].(string)
+	unsafe_rendered := unsafe_result.Data
 	if strings.Contains(unsafe_rendered, `<script>`) || !strings.Contains(unsafe_rendered, `&lt;script&gt;`) {
 		t.Fatalf("footnote body did not preserve HTML escaping: %q", unsafe_rendered)
 	}
@@ -794,7 +794,7 @@ func Test_macromark_named_internal_link_keeps_legacy_call_compatibility(t *testi
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			result := macro.Macromark_new(db, map[string]string{"data": test_case.input}, "html").Main()
-			got, _ := result["data"].(string)
+			got := result.Data
 			if got != test_case.want {
 				t.Fatalf("Macromark render = %q, want %q", got, test_case.want)
 			}
@@ -929,7 +929,7 @@ func Test_markdown_html_uses_generated_macromark_code_macro(t *testing.T) {
 	result := macro.Markdown(nil, map[string]string{
 		"data": "```go\nfmt.Println(x, y)\n```",
 	})
-	got, _ := result["data"].(string)
+	got := result.Data
 	if !strings.Contains(got, `<button class="__ON_BUTTON__ opennamu_syntax_copy" type="button" data-syntax-id="opennamu_syntax_0">copy</button><pre id="syntax"><code class="go" id="opennamu_syntax_0">fmt.Println(x, y)&#10;</code></pre>`) {
 		t.Fatalf("Markdown code macro rendered incorrectly: %q", got)
 	}
@@ -961,7 +961,7 @@ func Test_markdown_compatibility_blocks_render_as_expected(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			result := macro.Markdown(db, map[string]string{"data": test_case.input})
-			got, _ := result["data"].(string)
+			got := result.Data
 			if !strings.Contains(got, test_case.want) {
 				t.Fatalf("Markdown HTML = %q, want to contain %q", got, test_case.want)
 			}
@@ -971,7 +971,7 @@ func Test_markdown_compatibility_blocks_render_as_expected(t *testing.T) {
 
 func Test_macromark_text_escape_does_not_change_plain_double_commas(t *testing.T) {
 	result := macro.Macromark_new(nil, map[string]string{"data": `plain,,commas`}, "html").Main()
-	got, _ := result["data"].(string)
+	got := result.Data
 	if !strings.Contains(got, `plain,,commas`) {
 		t.Fatalf("plain text double comma changed: %q", got)
 	}

@@ -4,15 +4,20 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_xref(config tool.Config, num_str string, doc_name string, do_type string) map[string]any {
+// Api_w_xref_result는 역링크 목록 결과다.
+type Api_w_xref_result struct {
+	Response   tool.Api_status `json:"response"`
+	Data       [][]string      `json:"data"`
+	Link_count *string         `json:"link_count,omitempty"`
+}
+
+func Api_w_xref(config tool.Config, num_str string, doc_name string, do_type string) Api_w_xref_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_w_xref_result{Response: tool.Api_status_ok, Data: [][]string{}}
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = [][]string{}
-
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 
@@ -79,11 +84,11 @@ func Api_w_xref(config tool.Config, num_str string, doc_name string, do_type str
 			[]any{&link_count},
 			doc_name,
 		)
-		return_data["link_count"] = link_count
+		return_data.Link_count = &link_count
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = data_list
 
 	return return_data
 }

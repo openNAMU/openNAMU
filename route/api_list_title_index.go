@@ -4,7 +4,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_list_title_index(config tool.Config, num string) map[string]any {
+// Api_list_title_index_result는 문서 제목 목록 결과다.
+type Api_list_title_index_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+}
+
+func Api_list_title_index(config tool.Config, num string) Api_list_title_index_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -35,9 +41,5 @@ func Api_list_title_index(config tool.Config, num string) map[string]any {
 		data_list = append(data_list, title)
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-
-	return return_data
+	return Api_list_title_index_result{Response: tool.Api_status_ok, Data: data_list}
 }

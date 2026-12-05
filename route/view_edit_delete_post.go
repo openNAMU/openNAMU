@@ -11,17 +11,16 @@ func View_edit_delete_post(config tool.Config, doc_name string, send string, agr
 		return tool.Get_error_page(db, config, "recaptcha")
 	}
 
-	api_data := Api_edit_delete_post(config, doc_name, send, agree)
-	response, _ := api_data["response"].(string)
-	switch response {
-	case "ok", "not exist":
+	api_err := Api_edit_delete_post(config, doc_name, send, agree)
+	if api_err == nil || api_err.Status == tool.Api_status_not_exist {
 		return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
-	case "require auth":
+	}
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	error_name, ok := api_data["data"].(string)
-	if !ok {
+	error_name := api_err.Code
+	if error_name == "" {
 		error_name = "error"
 	}
 

@@ -18,15 +18,11 @@ func View_user_watch_list(config tool.Config, num string, do_type string) string
 		return tool.Get_redirect("/login")
 	}
 	api_data := Api_user_watch_list(config, config.IP, num, do_type)
-	response, _ := api_data["response"].(string)
-	if response != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	data_list, ok := api_data["data"].([]User_watch_item)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
+	data_list := api_data.Data
 	data_html := ""
 
 	if len(data_list) > 0 {
@@ -97,8 +93,8 @@ func View_user_watch_list(config tool.Config, num string, do_type string) string
 		total_count := bbs_watch_merged_count(db, config.IP)
 		has_next := page*50 < total_count
 		data_html += tool.Get_page_control(db, page, len(data_list), 50, page_url, has_next)
-	} else if has_next, ok := api_data["has_next"].(bool); ok {
-		data_html += tool.Get_page_control(db, tool.Str_to_int(num), len(data_list), 50, page_url, has_next)
+	} else if api_data.Has_next != nil {
+		data_html += tool.Get_page_control(db, tool.Str_to_int(num), len(data_list), 50, page_url, *api_data.Has_next)
 	} else {
 		data_html += tool.Get_page_control(db, tool.Str_to_int(num), len(data_list), 50, page_url)
 	}

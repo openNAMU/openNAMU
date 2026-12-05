@@ -33,15 +33,12 @@ func bbs_date_backends() []string {
 	return backends
 }
 
-func assert_bbs_data(t *testing.T, res map[string]any, want [][]string) {
-	if response := res["response"]; response != "ok" {
-		t.Fatalf("response = %v, want ok", res)
+func assert_bbs_data(t *testing.T, res route.Api_record_list_result, api_err *tool.Api_error, want [][]string) {
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
 
-	got, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res)
-	}
+	got := res.Data
 	if len(got) != len(want) {
 		t.Fatalf("data len = %d, want %d; got=%v want=%v", len(got), len(want), got, want)
 	}
@@ -65,8 +62,8 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 				record_test_seed_post_with_date(db, t, "5", "1", "alice", "2020-01-01")
 				record_test_seed_post_with_date(db, t, "5", "2", "bob", "2025-01-01")
 
-				res := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, [][]string{{"5", "2020-01-01"}})
+				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
+				assert_bbs_data(t, res, api_err, [][]string{{"5", "2020-01-01"}})
 			})
 
 			t.Run("own_latest_date", func(t *testing.T) {
@@ -78,8 +75,8 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 				record_test_seed_post_with_date(db, t, "5", "2", "alice", "2024-01-01")
 				record_test_seed_post_with_date(db, t, "5", "3", "bob", "2025-01-01")
 
-				res := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, [][]string{{"5", "2024-01-01"}})
+				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
+				assert_bbs_data(t, res, api_err, [][]string{{"5", "2024-01-01"}})
 			})
 
 			t.Run("legacy_missing_date", func(t *testing.T) {
@@ -90,8 +87,8 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 				record_test_seed_post_with_date(db, t, "5", "1", "alice", "")
 				record_test_seed_post_with_date(db, t, "5", "2", "bob", "2025-01-01")
 
-				res := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, [][]string{{"5", ""}})
+				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
+				assert_bbs_data(t, res, api_err, [][]string{{"5", ""}})
 			})
 
 			t.Run("special_and_numeric_sort", func(t *testing.T) {
@@ -106,8 +103,8 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 				record_test_seed_post_with_date(db, t, "0", "1", "alice", "2020-02-01")
 				record_test_seed_post_with_date(db, t, "-1", "1", "alice", "2020-03-01")
 
-				res := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, [][]string{
+				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
+				assert_bbs_data(t, res, api_err, [][]string{
 					{"11", "2020-01-11"},
 					{"10", "2020-01-10"},
 					{"9", "2020-01-09"},
@@ -126,12 +123,12 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 					record_test_seed_post_with_date(db, t, fmt.Sprintf("%d", i), "1", "alice", "2026-01-01")
 				}
 
-				page1 := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				page2 := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "2")
+				page1, page1_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
+				page2, page2_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "2")
 
-				data1 := page1["data"].([][]string)
-				if len(data1) != 50 {
-					t.Fatalf("page1 len = %d, want 50", len(data1))
+				data1 := page1.Data
+				if page1_err != nil || len(data1) != 50 {
+					t.Fatalf("page1 err = %v len = %d, want 50", page1_err, len(data1))
 				}
 				if data1[0][0] != "51" || data1[len(data1)-1][0] != "2" {
 					t.Fatalf("page1 boundary wrong: first=%q last=%q", data1[0][0], data1[len(data1)-1][0])
@@ -142,9 +139,9 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 					}
 				}
 
-				data2 := page2["data"].([][]string)
-				if len(data2) != 1 {
-					t.Fatalf("page2 len = %d, want 1", len(data2))
+				data2 := page2.Data
+				if page2_err != nil || len(data2) != 1 {
+					t.Fatalf("page2 err = %v len = %d, want 1", page2_err, len(data2))
 				}
 				if data2[0][0] != "1" || data2[0][1] != "2026-01-01" {
 					t.Fatalf("page2 wrong: %v", data2[0])
@@ -160,20 +157,20 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 					record_test_seed_post_with_date(db, t, fmt.Sprintf("%d", i), "1", "alice", "2026-01-01")
 				}
 
-				page1 := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				page2 := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "2")
+				page1, page1_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
+				page2, page2_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "2")
 
-				data1 := page1["data"].([][]string)
-				if len(data1) != 50 {
-					t.Fatalf("page1 len = %d, want 50", len(data1))
+				data1 := page1.Data
+				if page1_err != nil || len(data1) != 50 {
+					t.Fatalf("page1 err = %v len = %d, want 50", page1_err, len(data1))
 				}
 				if data1[0][0] != "50" || data1[len(data1)-1][0] != "1" {
 					t.Fatalf("page1 boundary wrong: first=%q last=%q", data1[0][0], data1[len(data1)-1][0])
 				}
 
-				data2 := page2["data"].([][]string)
-				if len(data2) != 0 {
-					t.Fatalf("page2 len = %d, want 0; got=%v", len(data2), data2)
+				data2 := page2.Data
+				if page2_err != nil || len(data2) != 0 {
+					t.Fatalf("page2 err = %v len = %d, want 0", page2_err, len(data2))
 				}
 			})
 
@@ -184,18 +181,18 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 				seed_record_access_auth(db, t)
 				record_test_seed_post_with_date(db, t, "5", "1", "alice", "2026-01-01")
 
-				self := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				hidel := route.Api_record_bbs(tool.Config{IP: "hidel_user", Session: &emptySession{}}, "alice", "1")
-				regular := route.Api_record_bbs(tool.Config{IP: "regular", Session: &emptySession{}}, "alice", "1")
+				_, self_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
+				_, hidel_err := route.Api_record_bbs(tool.Config{IP: "hidel_user", Session: &emptySession{}}, "alice", "1")
+				_, regular_err := route.Api_record_bbs(tool.Config{IP: "regular", Session: &emptySession{}}, "alice", "1")
 
-				if response := self["response"]; response != "ok" {
-					t.Fatalf("self response = %v, want ok", response)
+				if self_err != nil {
+					t.Fatalf("self response = %v, want ok", self_err)
 				}
-				if response := hidel["response"]; response != "ok" {
-					t.Fatalf("hidel response = %v, want ok", response)
+				if hidel_err != nil {
+					t.Fatalf("hidel response = %v, want ok", hidel_err)
 				}
-				if response := regular["response"]; response != "require auth" {
-					t.Fatalf("regular response = %v, want require auth", response)
+				if regular_err == nil || regular_err.Status != tool.Api_status_require_auth {
+					t.Fatalf("regular response = %v, want require auth", regular_err)
 				}
 			})
 		})

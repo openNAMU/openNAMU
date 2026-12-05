@@ -7,23 +7,18 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_comment_all_delete(config tool.Config, set_id string, set_code string) map[string]any {
+func Api_bbs_w_comment_all_delete(config tool.Config, set_id string, set_code string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if set_id != "0" && set_id != thread_bbs_id {
-		return_data["response"] = "not allowed"
-		return return_data
+		return tool.Api_error_general("not allowed")
 	}
 	if _, exists := tool.Get_bbs_data_value(db, set_id, set_code, "title"); !exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
-		return return_data
+		return tool.Api_error_not_exist("post")
 	}
 	if !tool.Check_permission(db, "bbs_comment_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	comment_set_id := set_id + "-" + set_code
@@ -65,6 +60,5 @@ func Api_bbs_w_comment_all_delete(config tool.Config, set_id string, set_code st
 		tool.Search_bbs_index_delete_comment(set_id, set_code, comment_code)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

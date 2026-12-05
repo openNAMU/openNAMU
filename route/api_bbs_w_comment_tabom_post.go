@@ -38,35 +38,27 @@ func Bbs_comment_vote_target_check(tx *sql.Tx, set_id string, set_code string, c
 	return "ok", nil
 }
 
-func Api_bbs_w_comment_tabom_post(config tool.Config, set_id string, set_code string, comment_code string, vote_type string) map[string]any {
+func Api_bbs_w_comment_tabom_post(config tool.Config, set_id string, set_code string, comment_code string, vote_type string) (Api_bbs_tabom_post_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if Bbs_is_special_board(set_id) && set_id != "0" && set_id != thread_bbs_id {
-		return_data["response"] = "not allowed"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.New_api_error("not allowed", "")
 	}
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_require_auth("")
 	}
 
 	if !tool.Check_acl(db, set_id, "", "bbs_comment", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_require_auth("")
 	}
 	if !Bbs_tabom_vote_type_valid(vote_type) {
-		return_data["response"] = "error"
-		return_data["data"] = "vote_type"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_general("vote_type")
 	}
 
 	comment_set_id, comment_set_code, exists := Bbs_search_comment_location(set_id, set_code, comment_code)
 	if !exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_not_exist("comment")
 	}
 
 	comment := ""
@@ -77,9 +69,7 @@ func Api_bbs_w_comment_tabom_post(config tool.Config, set_id string, set_code st
 		comment_set_id,
 		comment_set_code,
 	) || strings.TrimSpace(comment) == "" {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_not_exist("comment")
 	}
 	blind := ""
 	tool.QueryRow_DB(
@@ -91,38 +81,37 @@ func Api_bbs_w_comment_tabom_post(config tool.Config, set_id string, set_code st
 	)
 	comment_manage := tool.Check_permission(db, "bbs_comment_manage", config.IP)
 	if blind == "O" && !comment_manage {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_require_auth("")
 	}
 
-	var result map[string]any
+	var result Api_bbs_tabom_post_result
+	var result_err *tool.Api_error
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
 		target_response, target_err := Bbs_comment_vote_target_check(tx, comment_set_id, comment_set_code, comment_manage)
 		if target_err != nil {
 			return target_err
 		}
 		if target_response != "ok" {
-			result = map[string]any{"response": target_response}
 			if target_response == "not exist" {
-				result["data"] = "comment"
+				result_err = tool.Api_error_not_exist("comment")
+			} else {
+				result_err = tool.New_api_error(tool.Api_status(target_response), "")
 			}
 			return nil
 		}
-		result, target_err = Api_bbs_tabom_post(tx, config.IP, comment_set_id, comment_set_code, vote_type)
+		result, result_err, target_err = Api_bbs_tabom_post(tx, config.IP, comment_set_id, comment_set_code, vote_type)
 		return target_err
 	}); err != nil {
-		if Bbs_board_missing_response(return_data, err, "bbs") {
-			return return_data
+		if errors.Is(err, bbs_board_missing_error) {
+			return Api_bbs_tabom_post_result{}, tool.Api_error_not_exist("bbs")
 		}
-		return map[string]any{"response": "error", "data": "database"}
+		return Api_bbs_tabom_post_result{}, tool.Api_error_general("database")
 	}
 
-	if result["response"] == "ok" {
+	if result.Response == tool.Api_status_ok && result.Data != nil {
 		if comment_page, exists := Bbs_comment_page_for_code(db, set_id, set_code, comment_code); exists {
-			if result_data, ok := result["data"].(map[string]any); ok {
-				result_data["page"] = comment_page
-			}
+			result.Data.Page = comment_page
 		}
 	}
-	return result
+	return result, result_err
 }

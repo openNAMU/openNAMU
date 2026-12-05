@@ -20,9 +20,9 @@ func Test_Api_bbs_w_comment_page_preserves_offset(t *testing.T) {
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	page := route.Api_bbs_w_comment_page(config, board_id+"-1", true, "around", 2)
-	comments, ok := page["data"].([]map[string]string)
-	if page["response"] != "ok" || !ok || len(comments) != 2 {
-		t.Fatalf("page 2 = response %v, data %T(%v); want ok and 2 comments", page["response"], page["data"], page["data"])
+	comments := page.Data
+	if page.Response != tool.Api_status_ok || len(comments) != 2 {
+		t.Fatalf("page 2 = response %v, count %d; want ok and 2 comments", page.Response, len(comments))
 	}
 	if comments[0]["code"] != "51" || comments[1]["code"] != "52" {
 		t.Fatalf("page 2 comment codes = %q, %q; want 51, 52", comments[0]["code"], comments[1]["code"])
@@ -58,9 +58,9 @@ func Test_Api_bbs_w_comment_traversal_preserves_nested_branch_order(t *testing.T
 
 	config := tool.Config{IP: "unprivileged_ip", Session: &emptySession{}}
 	result := route.Api_bbs_w_comment_all(config, board_id+"-1", true, "around")
-	comments, ok := result["data"].([]map[string]string)
-	if result["response"] != "ok" || !ok || len(comments) != 9 {
-		t.Fatalf("nested comments = response %v, data %T(%v); want ok and 9 comments", result["response"], result["data"], result["data"])
+	comments := result.Data
+	if result.Response != tool.Api_status_ok || len(comments) != 9 {
+		t.Fatalf("nested comments = response %v, count %d; want ok and 9 comments", result.Response, len(comments))
 	}
 	want := []struct {
 		id   string
@@ -98,18 +98,18 @@ func Test_Api_bbs_w_comment_traversal_is_depth_first(t *testing.T) {
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	one := route.Api_bbs_w_comment_one(config, true, "", board_id+"-1-1")
-	one_comments, ok := one["data"].([]map[string]string)
-	if one["response"] != "ok" || !ok || len(one_comments) != 1 || one_comments[0]["code"] != "1" {
-		t.Fatalf("single-comment API = response %v, data %T(%v); want one comment with code 1", one["response"], one["data"], one["data"])
+	one_comments := one.Data
+	if one.Response != tool.Api_status_ok || len(one_comments) != 1 || one_comments[0]["code"] != "1" {
+		t.Fatalf("single-comment API = response %v, count %d; want one comment with code 1", one.Response, len(one_comments))
 	}
 
 	result := route.Api_bbs_w_comment_all(config, board_id+"-1", true, "around")
-	if result["response"] != "ok" {
-		t.Fatalf("Api_bbs_w_comment_all response = %v, want ok", result["response"])
+	if result.Response != tool.Api_status_ok {
+		t.Fatalf("Api_bbs_w_comment_all response = %v, want ok", result.Response)
 	}
-	comments, ok := result["data"].([]map[string]string)
-	if !ok || len(comments) != 3 {
-		t.Fatalf("Api_bbs_w_comment_all data = %T(%v), want 3 comments", result["data"], result["data"])
+	comments := result.Data
+	if len(comments) != 3 {
+		t.Fatalf("Api_bbs_w_comment_all data = %v, want 3 comments", result.Data)
 	}
 	want := []struct {
 		id   string
@@ -126,9 +126,9 @@ func Test_Api_bbs_w_comment_traversal_is_depth_first(t *testing.T) {
 	}
 
 	page := route.Api_bbs_w_comment_page(config, board_id+"-1", true, "around", 1)
-	page_comments, ok := page["data"].([]map[string]string)
-	if page["response"] != "ok" || !ok || len(page_comments) != len(want) {
-		t.Fatalf("Api_bbs_w_comment_page = response %v, data %T(%v); want ok and 3 comments", page["response"], page["data"], page["data"])
+	page_comments := page.Data
+	if page.Response != tool.Api_status_ok || len(page_comments) != len(want) {
+		t.Fatalf("Api_bbs_w_comment_page = response %v, count %d; want ok and 3 comments", page.Response, len(page_comments))
 	}
 	for index, expected := range want {
 		if page_comments[index]["id"] != expected.id || page_comments[index]["code"] != expected.code {
@@ -149,17 +149,15 @@ func Test_Api_bbs_w_comment_traversal_is_depth_first(t *testing.T) {
 	}
 	denied_config := tool.Config{IP: "unprivileged_ip", Session: &emptySession{}}
 	denied_one := route.Api_bbs_w_comment_one(denied_config, false, "around", board_id+"-1")
-	if denied_one["response"] != "require auth" {
-		t.Errorf("unauthorized comment response = %v, want require auth", denied_one["response"])
+	if denied_one.Response != tool.Api_status_require_auth {
+		t.Errorf("unauthorized comment response = %v, want require auth", denied_one.Response)
 	}
 	denied_all := route.Api_bbs_w_comment_all(denied_config, board_id+"-1", false, "around")
-	denied_comments, ok := denied_all["data"].([]map[string]string)
-	if denied_all["response"] != "ok" || !ok || len(denied_comments) != 0 {
-		t.Errorf("unauthorized all-comments response = %v, data %T(%v); want legacy ok with an empty slice", denied_all["response"], denied_all["data"], denied_all["data"])
+	if denied_all.Response != tool.Api_status_ok || len(denied_all.Data) != 0 {
+		t.Errorf("unauthorized all-comments response = %v, count %d; want legacy ok with an empty slice", denied_all.Response, len(denied_all.Data))
 	}
 	denied_page := route.Api_bbs_w_comment_page(denied_config, board_id+"-1", false, "around", 1)
-	denied_page_comments, ok := denied_page["data"].([]map[string]string)
-	if denied_page["response"] != "ok" || !ok || len(denied_page_comments) != 0 {
-		t.Errorf("unauthorized comment page response = %v, data %T(%v); want ok with an empty slice", denied_page["response"], denied_page["data"], denied_page["data"])
+	if denied_page.Response != tool.Api_status_ok || len(denied_page.Data) != 0 {
+		t.Errorf("unauthorized comment page response = %v, count %d; want ok with an empty slice", denied_page.Response, len(denied_page.Data))
 	}
 }

@@ -5,14 +5,18 @@ import (
 	"strings"
 )
 
-func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, comment_code string) map[string]any {
+// Api_bbs_w_edit_view_result는 수정 화면 데이터 결과다.
+type Api_bbs_w_edit_view_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     map[string]string `json:"data,omitempty"`
+}
+
+func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, comment_code string) (Api_bbs_w_edit_view_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if Bbs_is_special_board(set_id) && set_id != thread_bbs_id {
-		return_data["response"] = "not allowed"
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.New_api_error("not allowed", "")
 	}
 
 	bbs_name := ""
@@ -22,15 +26,11 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 		[]any{&bbs_name},
 		set_id,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "bbs"
-
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.Api_error_not_exist("bbs")
 	}
 
 	if !Bbs_post_blind_allowed(db, set_id, set_code, config.IP, nil) {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.Api_error_require_auth("")
 	}
 
 	edit_acl := "bbs_edit"
@@ -38,15 +38,10 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 		edit_acl = "bbs_comment"
 	}
 	if !tool.Check_acl(db, set_id, "", edit_acl, config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.Api_error_require_auth("")
 	}
 	if set_id == "0" && set_code == "" && comment_code == "" {
-		return_data["response"] = "not exist"
-		return_data["data"] = "bbs"
-
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.Api_error_not_exist("bbs")
 	}
 
 	data := map[string]string{
@@ -69,10 +64,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 		}
 
 		if comment_set_code == "" {
-			return_data["response"] = "not exist"
-			return_data["data"] = "comment"
-
-			return return_data
+			return Api_bbs_w_edit_view_result{}, tool.Api_error_not_exist("comment")
 		}
 
 		comment := ""
@@ -83,10 +75,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 			comment_set_id,
 			comment_set_code,
 		) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "comment"
-
-			return return_data
+			return Api_bbs_w_edit_view_result{}, tool.Api_error_not_exist("comment")
 		}
 
 		comment_user_id := ""
@@ -97,10 +86,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 			comment_set_id,
 			comment_set_code,
 		) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "comment"
-
-			return return_data
+			return Api_bbs_w_edit_view_result{}, tool.Api_error_not_exist("comment")
 		}
 
 		comment_manage := tool.Check_permission(db, "bbs_comment_manage", config.IP)
@@ -113,27 +99,18 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 			comment_set_code,
 		)
 		if blind == "O" && !comment_manage {
-			return_data["response"] = "require auth"
-			return return_data
+			return Api_bbs_w_edit_view_result{}, tool.Api_error_require_auth("")
 		}
 		if comment_user_id != config.IP && !comment_manage {
-			return_data["response"] = "require auth"
-
-			return return_data
+			return Api_bbs_w_edit_view_result{}, tool.Api_error_require_auth("")
 		}
 
 		data["data"] = comment
-		return_data["response"] = "ok"
-		return_data["data"] = data
-
-		return return_data
+		return Api_bbs_w_edit_view_result{Response: tool.Api_status_ok, Data: data}, nil
 	}
 
 	if set_code == "" {
-		return_data["response"] = "ok"
-		return_data["data"] = data
-
-		return return_data
+		return Api_bbs_w_edit_view_result{Response: tool.Api_status_ok, Data: data}, nil
 	}
 
 	title := ""
@@ -151,10 +128,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 		set_id,
 		set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
-
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.Api_error_not_exist("post")
 	}
 
 	user_id := ""
@@ -165,16 +139,11 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 		set_id,
 		set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
-
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.Api_error_not_exist("post")
 	}
 
 	if user_id != config.IP && !tool.Check_permission(db, "bbs_post_manage", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return Api_bbs_w_edit_view_result{}, tool.Api_error_require_auth("")
 	}
 
 	data["title"] = title
@@ -203,8 +172,5 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 	}
 	rows.Close()
 	data["tags"] = strings.Join(tag_list, ", ")
-	return_data["response"] = "ok"
-	return_data["data"] = data
-
-	return return_data
+	return Api_bbs_w_edit_view_result{Response: tool.Api_status_ok, Data: data}, nil
 }

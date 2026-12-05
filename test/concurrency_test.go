@@ -67,9 +67,11 @@ func Test_long_write_lock_finish_or_clean_fail(t *testing.T) {
 						rebuildPanic = fmt.Sprintf("%v", r)
 					}
 				}()
-				out := route.Api_setting_backlink_reset_post_internal(admin, "fast")
-				if resp, ok := out["response"].(string); ok {
-					rebuildResponse = resp
+				out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "fast")
+				if api_err != nil {
+					rebuildResponse = string(api_err.Status)
+				} else {
+					rebuildResponse = string(out.Response)
 				}
 			}()
 
@@ -119,8 +121,11 @@ func Test_multi_write(t *testing.T) {
 							atomic.AddInt64(&panicCount, 1)
 						}
 					}()
-					out := route.Api_setting_backlink_reset_post_internal(admin, "fast")
-					resp, _ := out["response"].(string)
+					out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "fast")
+					resp := out.Response
+					if api_err != nil {
+						resp = api_err.Status
+					}
 					switch resp {
 					case "ok", "partial_failure", "failure":
 						atomic.AddInt64(&okCount, 1)

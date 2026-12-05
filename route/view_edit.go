@@ -18,17 +18,14 @@ func View_edit(config tool.Config, doc_name string, load_doc_name string) string
 		return tool.Get_error_page(db, config, "title length")
 	}
 
-	var raw_data map[string]any
 	raw_data_get := ""
-	if load_doc_name == "" {
-		raw_data = Api_w_raw(config, doc_name, "", "")
-	} else {
+	raw_data := Api_w_raw(config, doc_name, "", "")
+	if load_doc_name != "" {
 		raw_data = Api_w_raw(config, load_doc_name, "", "")
 	}
 
-	raw_response, _ := raw_data["response"].(string)
-	if raw_response == "ok" {
-		raw_data_get, _ = raw_data["data"].(string)
+	if raw_data.Response == tool.Api_status_ok {
+		raw_data_get = raw_data.Data_string()
 	}
 
 	return View_edit_page(db, config, doc_name, load_doc_name, raw_data_get, "", "", "")

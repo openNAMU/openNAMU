@@ -7,18 +7,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_comment_one_delete(config tool.Config, set_id string, set_code string) map[string]any {
+func Api_bbs_w_comment_one_delete(config tool.Config, set_id string, set_code string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-
 	set_code_split := strings.Split(set_code, "-")
 	if len(set_code_split) < 2 {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
-
-		return return_data
+		return tool.Api_error_not_exist("comment")
 	}
 
 	post_code := set_code_split[0]
@@ -36,10 +31,7 @@ func Api_bbs_w_comment_one_delete(config tool.Config, set_id string, set_code st
 		comment_set_id,
 		comment_set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
-
-		return return_data
+		return tool.Api_error_not_exist("comment")
 	}
 
 	comment_user_id := ""
@@ -50,16 +42,11 @@ func Api_bbs_w_comment_one_delete(config tool.Config, set_id string, set_code st
 		comment_set_id,
 		comment_set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
-
-		return return_data
+		return tool.Api_error_not_exist("comment")
 	}
 
 	if !tool.Check_permission(db, "bbs_comment_manage", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if err := Bbs_board_write_transaction(db, set_id, post_code, func(tx *sql.Tx) error {
 		if comment != "" {
@@ -81,15 +68,11 @@ func Api_bbs_w_comment_one_delete(config tool.Config, set_id string, set_code st
 		return nil
 	}); err != nil {
 		if err == bbs_board_missing_error {
-			return_data["response"] = "not exist"
-			return_data["data"] = "bbs"
-			return return_data
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
 	tool.Search_bbs_index_update_comment(db, set_id, post_code, set_code)
 
-	return_data["response"] = "ok"
-
-	return return_data
+	return nil
 }

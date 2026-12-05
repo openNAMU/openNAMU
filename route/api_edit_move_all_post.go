@@ -30,60 +30,50 @@ func Move_bbs_index_update(db *sql.DB, doc_name string) {
 	}
 }
 
-func Api_edit_move_all_post(config tool.Config, source string, target string, match_type string, send string) map[string]any {
+// Api_edit_move_all_result는 문서 일괄 이동 결과다.
+type Api_edit_move_all_result struct {
+	Response    tool.Api_status `json:"response"`
+	Moved_count int             `json:"data"`
+}
+
+func Api_edit_move_all_post(config tool.Config, source string, target string, match_type string, send string) (Api_edit_move_all_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_edit_move_all_result{}
 	if !tool.Check_permission(db, "document_move_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 	documents := Move_all_documents(db, source, target, match_type)
 	if len(documents) == 0 {
-		return_data["response"] = "error"
-		return_data["data"] = "move error"
-		return return_data
+		return return_data, tool.Api_error_general("move error")
 	}
 
 	target_list := map[string]bool{}
 	for _, document := range documents {
 		if !tool.Check_acl(db, document.old_name, "", "document_move", config.IP) || !tool.Check_acl(db, document.new_name, "", "document_move", config.IP) {
-			return_data["response"] = "require auth"
-			return return_data
+			return return_data, tool.Api_error_require_auth("")
 		}
 		if document.old_name == document.new_name || strings.ContainsAny(document.new_name, "\r\n") || tool.Get_len(document.new_name) > 256 {
-			return_data["response"] = "error"
-			return_data["data"] = "invalid document"
-			return return_data
+			return return_data, tool.Api_error_general("invalid document")
 		}
 		if !tool.Do_title_length_check(db, document.new_name, "document") {
-			return_data["response"] = "error"
-			return_data["data"] = "title length"
-			return return_data
+			return return_data, tool.Api_error_general("title length")
 		}
 		if target_list[document.new_name] {
-			return_data["response"] = "error"
-			return_data["data"] = "document already exist"
-			return return_data
+			return return_data, tool.Api_error_general("document already exist")
 		}
 		target_list[document.new_name] = true
 
 		target_exists, target_history_only := Move_document_exists(db, document.new_name)
 		if target_exists {
 			if target_history_only {
-				return_data["response"] = "error"
-				return_data["data"] = "document history exist"
-				return return_data
+				return return_data, tool.Api_error_general("document history exist")
 			}
-			return_data["response"] = "error"
-			return_data["data"] = "document already exist"
-			return return_data
+			return return_data, tool.Api_error_general("document already exist")
 		}
 		if Move_document_settings_exists(db, document.new_name) {
-			return_data["response"] = "error"
-			return_data["data"] = "move error"
-			return return_data
+			return return_data, tool.Api_error_general("move error")
 		}
 	}
 
@@ -102,9 +92,7 @@ func Api_edit_move_all_post(config tool.Config, source string, target string, ma
 		}
 		return nil
 	}); err != nil {
-		return_data["response"] = "error"
-		return_data["data"] = "move error"
-		return return_data
+		return return_data, tool.Api_error_general("move error")
 	}
 
 	for _, document := range documents {
@@ -114,7 +102,7 @@ func Api_edit_move_all_post(config tool.Config, source string, target string, ma
 	}
 	_ = tool.Search_bbs_index_mark_rebuild()
 
-	return_data["response"] = "ok"
-	return_data["data"] = len(documents)
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Moved_count = len(documents)
+	return return_data, nil
 }

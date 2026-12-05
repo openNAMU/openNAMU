@@ -19,10 +19,10 @@ func View_bbs_edit_post(config tool.Config, set_id string, set_code string, comm
 	}
 
 	api_data := Api_bbs_w_edit_post(config, set_id, set_code, comment_code, title, data, prefix, tags, document)
-	response, _ := api_data["response"].(string)
+	response := api_data.Response
 
-	if response == "ok" {
-		new_code, _ := api_data["data"].(string)
+	if response == tool.Api_status_ok {
+		new_code := api_data.Data
 		target := "/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(new_code)
 		if comment_code != "" {
 			target += "#" + tool.Url_parser(comment_code)
@@ -31,15 +31,15 @@ func View_bbs_edit_post(config tool.Config, set_id string, set_code string, comm
 		return tool.Get_redirect(target)
 	}
 
-	if response == "require auth" {
+	if response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	if response == "not exist" {
+	if response == tool.Api_status_not_exist {
 		return tool.Get_redirect("/bbs/main")
 	}
 
-	error_name, _ := api_data["data"].(string)
+	error_name := api_data.Data
 	if error_name == "empty data" {
 		return tool.Get_redirect("/bbs/in/" + tool.Url_parser(set_id))
 	}

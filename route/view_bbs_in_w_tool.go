@@ -60,7 +60,7 @@ func View_bbs_in_w_tool(config tool.Config, set_id string, set_code string) stri
 			comment_form = `<form method="post"><span>` + tool.Get_language(db, "delete_warning", true) + `</span><hr class="main_hr"><div>` + comment_actions + `</div></form>`
 		} else {
 			comment_data := Api_bbs_w_comment_all(config, set_id+"-"+set_code, true, "")
-			comments, _ := comment_data["data"].([]map[string]string)
+			comments := comment_data.Data
 			comment_html := ""
 			for _, comment := range comments {
 				if comment["comment"] == "" {
@@ -102,8 +102,8 @@ func View_bbs_in_w_tool(config tool.Config, set_id string, set_code string) stri
 
 	if tool.Check_permission(db, "bbs_manage", config.IP) {
 		post_api_data := Api_bbs_w(config, set_id, set_code)
-		post_data, post_data_ok := post_api_data["data"].(map[string]string)
-		if post_api_data["response"] == "ok" && post_data_ok {
+		post_data := post_api_data.Data
+		if post_api_data.Response == tool.Api_status_ok && post_data != nil {
 			excluded := post_data["excellent_excluded"] == "1"
 			status_text := "excellent_post_included_status"
 			action_text := "excellent_post_exclude"
@@ -126,10 +126,7 @@ func View_bbs_in_w_tool(config tool.Config, set_id string, set_code string) stri
 	}
 
 	if tool.Check_permission(db, "bbs_post_manage", config.IP) {
-		slow_mode_value := ""
-		if v, ok := Api_bbs_w_post_slow_mode(config, set_id, set_code)["data"].(string); ok {
-			slow_mode_value = v
-		}
+		slow_mode_value := Api_bbs_w_post_slow_mode(config, set_id, set_code).Data
 		data_html += `
             <h3>` + tool.Get_language(db, "slow_mode", true) + `</h3>
             <form method="post">

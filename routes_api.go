@@ -17,7 +17,11 @@ func Register_api_routes(r *gin.Engine) {
 	})
 
 	r.POST("/api/render", func(c *gin.Context) {
-		route_data := route.Api_w_render(Make_route_config(c), c.PostForm("name"), c.PostForm("data"), "api_view", c.PostForm("option"))
+		route_data, api_err := route.Api_w_render(Make_route_config(c), c.PostForm("name"), c.PostForm("data"), "api_view", c.PostForm("option"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
@@ -31,7 +35,11 @@ func Register_api_routes(r *gin.Engine) {
 		case "backlink":
 			render_type = "backlink"
 		}
-		route_data := route.Api_w_render(Make_route_config(c), c.PostForm("name"), c.PostForm("data"), render_type, c.PostForm("option"))
+		route_data, api_err := route.Api_w_render(Make_route_config(c), c.PostForm("name"), c.PostForm("data"), render_type, c.PostForm("option"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
@@ -44,11 +52,21 @@ func Register_api_routes(r *gin.Engine) {
 				data = string(encoded)
 			}
 		}
-		Compat_api_data(c, route.Api_vote_add_post(Make_route_config(c), data))
+		payload, api_err := route.Api_vote_add_post(Make_route_config(c), data)
+		if api_err != nil {
+			Compat_api_data(c, api_err.To_response())
+			return
+		}
+		Compat_api_data(c, payload)
 	})
 	r.POST("/api/vote/add", func(c *gin.Context) {
 		_ = c.Request.ParseForm()
-		Compat_api_data(c, route.Api_vote_add_post(Make_route_config(c), c.Request.PostForm.Encode()))
+		payload, api_err := route.Api_vote_add_post(Make_route_config(c), c.Request.PostForm.Encode())
+		if api_err != nil {
+			Compat_api_data(c, api_err.To_response())
+			return
+		}
+		Compat_api_data(c, payload)
 	})
 
 	r.POST("/api/v2/set_reset/*doc_name", func(c *gin.Context) {
@@ -103,8 +121,11 @@ func Register_api_routes(r *gin.Engine) {
 		safe := c.PostForm("safe")
 		legacy := c.PostForm("legacy")
 
-		route_data := route.Api_func_language(Make_route_config(c), data, safe, legacy)
-		c.JSON(http.StatusOK, route_data)
+		if legacy != "" {
+			c.JSON(http.StatusOK, route.Api_func_language_legacy(Make_route_config(c), data, safe))
+			return
+		}
+		c.JSON(http.StatusOK, route.Api_func_language(Make_route_config(c), data, safe))
 	})
 
 	r.GET("/api/v2/ip/*ip", func(c *gin.Context) {
@@ -143,8 +164,7 @@ func Register_api_routes(r *gin.Engine) {
 	})
 
 	r.GET("/api/v2/bbs/w/page_view_post/:set_id/:set_code", func(c *gin.Context) {
-		route_data := route.Api_bbs_w_page_view_post(Make_route_config(c), c.Param("set_id"), c.Param("set_code"))
-		c.JSON(http.StatusOK, route_data)
+		c.JSON(http.StatusOK, route.Api_bbs_w_page_view_post(Make_route_config(c), c.Param("set_id"), c.Param("set_code")).To_response())
 	})
 
 	r.GET("/api/v2/bbs/w/page_view/:set_id/:set_code", func(c *gin.Context) {
@@ -211,13 +231,24 @@ func Register_api_routes(r *gin.Engine) {
 
 	r.POST("/api/v2/bbs/w/tabom/:sub_code", func(c *gin.Context) {
 		set_id, set_code := Parse_bbs_code(c.Param("sub_code"))
-		route_data := route.Api_bbs_w_tabom_post(Make_route_config(c), set_id, set_code, c.Request.FormValue("vote_type"))
+		route_data, api_err := route.Api_bbs_w_tabom_post(Make_route_config(c), set_id, set_code, c.Request.FormValue("vote_type"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
 	r.GET("/api/v2/bbs/w/comment/:sub_code/:tool", func(c *gin.Context) {
-		route_data := route.Api_bbs_w_comment(Make_route_config(c), c.Param("tool"), c.Param("sub_code"))
-		c.JSON(http.StatusOK, route_data)
+		if c.Param("tool") == "length" {
+			if blocked, is_blocked := route.Api_bbs_w_comment_length_check(Make_route_config(c), c.Param("sub_code")); is_blocked {
+				c.JSON(http.StatusOK, blocked)
+				return
+			}
+			c.JSON(http.StatusOK, route.Api_bbs_w_comment_length(Make_route_config(c), c.Param("sub_code")))
+			return
+		}
+		c.JSON(http.StatusOK, route.Api_bbs_w_comment(Make_route_config(c), c.Param("tool"), c.Param("sub_code")))
 	})
 
 	r.GET("/api/v2/bbs/w/comment_one/:sub_code/:tool", func(c *gin.Context) {
@@ -232,57 +263,98 @@ func Register_api_routes(r *gin.Engine) {
 	})
 
 	r.GET("/api/thread/:topic_num/:tool/:end_num", func(c *gin.Context) {
-		route_data := route.Api_topic(
+		route_data, api_err := route.Api_topic(
 			Make_route_config(c),
 			"",
 			c.Param("topic_num"),
 			c.Param("tool"),
 			c.Param("end_num"),
 		)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
 	r.GET("/api/thread/:topic_num/:tool", func(c *gin.Context) {
-		route_data := route.Api_topic(Make_route_config(c), c.Param("tool"), c.Param("topic_num"), "", "")
+		route_data, api_err := route.Api_topic(Make_route_config(c), c.Param("tool"), c.Param("topic_num"), "", "")
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
 	r.GET("/api/thread/:topic_num", func(c *gin.Context) {
-		route_data := route.Api_topic(Make_route_config(c), "", c.Param("topic_num"), "", "")
+		route_data, api_err := route.Api_topic(Make_route_config(c), "", c.Param("topic_num"), "", "")
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
 	// Draft adapter: legacy thread data with the BBS comment response shape.
 	r.GET("/api/v2/bbs/thread/:topic_num", func(c *gin.Context) {
-		route_data := route.Api_thread_bbs(
+		route_data, api_err := route.Api_thread_bbs(
 			Make_route_config(c),
 			"",
 			c.Param("topic_num"),
 			"",
 			"",
 		)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
 	r.GET("/api/v2/bbs/thread/:topic_num/:tool", func(c *gin.Context) {
-		route_data := route.Api_thread_bbs(
+		if c.Param("tool") == "length" {
+			if blocked, is_blocked := route.Api_thread_bbs_length_check(Make_route_config(c), c.Param("topic_num")); is_blocked {
+				if blocked.Missing != nil {
+					c.JSON(http.StatusOK, blocked.Missing)
+					return
+				}
+				c.JSON(http.StatusOK, blocked.Denied)
+				return
+			}
+			route_data, api_err := route.Api_thread_bbs_length(Make_route_config(c), c.Param("topic_num"))
+			if api_err != nil {
+				c.JSON(http.StatusOK, api_err.To_response())
+				return
+			}
+			c.JSON(http.StatusOK, route_data)
+			return
+		}
+		route_data, api_err := route.Api_thread_bbs(
 			Make_route_config(c),
 			c.Param("tool"),
 			c.Param("topic_num"),
 			"",
 			"",
 		)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 
 	r.GET("/api/v2/bbs/thread/:topic_num/:tool/:end_num", func(c *gin.Context) {
-		route_data := route.Api_thread_bbs(
+		route_data, api_err := route.Api_thread_bbs(
 			Make_route_config(c),
 			"",
 			c.Param("topic_num"),
 			c.Param("tool"),
 			c.Param("end_num"),
 		)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, route_data)
 	})
 

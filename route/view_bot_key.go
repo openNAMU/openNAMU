@@ -30,18 +30,16 @@ func View_bot_key(config tool.Config, values url.Values) string {
 				"",
 				values.Get("read_only") == "on",
 			)
-			response, _ := result["response"].(string)
-			if response == "require auth" {
+			if result.Response == tool.Api_status_require_auth {
 				return tool.Get_error_page(db, config, "auth")
-			} else if response != "ok" {
-				return tool.Get_error_page(db, config, response)
+			} else if result.Response != tool.Api_status_ok {
+				return tool.Get_error_page(db, config, string(result.Response))
 			}
 
-			created_key, _ = result["key"].(string)
+			created_key = result.Key
 		} else if prefix := strings.TrimSpace(values.Get("revoke")); prefix != "" {
 			result := Api_bot_key_post(config, "revoke", "", prefix, false)
-			response, _ := result["response"].(string)
-			if response == "require auth" {
+			if result.Response == tool.Api_status_require_auth {
 				return tool.Get_error_page(db, config, "auth")
 			}
 
@@ -50,10 +48,10 @@ func View_bot_key(config tool.Config, values url.Values) string {
 	}
 
 	api_data := Api_bot_key_list(config)
-	if response, _ := api_data["response"].(string); response != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	key_list, _ := api_data["data"].([][]string)
+	key_list := api_data.Data
 
 	data := `<p>` + lang("bot_key_help") + `</p>` + Main_hr()
 

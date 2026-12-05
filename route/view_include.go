@@ -23,11 +23,11 @@ func View_include(config tool.Config, payload_data string) string {
 	}
 
 	raw_data_api := Api_w_raw(config, payload.Name, "", "")
-	raw_response, _ := raw_data_api["response"].(string)
-	if raw_response == "require auth" {
+	raw_response := raw_data_api.Response
+	if raw_response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if raw_response != "ok" {
+	if raw_response != tool.Api_status_ok {
 		error_data := tool.Get_setting_value(db, "error_404", "", "")
 		if error_data == "" {
 			error_data = tool.Get_language(db, "document_404_error", true)
@@ -36,21 +36,18 @@ func View_include(config tool.Config, payload_data string) string {
 		return tool.Get_template(db, config, tool.Get_language(db, "error", true), error_data, []any{}, [][]any{}, map[string]string{})
 	}
 
-	raw_data, _ := raw_data_api["data"].(string)
+	raw_data := raw_data_api.Data_string()
 	parameter_data := map[string]any{"ip": config.IP}
 	for key, value := range payload.Parameters {
 		parameter_data[key] = value
 	}
 	option_data, _ := stdjson.Marshal(parameter_data)
-	render_data_api := Api_w_render(config, payload.Name, raw_data, "api_include", string(option_data))
-	if render_data_api["response"] != "ok" {
+	render_data_api, render_err := Api_w_render(config, payload.Name, raw_data, "api_include", string(option_data))
+	if render_err != nil {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	render_data, ok := render_data_api["data"].(string)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
+	render_data := render_data_api.Data
 
 	return tool.Get_template(
 		db,

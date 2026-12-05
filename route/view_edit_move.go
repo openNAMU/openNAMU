@@ -11,23 +11,22 @@ func View_edit_move(config tool.Config, doc_name string, values url.Values) stri
 	defer tool.DB_close(db)
 
 	if values != nil {
-		api_data := Api_edit_move_post(config, doc_name, values)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if response == "not exist" {
-			return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
-		}
-		if response != "ok" {
-			error_name, _ := api_data["data"].(string)
+		api_data, api_err := Api_edit_move_post(config, doc_name, values)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
+			if api_err.Status == tool.Api_status_not_exist {
+				return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
+			}
+			error_name := api_err.Code
 			if error_name == "" {
 				error_name = "error"
 			}
 			return tool.Get_error_page(db, config, error_name)
 		}
-		new_name, ok := api_data["data"].(string)
-		if !ok || new_name == "" {
+		new_name := api_data.New_name
+		if new_name == "" {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/w/" + tool.Url_parser(new_name))

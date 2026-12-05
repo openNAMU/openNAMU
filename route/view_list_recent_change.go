@@ -164,10 +164,10 @@ func View_list_recent_change(config tool.Config, set_type string, limit string, 
 	data_html += `<a href="/rss/recent">(RSS)</a> `
 
 	api_data := Api_list_recent_change(config, set_type, limit, num)
-	if api_data["response"] != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	api_data_list, _ := api_data["data"].([][]string)
+	api_data_list := api_data.Data
 
 	history_ui, _ := Get_ui_history(db, api_data_list)
 
@@ -181,8 +181,8 @@ func View_list_recent_change(config tool.Config, set_type string, limit string, 
 	has_next := false
 	if limit_int > 0 {
 		next_api_data := Api_list_recent_change(config, set_type, limit, strconv.Itoa(page_int+1))
-		if next_api_data["response"] == "ok" {
-			next_data_list, _ := next_api_data["data"].([][]string)
+		if next_api_data.Response == tool.Api_status_ok {
+			next_data_list := next_api_data.Data
 			has_next = len(next_data_list) > 0
 		}
 	}

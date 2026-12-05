@@ -9,23 +9,21 @@ func View_w_xref_reset_post(config tool.Config, doc_name string) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_w_raw(config, doc_name, "", "")
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" {
+	} else if api_data.Response != tool.Api_status_ok {
 		return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
 	}
 
-	raw_data, ok := api_data["data"].(string)
-	if !ok {
+	if api_data.Data == nil {
 		return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
 	}
-	render_data := Api_w_render(config, doc_name, raw_data, "backlink", "")
-	render_response, _ := render_data["response"].(string)
-	if render_response == "require auth" {
+	raw_data := api_data.Data_string()
+	_, render_err := Api_w_render(config, doc_name, raw_data, "backlink", "")
+	if render_err != nil && render_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if render_response != "ok" {
+	if render_err != nil {
 		return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
 	}
 

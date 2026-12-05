@@ -6,7 +6,22 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_vote_view(config tool.Config, set_id string) map[string]any {
+// Api_vote_view_data는 투표 정보 데이터다.
+type Api_vote_view_data struct {
+	Name     string `json:"name"`
+	Subject  string `json:"subject"`
+	Data     string `json:"data"`
+	Type     string `json:"type"`
+	End_date string `json:"end_date"`
+}
+
+// Api_vote_view_result는 투표 조회 결과다.
+type Api_vote_view_result struct {
+	Response tool.Api_status    `json:"response"`
+	Data     Api_vote_view_data `json:"data"`
+}
+
+func Api_vote_view(config tool.Config, set_id string) (Api_vote_view_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -23,10 +38,7 @@ func Api_vote_view(config tool.Config, set_id string) map[string]any {
 	)
 
 	if name == "" && subject == "" && data == "" && type_str == "" {
-		return map[string]any{
-			"response": "error",
-			"data":     "not found",
-		}
+		return Api_vote_view_result{}, tool.Api_error_general("not found")
 	}
 
 	end_date := ""
@@ -43,16 +55,14 @@ func Api_vote_view(config tool.Config, set_id string) map[string]any {
 		time_db = time_field[0]
 	}
 
-	result := make(map[string]any)
-	result["name"] = name
-	result["subject"] = subject
-	result["data"] = data
-	result["type"] = type_str
-	result["end_date"] = time_db
-
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = result
-
-	return return_data
+	return Api_vote_view_result{
+		Response: tool.Api_status_ok,
+		Data: Api_vote_view_data{
+			Name:     name,
+			Subject:  subject,
+			Data:     data,
+			Type:     type_str,
+			End_date: time_db,
+		},
+	}, nil
 }

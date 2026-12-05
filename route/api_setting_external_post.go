@@ -7,21 +7,17 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_setting_external_post(config tool.Config, form map[string]string) map[string]any {
+func Api_setting_external_post(config tool.Config, form map[string]string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "setting_external", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	provider_raw, provider_exists := form["recaptcha_ver"]
 	provider, provider_supported := tool.Captcha_provider_normalize(provider_raw)
 	if !provider_exists || !provider_supported {
-		return_data["response"] = "error"
-		return_data["data"] = "captcha configuration"
-		return return_data
+		return tool.Api_error_general("captcha configuration")
 	}
 	if provider == "" {
 		provider = "v2"
@@ -36,16 +32,12 @@ func Api_setting_external_post(config tool.Config, form map[string]string) map[s
 		}
 		current_value, err := tool.Captcha_setting_value_unique(db, name)
 		if err != nil {
-			return_data["response"] = "error"
-			return_data["data"] = "captcha configuration"
-			return return_data
+			return tool.Api_error_general("captcha configuration")
 		}
 		form[name] = current_value
 	}
 	if err := tool.Captcha_config_validate(provider, form["recaptcha"], form["sec_re"], form["altcha_sec_re"]); err != nil {
-		return_data["response"] = "error"
-		return_data["data"] = "captcha configuration"
-		return return_data
+		return tool.Api_error_general("captcha configuration")
 	}
 	if form["ai_provider"] != "openai" && form["ai_provider"] != "google" {
 		form["ai_provider"] = "ollama"
@@ -62,6 +54,5 @@ func Api_setting_external_post(config tool.Config, form map[string]string) map[s
 	}); err != nil {
 		panic(err)
 	}
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

@@ -7,16 +7,22 @@ import (
 // Api_w_video_check returns the YouTube video IDs linked from a document whose
 // availability check reached the dead threshold. Access follows the document
 // render ACL so a restricted document does not leak its links.
-func Api_w_video_check(config tool.Config, doc_name string) map[string]any {
+// Api_w_video_check_result는 사용 불가 영상 목록 결과다.
+type Api_w_video_check_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+}
+
+func Api_w_video_check(config tool.Config, doc_name string) (Api_w_video_check_result, *tool.Api_error) {
 	if doc_name == "" {
-		return map[string]any{"response": "error", "data": "invalid document"}
+		return Api_w_video_check_result{}, tool.Api_error_general("invalid document")
 	}
 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_w_video_check_result{}, tool.Api_error_require_auth("")
 	}
 
 	rows := tool.Query_DB(
@@ -40,8 +46,8 @@ func Api_w_video_check(config tool.Config, doc_name string) map[string]any {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return map[string]any{"response": "error", "data": "video check query failed"}
+		return Api_w_video_check_result{}, tool.Api_error_general("video check query failed")
 	}
 
-	return map[string]any{"response": "ok", "data": video_ids}
+	return Api_w_video_check_result{Response: tool.Api_status_ok, Data: video_ids}, nil
 }

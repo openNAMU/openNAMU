@@ -110,10 +110,10 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 					}
 				}
 
-				out := route.Api_edit_post(config, doc, "edited content", "", "", "")
+				api_err := route.Api_edit_post(config, doc, "edited content", "", "", "")
 
-				if resp, ok := out["response"].(string); !ok || resp != "ok" {
-					t.Fatalf("integration_multiple_watchers: response = %q, want ok", out)
+				if api_err != nil {
+					t.Fatalf("integration_multiple_watchers: error = %v, want ok", api_err)
 				}
 
 				after := map[string]int{}
@@ -128,7 +128,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 					after[bob],
 					after[charlie],
 					after[unrelated],
-					out["response"],
+					"ok",
 				)
 
 				if after["admin_ip"] != 0 {
@@ -187,10 +187,10 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 					}
 				}
 
-				out := route.Api_edit_post(config, doc, "edited main content", "", "", "")
+				other_err := route.Api_edit_post(config, doc, "edited main content", "", "", "")
 
-				if resp, ok := out["response"].(string); !ok || resp != "ok" {
-					t.Fatalf("other_document_no_notification: response = %q, want ok", out)
+				if other_err != nil {
+					t.Fatalf("other_document_no_notification: error = %v, want ok", other_err)
 				}
 
 				t.Logf(
@@ -198,7 +198,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 					backend,
 					notice_count(db, "admin_ip"),
 					notice_count(db, other_watcher),
-					out["response"],
+					"ok",
 				)
 
 				if count := notice_count(db, "admin_ip"); count != 0 {

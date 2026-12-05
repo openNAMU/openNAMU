@@ -9,40 +9,36 @@ import (
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
-func Api_w_diff(config tool.Config, doc_name string, before_rev string, after_rev string) map[string]any {
+// Api_w_diff_result는 diff 결과다.
+type Api_w_diff_result struct {
+	Response   tool.Api_status     `json:"response"`
+	Before_rev string              `json:"before_rev"`
+	After_rev  string              `json:"after_rev"`
+	Data       []map[string]string `json:"data"`
+}
+
+func Api_w_diff(config tool.Config, doc_name string, before_rev string, after_rev string) (Api_w_diff_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-
 	if !tool.Check_permission(db, "history_view", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return Api_w_diff_result{}, tool.Api_error_require_auth("")
 	}
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return Api_w_diff_result{}, tool.Api_error_require_auth("")
 	}
 
 	hidden_auth := tool.Check_permission(db, "hidel", config.IP)
 
 	before_data, before_response := Get_diff_revision(db, doc_name, before_rev, hidden_auth)
 	if before_response != "ok" {
-		return_data["response"] = before_response
-		return_data["data"] = before_rev
-
-		return return_data
+		return Api_w_diff_result{}, tool.New_api_error(tool.Api_status(before_response), before_rev)
 	}
 
 	after_data, after_response := Get_diff_revision(db, doc_name, after_rev, hidden_auth)
 	if after_response != "ok" {
-		return_data["response"] = after_response
-		return_data["data"] = after_rev
-
-		return return_data
+		return Api_w_diff_result{}, tool.New_api_error(tool.Api_status(after_response), after_rev)
 	}
 
 	diff_tool := diffmatchpatch.New()
@@ -73,12 +69,12 @@ func Api_w_diff(config tool.Config, doc_name string, before_rev string, after_re
 		})
 	}
 
-	return_data["response"] = "ok"
-	return_data["before_rev"] = before_rev
-	return_data["after_rev"] = after_rev
-	return_data["data"] = data_list
-
-	return return_data
+	return Api_w_diff_result{
+		Response:   tool.Api_status_ok,
+		Before_rev: before_rev,
+		After_rev:  after_rev,
+		Data:       data_list,
+	}, nil
 }
 
 func Get_diff_revision(db *sql.DB, doc_name string, rev string, hidden_auth bool) (string, string) {

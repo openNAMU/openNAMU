@@ -2,27 +2,28 @@ package route
 
 import (
 	"database/sql"
+	"errors"
 
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_comment_pinned(config tool.Config, set_id string, set_code string, comment_code string, toggle bool) map[string]any {
+func Api_bbs_w_comment_pinned(config tool.Config, set_id string, set_code string, comment_code string, toggle bool) Api_bbs_pin_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_bbs_pin_result{}
 
 	if comment_code == "" {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
+		return_data.Response = tool.Api_status("not exist")
+		return_data.Data = "comment"
 
 		return return_data
 	}
 
 	comment_set_id, comment_set_code, exists := Bbs_search_comment_location(set_id, set_code, comment_code)
 	if !exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
+		return_data.Response = tool.Api_status("not exist")
+		return_data.Data = "comment"
 
 		return return_data
 	}
@@ -35,14 +36,14 @@ func Api_bbs_w_comment_pinned(config tool.Config, set_id string, set_code string
 		comment_set_id,
 		comment_set_code,
 	) || comment == "" {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
+		return_data.Response = tool.Api_status("not exist")
+		return_data.Data = "comment"
 
 		return return_data
 	}
 
 	if !tool.Check_permission(db, "bbs_comment_manage", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 
 		return return_data
 	}
@@ -58,8 +59,8 @@ func Api_bbs_w_comment_pinned(config tool.Config, set_id string, set_code string
 			_, err := tx.Exec(tool.DB_change("insert into bbs_data (set_name, set_code, set_id, set_data) values ('pinned', ?, ?, ?)"), comment_set_code, comment_set_id, tool.Get_time())
 			return err
 		}); err != nil {
-			if Bbs_board_missing_response(return_data, err, "bbs") {
-				return return_data
+			if errors.Is(err, bbs_board_missing_error) {
+				return Api_bbs_pin_result{Response: tool.Api_status_not_exist, Data: "bbs"}
 			}
 			panic(err)
 		}
@@ -74,11 +75,11 @@ func Api_bbs_w_comment_pinned(config tool.Config, set_id string, set_code string
 		comment_set_code,
 	)
 
-	return_data["response"] = "ok"
+	return_data.Response = tool.Api_status("ok")
 	if pinned_exist {
-		return_data["data"] = "pinned_release"
+		return_data.Data = "pinned_release"
 	} else {
-		return_data["data"] = "pinned"
+		return_data.Data = "pinned"
 	}
 
 	return return_data

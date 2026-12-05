@@ -9,12 +9,11 @@ func View_w_random(config tool.Config) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_w_random(config)
-	response, _ := api_data["response"].(string)
-	if response != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "not found")
 	}
 
-	title, _ := api_data["data"].(string)
+	title := api_data.Data
 
 	redirect := tool.Get_redirect("/w/" + tool.Url_parser(title))
 
@@ -26,7 +25,7 @@ func View_w_random_category(config tool.Config, category_name string) string {
 	defer tool.DB_close(db)
 
 	api_data := Api_w_random_category(config, category_name)
-	title, _ := api_data["data"].(string)
+	title := api_data.Data
 	if title == "" {
 		return tool.Get_redirect("/w/" + tool.Url_parser(category_name))
 	}

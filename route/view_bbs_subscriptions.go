@@ -11,18 +11,18 @@ func View_bbs_bookmark(config tool.Config, set_id string, set_code string, value
 	defer tool.DB_close(db)
 
 	bookmark_data := Api_bbs_bookmark_view(config, set_id, set_code)
-	response, _ := bookmark_data["response"].(string)
-	if response == "require auth" {
+	response := bookmark_data.Response
+	if response == tool.Api_status_require_auth {
 		return tool.Get_redirect("/login")
 	}
-	if response != "ok" {
+	if response != tool.Api_status_ok {
 		return tool.Get_redirect("/bbs/main")
 	}
 	if tool.IP_or_user(config.IP) {
 		return tool.Get_redirect("/login")
 	}
-	post_info, ok := bookmark_data["data"].(map[string]string)
-	if !ok {
+	post_info := bookmark_data.Data
+	if len(post_info) == 0 {
 		return tool.Get_redirect("/bbs/main")
 	}
 
@@ -33,12 +33,11 @@ func View_bbs_bookmark(config tool.Config, set_id string, set_code string, value
 		bookmark_label = tool.Get_language(db, "bbs_post_bookmark_remove", true)
 	}
 	if values != nil {
-		api_data := Api_bbs_bookmark_post(config, set_id, set_code)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		api_err := Api_bbs_bookmark_post(config, set_id, set_code)
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_redirect("/login")
 		}
-		if response != "ok" {
+		if api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect(post_path)
@@ -67,18 +66,17 @@ func View_bbs_board_watch(config tool.Config, set_id string, values url.Values) 
 	defer tool.DB_close(db)
 
 	watch_data := Api_bbs_board_watch_view(config, set_id)
-	response, _ := watch_data["response"].(string)
-	if response == "require auth" {
+	if watch_data.Response == tool.Api_status_require_auth {
 		return tool.Get_redirect("/login")
 	}
-	if response != "ok" {
+	if watch_data.Response != tool.Api_status_ok {
 		return tool.Get_redirect("/bbs/main")
 	}
 	if tool.IP_or_user(config.IP) {
 		return tool.Get_redirect("/login")
 	}
-	board_info, ok := watch_data["data"].(map[string]string)
-	if !ok {
+	board_info := watch_data.Data
+	if len(board_info) == 0 {
 		return tool.Get_redirect("/bbs/main")
 	}
 
@@ -89,12 +87,11 @@ func View_bbs_board_watch(config tool.Config, set_id string, values url.Values) 
 		board_watch_label = tool.Get_language(db, "bbs_board_watch_remove", true)
 	}
 	if values != nil {
-		api_data := Api_bbs_board_watch_post(config, set_id)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		api_err := Api_bbs_board_watch_post(config, set_id)
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_redirect("/login")
 		}
-		if response != "ok" {
+		if api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect(board_path)
@@ -131,17 +128,16 @@ func View_bbs_tag_watch(config tool.Config, set_id string, tag_token string, val
 	defer tool.DB_close(db)
 
 	watch_data := Api_bbs_tag_watch_view(config, set_id, tag)
-	response, _ := watch_data["response"].(string)
-	if response == "require auth" {
+	if watch_data.Response == tool.Api_status_require_auth {
 		return tool.Get_redirect("/login")
 	}
-	if response != "ok" {
+	if watch_data.Response != tool.Api_status_ok {
 		return tool.Get_redirect("/bbs/in/" + tool.Url_parser(set_id))
 	}
 	if tool.IP_or_user(config.IP) {
 		return tool.Get_redirect("/login")
 	}
-	if _, ok := watch_data["data"].(map[string]string); !ok {
+	if len(watch_data.Data) == 0 {
 		return tool.Get_redirect("/bbs_tag_watch_list")
 	}
 
@@ -152,16 +148,15 @@ func View_bbs_tag_watch(config tool.Config, set_id string, tag_token string, val
 		return_path = "bbs_tag_watch_list"
 	}
 	tag_watch_label := tool.Get_language(db, "bbs_tag_watch", true)
-	if tag_data, ok := watch_data["data"].(map[string]string); ok && tag_data["watched"] == "true" {
+	if watch_data.Data["watched"] == "true" {
 		tag_watch_label = tool.Get_language(db, "bbs_tag_watch_remove", true)
 	}
 	if values != nil {
-		api_data := Api_bbs_tag_watch_post(config, set_id, tag)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		api_err := Api_bbs_tag_watch_post(config, set_id, tag)
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_redirect("/login")
 		}
-		if response != "ok" {
+		if api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect(board_path)

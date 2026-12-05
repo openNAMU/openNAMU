@@ -24,8 +24,8 @@ func Test_Api_bbs_watch_post_non_thread_toggle_and_authorization(t *testing.T) {
 
 			for _, expected_count := range []int{1, 0} {
 				result := route.Api_bbs_watch_post(owner_config, "2", "1")
-				if result["response"] != "ok" {
-					t.Fatalf("BBS watch toggle = %#v, want ok", result)
+				if result != nil {
+					t.Fatalf("BBS watch toggle error = %#v, want nil", result)
 				}
 				if count := Bbs_watchlist_row_count(db, t, "admin_ip", "2-1"); count != expected_count {
 					t.Fatalf("BBS watch row count = %d, want %d", count, expected_count)
@@ -33,7 +33,7 @@ func Test_Api_bbs_watch_post_non_thread_toggle_and_authorization(t *testing.T) {
 			}
 
 			missing_post := route.Api_bbs_watch_post(owner_config, "2", "missing")
-			if missing_post["response"] != "not exist" || missing_post["data"] != "post" {
+			if missing_post == nil || missing_post.Status != tool.Api_status_not_exist || missing_post.Code != "post" {
 				t.Fatalf("missing-post response = %#v, want not exist/post", missing_post)
 			}
 			for _, query := range []string{
@@ -45,13 +45,13 @@ func Test_Api_bbs_watch_post_non_thread_toggle_and_authorization(t *testing.T) {
 				}
 			}
 			missing_board := route.Api_bbs_watch_post(owner_config, "4", "1")
-			if missing_board["response"] != "not exist" || missing_board["data"] != "bbs" {
+			if missing_board == nil || missing_board.Status != tool.Api_status_not_exist || missing_board.Code != "bbs" {
 				t.Fatalf("missing-board response = %#v, want not exist/bbs", missing_board)
 			}
 
 			private_viewer := tool.Config{IP: "192.0.2.88", Session: &emptySession{}}
 			denied := route.Api_bbs_watch_post(private_viewer, "2", "1")
-			if denied["response"] != "require auth" {
+			if denied == nil || denied.Status != tool.Api_status_require_auth {
 				t.Fatalf("private-board watch response = %#v, want require auth", denied)
 			}
 			if count := Bbs_watchlist_row_count(db, t, "192.0.2.88", "2-1"); count != 0 {
@@ -60,8 +60,8 @@ func Test_Api_bbs_watch_post_non_thread_toggle_and_authorization(t *testing.T) {
 
 			for _, expected_count := range []int{1, 0} {
 				result := route.Api_w_watch_list_post(owner_config, "2-1", "bbs_watchlist")
-				if result["response"] != "ok" {
-					t.Fatalf("standalone watch-list API toggle = %#v, want ok", result)
+				if result != nil {
+					t.Fatalf("standalone watch-list API toggle error = %#v, want nil", result)
 				}
 				if count := Bbs_watchlist_row_count(db, t, "admin_ip", "2-1"); count != expected_count {
 					t.Fatalf("standalone BBS watch row count = %d, want %d", count, expected_count)
@@ -84,7 +84,7 @@ func Test_Api_bbs_watch_post_concurrent_toggles(t *testing.T) {
 			config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 
 			const toggle_count = 8
-			results := make(chan map[string]any, toggle_count)
+			results := make(chan *tool.Api_error, toggle_count)
 			var wait_group sync.WaitGroup
 			for range toggle_count {
 				wait_group.Add(1)
@@ -96,8 +96,8 @@ func Test_Api_bbs_watch_post_concurrent_toggles(t *testing.T) {
 			wait_group.Wait()
 			close(results)
 			for result := range results {
-				if result["response"] != "ok" {
-					t.Errorf("concurrent BBS watch toggle = %#v, want ok", result)
+				if result != nil {
+					t.Errorf("concurrent BBS watch toggle error = %#v, want nil", result)
 				}
 			}
 			if count := Bbs_watchlist_row_count(db, t, "admin_ip", "2-1"); count != 0 {

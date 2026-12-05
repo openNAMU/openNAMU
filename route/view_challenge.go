@@ -13,11 +13,11 @@ func View_challenge(config tool.Config, values url.Values) string {
 	}
 
 	if values != nil {
-		result := Api_challenge_post(config)
-		if result["response"] == "require auth" {
-			return tool.Get_redirect("/user")
-		}
-		if result["response"] != "ok" {
+		api_err := Api_challenge_post(config)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_redirect("/user")
+			}
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/challenge")

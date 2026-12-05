@@ -7,18 +7,22 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_post(config tool.Config, set_id string, title string, data string) map[string]any {
+// Api_bbs_post_result는 게시판 글/댓글 쓰기 결과다.
+type Api_bbs_post_result struct {
+	Response            tool.Api_status `json:"response"`
+	Data                string          `json:"data,omitempty"`
+	Retry_after_seconds int             `json:"retry_after_seconds,omitempty"`
+}
+
+func Api_bbs_w_post(config tool.Config, set_id string, title string, data string) Api_bbs_post_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 	if set_id != "0" {
-		return map[string]any{"response": "not allowed"}
+		return Api_bbs_post_result{Response: tool.Api_status("not allowed")}
 	}
 
 	if !tool.Check_permission(db, "bbs_comment", config.IP) {
-		return_data := make(map[string]any)
-		return_data["response"] = "require auth"
-
-		return return_data
+		return Api_bbs_post_result{Response: tool.Api_status_require_auth}
 	}
 
 	set_code_str := ""
@@ -57,9 +61,5 @@ func Api_bbs_w_post(config tool.Config, set_id string, title string, data string
 	}
 	tool.Search_bbs_index_update(db, set_id, set_code_str)
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = set_code_str
-
-	return return_data
+	return Api_bbs_post_result{Response: tool.Api_status_ok, Data: set_code_str}
 }

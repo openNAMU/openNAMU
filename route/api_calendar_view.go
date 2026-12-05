@@ -4,29 +4,30 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_calendar_view(config tool.Config, id string, month string) map[string]any {
+// Api_calendar_view_result는 캘린더 한 달 조회 결과다.
+type Api_calendar_view_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     map[string]string `json:"data,omitempty"`
+	Events   [][]string        `json:"events"`
+}
+
+func Api_calendar_view(config tool.Config, id string, month string) (Api_calendar_view_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-	return_data["events"] = [][]string{}
+	return_data := Api_calendar_view_result{Events: [][]string{}}
 	if !Calendar_view_allowed(db, config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	id, id_ok := Calendar_id_normalize(id)
 	if !id_ok {
-		return_data["response"] = "not exist"
-		return_data["data"] = "calendar"
-		return return_data
+		return return_data, tool.Api_error_not_exist("calendar")
 	}
 
 	calendar_data, calendar_exists := Calendar_meta_get(db, id)
 	if !calendar_exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "calendar"
-		return return_data
+		return return_data, tool.Api_error_not_exist("calendar")
 	}
 
 	if month == "" {
@@ -34,16 +35,12 @@ func Api_calendar_view(config tool.Config, id string, month string) map[string]a
 	}
 	month, month_ok := tool.Calendar_month_normalize(month)
 	if !month_ok {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid date"
-		return return_data
+		return return_data, tool.Api_error_general("invalid date")
 	}
 
 	month_start, next_month_start := tool.Calendar_month_range(month)
 	if month_start == "" || next_month_start == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid date"
-		return return_data
+		return return_data, tool.Api_error_general("invalid date")
 	}
 
 	rows := tool.Query_DB(
@@ -89,8 +86,8 @@ func Api_calendar_view(config tool.Config, id string, month string) map[string]a
 		"next_month": tool.Calendar_month_shift(month, 1),
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = data
-	return_data["events"] = events
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = data
+	return_data.Events = events
+	return return_data, nil
 }

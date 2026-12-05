@@ -2,31 +2,34 @@ package route
 
 import (
 	"database/sql"
+	"errors"
 
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_comment_blind_post(config tool.Config, set_id string, set_code string, comment_code string, blind bool) map[string]any {
+func Api_bbs_w_comment_blind_post(config tool.Config, set_id string, set_code string, comment_code string, blind bool) Api_bbs_blind_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_bbs_blind_result{Response: tool.Api_status_ok}
 	if !tool.Check_permission(db, "bbs_comment_manage", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 		return return_data
 	}
 
 	comment_set_id, comment_set_code, exists := Bbs_search_comment_location(set_id, set_code, comment_code)
 	if !exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
+		return_data.Response = tool.Api_status("not exist")
+		blind_value := "comment"
+		return_data.Blind = &blind_value
 		return return_data
 	}
 
 	comment, comment_exists := tool.Get_bbs_data_value(db, comment_set_id, comment_set_code, "comment")
 	if !comment_exists || comment == "" {
-		return_data["response"] = "not exist"
-		return_data["data"] = "comment"
+		return_data.Response = tool.Api_status("not exist")
+		blind_value := "comment"
+		return_data.Blind = &blind_value
 		return return_data
 	}
 
@@ -44,17 +47,20 @@ func Api_bbs_w_comment_blind_post(config tool.Config, set_id string, set_code st
 		_, err := tx.Exec(tool.DB_change("delete from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?"), comment_set_id, comment_set_code)
 		return err
 	}); err != nil {
-		if Bbs_board_missing_response(return_data, err, "bbs") {
-			return return_data
+		if errors.Is(err, bbs_board_missing_error) {
+			missing := "bbs"
+			return Api_bbs_blind_result{Response: tool.Api_status_not_exist, Blind: &missing}
 		}
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
+	return_data.Response = tool.Api_status("ok")
 	if blind {
-		return_data["data"] = "O"
+		blind_value := "O"
+		return_data.Blind = &blind_value
 	} else {
-		return_data["data"] = ""
+		blind_value := ""
+		return_data.Blind = &blind_value
 	}
 	return return_data
 }

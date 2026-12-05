@@ -8,6 +8,7 @@ import (
 
 	_ "modernc.org/sqlite"
 	"opennamu/route"
+	"opennamu/route/tool"
 )
 
 // Create_user_check_db builds a minimal SQLite schema for testing user-check
@@ -83,8 +84,8 @@ func Test_user_check_require_auth(t *testing.T) {
 	// "no_auth" has no acl entry and resolves to the default "user" group,
 	// which was never granted "check".
 	result := route.Api_user_check_rows(db, "no_auth", "victim", "normal", 1, "")
-	if response, ok := result["response"].(string); !ok || response != "require auth" {
-		t.Fatalf("expected require auth, got response=%q rows=%v", response, result)
+	if result.Response != tool.Api_status_require_auth {
+		t.Fatalf("expected require auth, got result=%+v", result)
 	}
 }
 
@@ -93,10 +94,10 @@ func Test_user_check_masked_subject(t *testing.T) {
 	defer db.Close()
 
 	result := route.Api_user_check_rows(db, "inspector", "victim", "normal", 1, "")
-	if response, ok := result["response"].(string); !ok || response != "success" {
-		t.Fatalf("expected success, got response=%q", response)
+	if result.Response != tool.Api_status("success") {
+		t.Fatalf("expected success, got result=%+v", result)
 	}
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 row, got %d", len(rows))
 	}
@@ -113,8 +114,8 @@ func Test_user_check_masked_subject(t *testing.T) {
 	if row["ua"] != "" {
 		t.Errorf("masked row ua should be empty, got %q", row["ua"])
 	}
-	show_qa, ok := result["show_qa"].(bool)
-	if ok && show_qa {
+	show_qa := result.Show_qa != nil && *result.Show_qa
+	if show_qa {
 		t.Errorf("show_qa should be false for a subject with hideip")
 	}
 }
@@ -124,10 +125,10 @@ func Test_user_check_unmasked_subject(t *testing.T) {
 	defer db.Close()
 
 	result := route.Api_user_check_rows(db, "inspector", "open_subject", "normal", 1, "")
-	if response, ok := result["response"].(string); !ok || response != "success" {
-		t.Fatalf("expected success, got response=%q", response)
+	if result.Response != tool.Api_status("success") {
+		t.Fatalf("expected success, got result=%+v", result)
 	}
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 row, got %d", len(rows))
 	}
@@ -151,14 +152,14 @@ func Test_user_check_simple_masked(t *testing.T) {
 	defer db.Close()
 
 	result := route.Api_user_check_rows(db, "inspector", "victim", "simple", 1, "")
-	if response, ok := result["response"].(string); !ok || response != "success" {
-		t.Fatalf("expected success, got response=%q", response)
+	if result.Response != tool.Api_status("success") {
+		t.Fatalf("expected success, got result=%+v", result)
 	}
-	simple, ok := result["simple"].(bool)
-	if !ok || !simple {
+	simple := result.Simple
+	if !simple {
 		t.Fatalf("expected simple mode to be true")
 	}
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 row, got %d", len(rows))
 	}
@@ -178,10 +179,10 @@ func Test_user_check_simple_ip_excludes_hideip(t *testing.T) {
 	// IP reverse-lookup excludes hideip accounts entirely. "victim" holds
 	// hideip, so no row may be returned for an IP used only by victim.
 	result := route.Api_user_check_rows(db, "inspector", "192.168.0.10", "simple", 1, "")
-	if response, ok := result["response"].(string); !ok || response != "success" {
-		t.Fatalf("expected success, got response=%q", response)
+	if result.Response != tool.Api_status("success") {
+		t.Fatalf("expected success, got result=%+v", result)
 	}
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 	if len(rows) != 0 {
 		t.Fatalf("expected 0 rows (hideip account excluded), got %d: %v", len(rows), rows)
 	}
@@ -213,10 +214,10 @@ func Test_user_check_simple_ip_keeps_non_hideip(t *testing.T) {
 	// 203.0.113.5 is used by both a hideip user (victim) and a non-hideip
 	// user (open_subject). Only the non-hideip user may appear.
 	result := route.Api_user_check_rows(db, "inspector", "203.0.113.5", "simple", 1, "")
-	if response, ok := result["response"].(string); !ok || response != "success" {
-		t.Fatalf("expected success, got response=%q", response)
+	if result.Response != tool.Api_status("success") {
+		t.Fatalf("expected success, got result=%+v", result)
 	}
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 row, got %d", len(rows))
 	}
@@ -234,10 +235,10 @@ func Test_user_check_normal_ip_excludes_hideip(t *testing.T) {
 	defer db.Close()
 
 	result := route.Api_user_check_rows(db, "inspector", "203.0.113.5", "normal", 1, "")
-	if response, ok := result["response"].(string); !ok || response != "success" {
-		t.Fatalf("expected success, got response=%q", response)
+	if result.Response != tool.Api_status("success") {
+		t.Fatalf("expected success, got result=%+v", result)
 	}
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 	if len(rows) != 1 {
 		t.Fatalf("expected 1 row, got %d", len(rows))
 	}
@@ -258,10 +259,10 @@ func Test_user_check_compare_per_row_mask(t *testing.T) {
 	defer db.Close()
 
 	result := route.Api_user_check_rows(db, "inspector", "victim", "normal", 1, "open_subject")
-	if response, ok := result["response"].(string); !ok || response != "success" {
-		t.Fatalf("expected success, got response=%q", response)
+	if result.Response != tool.Api_status("success") {
+		t.Fatalf("expected success, got result=%+v", result)
 	}
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 	if len(rows) != 2 {
 		t.Fatalf("expected 2 rows, got %d", len(rows))
 	}
@@ -303,7 +304,7 @@ func Create_compare_db(t *testing.T) *sql.DB {
 func Collect_normal(db *sql.DB, inspector, name, plus_name string) map[string]string {
 	result := route.Api_user_check_rows(db, inspector, name, "normal", 1, plus_name)
 	got := map[string]string{}
-	for _, row := range result["rows"].([]map[string]string) {
+	for _, row := range result.Rows {
 		got[row["name"]] = row["masked"]
 	}
 	return got
@@ -404,11 +405,11 @@ func Test_user_check_page_number_guard(t *testing.T) {
 	}
 	for i, c := range cases {
 		result := route.Api_user_check_rows(db, "inspector", c.name, c.mode, c.page_num, "")
-		resp, ok := result["response"].(string)
-		if !ok || resp != "success" {
+		resp := result.Response
+		if resp != tool.Api_status("success") {
 			t.Fatalf("case %d (name=%q mode=%q page=%d): response=%q want success", i, c.name, c.mode, c.page_num, resp)
 		}
-		rows, _ := result["rows"].([]map[string]string)
+		rows := result.Rows
 		if len(rows) != c.want_rows {
 			t.Errorf("case %d (name=%q mode=%q page=%d): row_count=%d want %d", i, c.name, c.mode, c.page_num, len(rows), c.want_rows)
 		}
@@ -419,11 +420,11 @@ func Test_user_check_page_number_guard(t *testing.T) {
 	for _, page := range []int{math.MaxInt/50 + 2, math.MaxInt} {
 		for _, mode := range []string{"normal", "simple"} {
 			result := route.Api_user_check_rows(db, "inspector", "open_subject", mode, page, "")
-			resp, ok := result["response"].(string)
-			if !ok || resp != "success" {
+			resp := result.Response
+			if resp != tool.Api_status("success") {
 				t.Fatalf("page=%d mode=%q: response=%q want success (no panic, no walk)", page, mode, resp)
 			}
-			rows, _ := result["rows"].([]map[string]string)
+			rows := result.Rows
 			if len(rows) != 0 {
 				t.Errorf("page=%d mode=%q: row_count=%d want 0", page, mode, len(rows))
 			}
@@ -440,11 +441,11 @@ func Test_user_check_past_end_empty(t *testing.T) {
 
 	for _, mode := range []string{"normal", "simple"} {
 		result := route.Api_user_check_rows(db, "inspector", "open_subject", mode, math.MaxInt, "")
-		resp, ok := result["response"].(string)
-		if !ok || resp != "success" {
+		resp := result.Response
+		if resp != tool.Api_status("success") {
 			t.Fatalf("mode=%q past-end: response=%q want success", mode, resp)
 		}
-		rows, _ := result["rows"].([]map[string]string)
+		rows := result.Rows
 		if len(rows) != 0 {
 			t.Fatalf("mode=%q past-end: row_count=%d want 0", mode, len(rows))
 		}

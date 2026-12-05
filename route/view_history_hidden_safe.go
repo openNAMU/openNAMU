@@ -14,8 +14,8 @@ func View_history_hidden_safe(config tool.Config, doc_name string, rev string, v
 	}
 	hide := tool.Get_history_hide(db, doc_name, rev)
 	if values != nil {
-		api_data := Api_history_hidden_post(config, doc_name, rev)
-		return tool.Api_post_redirect(db, config, api_data, "/history/"+tool.Url_parser(doc_name))
+		_, api_err := Api_history_hidden_post(config, doc_name, rev)
+		return tool.Api_post_redirect_error(db, config, api_err, "/history/"+tool.Url_parser(doc_name))
 	}
 
 	action := "hide"

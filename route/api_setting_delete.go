@@ -4,15 +4,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_setting_delete(config tool.Config, set_name string) map[string]any {
+func Api_setting_delete(config tool.Config, set_name string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	auth_info := tool.Check_permission(db, "setting_delete", config.IP)
 
 	setting_acl := Setting_list()
-	return_data := make(map[string]any)
-
 	if _, ok := setting_acl[set_name]; ok {
 		if auth_info {
 			tool.Exec_DB(
@@ -20,13 +18,11 @@ func Api_setting_delete(config tool.Config, set_name string) map[string]any {
 				"delete from other where name = ?",
 				set_name,
 			)
-			return_data["response"] = "ok"
-		} else {
-			return_data["response"] = "require auth"
+			return nil
 		}
-	} else {
-		return_data["response"] = "not exist"
+
+		return tool.Api_error_require_auth("")
 	}
 
-	return return_data
+	return tool.Api_error_not_exist("")
 }

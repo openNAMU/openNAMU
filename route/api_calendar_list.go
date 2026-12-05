@@ -4,15 +4,19 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_calendar_list(config tool.Config) map[string]any {
+// Api_calendar_list_result는 캘린더 목록 결과다.
+type Api_calendar_list_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_calendar_list(config tool.Config) (Api_calendar_list_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_calendar_list_result{Data: [][]string{}}
 	if !Calendar_view_allowed(db, config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = [][]string{}
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	rows := tool.Query_DB(
@@ -37,7 +41,7 @@ func Api_calendar_list(config tool.Config) map[string]any {
 		data_list = append(data_list, []string{id, name, subject})
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = data_list
+	return return_data, nil
 }

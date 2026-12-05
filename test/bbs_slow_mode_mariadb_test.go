@@ -167,12 +167,12 @@ func Test_MariadbBbsSlowMode_A_WorksWithoutDedicatedTable(t *testing.T) {
 	// The write path must work and the cooldown state must be derivable purely
 	// from bbs_data records (no dedicated table).
 	r1 := route.Api_bbs_w_comment_post(cfg("user_a"), setID, setID, "0", "a1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
 	r2 := route.Api_bbs_w_comment_post(cfg("user_a"), setID, setID, "0", "a2")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 	// Record-based observability: after a comment, the board last-write is
 	// non-empty.
@@ -237,13 +237,13 @@ func Test_MariadbBbsSlowMode_C_NoClobber(t *testing.T) {
 	// second comment; it must be DENIED (board interval active after seedBbsBoard
 	// and the enforced first write below), so no new content is added.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_c"), setID, setCode, "0", "c1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first comment = %v, want ok", r1)
 	}
 	afterFirst := commentUserCount(db, setID, setCode)
 	r2 := route.Api_bbs_w_comment_post(cfg("user_c"), setID, setCode, "0", "c2")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second comment = %q/%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second comment = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 	afterSecond := commentUserCount(db, setID, setCode)
 	if afterSecond != afterFirst || afterFirst != before+1 {
@@ -268,15 +268,15 @@ func Test_MariadbBbsSlowMode_D_BoardSetting(t *testing.T) {
 
 	// D: board setting persists and is enforced.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_d"), setID, setID, "0", "board comment 1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
 	r2 := route.Api_bbs_w_comment_post(cfg("user_d"), setID, setID, "0", "board comment 2")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	if ra, ok := r2["retry_after_seconds"].(int); !ok || ra <= 0 {
-		t.Fatalf("second retry_after_seconds invalid: %v", r2["retry_after_seconds"])
+	if ra := r2.Retry_after_seconds; ra <= 0 {
+		t.Fatalf("second retry_after_seconds invalid: %v", r2.Retry_after_seconds)
 	}
 
 	// The board interval value must be persisted (re-read from DB).
@@ -302,12 +302,12 @@ func Test_MariadbBbsSlowMode_E_PostSetting(t *testing.T) {
 
 	// E: post setting persists and is enforced on a reply.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_e"), setID, setCode, "0", "post comment 1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
 	r2 := route.Api_bbs_w_comment_post(cfg("user_e"), setID, setCode, "0", "post comment 2")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 	if got := tool.Bbs_post_slow_interval(db, setID, setCode); got != 5 {
 		t.Fatalf("persisted post interval = %d, want 5", got)
@@ -330,7 +330,7 @@ func Test_MariadbBbsSlowMode_F_FirstWrite(t *testing.T) {
 
 	// F: first write allowed even with a slow mode set.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_f"), setID, setID, "0", "first")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
 	// Record-based: a comment record exists now.
@@ -357,15 +357,15 @@ func Test_MariadbBbsSlowMode_G_ImmediateSecondDenied(t *testing.T) {
 	bssSlowBoardSeed(db, t, setID, 5)
 
 	r1 := route.Api_bbs_w_comment_post(cfg("user_g"), setID, setID, "0", "g1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first = %v, want ok", r1)
 	}
 	r2 := route.Api_bbs_w_comment_post(cfg("user_g"), setID, setID, "0", "g2")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second = %q/%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	if ra, ok := r2["retry_after_seconds"].(int); !ok || ra <= 0 {
-		t.Fatalf("retry_after invalid: %v", r2["retry_after_seconds"])
+	if ra := r2.Retry_after_seconds; ra <= 0 {
+		t.Fatalf("retry_after invalid: %v", r2.Retry_after_seconds)
 	}
 	// No new content.
 	if n := commentUserCount(db, setID, setID); n != 1 {
@@ -391,12 +391,12 @@ func Test_MariadbBbsSlowMode_H_DifferentActor(t *testing.T) {
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
 	r1 := route.Api_bbs_w_comment_post(cfg("user_h1"), setID, setID, "0", "h1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("h1 = %v, want ok", r1)
 	}
 	// h2 is a different actor -> not in the same cooldown scope.
 	r2 := route.Api_bbs_w_comment_post(cfg("user_h2"), setID, setID, "0", "h2")
-	if r2["response"] != "ok" {
+	if r2.Response != "ok" {
 		t.Fatalf("h2 (different actor) = %v, want ok", r2)
 	}
 	t.Log("different actor allowed (separate scope)")
@@ -417,12 +417,12 @@ func Test_MariadbBbsSlowMode_I_DifferentBoard(t *testing.T) {
 	bssSlowBoardSeed(db, t, setID1, 5)
 
 	r1 := route.Api_bbs_w_comment_post(cfg("user_i"), setID1, setID1, "0", "i1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("i1 = %v, want ok", r1)
 	}
 	// Different board -> different board scope.
 	r2 := route.Api_bbs_w_comment_post(cfg("user_i"), setID2, setID2, "0", "i2")
-	if r2["response"] != "ok" {
+	if r2.Response != "ok" {
 		t.Fatalf("i2 (different board) = %v, want ok", r2)
 	}
 	t.Log("different board allowed (separate scope)")
@@ -445,12 +445,12 @@ func Test_MariadbBbsSlowMode_J_DifferentPost(t *testing.T) {
 
 	// Post jp1: first comment.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_j"), setID, "jp1", "0", "j1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("jp1 first = %v, want ok", r1)
 	}
 	// Post jp2: post-level scope for jp2 is empty -> allowed.
 	r2 := route.Api_bbs_w_comment_post(cfg("user_j"), setID, "jp2", "0", "j2")
-	if r2["response"] != "ok" {
+	if r2.Response != "ok" {
 		t.Fatalf("jp2 (different post) = %v, want ok", r2)
 	}
 	t.Log("different post allowed (post scope independent)")
@@ -472,19 +472,19 @@ func Test_MariadbBbsSlowMode_K_Combined(t *testing.T) {
 	bssSlowPostSeed(db, t, setID, "kp1", 300)
 
 	r1 := route.Api_bbs_w_comment_post(cfg("user_k"), setID, "kp1", "0", "k1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("k1 = %v, want ok", r1)
 	}
 	// Combined: max(100, 300) = 300 dominates.
 	r2 := route.Api_bbs_w_comment_post(cfg("user_k"), setID, "kp1", "0", "k2")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("k2 = %q/%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("k2 = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 	// The binding constraint is the 300s post interval: the effective next
 	// allowed is max of the two, so retry reflects whichever is longer.
-	ra, ok := r2["retry_after_seconds"].(int)
-	if !ok || ra > 301 || ra < 1 {
-		t.Fatalf("k2 retry_after %v out of range", r2["retry_after_seconds"])
+	ra := r2.Retry_after_seconds
+	if ra > 301 || ra < 1 {
+		t.Fatalf("k2 retry_after %v out of range", r2.Retry_after_seconds)
 	}
 	t.Logf("combined restriction: retry_after=%d (expect ~300)", ra)
 }
@@ -533,7 +533,7 @@ func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
 
 	// A fresh write should be allowed (no active cooldown).
 	r1 := route.Api_bbs_w_comment_post(cfg("user_l"), setID, setID, "0", "l1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("post-rollback write = %v, want ok", r1)
 	}
 	t.Log("rollback added no content; fresh write allowed")
@@ -544,12 +544,12 @@ func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
 // concurrent-write deadlock in the write path). It returns the API response on
 // success and a response marked "panic" if the write path panics, so a single
 // goroutine's panic does not crash the whole test.
-func makeCommentSafe(config tool.Config, board, post, title, body string) (result map[string]any) {
+func makeCommentSafe(config tool.Config, board, post, title, body string) (result route.Api_bbs_post_result) {
 	defer func() {
 		if value := recover(); value != nil {
-			result = map[string]any{
-				"response": "panic",
-				"data":     fmt.Sprintf("panic: %v", value),
+			result = route.Api_bbs_post_result{
+				Response: "panic",
+				Data:     fmt.Sprintf("panic: %v", value),
 			}
 		}
 	}()
@@ -584,15 +584,15 @@ func Test_MariadbBbsSlowMode_M_Simultaneous(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			r := makeCommentSafe(cfg("user_m"), setID, setID, "0", "m-content")
-			if r["response"] != "ok" && r["data"] != "slow_mode" && r["response"] != "error" {
+			if r.Response != "ok" && r.Data != "slow_mode" && r.Response != "error" {
 				mu.Lock()
 				if firstErr == nil {
-					firstErr = fmt.Errorf("unexpected response=%q data=%q", r["response"], r["data"])
+					firstErr = fmt.Errorf("unexpected response=%q data=%q", r.Response, r.Data)
 				}
 				mu.Unlock()
 				return
 			}
-			if r["response"] == "ok" {
+			if r.Response == "ok" {
 				mu.Lock()
 				allowedCount++
 				mu.Unlock()
@@ -653,12 +653,12 @@ func Test_MariadbBbsSlowMode_M_DifferentActorsSimultaneous(t *testing.T) {
 			response := makeCommentSafe(cfg(actor), setID, setID, "0", "different actor comment")
 			mutex.Lock()
 			defer mutex.Unlock()
-			if response["response"] == "ok" {
+			if response.Response == "ok" {
 				allowed++
 				return
 			}
 			if firstErr == nil {
-				firstErr = fmt.Errorf("actor %s response=%q data=%q", actor, response["response"], response["data"])
+				firstErr = fmt.Errorf("actor %s response=%q data=%q", actor, response.Response, response.Data)
 			}
 		}()
 	}
@@ -697,7 +697,7 @@ func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 
 	// First write through one connection.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_n"), setID, setID, "0", "n1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first = %v, want ok", r1)
 	}
 	firstLw := boardLastWrite(db, "user_n", setID)
@@ -716,8 +716,8 @@ func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 	}
 	// Immediate second write through the new connection should still be denied.
 	r2 := route.Api_bbs_w_comment_post(cfg("user_n"), setID, setID, "0", "n2")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second (new conn) = %q/%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second (new conn) = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 	t.Logf("cooldown persisted across reconnection (lw=%s)", firstLw)
 }
@@ -798,19 +798,19 @@ func Test_MariadbBbsSlowMode_P_UnicodeAndCase(t *testing.T) {
 
 	// Case-sensitive: "User_P" and "user_p" are DIFFERENT identities.
 	r1 := route.Api_bbs_w_comment_post(cfg("User_P"), setID, setID, "0", "p1")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("User_P first = %v, want ok", r1)
 	}
 	// "user_p" is a different actor (case-sensitive) -> allowed.
 	r2 := route.Api_bbs_w_comment_post(cfg("user_p"), setID, setID, "0", "p2")
-	if r2["response"] != "ok" {
+	if r2.Response != "ok" {
 		t.Fatalf("user_p (different case) = %v, want ok", r2)
 	}
 
 	// Same case: "User_P" is now in cooldown.
 	r3 := route.Api_bbs_w_comment_post(cfg("User_P"), setID, setID, "0", "p3")
-	if r3["response"] != "error" || r3["data"] != "slow_mode" {
-		t.Fatalf("User_P (same case) = %q/%q, want error/slow_mode", r3["response"], r3["data"])
+	if r3.Response != "error" || r3.Data != "slow_mode" {
+		t.Fatalf("User_P (same case) = %q/%q, want error/slow_mode", r3.Response, r3.Data)
 	}
 	// Record-based: the User_P identity's board last write is non-empty.
 	if boardLastWrite(db, "User_P", setID) == "" {
@@ -820,13 +820,13 @@ func Test_MariadbBbsSlowMode_P_UnicodeAndCase(t *testing.T) {
 
 	// Unicode identity: "사용자" is a valid Unicode actor.
 	r4 := route.Api_bbs_w_comment_post(cfg("사용자"), setID, setID, "0", "p4")
-	if r4["response"] != "ok" {
+	if r4.Response != "ok" {
 		t.Fatalf("사용자 first = %v, want ok", r4)
 	}
 	// Same Unicode identity: now in cooldown.
 	r5 := route.Api_bbs_w_comment_post(cfg("사용자"), setID, setID, "0", "p5")
-	if r5["response"] != "error" || r5["data"] != "slow_mode" {
-		t.Fatalf("사용자 (repeat) = %q/%q, want error/slow_mode", r5["response"], r5["data"])
+	if r5.Response != "error" || r5.Data != "slow_mode" {
+		t.Fatalf("사용자 (repeat) = %q/%q, want error/slow_mode", r5.Response, r5.Data)
 	}
 	// Verify the Unicode record is stored and queryable.
 	if boardLastWrite(db, "사용자", setID) == "" {
@@ -887,15 +887,15 @@ func Test_MariadbBbsSlowMode_API_CommentContract(t *testing.T) {
 
 	cfg := func() tool.Config { return tool.Config{IP: user, Session: &emptySession{}} }
 	r1 := route.Api_bbs_w_comment_post(cfg(), setID, setCode, "0", "m1c")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first comment = %v, want ok", r1)
 	}
 	r2 := route.Api_bbs_w_comment_post(cfg(), setID, setCode, "0", "m2c")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second comment = %q/%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second comment = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	if ra, ok := r2["retry_after_seconds"].(int); !ok || ra <= 0 {
-		t.Fatalf("second retry invalid: %v", r2["retry_after_seconds"])
+	if ra := r2.Retry_after_seconds; ra <= 0 {
+		t.Fatalf("second retry invalid: %v", r2.Retry_after_seconds)
 	}
 	if n := commentUserCount(db, setID, setCode); n != 1 {
 		t.Fatalf("denied comment added content; count=%d want 1", n)
@@ -912,15 +912,15 @@ func Test_MariadbBbsSlowMode_API_ThreadContract(t *testing.T) {
 
 	cfg := func() tool.Config { return tool.Config{IP: user, Session: &emptySession{}} }
 	r1 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "New Topic", "")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first thread post = %v, want ok", r1)
 	}
 	r2 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "Second Topic", "")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second thread post = %q/%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second thread post = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	if ra, ok := r2["retry_after_seconds"].(int); !ok || ra <= 0 {
-		t.Fatalf("second thread retry invalid: %v", r2["retry_after_seconds"])
+	if ra := r2.Retry_after_seconds; ra <= 0 {
+		t.Fatalf("second thread retry invalid: %v", r2.Retry_after_seconds)
 	}
 	t.Log("MariaDB API thread contract OK")
 }

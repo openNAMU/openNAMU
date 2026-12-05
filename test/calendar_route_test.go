@@ -19,12 +19,15 @@ func Test_calendar_http_routes(t *testing.T) {
 	audit_seed_auth(db, t)
 
 	admin := calendar_test_config("admin_ip")
-	added := route.Api_calendar_add(admin, "공지", "설명")
-	id, _ := added["data"].(string)
-	event := route.Api_calendar_event_add(admin, id, "2024-02-29", "윤년 행사", "메모")
-	code, _ := event["data"].(string)
-	if added["response"] != "ok" || event["response"] != "ok" {
-		t.Fatalf("seed calendar/event = %#v / %#v", added, event)
+	added, add_err := route.Api_calendar_add(admin, "공지", "설명")
+	if add_err != nil {
+		t.Fatalf("seed calendar = %#v", add_err)
+	}
+	id := added.Id
+	event, event_err := route.Api_calendar_event_add(admin, id, "2024-02-29", "윤년 행사", "메모")
+	code := event.Code
+	if event_err != nil {
+		t.Fatalf("seed calendar/event = %#v / %#v", added, event_err)
 	}
 
 	prev_mode := gin.Mode()
@@ -83,8 +86,11 @@ func Test_calendar_http_routes(t *testing.T) {
 	}
 
 	do(http.MethodPost, "/calendar/add", url.Values{"name": {"새 캘린더"}})
-	listed := route.Api_calendar_list(admin)
-	list, _ := listed["data"].([][]string)
+	listed, list_err := route.Api_calendar_list(admin)
+	list := listed.Data
+	if list_err != nil {
+		t.Fatalf("calendar list error = %#v", list_err)
+	}
 	if len(list) != 1 {
 		t.Fatalf("anonymous calendar add created a calendar: %#v", list)
 	}
@@ -93,9 +99,9 @@ func Test_calendar_http_routes(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("POST event add = %d %q, want auth page on the add route", w.Code, w.Header().Get("Location"))
 	}
-	viewed := route.Api_calendar_view(admin, id, "2024-02")
-	events, _ := viewed["events"].([][]string)
-	if len(events) != 1 {
+	viewed, view_err := route.Api_calendar_view(admin, id, "2024-02")
+	events := viewed.Events
+	if view_err != nil || len(events) != 1 {
 		t.Fatalf("anonymous event add created an event: %#v", events)
 	}
 
@@ -115,7 +121,7 @@ func Test_calendar_http_routes(t *testing.T) {
 	}
 
 	do(http.MethodPost, "/calendar/"+id+"/delete", nil)
-	if got := route.Api_calendar_view(admin, id, ""); got["response"] != "ok" {
-		t.Fatalf("anonymous calendar delete removed the calendar: %#v", got)
+	if _, view_err := route.Api_calendar_view(admin, id, ""); view_err != nil {
+		t.Fatalf("anonymous calendar delete removed the calendar: %#v", view_err)
 	}
 }

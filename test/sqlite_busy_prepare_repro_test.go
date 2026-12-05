@@ -98,8 +98,8 @@ func writerWork(db *sql.DB) (stage string, err string) {
 
 type churnResult struct {
 	total, ok, busyPrep, busyScan, other, panic int64
-	msgs []string
-	mu   sync.Mutex
+	msgs                                        []string
+	mu                                          sync.Mutex
 }
 
 func (r *churnResult) record(stage string, err string) {

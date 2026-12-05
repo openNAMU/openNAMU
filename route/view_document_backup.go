@@ -6,7 +6,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func View_document_backup(config tool.Config, result map[string]any) string {
+// Document_backup_view_result는 문서 백업 화면에 표시할 결과다.
+type Document_backup_view_result struct {
+	Response tool.Api_status
+	Imported int
+	Skipped  int
+}
+
+func View_document_backup(config tool.Config, result *Document_backup_view_result) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -22,12 +29,12 @@ func View_document_backup(config tool.Config, result map[string]any) string {
 </form>`
 
 	if result != nil {
-		if response, ok := result["response"].(string); ok && response == "ok" {
-			imported, _ := result["imported"].(int)
-			skipped, _ := result["skipped"].(int)
+		if result.Response == tool.Api_status_ok {
+			imported := result.Imported
+			skipped := result.Skipped
 			data = `<div>` + tool.Get_language(db, "document_backup_imported", true) + `: ` + strconv.Itoa(imported) + `</div><div>` +
 				tool.Get_language(db, "document_backup_skipped", true) + `: ` + strconv.Itoa(skipped) + `</div><hr class="main_hr">` + data
-		} else if response == "error" {
+		} else if result.Response == tool.Api_status_error {
 			data = `<p>` + tool.Get_language(db, "document_backup_invalid", true) + `</p><hr class="main_hr">` + data
 		}
 	}

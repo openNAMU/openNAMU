@@ -6,14 +6,12 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_setting_skin_set_post(config tool.Config, form map[string]string) map[string]any {
+func Api_setting_skin_set_post(config tool.Config, form map[string]string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "setting_skin", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	fields, set_list := Setting_skin_fields(db)
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -29,6 +27,5 @@ func Api_setting_skin_set_post(config tool.Config, form map[string]string) map[s
 	}); err != nil {
 		panic(err)
 	}
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

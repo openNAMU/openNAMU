@@ -19,11 +19,11 @@ type parse_rss struct {
 }
 
 type parse_channel struct {
-	Title         string   `xml:"title"`
-	Link          string   `xml:"link"`
-	Description   string   `xml:"description"`
-	Language      string   `xml:"language"`
-	LastBuildDate string   `xml:"lastBuildDate"`
+	Title         string       `xml:"title"`
+	Link          string       `xml:"link"`
+	Description   string       `xml:"description"`
+	Language      string       `xml:"language"`
+	LastBuildDate string       `xml:"lastBuildDate"`
 	Item          []parse_item `xml:"item"`
 }
 
@@ -103,9 +103,9 @@ func Setup_rss_db(t *testing.T, withDomain bool) *sql.DB {
 	return db
 }
 
-// seed_change inserts one recent change: a history row (type '' = normal edit)
-// plus the matching rc row (type '' so it is picked up by the default
-// recent-change view, which reads set_type ''). hide is the hide flag ("1" =
+// seed_change inserts one recent change: a history row (type ” = normal edit)
+// plus the matching rc row (type ” so it is picked up by the default
+// recent-change view, which reads set_type ”). hide is the hide flag ("1" =
 // hidden, "" = public).
 func seed_change(db *sql.DB, t *testing.T, id, title, date, hide string) {
 	_, err := db.Exec(

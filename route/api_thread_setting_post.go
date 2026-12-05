@@ -6,15 +6,15 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_thread_setting_post(config tool.Config, topic_num string, stop string, agree string, why string) map[string]any {
+func Api_thread_setting_post(config tool.Config, topic_num string, stop string, agree string, why string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_setting", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 	if !Thread_bbs_root_exists(db, topic_num) {
-		return map[string]any{"response": "not exist", "data": "thread"}
+		return tool.Api_error_not_exist("thread")
 	}
 
 	if stop != "" && stop != "S" && stop != "O" {
@@ -50,5 +50,5 @@ func Api_thread_setting_post(config tool.Config, topic_num string, stop string, 
 	}
 	tool.Search_bbs_index_update(db, thread_bbs_id, topic_num)
 
-	return map[string]any{"response": "ok"}
+	return nil
 }

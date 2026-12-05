@@ -183,7 +183,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 
 				target := "repeated_target"
 				const (
-					rounds        = 3
+					rounds          = 3
 					workersPerRound = 32
 				)
 
@@ -263,11 +263,11 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 				}
 
 				before := notice_count(db, target)
-				out := route.Api_alarm_delete_post(tool.Config{IP: target}, "", id, false)
+				api_err := route.Api_alarm_delete_post(tool.Config{IP: target}, "", id, false)
 
-				response := ""
-				if value, ok := out["response"].(string); ok {
-					response = value
+				response := "ok"
+				if api_err != nil {
+					response = string(api_err.Status)
 				}
 
 				after := notice_count(db, target)

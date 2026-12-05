@@ -6,21 +6,24 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_history_hidden_post(config tool.Config, doc_name string, rev string) map[string]any {
+// Api_history_hidden_result는 리비전 숨김 토글 결과다.
+type Api_history_hidden_result struct {
+	Response tool.Api_status `json:"response"`
+	Hide     string          `json:"data,omitempty"`
+}
+
+func Api_history_hidden_post(config tool.Config, doc_name string, rev string) (Api_history_hidden_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_history_hidden_result{}
 	if !tool.Check_permission(db, "hidel", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	revision, ok := History_revision_value(rev)
 	if !ok || doc_name == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid revision"
-		return return_data
+		return return_data, tool.Api_error_general("invalid revision")
 	}
 
 	hide := ""
@@ -37,7 +40,8 @@ func Api_history_hidden_post(config tool.Config, doc_name string, rev string) ma
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = hide
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Hide = hide
+
+	return return_data, nil
 }

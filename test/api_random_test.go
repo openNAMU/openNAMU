@@ -35,10 +35,10 @@ func Test_api_w_random(t *testing.T) {
 		seed_general_doc(db, t, "Beta")
 
 		res := route.Api_w_random(tool.Config{})
-		if res["response"] != "ok" {
-			t.Errorf("response = %v, want ok", res["response"])
+		if res.Response != "ok" {
+			t.Errorf("response = %v, want ok", res.Response)
 		}
-		got, _ := res["data"].(string)
+		got := res.Data
 		if got != "Alpha" && got != "Beta" {
 			t.Errorf("data = %q, want Alpha or Beta", got)
 		}
@@ -56,10 +56,10 @@ func Test_api_w_random(t *testing.T) {
 
 		for i := 0; i < 20; i++ {
 			res := route.Api_w_random(tool.Config{})
-			if res["response"] != "ok" {
-				t.Fatalf("iter %d response = %v, want ok", i, res["response"])
+			if res.Response != "ok" {
+				t.Fatalf("iter %d response = %v, want ok", i, res.Response)
 			}
-			got, _ := res["data"].(string)
+			got := res.Data
 			if got != "Alpha" {
 				t.Fatalf("iter %d data = %q, want Alpha (redirects excluded)", i, got)
 			}
@@ -72,10 +72,10 @@ func Test_api_w_random(t *testing.T) {
 		defer tool.DB_close(db)
 
 		res := route.Api_w_random(tool.Config{})
-		if res["response"] != "not exist" {
-			t.Errorf("response = %v, want not exist", res["response"])
+		if res.Response != "not exist" {
+			t.Errorf("response = %v, want not exist", res.Response)
 		}
-		if got := res["data"]; got != "" {
+		if got := res.Data; got != "" {
 			t.Errorf("data = %v, want empty (no arbitrary name like Test)", got)
 		}
 	})
@@ -88,8 +88,8 @@ func Test_api_w_random(t *testing.T) {
 		seed_redirect_doc(db, t, "Redir1", "Target1")
 
 		res := route.Api_w_random(tool.Config{})
-		if res["response"] != "not exist" {
-			t.Errorf("response = %v, want not exist (only redirects present)", res["response"])
+		if res.Response != "not exist" {
+			t.Errorf("response = %v, want not exist (only redirects present)", res.Response)
 		}
 	})
 }
@@ -103,10 +103,10 @@ func Test_api_list_random(t *testing.T) {
 		seed_general_doc(db, t, "Beta")
 
 		res := route.Api_list_random(tool.Config{}, 10)
-		if res["response"] != "ok" {
-			t.Fatalf("response = %v, want ok", res["response"])
+		if res.Response != "ok" {
+			t.Fatalf("response = %v, want ok", res.Response)
 		}
-		got := res["data"].([]string)
+		got := res.Data
 		if len(got) != 2 {
 			t.Fatalf("list = %v, want 2 docs", got)
 		}
@@ -126,7 +126,7 @@ func Test_api_list_random(t *testing.T) {
 		seed_redirect_doc(db, t, "RedirA", "Alpha")
 
 		res := route.Api_list_random(tool.Config{}, 10)
-		got := res["data"].([]string)
+		got := res.Data
 		for _, v := range got {
 			if v == "RedirA" {
 				t.Fatalf("list contains redirect %q", v)
@@ -143,10 +143,10 @@ func Test_api_list_random(t *testing.T) {
 		defer tool.DB_close(db)
 
 		res := route.Api_list_random(tool.Config{}, 10)
-		if res["response"] != "ok" {
-			t.Fatalf("response = %v, want ok", res["response"])
+		if res.Response != "ok" {
+			t.Fatalf("response = %v, want ok", res.Response)
 		}
-		if got := res["data"].([]string); len(got) != 0 {
+		if got := res.Data; len(got) != 0 {
 			t.Fatalf("list = %v, want empty", got)
 		}
 	})

@@ -27,7 +27,13 @@ func BBS_w_set_list() map[string]string {
 	return setting_acl
 }
 
-func Api_bbs_w_set(config tool.Config, set_id string, set_name string) map[string]any {
+// Api_bbs_w_set_result는 게시판 설정 값 결과다.
+type Api_bbs_w_set_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_bbs_w_set(config tool.Config, set_id string, set_name string) Api_bbs_w_set_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -36,10 +42,7 @@ func Api_bbs_w_set(config tool.Config, set_id string, set_name string) map[strin
 	if val, ok := setting_acl[set_name]; ok {
 		if val != "" {
 			if !tool.Check_permission(db, "bbs_setting", config.IP) {
-				return_data := make(map[string]any)
-				return_data["response"] = "require auth"
-
-				return return_data
+				return Api_bbs_w_set_result{Response: tool.Api_status_require_auth}
 			}
 		}
 
@@ -64,15 +67,8 @@ func Api_bbs_w_set(config tool.Config, set_id string, set_name string) map[strin
 			data_list = append(data_list, []string{set_data, set_coverage})
 		}
 
-		return_data := make(map[string]any)
-		return_data["response"] = "ok"
-		return_data["data"] = data_list
-
-		return return_data
+		return Api_bbs_w_set_result{Response: tool.Api_status_ok, Data: data_list}
 	} else {
-		return_data := make(map[string]any)
-		return_data["response"] = "not exist"
-
-		return return_data
+		return Api_bbs_w_set_result{Response: tool.Api_status_not_exist}
 	}
 }

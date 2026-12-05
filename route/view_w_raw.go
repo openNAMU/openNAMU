@@ -24,18 +24,14 @@ func View_w_raw(config tool.Config, doc_name string, rev string, do_type string)
 	}
 
 	data_api := Api_w_raw(config, doc_name, "", rev)
-	response, _ := data_api["response"].(string)
-
-	data_api_in := ""
-	if data, ok := data_api["data"].(string); ok {
-		data_api_in = data
-	}
+	response := data_api.Response
+	data_api_in := data_api.Data_string()
 
 	if do_type != "document_acl" {
-		if response == "require auth" {
+		if response == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if response != "ok" {
+		if response != tool.Api_status_ok {
 			return tool.Get_error_page(db, config, "resource not found")
 		}
 	}

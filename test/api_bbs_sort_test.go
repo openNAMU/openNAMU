@@ -63,12 +63,12 @@ func Test_Api_bbs_sort_modes(t *testing.T) {
 	} {
 		t.Run(test_case.sort_type, func(t *testing.T) {
 			result := route.Api_bbs(config, board_id, "1", test_case.sort_type)
-			if result["response"] != "ok" {
-				t.Fatalf("Api_bbs response = %v, want ok", result["response"])
+			if result.Response != "ok" {
+				t.Fatalf("Api_bbs response = %v, want ok", result.Response)
 			}
-			data, ok := result["data"].([]map[string]string)
-			if !ok || len(data) != len(posts) {
-				t.Fatalf("Api_bbs data = %T(%v), want %d posts", result["data"], result["data"], len(posts))
+			data := result.Data
+			if len(data) != len(posts) {
+				t.Fatalf("Api_bbs data = %T(%v), want %d posts", result.Data, result.Data, len(posts))
 			}
 			if data[0]["set_code"] != test_case.want_code {
 				t.Errorf("first %s-sorted post = %q, want %q", test_case.sort_type, data[0]["set_code"], test_case.want_code)
@@ -82,18 +82,18 @@ func Test_Api_bbs_sort_modes(t *testing.T) {
 			if data[0]["tags"] != "phase5" {
 				t.Errorf("post tags = %q, want phase5", data[0]["tags"])
 			}
-			if result["has_next"] != false {
-				t.Errorf("has_next = %v, want false", result["has_next"])
+			if result.Has_next != false {
+				t.Errorf("has_next = %v, want false", result.Has_next)
 			}
 		})
 	}
 
 	filtered := route.Api_bbs_filter(config, board_id, "comment/2/1")
-	if filtered["response"] != "ok" {
-		t.Fatalf("Api_bbs_filter response = %v, want ok", filtered["response"])
+	if filtered.Response != "ok" {
+		t.Fatalf("Api_bbs_filter response = %v, want ok", filtered.Response)
 	}
-	filtered_posts, ok := filtered["data"].([]map[string]string)
-	if !ok || len(filtered_posts) != 2 || filtered_posts[0]["set_code"] != "3" || filtered_posts[1]["set_code"] != "2" {
-		t.Fatalf("comment-filtered posts = %T(%v), want posts 3 and 2", filtered["data"], filtered["data"])
+	filtered_posts := filtered.Data
+	if len(filtered_posts) != 2 || filtered_posts[0]["set_code"] != "3" || filtered_posts[1]["set_code"] != "2" {
+		t.Fatalf("comment-filtered posts = %T(%v), want posts 3 and 2", filtered.Data, filtered.Data)
 	}
 }

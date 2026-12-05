@@ -14,11 +14,11 @@ func View_bbs_report(config tool.Config, set_id string, set_code string, comment
 	}
 
 	target_api := Api_bbs_w(config, set_id, set_code)
-	if target_api["response"] == "require auth" {
+	if target_api.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	target_data, _ := target_api["data"].(map[string]string)
-	if target_api["response"] != "ok" || target_data["title"] == "" {
+	target_data := target_api.Data
+	if target_api.Response != tool.Api_status_ok || target_data["title"] == "" {
 		return tool.Get_redirect("/bbs/main")
 	}
 
@@ -29,11 +29,11 @@ func View_bbs_report(config tool.Config, set_id string, set_code string, comment
 			return tool.Get_redirect("/bbs/main")
 		}
 		comment_api := Api_bbs_w_comment_one(config, false, "", set_id+"-"+set_code+"-"+comment_code)
-		comment_list, _ := comment_api["data"].([]map[string]string)
-		if comment_api["response"] == "require auth" {
+		comment_list := comment_api.Data
+		if comment_api.Response == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if comment_api["response"] != "ok" || len(comment_list) == 0 || comment_list[0]["comment"] == "" {
+		if comment_api.Response != tool.Api_status_ok || len(comment_list) == 0 || comment_list[0]["comment"] == "" {
 			return tool.Get_redirect("/bbs/main")
 		}
 		target_path += "/comment/" + tool.Url_parser(comment_code)
@@ -41,9 +41,8 @@ func View_bbs_report(config tool.Config, set_id string, set_code string, comment
 	}
 
 	if submit {
-		api_data := Api_bbs_report_post(config, set_id, set_code, comment_code, reason, captcha)
-		response, _ := api_data["response"].(string)
-		if response == "ok" {
+		_, api_err := Api_bbs_report_post(config, set_id, set_code, comment_code, reason, captcha)
+		if api_err == nil {
 			body := `<div>` + tool.Get_language(db, "report_submitted", true) + `</div><hr class="main_hr"><a href="` + tool.HTML_escape(target_path) + `">` + tool.HTML_escape(target_title) + `</a>`
 			return tool.Get_template(
 				db,
@@ -55,16 +54,16 @@ func View_bbs_report(config tool.Config, set_id string, set_code string, comment
 				map[string]string{},
 			)
 		}
-		if response == "require auth" {
+		if api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if api_data["data"] == "recaptcha" {
+		if api_err.Code == "recaptcha" {
 			return tool.Get_error_page(db, config, "recaptcha")
 		}
-		if api_data["data"] == "daily limit" {
+		if api_err.Code == "daily limit" {
 			return tool.Get_error_page(db, config, "daily limit")
 		}
-		if api_data["data"] != "report reason" {
+		if api_err.Code != "report reason" {
 			return tool.Get_error_page(db, config, "error")
 		}
 	}

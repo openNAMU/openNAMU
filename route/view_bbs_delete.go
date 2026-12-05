@@ -7,7 +7,7 @@ func View_bbs_delete(config tool.Config, set_id string, set_code string, comment
 	defer tool.DB_close(db)
 
 	bbs_name_data := Api_bbs_num_to_name(db, set_id)
-	bbs_name, _ := bbs_name_data["data"].(string)
+	bbs_name := bbs_name_data.Data
 	if bbs_name == "" {
 		return tool.Get_redirect("/bbs/main")
 	}
@@ -30,8 +30,8 @@ func View_bbs_delete(config tool.Config, set_id string, set_code string, comment
 	if set_code != "" {
 		if comment_code == "" {
 			post_data := Api_bbs_w(config, set_id, set_code)
-			post, _ := post_data["data"].(map[string]string)
-			if post_data["response"] != "ok" || len(post) == 0 {
+			post := post_data.Data
+			if post_data.Response != tool.Api_status_ok || len(post) == 0 {
 				return tool.Get_redirect("/bbs/main")
 			}
 			if _, exists := post["user_id"]; !exists {
@@ -42,7 +42,7 @@ func View_bbs_delete(config tool.Config, set_id string, set_code string, comment
 			sub += " (" + tool.HTML_escape(set_code) + ")"
 		} else {
 			comment_data := Api_bbs_w_comment_one(config, true, "", set_id+"-"+set_code+"-"+comment_code)
-			comments, _ := comment_data["data"].([]map[string]string)
+			comments := comment_data.Data
 			if len(comments) == 0 {
 				return tool.Get_redirect("/bbs/main")
 			}

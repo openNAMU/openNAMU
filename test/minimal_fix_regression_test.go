@@ -31,12 +31,12 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 	exec("insert into data_set (doc_name, doc_rev, set_name, set_data) values ('Example', '', 'link_count', '9')")
 
 	var (
-		wg        sync.WaitGroup
+		wg         sync.WaitGroup
 		panicCount int64
-		writerMu  sync.Mutex
-		writerErr error
+		writerMu   sync.Mutex
+		writerErr  error
 	)
-	var rebuildOut map[string]any
+	var rebuildOut string
 	start := time.Now()
 
 	// Hold a write transaction long enough that the rebuild's backup/delete
@@ -73,8 +73,12 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out := route.Api_setting_backlink_reset_post_internal(tool.Config{IP: "admin_ip"}, "normal")
-		rebuildOut = out
+		out, api_err := route.Api_setting_backlink_reset_post_internal(tool.Config{IP: "admin_ip"}, "normal")
+		if api_err != nil {
+			rebuildOut = string(api_err.Status)
+		} else {
+			rebuildOut = string(out.Response)
+		}
 	}()
 
 	wg.Wait()
@@ -85,11 +89,11 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 		t.Fatalf("writer begin failed: %v", writerErr)
 	}
 	writerMu.Unlock()
-	t.Logf("rebuild: response=%q elapsed=%s", rebuildOut["response"], elapsed)
+	t.Logf("rebuild: response=%q elapsed=%s", rebuildOut, elapsed)
 	if panicCount != 0 {
 		t.Fatalf("panic under clean-fail rebuild: %d", panicCount)
 	}
-	if rebuildOut == nil || rebuildOut["response"] == "" {
+	if rebuildOut == "" {
 		t.Fatalf("rebuild did not reach a terminal response")
 	}
 	if elapsed > 15*time.Second {
@@ -163,9 +167,9 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out := route.Api_w_render(tool.Config{IP: "admin_ip"}, "RenderRace", "[[https://beta.example.com/unsaved|unsaved]]", "backlink", "")
-		if out["response"] != "ok" {
-			panic(fmt.Sprintf("render not ok: %v", out))
+		out, api_err := route.Api_w_render(tool.Config{IP: "admin_ip"}, "RenderRace", "[[https://beta.example.com/unsaved|unsaved]]", "backlink", "")
+		if api_err != nil || out.Response != tool.Api_status_ok {
+			panic(fmt.Sprintf("render not ok: %v", api_err))
 		}
 	}()
 

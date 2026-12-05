@@ -4,7 +4,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_func_auth(config tool.Config, ip string) map[string]any {
+// Api_func_auth_result는 사용자 인증 정보 결과다.
+type Api_func_auth_result struct {
+	Response tool.Api_status `json:"response"`
+	Name     string          `json:"name"`
+	Info     map[string]bool `json:"info"`
+}
+
+func Api_func_auth(config tool.Config, ip string) Api_func_auth_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -15,10 +22,5 @@ func Api_func_auth(config tool.Config, ip string) map[string]any {
 	auth_name := tool.Get_user_auth(db, ip)
 	auth_info := tool.Get_auth_info(db, ip)
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["name"] = auth_name
-	return_data["info"] = auth_info
-
-	return return_data
+	return Api_func_auth_result{Response: tool.Api_status_ok, Name: auth_name, Info: auth_info}
 }

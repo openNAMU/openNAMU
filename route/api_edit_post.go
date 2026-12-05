@@ -27,7 +27,7 @@ func Edit_post_content_validation_error(db *sql.DB, config tool.Config, doc_name
 	return ""
 }
 
-func Api_edit_post(config tool.Config, doc_name string, data string, send string, agree string, expected_revision string) map[string]any {
+func Api_edit_post(config tool.Config, doc_name string, data string, send string, agree string, expected_revision string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -37,28 +37,28 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 	current_revision := tool.Get_document_revision(db, doc_name)
 
 	if doc_name == "" {
-		return map[string]any{"response": "error", "data": "empty title"}
+		return tool.Api_error_general("empty title")
 	}
 	if !tool.Do_title_length_check(db, doc_name, "document") {
-		return map[string]any{"response": "error", "data": "title length"}
+		return tool.Api_error_general("title length")
 	}
 	if !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
-		return map[string]any{"response": "error", "data": "permission denied"}
+		return tool.Api_error_general("permission denied")
 	}
 	if current_revision == "0" && !tool.Check_acl(db, doc_name, "", "document_make_acl", config.IP) {
-		return map[string]any{"response": "error", "data": "permission denied"}
+		return tool.Api_error_general("permission denied")
 	}
 	if !tool.Check_edit_time(db, config.IP) {
-		return map[string]any{"response": "error", "data": "edit time"}
+		return tool.Api_error_general("edit time")
 	}
 	if !tool.Do_edit_slow_check(db, config, "edit") {
-		return map[string]any{"response": "error", "data": "slow edit limit"}
+		return tool.Api_error_general("slow edit limit")
 	}
 	if !tool.Check_daily_limit(db, config.IP, "edit") {
-		return map[string]any{"response": "error", "data": "daily limit"}
+		return tool.Api_error_general("daily limit")
 	}
 	if error_name := Edit_post_content_validation_error(db, config, doc_name, data, send, agree); error_name != "" {
-		return map[string]any{"response": "error", "data": error_name}
+		return tool.Api_error_general(error_name)
 	}
 
 	// The document save (content commit) and its backlink index update are one
@@ -73,7 +73,7 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 	// commit-time revision may have changed, so it must be validated here.
 	current_revision = tool.Get_document_revision(db, doc_name)
 	if expected_revision != "" && expected_revision != current_revision {
-		return map[string]any{"response": "error", "data": "edit conflict"}
+		return tool.Api_error_general("edit conflict")
 	}
 
 	var old_data string
@@ -105,5 +105,5 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 	markup.Get_render(db, doc_name, data, "backlink")
 	Notify_indexnow(db, doc_name)
 
-	return map[string]any{"response": "ok"}
+	return nil
 }

@@ -10,20 +10,19 @@ func View_calendar_event(config tool.Config, id string, code string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_calendar_event(config, id, code)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
-	}
-	if response != "ok" {
+	api_data, api_err := Api_calendar_event(config, id, code)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
 		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 	}
 
-	event_data, ok := api_data["data"].(map[string]string)
-	if !ok {
+	event_data := api_data.Data
+	if event_data == nil {
 		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 	}
-	editable, _ := api_data["editable"].(bool)
+	editable := api_data.Editable
 
 	month := ""
 	if len(event_data["date"]) >= 7 {

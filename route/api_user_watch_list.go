@@ -165,7 +165,14 @@ func bbs_watch_merged_count(db *sql.DB, name string) int {
 	return count
 }
 
-func Api_user_watch_list(config tool.Config, name string, num_str string, do_type string) map[string]any {
+// Api_user_watch_list_result는 사용자 감시 목록 결과다.
+type Api_user_watch_list_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     []User_watch_item `json:"data"`
+	Has_next *bool             `json:"has_next,omitempty"`
+}
+
+func Api_user_watch_list(config tool.Config, name string, num_str string, do_type string) Api_user_watch_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -181,11 +188,10 @@ func Api_user_watch_list(config tool.Config, name string, num_str string, do_typ
 
 	ip := config.IP
 
-	return_data := make(map[string]any)
+	return_data := Api_user_watch_list_result{Response: tool.Api_status_ok, Data: []User_watch_item{}}
 
 	if ip != name && !tool.Check_permission(db, "view_user_watchlist", ip) {
-		return_data["response"] = "require auth"
-		return_data["data"] = []User_watch_item{}
+		return_data.Response = tool.Api_status_require_auth
 	} else {
 		if do_type == "thread_watchlist" || do_type == "bbs_watchlist" {
 			data_list := []string{}
@@ -229,8 +235,8 @@ func Api_user_watch_list(config tool.Config, name string, num_str string, do_typ
 			if end > len(data_list) {
 				end = len(data_list)
 			}
-			return_data["response"] = "ok"
-			return_data["data"] = User_watch_list_items(db, data_list[start:end], do_type)
+			return_data.Response = tool.Api_status_ok
+			return_data.Data = User_watch_list_items(db, data_list[start:end], do_type)
 			return return_data
 		}
 		if do_type == bbs_tag_watch_list_type {
@@ -273,9 +279,10 @@ func Api_user_watch_list(config tool.Config, name string, num_str string, do_typ
 			if end > len(tag_list) {
 				end = len(tag_list)
 			}
-			return_data["response"] = "ok"
-			return_data["data"] = User_watch_list_items(db, tag_list[start:end], do_type)
-			return_data["has_next"] = end < len(tag_list)
+			return_data.Response = tool.Api_status_ok
+			return_data.Data = User_watch_list_items(db, tag_list[start:end], do_type)
+			has_next_tag := end < len(tag_list)
+			return_data.Has_next = &has_next_tag
 			return return_data
 		}
 		query := "select data from user_set where name = ? and id = ? limit ?, 50"
@@ -332,10 +339,11 @@ func Api_user_watch_list(config tool.Config, name string, num_str string, do_typ
 				}
 			}
 		}
-		return_data["response"] = "ok"
-		return_data["data"] = item_list
+		return_data.Response = tool.Api_status_ok
+		return_data.Data = item_list
 		if do_type == bbs_bookmark_list_type || do_type == bbs_board_watch_list_type {
-			return_data["has_next"] = has_next
+			has_next_bookmark := has_next
+			return_data.Has_next = &has_next_bookmark
 		}
 	}
 

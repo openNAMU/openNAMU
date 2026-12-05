@@ -312,9 +312,9 @@ func Test_Captcha_issue_2669_external_settings_validate_before_saving(t *testing
 				"recaptcha_ver": "unrecognized-provider",
 				"smtp_server":   "must-not-be-saved",
 			}
-			invalid_result := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, invalid_form)
-			if invalid_result["response"] != "error" || invalid_result["data"] != "captcha configuration" {
-				t.Fatalf("unsupported provider response = %#v", invalid_result)
+			invalid_err := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, invalid_form)
+			if invalid_err == nil || invalid_err.Status != tool.Api_status_error || invalid_err.Code != "captcha configuration" {
+				t.Fatalf("unsupported provider error = %#v", invalid_err)
 			}
 			if got := tool.Get_setting_value_exact(db, "smtp_server", "", ""); got != "original-test-smtp" {
 				t.Fatalf("invalid provider partially saved SMTP setting %q", got)
@@ -324,9 +324,9 @@ func Test_Captcha_issue_2669_external_settings_validate_before_saving(t *testing
 			}
 
 			missing_provider_form := map[string]string{"smtp_server": "also-must-not-be-saved"}
-			missing_provider_result := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, missing_provider_form)
-			if missing_provider_result["response"] != "error" {
-				t.Fatalf("missing provider field response = %#v", missing_provider_result)
+			missing_provider_err := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, missing_provider_form)
+			if missing_provider_err == nil || missing_provider_err.Status != tool.Api_status_error {
+				t.Fatalf("missing provider field error = %#v", missing_provider_err)
 			}
 			if got := tool.Get_setting_value_exact(db, "smtp_server", "", ""); got != "original-test-smtp" {
 				t.Fatalf("missing provider partially saved SMTP setting %q", got)
@@ -340,9 +340,9 @@ func Test_Captcha_issue_2669_external_settings_validate_before_saving(t *testing
 				"smtp_server":   "saved-test-smtp",
 				"ai_provider":   "ollama",
 			}
-			valid_result := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, valid_form)
-			if valid_result["response"] != "ok" {
-				t.Fatalf("valid unchanged settings response = %#v", valid_result)
+			valid_err := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, valid_form)
+			if valid_err != nil {
+				t.Fatalf("valid unchanged settings error = %#v", valid_err)
 			}
 			if got := Captcha_issue_2669_test_setting(t, db, "sec_re"); got != "stored-test-google-secret" {
 				t.Fatal("blank password input erased the stored reCAPTCHA secret")
@@ -362,9 +362,9 @@ func Test_Captcha_issue_2669_external_settings_validate_before_saving(t *testing
 				"smtp_server":   "saved-test-smtp",
 				"ai_provider":   "ollama",
 			}
-			legacy_provider_result := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, legacy_provider_form)
-			if legacy_provider_result["response"] != "ok" || Captcha_issue_2669_test_setting(t, db, "recaptcha_ver") != "v2" {
-				t.Fatalf("legacy empty provider form was not saved as v2: %#v", legacy_provider_result)
+			legacy_provider_err := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, legacy_provider_form)
+			if legacy_provider_err != nil || Captcha_issue_2669_test_setting(t, db, "recaptcha_ver") != "v2" {
+				t.Fatalf("legacy empty provider form was not saved as v2: %#v", legacy_provider_err)
 			}
 
 			altcha_form := map[string]string{
@@ -375,9 +375,9 @@ func Test_Captcha_issue_2669_external_settings_validate_before_saving(t *testing
 				"smtp_server":   "saved-test-smtp",
 				"ai_provider":   "ollama",
 			}
-			altcha_result := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, altcha_form)
-			if altcha_result["response"] != "ok" || Captcha_issue_2669_test_setting(t, db, "recaptcha_ver") != "altcha_low" {
-				t.Fatalf("valid ALTCHA selection was not saved: %#v", altcha_result)
+			altcha_err := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, altcha_form)
+			if altcha_err != nil || Captcha_issue_2669_test_setting(t, db, "recaptcha_ver") != "altcha_low" {
+				t.Fatalf("valid ALTCHA selection was not saved: %#v", altcha_err)
 			}
 			if got := Captcha_issue_2669_test_setting(t, db, "sec_re"); got != "stored-test-google-secret" {
 				t.Fatal("switching to ALTCHA modified the existing reCAPTCHA secret")
@@ -394,9 +394,9 @@ func Test_Captcha_issue_2669_external_settings_validate_before_saving(t *testing
 				"recaptcha_ver": "v2",
 				"smtp_server":   "must-still-not-be-saved",
 			}
-			incomplete_result := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, incomplete_form)
-			if incomplete_result["response"] != "error" {
-				t.Fatalf("incomplete provider response = %#v", incomplete_result)
+			incomplete_err := route.Api_setting_external_post(tool.Config{IP: "admin_ip"}, incomplete_form)
+			if incomplete_err == nil || incomplete_err.Status != tool.Api_status_error {
+				t.Fatalf("incomplete provider error = %#v", incomplete_err)
 			}
 			if got := tool.Get_setting_value_exact(db, "smtp_server", "", ""); got != "saved-test-smtp" {
 				t.Fatalf("incomplete provider partially saved SMTP setting %q", got)
@@ -506,7 +506,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 				}
 			}
 			create_result := route.Api_add_user(tool.Config{}, "captcha_test_user", "captcha-test-password", "", "")
-			if create_result["response"] != "ok" {
+			if create_result != nil {
 				t.Fatalf("create test login account: %#v", create_result)
 			}
 

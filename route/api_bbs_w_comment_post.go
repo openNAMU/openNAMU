@@ -69,13 +69,13 @@ func Bbs_comment_parent(db *sql.DB, set_id string, set_code string, comment_sele
 	return base_id + "-" + comment_select, parent_user, true
 }
 
-func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, comment_select string, data string) map[string]any {
+func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, comment_select string, data string) Api_bbs_post_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_bbs_post_result{Response: tool.Api_status_ok}
 	if Bbs_is_special_board(set_id) && set_id != "0" && set_id != thread_bbs_id {
-		return_data["response"] = "not allowed"
+		return_data.Response = tool.Api_status("not allowed")
 		return return_data
 	}
 
@@ -106,40 +106,40 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 		set_id,
 		set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
+		return_data.Response = tool.Api_status("not exist")
+		return_data.Data = "post"
 		return return_data
 	}
 
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 		return return_data
 	}
 
 	if !tool.Check_acl(db, set_id, "", "bbs_comment", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 		return return_data
 	}
 	if Bbs_comment_closed(db, set_id, set_code) {
-		return_data["response"] = "error"
-		return_data["data"] = "comment_closed"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "comment_closed"
 		return return_data
 	}
 
 	data = strings.ReplaceAll(data, "\r", "")
 	if data == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "empty data"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "empty data"
 		return return_data
 	}
 	if !tool.Do_bbs_max_length_check(db, config, data) {
-		return_data["response"] = "error"
-		return_data["data"] = "bbs overflow max length"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "bbs overflow max length"
 		return return_data
 	}
 	if !tool.Do_edit_filter(db, config, "", data) {
-		return_data["response"] = "error"
-		return_data["data"] = "edit filter (content)"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "edit filter (content)"
 		return return_data
 	}
 
@@ -149,14 +149,14 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 		var ok bool
 		parent_id, parent_user, ok = Bbs_comment_parent(db, set_id, set_code, comment_select, config.IP)
 		if !ok {
-			return_data["response"] = "not exist"
-			return_data["data"] = "comment"
+			return_data.Response = tool.Api_status("not exist")
+			return_data.Data = "comment"
 			return return_data
 		}
 	}
 	if !tool.Check_daily_limit(db, config.IP, "bbs_comment") {
-		return_data["response"] = "error"
-		return_data["data"] = "daily limit"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "daily limit"
 		return return_data
 	}
 
@@ -218,14 +218,14 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 		return nil
 	}); err != nil {
 		if errors.Is(err, bbs_board_missing_error) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "bbs"
+			return_data.Response = tool.Api_status("not exist")
+			return_data.Data = "bbs"
 			return return_data
 		}
 		if errors.Is(err, tool.BbsSlowModeError) {
-			return_data["response"] = "error"
-			return_data["data"] = "slow_mode"
-			return_data["retry_after_seconds"] = retry_after
+			return_data.Response = tool.Api_status("error")
+			return_data.Data = "slow_mode"
+			return_data.Retry_after_seconds = retry_after
 			return return_data
 		}
 		panic(err)
@@ -244,7 +244,7 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 	Bbs_watch_notify(db, config, set_id, set_code, end_code, bbs_name, title, post_user, parent_user)
 	Topic_reference_notify(db, config, data, end_code, set_code, set_id, bbs_name, title, "bbs")
 
-	return_data["response"] = "ok"
-	return_data["data"] = end_code
+	return_data.Response = tool.Api_status("ok")
+	return_data.Data = end_code
 	return return_data
 }

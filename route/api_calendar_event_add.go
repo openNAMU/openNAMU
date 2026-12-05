@@ -7,41 +7,39 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_calendar_event_add(config tool.Config, id string, date string, title string, memo string) map[string]any {
+// Api_calendar_event_add_result는 일정 추가 결과다.
+type Api_calendar_event_add_result struct {
+	Response tool.Api_status `json:"response"`
+	Code     string          `json:"data,omitempty"`
+	Month    string          `json:"month,omitempty"`
+}
+
+func Api_calendar_event_add(config tool.Config, id string, date string, title string, memo string) (Api_calendar_event_add_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_calendar_event_add_result{}
 	if !Calendar_view_allowed(db, config.IP) || !tool.Check_permission(db, "calendar_create", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	id, id_ok := Calendar_id_normalize(id)
 	if !id_ok {
-		return_data["response"] = "not exist"
-		return_data["data"] = "calendar"
-		return return_data
+		return return_data, tool.Api_error_not_exist("calendar")
 	}
 
 	date, date_ok := tool.Calendar_date_normalize(Calendar_text_normalize(date))
 	if !date_ok {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid date"
-		return return_data
+		return return_data, tool.Api_error_general("invalid date")
 	}
 
 	title = Calendar_text_normalize(title)
 	memo = Calendar_text_normalize(memo)
 	if title == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "empty data"
-		return return_data
+		return return_data, tool.Api_error_general("empty data")
 	}
 	if !tool.Do_edit_filter(db, config, "", title) || !tool.Do_edit_filter(db, config, "", memo) {
-		return_data["response"] = "error"
-		return_data["data"] = "edit filter (content)"
-		return return_data
+		return return_data, tool.Api_error_general("edit filter (content)")
 	}
 
 	code := ""
@@ -79,15 +77,13 @@ func Api_calendar_event_add(config tool.Config, id string, date string, title st
 		return nil
 	}); err != nil {
 		if errors.Is(err, calendar_missing_error) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "calendar"
-			return return_data
+			return return_data, tool.Api_error_not_exist("calendar")
 		}
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = code
-	return_data["month"] = date[:7]
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Code = code
+	return_data.Month = date[:7]
+	return return_data, nil
 }

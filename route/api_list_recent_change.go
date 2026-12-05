@@ -8,16 +8,24 @@ import (
 
 const recent_change_fetch_size = 200
 
-func Api_list_recent_change(config tool.Config, set_type string, limit string, num string) map[string]any {
+// Api_list_recent_change_result는 최근 변경 목록 결과다.
+type Api_list_recent_change_result struct {
+	Response tool.Api_status   `json:"response"`
+	Language map[string]string `json:"language,omitempty"`
+	Auth     map[string]bool   `json:"auth,omitempty"`
+	Data     [][]string        `json:"data"`
+}
+
+func Api_list_recent_change(config tool.Config, set_type string, limit string, num string) Api_list_recent_change_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	watch_filter := set_type == "watch"
 	if watch_filter {
 		if tool.IP_or_user(config.IP) {
-			return map[string]any{
-				"response": "require auth",
-				"data":     [][]string{},
+			return Api_list_recent_change_result{
+				Response: tool.Api_status_require_auth,
+				Data:     [][]string{},
 			}
 		}
 		set_type = "normal"
@@ -153,13 +161,12 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 		}
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["language"] = Api_history_language(db)
-	return_data["auth"] = Api_history_auth_from_info(auth_info)
-	return_data["data"] = data_list
-
-	return return_data
+	return Api_list_recent_change_result{
+		Response: tool.Api_status_ok,
+		Language: Api_history_language(db),
+		Auth:     Api_history_auth_from_info(auth_info),
+		Data:     data_list,
+	}
 }
 
 // Recent_change_scan reads recent change rows the requester may view. Rows of

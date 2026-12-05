@@ -75,10 +75,10 @@ func Test_Query_api_docs_for_host(t *testing.T) {
 
 	// Exact match: Alpha, Beta, Other link to example.com (not www, not sub).
 	got := route.Api_external_docs_for_host(config, "1", "https://example.com/Page")
-	if got["response"] != "ok" {
-		t.Fatalf("response = %v", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("response = %v", got.Response)
 	}
-	data := got["data"].([][]string)
+	data := got.Data
 	if len(data) != 3 {
 		t.Fatalf("docs_for_host count = %d, want 3 (Alpha, Beta, Other)", len(data))
 	}
@@ -103,10 +103,10 @@ func Test_Query_api_docs_for_host_case(t *testing.T) {
 	config := tool.Config{}
 
 	got := route.Api_external_docs_for_host(config, "1", "HTTP://EXAMPLE.COM/a")
-	if got["response"] != "ok" {
-		t.Fatalf("response = %v", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("response = %v", got.Response)
 	}
-	data := got["data"].([][]string)
+	data := got.Data
 	if len(data) != 3 {
 		t.Fatalf("docs_for_host case count = %d, want 3", len(data))
 	}
@@ -125,10 +125,10 @@ func Test_Query_api_docs_for_host_www(t *testing.T) {
 	config := tool.Config{}
 
 	got := route.Api_external_docs_for_host(config, "1", "https://www.example.com/a")
-	if got["response"] != "ok" {
-		t.Fatalf("response = %v", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("response = %v", got.Response)
 	}
-	data := got["data"].([][]string)
+	data := got.Data
 	if len(data) != 1 {
 		t.Fatalf("docs_for_host www count = %d, want 1 (page)", len(data))
 	}
@@ -146,19 +146,16 @@ func Test_Query_api_hosts_of_doc(t *testing.T) {
 	config := tool.Config{}
 
 	got := route.Api_external_hosts_of_doc(config, "Other")
-	if got["response"] != "ok" {
-		t.Fatalf("response = %v", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("response = %v", got.Response)
 	}
-	hosts, ok := got["data"].([]string)
-	if !ok {
-		t.Fatalf("data not []string")
-	}
+	hosts := got.Data
 	if !reflect.DeepEqual(hosts, []string{"example.com", "sub.example.com"}) {
 		t.Fatalf("hosts_of_doc = %v, want [example.com sub.example.com]", hosts)
 	}
 
 	gotSingle := route.Api_external_hosts_of_doc(config, "Alpha")
-	hostsSingle, _ := gotSingle["data"].([]string)
+	hostsSingle := gotSingle.Data
 	if !reflect.DeepEqual(hostsSingle, []string{"example.com"}) {
 		t.Fatalf("hosts_of_doc Alpha = %v, want [example.com]", hostsSingle)
 	}
@@ -173,22 +170,16 @@ func Test_Query_api_count_for_host(t *testing.T) {
 	config := tool.Config{}
 
 	got := route.Api_external_count_for_host(config, "https://example.com/Page")
-	if got["response"] != "ok" {
-		t.Fatalf("response = %v", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("response = %v", got.Response)
 	}
-	count, ok := got["count"].(int)
-	if !ok {
-		t.Fatalf("count not int")
-	}
+	count := got.Count
 	if count != 3 {
 		t.Fatalf("count_for_host = %d, want 3", count)
 	}
 
 	gotwww := route.Api_external_count_for_host(config, "https://www.example.com/a")
-	countwww, okwww := gotwww["count"].(int)
-	if !okwww {
-		t.Fatalf("count www not int")
-	}
+	countwww := gotwww.Count
 	if countwww != 1 {
 		t.Fatalf("count_for_host www = %d, want 1", countwww)
 	}
@@ -203,11 +194,11 @@ func Test_Query_api_count_for_host_empty(t *testing.T) {
 
 	for _, bad := range []string{"", "not a host", "mailto:x", "//rel", "#anchor", "ftp://example.com", "localhost"} {
 		got := route.Api_external_count_for_host(config, bad)
-		if got["response"] != "ok" {
-			t.Fatalf("bad host %q: response = %v", bad, got["response"])
+		if got.Response != tool.Api_status_ok {
+			t.Fatalf("bad host %q: response = %v", bad, got.Response)
 		}
-		count, ok := got["count"].(int)
-		if !ok || count != 0 {
+		count := got.Count
+		if count != 0 {
 			t.Fatalf("bad host %q: count = %v, want 0", bad, count)
 		}
 	}
@@ -224,10 +215,10 @@ func Test_Query_api_hosts_of_doc_missing(t *testing.T) {
 	config := tool.Config{}
 
 	got := route.Api_external_hosts_of_doc(config, "NonExistentDoc")
-	if got["response"] != "ok" {
-		t.Fatalf("hosts_of_doc for missing doc: response = %v, want ok", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("hosts_of_doc for missing doc: response = %v, want ok", got.Response)
 	}
-	if got["data"] == nil {
+	if got.Data == nil {
 		t.Fatal("hosts_of_doc for missing doc: data should be empty list, got nil")
 	}
 }
@@ -251,7 +242,7 @@ func Test_Query_api_require_auth(t *testing.T) {
 
 	// A regular user does not have owner permission -> require auth.
 	got := route.Api_external_hosts_of_doc(config, "Secret")
-	if got["response"] != "require auth" {
+	if got.Response != "require auth" {
 		t.Fatalf("hosts_of_doc for owner-restricted doc: response = %v, want require auth", got)
 	}
 }
@@ -287,12 +278,12 @@ func Test_Query_api_hosts_of_doc_case_sibling(t *testing.T) {
 
 	// Mutual case isolation: each doc returns only its own distinct host.
 	pageOut := route.Api_external_hosts_of_doc(admin, "Page")
-	pageHosts, _ := pageOut["data"].([]string)
+	pageHosts := pageOut.Data
 	if !reflect.DeepEqual(pageHosts, []string{"example.com"}) {
 		t.Fatalf("Page hosts = %v, want [example.com]", pageHosts)
 	}
 	lcPageOut := route.Api_external_hosts_of_doc(admin, "page")
-	lcPageHosts, _ := lcPageOut["data"].([]string)
+	lcPageHosts := lcPageOut.Data
 	if !reflect.DeepEqual(lcPageHosts, []string{"other.example.com"}) {
 		t.Fatalf("page hosts = %v, want [other.example.com]", lcPageHosts)
 	}
@@ -300,10 +291,7 @@ func Test_Query_api_hosts_of_doc_case_sibling(t *testing.T) {
 	// Security regression: the PUBLIC doc's query must not leak the NON-PUBLIC
 	// case-sibling's host.
 	lcPublicOut := route.Api_external_hosts_of_doc(anon, "page")
-	hosts, ok := lcPublicOut["data"].([]string)
-	if !ok {
-		t.Fatalf("page (public) hosts: data not []string")
-	}
+	hosts := lcPublicOut.Data
 	if !reflect.DeepEqual(hosts, []string{"other.example.com"}) {
 		t.Fatalf("page (public) hosts = %v, want [other.example.com]", hosts)
 	}
@@ -331,17 +319,17 @@ func Test_Query_api_docs_for_host_excludes_deleted_doc(t *testing.T) {
 	exec("insert into back (title, link, type, data) values ('orphan.example.com','Orphan','external','')")
 
 	got := route.Api_external_docs_for_host(config, "1", "orphan.example.com")
-	if rows := got["data"].([][]string); len(rows) != 1 || rows[0][0] != "Orphan" {
-		t.Fatalf("docs_for_host for Orphan = %v, want 1 row [Orphan]", got["data"])
+	if rows := got.Data; len(rows) != 1 || rows[0][0] != "Orphan" {
+		t.Fatalf("docs_for_host for Orphan = %v, want 1 row [Orphan]", got.Data)
 	}
 
 	exec("delete from data where title = 'Orphan'")
 	got2 := route.Api_external_docs_for_host(config, "1", "orphan.example.com")
-	if rows := got2["data"].([][]string); len(rows) != 0 {
-		t.Fatalf("deleted doc Orphan still reported after delete: %v", got2["data"])
+	if rows := got2.Data; len(rows) != 0 {
+		t.Fatalf("deleted doc Orphan still reported after delete: %v", got2.Data)
 	}
 
-	count, _ := route.Api_external_count_for_host(config, "orphan.example.com")["count"].(int)
+	count := route.Api_external_count_for_host(config, "orphan.example.com").Count
 	if count != 0 {
 		t.Fatalf("count_for_host for deleted Orphan = %d, want 0", count)
 	}
@@ -355,8 +343,8 @@ func Test_Query_api_count_matches_list(t *testing.T) {
 
 	config := tool.Config{}
 	got := route.Api_external_docs_for_host(config, "1", "https://example.com/Page")
-	data := got["data"].([][]string)
-	count, _ := route.Api_external_count_for_host(config, "https://example.com/Page")["count"].(int)
+	data := got.Data
+	count := route.Api_external_count_for_host(config, "https://example.com/Page").Count
 	if count != len(data) {
 		t.Fatalf("count=%d but list length=%d (want equal)", count, len(data))
 	}
@@ -380,19 +368,16 @@ func Test_Query_api_all_hosts(t *testing.T) {
 
 	// Non-admin (anonymous) is denied.
 	got := route.Api_external_all_hosts(tool.Config{}, "1")
-	if got["response"] != "require auth" {
-		t.Fatalf("non-admin all_hosts response = %v, want require auth", got["response"])
+	if got.Response != "require auth" {
+		t.Fatalf("non-admin all_hosts response = %v, want require auth", got.Response)
 	}
 
 	// Admin gets per-host distinct doc counts, alphabetical order, page 1.
 	got = route.Api_external_all_hosts(admin, "1")
-	if got["response"] != "ok" {
-		t.Fatalf("admin all_hosts response = %v, want ok", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("admin all_hosts response = %v, want ok", got.Response)
 	}
-	data, ok := got["data"].([][]string)
-	if !ok {
-		t.Fatalf("admin all_hosts data not [][]string: %T", got["data"])
-	}
+	data := got.Data
 	want := [][]string{
 		{"example.com", "3"},
 		{"sub.example.com", "1"},
@@ -426,19 +411,19 @@ func Test_Query_api_all_hosts_paging(t *testing.T) {
 	total := 3 + extra
 
 	page1 := route.Api_external_all_hosts(admin, "1")
-	data1, _ := page1["data"].([][]string)
+	data1 := page1.Data
 	if len(data1) != 50 {
 		t.Fatalf("all_hosts page 1 count = %d, want 50 (total=%d)", len(data1), total)
 	}
 	page2 := route.Api_external_all_hosts(admin, "2")
-	data2, _ := page2["data"].([][]string)
+	data2 := page2.Data
 	want2 := total - 50
 	if len(data2) != want2 {
 		t.Fatalf("all_hosts page 2 count = %d, want %d", len(data2), want2)
 	}
 	// A page far beyond the data is empty.
 	pageLast := route.Api_external_all_hosts(admin, "10")
-	dataLast, _ := pageLast["data"].([][]string)
+	dataLast := pageLast.Data
 	if len(dataLast) != 0 {
 		t.Fatalf("all_hosts page 10 not empty (count=%d), want 0", len(dataLast))
 	}
@@ -474,13 +459,10 @@ func Test_Query_api_all_hosts_count_excludes_deleted_and_case_distinct(t *testin
 	exec("insert into user_set (name, id, data) values ('acl','admin_ip','owner')")
 	admin := tool.Config{IP: "admin_ip"}
 	got := route.Api_external_all_hosts(admin, "1")
-	if got["response"] != "ok" {
-		t.Fatalf("all_hosts response = %v, want ok", got["response"])
+	if got.Response != tool.Api_status_ok {
+		t.Fatalf("all_hosts response = %v, want ok", got.Response)
 	}
-	data, ok := got["data"].([][]string)
-	if !ok {
-		t.Fatalf("all_hosts data not [][]string: %T", got["data"])
-	}
+	data := got.Data
 	countFor := func(host string) string {
 		for _, row := range data {
 			if row[0] == host {
@@ -497,8 +479,8 @@ func Test_Query_api_all_hosts_count_excludes_deleted_and_case_distinct(t *testin
 	}
 
 	// The per-host count must agree with the all-hosts list (admin renders all docs).
-	if c, okc := route.Api_external_count_for_host(admin, "tld.example.com")["count"].(int); !okc || c != 2 {
-		t.Errorf("count_for_host tld.example.com = %v, want 2", route.Api_external_count_for_host(admin, "tld.example.com")["count"])
+	if c := route.Api_external_count_for_host(admin, "tld.example.com").Count; c != 2 {
+		t.Errorf("count_for_host tld.example.com = %v, want 2", route.Api_external_count_for_host(admin, "tld.example.com").Count)
 	}
 }
 
@@ -525,16 +507,16 @@ func Test_Query_api_batch_in_large(t *testing.T) {
 	exec("insert into user_set (name, id, data) values ('acl','admin_ip','owner')")
 	admin := tool.Config{IP: "admin_ip"}
 
-	count, _ := route.Api_external_count_for_host(admin, "large.example.com")["count"].(int)
+	count := route.Api_external_count_for_host(admin, "large.example.com").Count
 	if count != total {
 		t.Fatalf("count_for_host large.example.com = %d, want %d (IN query must handle >1 batch)", count, total)
 	}
 
 	all := route.Api_external_all_hosts(admin, "1")
-	if all["response"] != "ok" {
-		t.Fatalf("all_hosts response = %v, want ok", all["response"])
+	if all.Response != "ok" {
+		t.Fatalf("all_hosts response = %v, want ok", all.Response)
 	}
-	allData, _ := all["data"].([][]string)
+	allData := all.Data
 	found := false
 	for _, row := range allData {
 		if row[0] != "large.example.com" {
@@ -549,7 +531,7 @@ func Test_Query_api_batch_in_large(t *testing.T) {
 		t.Fatalf("all_hosts page 1 missing large.example.com; only %d rows returned", len(allData))
 	}
 
-	docRows, _ := route.Api_external_docs_for_host(admin, "1", "large.example.com")["data"].([][]string)
+	docRows := route.Api_external_docs_for_host(admin, "1", "large.example.com").Data
 	if len(docRows) != 50 {
 		t.Fatalf("docs_for_host large.example.com page 1 = %d rows, want 50", len(docRows))
 	}

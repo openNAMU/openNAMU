@@ -12,8 +12,7 @@ func View_user_head_reset(config tool.Config, values url.Values) string {
 	if values != nil {
 		if User_auth(db, config) {
 			api_data := Api_user_head_reset_post(config, skin_name)
-			response, _ := api_data["response"].(string)
-			if response != "ok" {
+			if api_data != nil {
 				return tool.Get_error_page(db, config, "error")
 			}
 		}

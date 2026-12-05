@@ -7,45 +7,34 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_calendar_edit(config tool.Config, id string, name string, subject string) map[string]any {
+func Api_calendar_edit(config tool.Config, id string, name string, subject string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !Calendar_view_allowed(db, config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	id, id_ok := Calendar_id_normalize(id)
 	if !id_ok {
-		return_data["response"] = "not exist"
-		return_data["data"] = "calendar"
-		return return_data
+		return tool.Api_error_not_exist("calendar")
 	}
 
 	calendar_data, calendar_exists := Calendar_meta_get(db, id)
 	if !calendar_exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "calendar"
-		return return_data
+		return tool.Api_error_not_exist("calendar")
 	}
 	if !Calendar_manage_allowed(db, config, calendar_data["owner"], "") {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	name = Calendar_text_normalize(name)
 	subject = Calendar_text_normalize(subject)
 	if name == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "empty data"
-		return return_data
+		return tool.Api_error_general("empty data")
 	}
 	if !tool.Do_edit_filter(db, config, "", name) || !tool.Do_edit_filter(db, config, "", subject) {
-		return_data["response"] = "error"
-		return_data["data"] = "edit filter (content)"
-		return return_data
+		return tool.Api_error_general("edit filter (content)")
 	}
 
 	if err := tool.DB_transaction_retry(db, func(tx *sql.Tx) error {
@@ -78,13 +67,10 @@ func Api_calendar_edit(config tool.Config, id string, name string, subject strin
 		return nil
 	}); err != nil {
 		if errors.Is(err, calendar_missing_error) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "calendar"
-			return return_data
+			return tool.Api_error_not_exist("calendar")
 		}
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

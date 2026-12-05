@@ -457,20 +457,27 @@ func Api_ollama_stream(model string, prompt string) (string, error) {
 	}
 }
 
-func Api_ollama_stream_post(config tool.Config, question string, model string) map[string]any {
+// Api_ollama_stream_result는 AI 스트림 응답이다.
+type Api_ollama_stream_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data,omitempty"`
+	Source   []string        `json:"source,omitempty"`
+}
+
+func Api_ollama_stream_post(config tool.Config, question string, model string) Api_ollama_stream_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "ai_use", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_ollama_stream_result{Response: tool.Api_status_require_auth}
 	}
 	if !Ai_enabled(db) {
-		return map[string]any{"response": "error", "data": "ai disabled"}
+		return Api_ollama_stream_result{Response: tool.Api_status_error, Data: "ai disabled"}
 	}
 
 	question = strings.TrimSpace(question)
 	if question == "" {
-		return map[string]any{"response": "error", "data": "question"}
+		return Api_ollama_stream_result{Response: tool.Api_status_error, Data: "question"}
 	}
 	if tool.Get_len(question) > 1000 {
 		question = tool.Get_slice(question, 0, 1000)
@@ -482,8 +489,8 @@ func Api_ollama_stream_post(config tool.Config, question string, model string) m
 	prompt := "너는 위키 문서 검색을 돕는 AI다. 아래 참고 문서에 있는 내용만 근거로 답변하고, 근거가 없으면 모른다고 답변해라. 참고 문서: " + context_data + " 질문: " + question
 	answer, err := Api_ai_stream(db, model, prompt)
 	if err != nil {
-		return map[string]any{"response": "error", "data": "ai", "source": source_list}
+		return Api_ollama_stream_result{Response: tool.Api_status_error, Data: "ai", Source: source_list}
 	}
 
-	return map[string]any{"response": "ok", "data": answer, "source": source_list}
+	return Api_ollama_stream_result{Response: tool.Api_status_ok, Data: answer, Source: source_list}
 }

@@ -2,16 +2,20 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_list_auth_give(config tool.Config, num string, include_default bool) map[string]any {
+// Api_list_auth_give_result는 권한 부여 목록 결과다.
+type Api_list_auth_give_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_list_auth_give(config tool.Config, num string, include_default bool) Api_list_auth_give_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = [][]string{}
+	return_data := Api_list_auth_give_result{Response: tool.Api_status_ok, Data: [][]string{}}
 
 	if !tool.Check_permission(db, "give_range", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 
@@ -63,6 +67,6 @@ func Api_list_auth_give(config tool.Config, num string, include_default bool) ma
 		data_list = append(data_list, data)
 	}
 
-	return_data["data"] = data_list
+	return_data.Data = data_list
 	return return_data
 }

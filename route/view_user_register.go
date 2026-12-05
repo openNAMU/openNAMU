@@ -88,14 +88,14 @@ func User_register_post(config tool.Config, id string, password string, password
 		_ = config.Session.Save()
 		return tool.Get_redirect("/register/submit")
 	}
-	var result map[string]any
+	var api_err *tool.Api_error
 	if owner_auth {
-		result = Api_add_user(config, id, password, "", "")
+		api_err = Api_add_user(config, id, password, "", "")
 	} else {
-		result = Api_add_user_invite(config, id, password, "", "", invite_hash)
+		api_err = Api_add_user_invite(config, id, password, "", "", invite_hash)
 	}
-	if result["response"] != "ok" {
-		if result["data"] == "invite error" {
+	if api_err != nil {
+		if api_err.Code == "invite error" {
 			return tool.Get_error_page(db, config, "invite error")
 		}
 		return tool.Get_error_page(db, config, "register error")

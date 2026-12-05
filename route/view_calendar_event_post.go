@@ -6,11 +6,10 @@ func View_calendar_event_add_post(config tool.Config, id string, date string, ti
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_calendar_event_add(config, id, date, title, memo)
-	response, _ := api_data["response"].(string)
-	if response == "ok" {
-		code, _ := api_data["data"].(string)
-		month, _ := api_data["month"].(string)
+	api_data, api_err := Api_calendar_event_add(config, id, date, title, memo)
+	if api_err == nil {
+		code := api_data.Code
+		month := api_data.Month
 		target := "/calendar/" + tool.Url_parser(id) + "/month/" + tool.Url_parser(month)
 		if code != "" {
 			target += "#event-" + tool.Url_parser(code)
@@ -18,10 +17,10 @@ func View_calendar_event_add_post(config tool.Config, id string, date string, ti
 
 		return tool.Get_redirect(target)
 	}
-	if response == "require auth" {
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if response == "not exist" {
+	if api_err.Status == tool.Api_status_not_exist {
 		return tool.Get_redirect("/calendar")
 	}
 
@@ -32,10 +31,9 @@ func View_calendar_event_edit_post(config tool.Config, id string, code string, d
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_calendar_event_edit(config, id, code, date, title, memo)
-	response, _ := api_data["response"].(string)
-	if response == "ok" {
-		month, _ := api_data["month"].(string)
+	api_data, api_err := Api_calendar_event_edit(config, id, code, date, title, memo)
+	if api_err == nil {
+		month := api_data.Month
 		target := "/calendar/" + tool.Url_parser(id) + "/month/" + tool.Url_parser(month)
 		if code != "" {
 			target += "#event-" + tool.Url_parser(code)
@@ -43,10 +41,10 @@ func View_calendar_event_edit_post(config tool.Config, id string, code string, d
 
 		return tool.Get_redirect(target)
 	}
-	if response == "require auth" {
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if response == "not exist" {
+	if api_err.Status == tool.Api_status_not_exist {
 		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 	}
 

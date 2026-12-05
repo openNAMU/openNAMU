@@ -5,7 +5,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_num_to_name(db *sql.DB, set_id string) map[string]any {
+// Api_bbs_num_to_name_result는 게시판 이름 결과다.
+type Api_bbs_num_to_name_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data"`
+}
+
+func Api_bbs_num_to_name(db *sql.DB, set_id string) Api_bbs_num_to_name_result {
 	bbs_name := ""
 
 	tool.QueryRow_DB(
@@ -22,8 +28,5 @@ func Api_bbs_num_to_name(db *sql.DB, set_id string) map[string]any {
 		bbs_name = tool.Get_language(db, "report_bbs", true)
 	}
 
-	return map[string]any{
-		"response": "ok",
-		"data":     bbs_name,
-	}
+	return Api_bbs_num_to_name_result{Response: tool.Api_status_ok, Data: bbs_name}
 }

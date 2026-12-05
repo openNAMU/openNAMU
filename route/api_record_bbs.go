@@ -2,9 +2,21 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_record_bbs(config tool.Config, user_name string, page string) map[string]any {
+// Api_record_list_result는 기록 목록 조회 결과다.
+type Api_record_list_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+// Api_record_list_flat_result는 한 줄짜리 기록 목록 결과다.
+type Api_record_list_flat_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+}
+
+func Api_record_bbs(config tool.Config, user_name string, page string) (Api_record_list_result, *tool.Api_error) {
 	if !Record_bbs_allowed(config, user_name) {
-		return map[string]any{"response": "require auth", "data": [][]string{}}
+		return Api_record_list_result{Data: [][]string{}}, tool.Api_error_require_auth("")
 	}
 
 	db := tool.DB_connect()
@@ -44,9 +56,7 @@ func Api_record_bbs(config tool.Config, user_name string, page string) map[strin
 		data_list = append(data_list, []string{set_id, date})
 	}
 
-	result_data := make(map[string]any)
-	result_data["response"] = "ok"
-	result_data["data"] = data_list
+	result_data := Api_record_list_result{Response: tool.Api_status_ok, Data: data_list}
 
-	return result_data
+	return result_data, nil
 }

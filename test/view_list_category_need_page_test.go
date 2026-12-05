@@ -75,7 +75,7 @@ func Test_view_list_category_need_page(t *testing.T) {
 		name     string
 		page     int
 		n        int
-		wantCnt  int  // categories listed on this page (<=50)
+		wantCnt  int // categories listed on this page (<=50)
 		wantNext bool
 		wantPrev bool
 	}{

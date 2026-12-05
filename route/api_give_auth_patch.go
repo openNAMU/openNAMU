@@ -11,11 +11,9 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-func Api_give_auth_patch(config tool.Config, auth string, change_auth string, user_name string, end_date string, end_period string, target_type string, reason string, release bool) map[string]any {
+func Api_give_auth_patch(config tool.Config, auth string, change_auth string, user_name string, end_date string, end_period string, target_type string, reason string, release bool) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-
-	new_data := make(map[string]any)
 
 	end_date = strings.TrimSpace(end_date)
 	if end_date == "0" {
@@ -24,9 +22,7 @@ func Api_give_auth_patch(config tool.Config, auth string, change_auth string, us
 	if !release && end_period != "" {
 		period_end_date, ok := Auth_period_end_date(end_period)
 		if !ok {
-			new_data["response"] = "error"
-			new_data["data"] = "invalid end period"
-			return new_data
+			return tool.Api_error_general("invalid end period")
 		}
 		end_date = period_end_date
 	}
@@ -39,9 +35,7 @@ func Api_give_auth_patch(config tool.Config, auth string, change_auth string, us
 			end_time, err = time.Parse("2006-01-02 15:04:05", end_date)
 		}
 		if err != nil {
-			new_data["response"] = "error"
-			new_data["data"] = "invalid end date"
-			return new_data
+			return tool.Api_error_general("invalid end date")
 		}
 		end_date = end_time.Format("2006-01-02 15:04:05")
 	}
@@ -56,30 +50,23 @@ func Api_give_auth_patch(config tool.Config, auth string, change_auth string, us
 		band = "regex"
 		if user_name != "" {
 			if _, err := regexp2.Compile(user_name, 0); err != nil {
-				new_data["response"] = "error"
-				new_data["data"] = "invalid regex"
-				return new_data
+				return tool.Api_error_general("invalid regex")
 			}
 		}
 	case "cidr":
 		band = "cidr"
 		if user_name != "" {
 			if _, _, err := net.ParseCIDR(user_name); err != nil {
-				new_data["response"] = "error"
-				new_data["data"] = "invalid cidr"
-				return new_data
+				return tool.Api_error_general("invalid cidr")
 			}
 		}
 	case "private":
 		band = "private"
 		if !tool.Check_permission(db, "auth_private_give", ip) {
-			new_data["response"] = "require auth"
-			return new_data
+			return tool.Api_error_require_auth("")
 		}
 	default:
-		new_data["response"] = "error"
-		new_data["data"] = "invalid target type"
-		return new_data
+		return tool.Api_error_general("invalid target type")
 	}
 
 	required_auth := "give"
@@ -90,8 +77,7 @@ func Api_give_auth_patch(config tool.Config, auth string, change_auth string, us
 		required_auth = "auth_private_give"
 	}
 	if !tool.Check_permission(db, required_auth, ip) {
-		new_data["response"] = "require auth"
-		return new_data
+		return tool.Api_error_require_auth("")
 	}
 
 	if user_name != "" {
@@ -105,8 +91,7 @@ func Api_give_auth_patch(config tool.Config, auth string, change_auth string, us
 		can_change = tool.Auth_can_change_auth(db, ip, before_auth, change_auth)
 	}
 	if !can_change {
-		new_data["response"] = "require auth"
-		return new_data
+		return tool.Api_error_require_auth("")
 	}
 
 	action := change_auth
@@ -154,8 +139,7 @@ func Api_give_auth_patch(config tool.Config, auth string, change_auth string, us
 		}
 	}
 
-	new_data["response"] = "ok"
-	return new_data
+	return nil
 }
 
 func Auth_period_end_date(period string) (string, bool) {

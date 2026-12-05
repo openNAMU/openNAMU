@@ -134,9 +134,9 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 			viewer := tool.Config{IP: "viewer_ip", Session: &emptySession{}}
 			admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 			result := route.Api_bbs_w_comment_best(viewer, board_id, "1")
-			comments, ok := result["data"].([]map[string]string)
-			if result["response"] != "ok" || !ok || len(comments) != 3 {
-				t.Fatalf("default BEST response/data = %v / %T(%v), want ok and 3 comments", result["response"], result["data"], result["data"])
+			comments := result.Data
+			if result.Response != tool.Api_status_ok || len(comments) != 3 {
+				t.Fatalf("default BEST response/data = %v / %T(%v), want ok and 3 comments", result.Response, result.Data, result.Data)
 			}
 			want_codes := []string{"2", "1", "3"}
 			want_scores := []string{"10", "10", "6"}
@@ -158,13 +158,13 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 				t.Fatalf("missing board settings do not default to enabled/minimum 5")
 			}
 			admin_result := route.Api_bbs_w_comment_best(admin, board_id, "1")
-			admin_comments, _ := admin_result["data"].([]map[string]string)
+			admin_comments := admin_result.Data
 			if len(admin_comments) == 0 || admin_comments[0]["code"] != "6" {
 				t.Errorf("comment manager did not receive the visible blinded comment: %#v", admin_comments)
 			}
 			read_setting := route.Api_bbs_w_set(viewer, board_id, "bbs_best_comment_min_score")
-			if read_setting["response"] != "ok" {
-				t.Fatalf("public BEST setting read response = %v, want ok", read_setting["response"])
+			if read_setting.Response != tool.Api_status_ok {
+				t.Fatalf("public BEST setting read response = %v, want ok", read_setting.Response)
 			}
 			invalid_settings_page := route.View_bbs_set(admin, board_id, url.Values{
 				"bbs_best_comment_enabled":   {"0"},
@@ -174,37 +174,37 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 				t.Errorf("invalid settings POST changed values or failed to show an error")
 			}
 
-			if response := route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "10", ""); response["response"] != "ok" {
-				t.Fatalf("set BEST threshold response = %v, want ok", response["response"])
+			if api_err := route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "10", ""); api_err != nil {
+				t.Fatalf("set BEST threshold error = %v, want nil", api_err)
 			}
 			result = route.Api_bbs_w_comment_best(viewer, board_id, "1")
-			comments, _ = result["data"].([]map[string]string)
+			comments = result.Data
 			if len(comments) != 2 || comments[0]["code"] != "2" || comments[1]["code"] != "1" {
 				t.Errorf("threshold 10 BEST = %#v, want comments 2 and 1 in creation-time order", comments)
 			}
 
-			if response := route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_enabled", "0", ""); response["response"] != "ok" {
-				t.Fatalf("disable BEST response = %v, want ok", response["response"])
+			if api_err := route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_enabled", "0", ""); api_err != nil {
+				t.Fatalf("disable BEST error = %v, want nil", api_err)
 			}
 			result = route.Api_bbs_w_comment_best(viewer, board_id, "1")
-			comments, _ = result["data"].([]map[string]string)
-			if result["response"] != "ok" || len(comments) != 0 {
-				t.Errorf("disabled BEST response/data = %v / %#v, want ok and empty", result["response"], comments)
+			comments = result.Data
+			if result.Response != "ok" || len(comments) != 0 {
+				t.Errorf("disabled BEST response/data = %v / %#v, want ok and empty", result.Response, comments)
 			}
-			if route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "-1", "")["response"] != "error" ||
-				route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "not-a-score", "")["response"] != "error" ||
-				route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "1000000001", "")["response"] != "error" ||
-				route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_enabled", "enabled", "")["response"] != "error" {
+			if invalid_err := route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "-1", ""); invalid_err == nil || invalid_err.Status != tool.Api_status_error ||
+				route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "not-a-score", "").Status != tool.Api_status_error ||
+				route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_min_score", "1000000001", "").Status != tool.Api_status_error ||
+				route.Api_bbs_w_set_put(admin, board_id, "bbs_best_comment_enabled", "enabled", "").Status != tool.Api_status_error {
 				t.Errorf("invalid BEST settings were not rejected")
 			}
-			if response := route.Api_bbs_w_set_put(viewer, board_id, "bbs_best_comment_enabled", "1", ""); response["response"] != "require auth" {
-				t.Errorf("unauthorized BEST setting write response = %v, want require auth", response["response"])
+			if response := route.Api_bbs_w_set_put(viewer, board_id, "bbs_best_comment_enabled", "1", ""); response == nil || response.Status != tool.Api_status_require_auth {
+				t.Errorf("unauthorized BEST setting write error = %v, want require auth", response)
 			}
 
 			bbs_best_comment_set_value(db, t, board_id, "bbs_only_my_data_view_acl", "owner")
 			private_result := route.Api_bbs_w_comment_best(viewer, board_id, "1")
-			if private_result["response"] != "require auth" {
-				t.Errorf("private post BEST response = %v, want require auth", private_result["response"])
+			if private_result.Response != "require auth" {
+				t.Errorf("private post BEST response = %v, want require auth", private_result.Response)
 			}
 			if _, err := db.Exec(
 				`update bbs_set set set_data = 'normal' where set_name = 'bbs_only_my_data_view_acl' and set_id = ?`,
@@ -214,8 +214,8 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 			}
 			bbs_best_comment_set_value(db, t, board_id, "bbs_view_acl", "owner")
 			board_acl_result := route.Api_bbs_w_comment_best(viewer, board_id, "1")
-			if board_acl_result["response"] != "require auth" {
-				t.Errorf("board-ACL-protected BEST response = %v, want require auth", board_acl_result["response"])
+			if board_acl_result.Response != "require auth" {
+				t.Errorf("board-ACL-protected BEST response = %v, want require auth", board_acl_result.Response)
 			}
 		})
 	}
@@ -253,20 +253,20 @@ func Test_bbs_best_comment_page_link_and_rendering(t *testing.T) {
 
 			viewer := tool.Config{IP: "viewer_ip", Session: &emptySession{}}
 			page_one := route.Api_bbs_w_comment_page(viewer, board_id+"-1", true, "around", 1)
-			page_one_comments, ok := page_one["data"].([]map[string]string)
-			if page_one["response"] != "ok" || !ok || len(page_one_comments) != 50 || strings.TrimPrefix(page_one_comments[49]["id"]+"-"+page_one_comments[49]["code"], board_id+"-1-") != "49-1" {
-				t.Fatalf("page one traversal end = response %v, count %d, want comment 49-1 at position 50", page_one["response"], len(page_one_comments))
+			page_one_comments := page_one.Data
+			if page_one.Response != tool.Api_status_ok || len(page_one_comments) != 50 || strings.TrimPrefix(page_one_comments[49]["id"]+"-"+page_one_comments[49]["code"], board_id+"-1-") != "49-1" {
+				t.Fatalf("page one traversal end = response %v, count %d, want comment 49-1 at position 50", page_one.Response, len(page_one_comments))
 			}
 			page_two := route.Api_bbs_w_comment_page(viewer, board_id+"-1", true, "around", 2)
-			page_two_comments, ok := page_two["data"].([]map[string]string)
-			if page_two["response"] != "ok" || !ok || len(page_two_comments) != 2 || strings.TrimPrefix(page_two_comments[0]["id"]+"-"+page_two_comments[0]["code"], board_id+"-1-") != "49-2" || page_two_comments[1]["code"] != "50" {
-				t.Fatalf("page two traversal = response %v, count %d, want comments 49-2 and 50", page_two["response"], len(page_two_comments))
+			page_two_comments := page_two.Data
+			if page_two.Response != tool.Api_status_ok || len(page_two_comments) != 2 || strings.TrimPrefix(page_two_comments[0]["id"]+"-"+page_two_comments[0]["code"], board_id+"-1-") != "49-2" || page_two_comments[1]["code"] != "50" {
+				t.Fatalf("page two traversal = response %v, count %d, want comments 49-2 and 50", page_two.Response, len(page_two_comments))
 			}
 
 			best_result := route.Api_bbs_w_comment_best(viewer, board_id, "1")
-			best_comments, ok := best_result["data"].([]map[string]string)
-			if best_result["response"] != "ok" || !ok || len(best_comments) == 0 {
-				t.Fatalf("BEST API response/data = %v / %T(%v), want ok and at least one preview", best_result["response"], best_result["data"], best_result["data"])
+			best_comments := best_result.Data
+			if best_result.Response != tool.Api_status_ok || len(best_comments) == 0 {
+				t.Fatalf("BEST API response/data = %v / %T(%v), want ok and at least one preview", best_result.Response, best_result.Data, best_result.Data)
 			}
 			if strings.TrimPrefix(best_comments[0]["id"]+"-"+best_comments[0]["code"], board_id+"-1-") != "49-2" || best_comments[0]["best_page"] != "2" {
 				t.Errorf("BEST target page = id %q code %q page %q, want 49-2 on page 2", best_comments[0]["id"], best_comments[0]["code"], best_comments[0]["best_page"])
@@ -339,8 +339,8 @@ func Test_bbs_best_comment_page_locator_ignores_unreachable_malformed_paths(t *t
 
 	viewer := tool.Config{IP: "viewer_ip", Session: &emptySession{}}
 	result := route.Api_bbs_w_comment_best(viewer, board_id, "1")
-	comments, ok := result["data"].([]map[string]string)
-	if result["response"] != "ok" || !ok || len(comments) != 0 {
-		t.Fatalf("unreachable malformed best comment response/data = %v / %#v, want ok and empty", result["response"], comments)
+	comments := result.Data
+	if result.Response != tool.Api_status_ok || len(comments) != 0 {
+		t.Fatalf("unreachable malformed best comment response/data = %v / %#v, want ok and empty", result.Response, comments)
 	}
 }

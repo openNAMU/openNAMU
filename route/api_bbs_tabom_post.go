@@ -123,14 +123,28 @@ func Bbs_tabom_counter_reconcile(tx *sql.Tx, counter_name string, set_id string,
 	return err
 }
 
-func Api_bbs_tabom_post(tx *sql.Tx, user string, set_id string, set_code string, vote_type string) (map[string]any, error) {
+// Api_bbs_tabom_vote는 투표 결과 값이다.
+type Api_bbs_tabom_vote struct {
+	Vote       string `json:"vote"`
+	Up_count   int    `json:"up_count"`
+	Down_count int    `json:"down_count"`
+	Page       string `json:"page,omitempty"`
+}
+
+// Api_bbs_tabom_post_result는 투표 처리 결과다.
+type Api_bbs_tabom_post_result struct {
+	Response tool.Api_status     `json:"response"`
+	Data     *Api_bbs_tabom_vote `json:"data,omitempty"`
+}
+
+func Api_bbs_tabom_post(tx *sql.Tx, user string, set_id string, set_code string, vote_type string) (Api_bbs_tabom_post_result, *tool.Api_error, error) {
 	if !Bbs_tabom_vote_type_valid(vote_type) {
-		return map[string]any{"response": "error", "data": "vote_type"}, nil
+		return Api_bbs_tabom_post_result{}, tool.Api_error_general("vote_type"), nil
 	}
 
 	current_vote, err := Bbs_tabom_vote_state(tx, user, set_id, set_code)
 	if err != nil {
-		return nil, err
+		return Api_bbs_tabom_post_result{}, nil, err
 	}
 
 	next_vote := vote_type
@@ -147,7 +161,7 @@ func Api_bbs_tabom_post(tx *sql.Tx, user string, set_id string, set_code string,
 		set_id,
 		set_code,
 	); err != nil {
-		return nil, err
+		return Api_bbs_tabom_post_result{}, nil, err
 	}
 
 	if next_vote != "none" {
@@ -162,31 +176,31 @@ func Api_bbs_tabom_post(tx *sql.Tx, user string, set_id string, set_code string,
 			set_id,
 			set_code,
 		); err != nil {
-			return nil, err
+			return Api_bbs_tabom_post_result{}, nil, err
 		}
 	}
 
 	up_count, err := Bbs_tabom_unique_vote_count(tx, "tabom_list", set_id, set_code)
 	if err != nil {
-		return nil, err
+		return Api_bbs_tabom_post_result{}, nil, err
 	}
 	down_count, err := Bbs_tabom_unique_vote_count(tx, "tabom_down_list", set_id, set_code)
 	if err != nil {
-		return nil, err
+		return Api_bbs_tabom_post_result{}, nil, err
 	}
 	if err := Bbs_tabom_counter_reconcile(tx, "tabom_count", set_id, set_code, up_count); err != nil {
-		return nil, err
+		return Api_bbs_tabom_post_result{}, nil, err
 	}
 	if err := Bbs_tabom_counter_reconcile(tx, "tabom_down_count", set_id, set_code, down_count); err != nil {
-		return nil, err
+		return Api_bbs_tabom_post_result{}, nil, err
 	}
 
-	return map[string]any{
-		"response": "ok",
-		"data": map[string]any{
-			"vote":       next_vote,
-			"up_count":   up_count,
-			"down_count": down_count,
+	return Api_bbs_tabom_post_result{
+		Response: tool.Api_status_ok,
+		Data: &Api_bbs_tabom_vote{
+			Vote:       next_vote,
+			Up_count:   up_count,
+			Down_count: down_count,
 		},
-	}, nil
+	}, nil, nil
 }

@@ -152,24 +152,24 @@ func Bbs_search_index_data(db *sql.DB, config tool.Config, keyword string, set_i
 	return data_list[start:end], has_next, true
 }
 
-func Api_bbs_search(config tool.Config, keyword string, set_id string, page string) map[string]any {
+func Api_bbs_search(config tool.Config, keyword string, set_id string, page string) Api_bbs_rows_result {
 	return Api_bbs_search_internal(config, keyword, set_id, page, "title")
 }
 
-func Api_bbs_search_data(config tool.Config, keyword string, set_id string, page string) map[string]any {
+func Api_bbs_search_data(config tool.Config, keyword string, set_id string, page string) Api_bbs_rows_result {
 	return Api_bbs_search_internal(config, keyword, set_id, page, "data")
 }
 
-func Api_bbs_search_internal(config tool.Config, keyword string, set_id string, page string, search_type string) map[string]any {
+func Api_bbs_search_internal(config tool.Config, keyword string, set_id string, page string, search_type string) Api_bbs_rows_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if set_id == "" && !tool.Check_permission(db, "bbs_main_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": []map[string]string{}, "has_next": false}
+		return Api_bbs_rows_result{Response: tool.Api_status_require_auth, Data: []map[string]string{}, Has_next: false}
 	}
 
 	if set_id != "" && !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": []map[string]string{}, "has_next": false}
+		return Api_bbs_rows_result{Response: tool.Api_status_require_auth, Data: []map[string]string{}, Has_next: false}
 	}
 
 	data_list := []map[string]string{}
@@ -181,11 +181,7 @@ func Api_bbs_search_internal(config tool.Config, keyword string, set_id string, 
 		}
 		offset := (page_num - 1) * 50
 		if data_list, has_next, ok := Bbs_search_index_data(db, config, keyword, set_id, page_num, search_type); ok {
-			return map[string]any{
-				"response": "ok",
-				"data":     data_list,
-				"has_next": has_next,
-			}
+			return Api_bbs_rows_result{Response: tool.Api_status_ok, Data: data_list, Has_next: has_next}
 		}
 
 		where_data := "b.set_id = ?"
@@ -232,10 +228,5 @@ func Api_bbs_search_internal(config tool.Config, keyword string, set_id string, 
 		data_list = data_list[:50]
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-	return_data["has_next"] = has_next
-
-	return return_data
+	return Api_bbs_rows_result{Response: tool.Api_status_ok, Data: data_list, Has_next: has_next}
 }

@@ -88,23 +88,22 @@ func View_calendar(config tool.Config, id string, month string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_calendar_view(config, id, month)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
-	}
-	if response != "ok" {
-		if response == "not exist" {
+	api_data, api_err := Api_calendar_view(config, id, month)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
+		if api_err.Status == tool.Api_status_not_exist {
 			return tool.Get_redirect("/calendar")
 		}
 		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 	}
 
-	calendar_data, ok := api_data["data"].(map[string]string)
-	if !ok {
+	calendar_data := api_data.Data
+	if calendar_data == nil {
 		return tool.Get_redirect("/calendar")
 	}
-	events, _ := api_data["events"].([][]string)
+	events := api_data.Events
 
 	month_value := calendar_data["month"]
 	can_manage := calendar_data["owner"] == config.IP || tool.Check_permission(db, "calendar_manage", config.IP)

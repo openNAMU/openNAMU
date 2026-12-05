@@ -321,12 +321,8 @@ func Render_namumark_with_requester(
 		"from":          "",
 		"include":       include,
 	}, "html", parameter).Main()
-	if rendered_data, ok := rendered["data"].(string); ok {
-		result["data"] = rendered_data
-	}
-	if js_data, ok := rendered["js_data"].(string); ok {
-		result["js_data"] = js_data
-	}
+	result["data"] = rendered.Data
+	result["js_data"] = rendered.Js_data
 	return result
 }
 

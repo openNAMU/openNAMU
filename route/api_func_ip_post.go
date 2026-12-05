@@ -4,7 +4,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_func_ip_post(config tool.Config, data_list []string) map[string]any {
+// Api_func_ip_post_result는 IP 표시 목록 결과다.
+type Api_func_ip_post_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     map[string]string `json:"data"`
+}
+
+func Api_func_ip_post(config tool.Config, data_list []string) Api_func_ip_post_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -16,9 +22,5 @@ func Api_func_ip_post(config tool.Config, data_list []string) map[string]any {
 		}
 	}
 
-	new_data := make(map[string]any)
-	new_data["response"] = "ok"
-	new_data["data"] = ip_data
-
-	return new_data
+	return Api_func_ip_post_result{Response: tool.Api_status_ok, Data: ip_data}
 }

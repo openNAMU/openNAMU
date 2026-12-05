@@ -86,11 +86,11 @@ func Register_bbs_subscription_routes(r *gin.Engine) {
 
 func Register_bbs_subscription_api_routes(r *gin.Engine) {
 	r.POST("/api/v2/bbs_bookmark/:set_id/:set_code", func(c *gin.Context) {
-		c.JSON(http.StatusOK, Api_bbs_bookmark_post(Make_route_config(c), c.Param("set_id"), c.Param("set_code")))
+		c.JSON(http.StatusOK, Api_bbs_bookmark_post(Make_route_config(c), c.Param("set_id"), c.Param("set_code")).To_response())
 	})
 
 	r.POST("/api/v2/bbs_board_watch/:set_id", func(c *gin.Context) {
-		c.JSON(http.StatusOK, Api_bbs_board_watch_post(Make_route_config(c), c.Param("set_id")))
+		c.JSON(http.StatusOK, Api_bbs_board_watch_post(Make_route_config(c), c.Param("set_id")).To_response())
 	})
 
 	r.POST("/api/v2/bbs_tag_watch/:set_id", func(c *gin.Context) {
@@ -99,7 +99,7 @@ func Register_bbs_subscription_api_routes(r *gin.Engine) {
 			c.JSON(http.StatusOK, map[string]any{"response": "error", "data": "tag"})
 			return
 		}
-		c.JSON(http.StatusOK, Api_bbs_tag_watch_post(Make_route_config(c), "", tag))
+		c.JSON(http.StatusOK, Api_bbs_tag_watch_post(Make_route_config(c), "", tag).To_response())
 	})
 
 	r.POST("/api/v2/bbs_tag_watch/:set_id/:tag_token", func(c *gin.Context) {
@@ -108,7 +108,7 @@ func Register_bbs_subscription_api_routes(r *gin.Engine) {
 			c.JSON(http.StatusOK, map[string]any{"response": "error", "data": "tag"})
 			return
 		}
-		c.JSON(http.StatusOK, Api_bbs_tag_watch_post(Make_route_config(c), c.Param("set_id"), tag))
+		c.JSON(http.StatusOK, Api_bbs_tag_watch_post(Make_route_config(c), c.Param("set_id"), tag).To_response())
 	})
 }
 

@@ -18,14 +18,14 @@ func View_auth_fix(config tool.Config, user_name string, values url.Values) stri
 	}
 
 	if values != nil {
-		result := Api_auth_fix_post(config, user_name, values)
-		if result["response"] == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if result["response"] == "password different" {
-			return tool.Get_error_page(db, config, "password different")
-		}
-		if result["response"] != "ok" {
+		api_err := Api_auth_fix_post(config, user_name, values)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
+			if api_err.Status == tool.Api_status("password different") {
+				return tool.Get_error_page(db, config, "password different")
+			}
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/user/" + tool.Url_parser(user_name))

@@ -7,11 +7,11 @@ func View_bbs_comment_pinned(config tool.Config, set_id string, set_code string,
 	defer tool.DB_close(db)
 
 	api_data := Api_bbs_w_comment_pinned(config, set_id, set_code, comment_code, false)
-	if api_data["response"] != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_redirect("/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code))
 	}
 
-	state, _ := api_data["data"].(string)
+	state := api_data.Data
 	button_text := tool.Get_language(db, state, true)
 
 	data_html := `<form method="post">

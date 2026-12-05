@@ -20,7 +20,7 @@ func Bbs_watch_key(set_id string, set_code string) string {
 	return set_id + "-" + set_code
 }
 
-func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) map[string]any {
+func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -32,20 +32,20 @@ func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) map[
 		set_id,
 		set_code,
 	) {
-		return map[string]any{"response": "not exist", "data": "post"}
+		return tool.Api_error_not_exist("post")
 	}
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 
 	key := Bbs_watch_key(set_id, set_code)
 	if set_id != thread_bbs_id {
 		separator := strings.LastIndex(key, "-")
 		if separator <= 0 || separator == len(key)-1 {
-			return map[string]any{"response": "not exist", "data": "post"}
+			return tool.Api_error_not_exist("post")
 		}
 
 		err := Bbs_board_write_transaction(db, key[:separator], key[separator+1:], func(tx *sql.Tx) error {
@@ -53,11 +53,11 @@ func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) map[
 		})
 		if err != nil {
 			if err == bbs_board_missing_error {
-				return map[string]any{"response": "not exist", "data": "bbs"}
+				return tool.Api_error_not_exist("bbs")
 			}
 			panic(err)
 		}
-		return map[string]any{"response": "ok"}
+		return nil
 	}
 
 	err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -91,7 +91,7 @@ func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) map[
 	if err != nil {
 		panic(err)
 	}
-	return map[string]any{"response": "ok"}
+	return nil
 }
 
 func Bbs_notification_db_call(callback func()) (return_err error) {

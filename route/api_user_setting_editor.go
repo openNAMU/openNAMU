@@ -4,7 +4,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_user_setting_editor(config tool.Config) map[string]any {
+// Api_user_setting_editor_result는 편집기 목록 결과다.
+type Api_user_setting_editor_result struct {
+	Response tool.Api_status    `json:"response"`
+	Data     *[]string          `json:"data,omitempty"`
+	Language *map[string]string `json:"language,omitempty"`
+}
+
+func Api_user_setting_editor(config tool.Config) Api_user_setting_editor_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -30,18 +37,11 @@ func Api_user_setting_editor(config tool.Config) map[string]any {
 			data_list = append(data_list, data)
 		}
 
-		return_data := make(map[string]any)
-		return_data["response"] = "ok"
-		return_data["data"] = data_list
-
-		return return_data
+		return Api_user_setting_editor_result{Response: tool.Api_status_ok, Data: &data_list}
 	} else {
-		return_data := make(map[string]any)
-		return_data["response"] = "require auth"
-		return_data["language"] = map[string]string{
+		language := map[string]string{
 			"authority_error": tool.Get_language(db, "authority_error", false),
 		}
-
-		return return_data
+		return Api_user_setting_editor_result{Response: tool.Api_status_require_auth, Language: &language}
 	}
 }

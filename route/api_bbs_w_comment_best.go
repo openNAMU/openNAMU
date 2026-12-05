@@ -226,21 +226,27 @@ func Bbs_best_comment_candidates(db *sql.DB, set_id string, set_code string, min
 	return candidates
 }
 
-func Api_bbs_w_comment_best(config tool.Config, set_id string, set_code string) map[string]any {
+// Api_bbs_w_comment_best_result는 BEST 댓글 목록 결과다.
+type Api_bbs_w_comment_best_result struct {
+	Response tool.Api_status     `json:"response"`
+	Data     []map[string]string `json:"data"`
+}
+
+func Api_bbs_w_comment_best(config tool.Config, set_id string, set_code string) Api_bbs_w_comment_best_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := map[string]any{"response": "ok", "data": []map[string]string{}}
+	return_data := Api_bbs_w_comment_best_result{Response: tool.Api_status_ok, Data: []map[string]string{}}
 	if set_id == "" || set_code == "" || strings.ContainsAny(set_id, "%_\\") || strings.ContainsAny(set_code, "-%_\\") {
-		return_data["response"] = "not exist"
+		return_data.Response = tool.Api_status_not_exist
 		return return_data
 	}
 	if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 	if set_id == report_bbs_id || !Bbs_best_comment_enabled(db, set_id) {
@@ -273,6 +279,6 @@ func Api_bbs_w_comment_best(config tool.Config, set_id string, set_code string) 
 		}
 	}
 
-	return_data["data"] = best_comments
+	return_data.Data = best_comments
 	return return_data
 }

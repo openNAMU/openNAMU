@@ -20,15 +20,14 @@ func View_edit_file_rename(config tool.Config, doc_name string, values url.Value
 	}
 
 	if values != nil {
-		result := Api_edit_file_rename_post(config, doc_name, values)
-		if result["response"] == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
+		result, api_err := Api_edit_file_rename_post(config, doc_name, values)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
+			return tool.Get_error_page(db, config, api_err.Code)
 		}
-		if result["response"] != "ok" {
-			error_name, _ := result["data"].(string)
-			return tool.Get_error_page(db, config, error_name)
-		}
-		new_doc_name, _ := result["data"].(string)
+		new_doc_name := result.Doc_name
 		return tool.Get_redirect("/w/" + tool.Url_parser(new_doc_name))
 	}
 

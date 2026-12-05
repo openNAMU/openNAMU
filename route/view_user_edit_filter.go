@@ -18,11 +18,10 @@ func View_user_edit_filter(config tool.Config, user_name string, values url.Valu
 	}
 	if values != nil {
 		api_data := Api_user_edit_filter_delete_post(config, user_name)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if response != "ok" {
+		if api_data != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/edit_filter/" + tool.Url_parser(user_name))

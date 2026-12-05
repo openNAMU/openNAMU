@@ -9,13 +9,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, comment_code string, title string, data string, prefix string, tags string, document string) map[string]any {
+func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, comment_code string, title string, data string, prefix string, tags string, document string) Api_bbs_post_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_bbs_post_result{Response: tool.Api_status_ok}
 	if Bbs_is_special_board(set_id) && set_id != thread_bbs_id {
-		return_data["response"] = "not allowed"
+		return_data.Response = tool.Api_status("not allowed")
 		return return_data
 	}
 
@@ -26,14 +26,14 @@ func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, com
 		[]any{&bbs_name},
 		set_id,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "bbs"
+		return_data.Response = tool.Api_status("not exist")
+		return_data.Data = "bbs"
 
 		return return_data
 	}
 
 	if !Bbs_post_blind_allowed(db, set_id, set_code, config.IP, nil) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 		return return_data
 	}
 
@@ -42,25 +42,25 @@ func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, com
 		edit_acl = "bbs_comment"
 	}
 	if !tool.Check_acl(db, set_id, "", edit_acl, config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 
 		return return_data
 	}
 	if set_id == "0" && set_code == "" && comment_code == "" {
-		return_data["response"] = "not exist"
-		return_data["data"] = "bbs"
+		return_data.Response = tool.Api_status("not exist")
+		return_data.Data = "bbs"
 
 		return return_data
 	}
 	if document != "" {
 		if set_id != thread_bbs_id || set_code != "" || comment_code != "" {
-			return_data["response"] = "not exist"
-			return_data["data"] = "bbs"
+			return_data.Response = tool.Api_status("not exist")
+			return_data.Data = "bbs"
 
 			return return_data
 		}
 		if !tool.Check_acl(db, document, "", "render", config.IP) {
-			return_data["response"] = "require auth"
+			return_data.Response = tool.Api_status("require auth")
 
 			return return_data
 		}
@@ -71,21 +71,21 @@ func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, com
 		title = "test"
 	}
 	if data == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "empty data"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "empty data"
 
 		return return_data
 	}
 
 	if !tool.Do_edit_filter(db, config, "", title) || !tool.Do_edit_filter(db, config, "", data) {
-		return_data["response"] = "error"
-		return_data["data"] = "edit filter (content)"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "edit filter (content)"
 
 		return return_data
 	}
 	if !tool.Do_bbs_max_length_check(db, config, data) {
-		return_data["response"] = "error"
-		return_data["data"] = "bbs overflow max length"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "bbs overflow max length"
 
 		return return_data
 	}
@@ -99,23 +99,23 @@ func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, com
 		prefix = "열림"
 	}
 	if tool.Get_len(title) > bbs_title_max_length {
-		return_data["response"] = "error"
-		return_data["data"] = "bbs title length"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "bbs title length"
 
 		return return_data
 	}
 
 	if tool.Get_len(tags) > bbs_tag_max_length {
-		return_data["response"] = "error"
-		return_data["data"] = "bbs tag length"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "bbs tag length"
 
 		return return_data
 	}
 	tag_list := Bbs_tag_list(tags)
 	if document != "" && !tool.Arr_in_str(tag_list, document) {
 		if tool.Get_len(document) > bbs_tag_max_length {
-			return_data["response"] = "error"
-			return_data["data"] = "bbs tag length"
+			return_data.Response = tool.Api_status("error")
+			return_data.Data = "bbs tag length"
 
 			return return_data
 		}
@@ -129,8 +129,8 @@ func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, com
 	return Bbs_update_post(db, config, set_id, set_code, title, data, prefix, tag_list)
 }
 
-func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_code string, comment_code string, data string) map[string]any {
-	return_data := make(map[string]any)
+func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_code string, comment_code string, data string) Api_bbs_post_result {
+	return_data := Api_bbs_post_result{Response: tool.Api_status_ok}
 	comment_code_split := strings.Split(comment_code, "-")
 	comment_set_id := set_id + "-" + set_code
 	comment_set_code := ""
@@ -143,7 +143,7 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 	}
 
 	if comment_set_code == "" {
-		return map[string]any{"response": "not exist", "data": "comment"}
+		return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "comment"}
 	}
 
 	comment := ""
@@ -154,7 +154,7 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 		comment_set_id,
 		comment_set_code,
 	) {
-		return map[string]any{"response": "not exist", "data": "comment"}
+		return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "comment"}
 	}
 
 	comment_user_id := ""
@@ -165,7 +165,7 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 		comment_set_id,
 		comment_set_code,
 	) {
-		return map[string]any{"response": "not exist", "data": "comment"}
+		return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "comment"}
 	}
 
 	comment_manage := tool.Check_permission(db, "bbs_comment_manage", config.IP)
@@ -178,10 +178,10 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 		comment_set_code,
 	)
 	if blind == "O" && !comment_manage {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_post_result{Response: tool.Api_status("require auth")}
 	}
 	if comment_user_id != config.IP && !comment_manage {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_post_result{Response: tool.Api_status("require auth")}
 	}
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(
@@ -196,20 +196,20 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 		return nil
 	}); err != nil {
 		if err == bbs_board_missing_error {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "bbs"}
 		}
 		panic(err)
 	}
 	tool.Search_bbs_index_update_comment(db, set_id, set_code, comment_code)
 
-	return_data["response"] = "ok"
-	return_data["data"] = set_code
+	return_data.Response = tool.Api_status("ok")
+	return_data.Data = set_code
 	return return_data
 }
 
-func Bbs_create_post(db *sql.DB, config tool.Config, set_id string, title string, data string, prefix string, tag_list []string, document string) map[string]any {
+func Bbs_create_post(db *sql.DB, config tool.Config, set_id string, title string, data string, prefix string, tag_list []string, document string) Api_bbs_post_result {
 	if !tool.Check_daily_limit(db, config.IP, "bbs_edit") {
-		return map[string]any{"response": "error", "data": "daily limit"}
+		return Api_bbs_post_result{Response: tool.Api_status("error"), Data: "daily limit"}
 	}
 
 	// Board-level slow mode applies to every new top-level post, including
@@ -271,24 +271,20 @@ func Bbs_create_post(db *sql.DB, config tool.Config, set_id string, title string
 		return nil
 	}); err != nil {
 		if err == bbs_board_missing_error {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "bbs"}
 		}
 		if errors.Is(err, tool.BbsSlowModeError) {
-			return map[string]any{
-				"response":            "error",
-				"data":                "slow_mode",
-				"retry_after_seconds": retry_after,
-			}
+			return Api_bbs_post_result{Response: tool.Api_status_error, Data: "slow_mode", Retry_after_seconds: retry_after}
 		}
 		panic(err)
 	}
 	tool.Search_bbs_index_update(db, set_id, set_code)
 	Bbs_post_watch_notify(db, config, set_id, set_code, tool.Get_bbs_set_data(db, set_id, "bbs_name"), title, config.IP, tag_list)
 
-	return map[string]any{"response": "ok", "data": set_code}
+	return Api_bbs_post_result{Response: tool.Api_status("ok"), Data: set_code}
 }
 
-func Bbs_update_post(db *sql.DB, config tool.Config, set_id string, set_code string, title string, data string, prefix string, tag_list []string) map[string]any {
+func Bbs_update_post(db *sql.DB, config tool.Config, set_id string, set_code string, title string, data string, prefix string, tag_list []string) Api_bbs_post_result {
 	old_title := ""
 	old_data := ""
 	if !tool.QueryRow_DB(
@@ -304,7 +300,7 @@ func Bbs_update_post(db *sql.DB, config tool.Config, set_id string, set_code str
 		set_id,
 		set_code,
 	) {
-		return map[string]any{"response": "not exist", "data": "post"}
+		return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "post"}
 	}
 
 	user_id := ""
@@ -315,11 +311,11 @@ func Bbs_update_post(db *sql.DB, config tool.Config, set_id string, set_code str
 		set_id,
 		set_code,
 	) {
-		return map[string]any{"response": "not exist", "data": "post"}
+		return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "post"}
 	}
 
 	if user_id != config.IP && !tool.Check_permission(db, "bbs_post_manage", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_post_result{Response: tool.Api_status("require auth")}
 	}
 
 	date := tool.Get_time()
@@ -377,11 +373,11 @@ func Bbs_update_post(db *sql.DB, config tool.Config, set_id string, set_code str
 		return nil
 	}); err != nil {
 		if err == bbs_board_missing_error {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return Api_bbs_post_result{Response: tool.Api_status("not exist"), Data: "bbs"}
 		}
 		panic(err)
 	}
 	tool.Search_bbs_index_update(db, set_id, set_code)
 
-	return map[string]any{"response": "ok", "data": set_code}
+	return Api_bbs_post_result{Response: tool.Api_status("ok"), Data: set_code}
 }

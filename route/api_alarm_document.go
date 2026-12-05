@@ -162,61 +162,75 @@ func Alarm_document_recipients(db *sql.DB, title string, sender string, scope st
 	return recipients, total, nil
 }
 
+// Alarm_document_prepare_result는 문서 알림 준비 결과다.
+type Alarm_document_prepare_result struct {
+	Response    tool.Api_status `json:"response"`
+	Exists      bool            `json:"exists,omitempty"`
+	Title       string          `json:"title,omitempty"`
+	Message     string          `json:"message,omitempty"`
+	Scope       string          `json:"scope,omitempty"`
+	Recent_days int             `json:"recent_days,omitempty"`
+	Recipients  []string        `json:"data,omitempty"`
+	Count       int             `json:"count,omitempty"`
+	Total       int             `json:"total,omitempty"`
+	Skipped     int             `json:"skipped,omitempty"`
+}
+
 // Alarm_document_prepare validates the request and collects the recipients.
-func Alarm_document_prepare(db *sql.DB, config tool.Config, doc_name string, data string, scope string, recent_days int) map[string]any {
-	result := map[string]any{"response": "error"}
+func Alarm_document_prepare(db *sql.DB, config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
+	result := Alarm_document_prepare_result{Response: tool.Api_status_error}
 	if !tool.Check_permission(db, "alarm_send", config.IP) {
-		result["response"] = "require auth"
+		result.Response = tool.Api_status_require_auth
 		return result
 	}
 
 	title, exists := Alarm_document_resolve_title(db, doc_name)
 	if title == "" {
-		result["response"] = "invalid"
+		result.Response = tool.Api_status_invalid
 		return result
 	}
 	if exists && !tool.Check_acl(db, title, "", "render", config.IP) {
-		result["response"] = "require auth"
+		result.Response = tool.Api_status_require_auth
 		return result
 	}
 
 	normalized_scope, normalized_days, ok := Alarm_document_normalize_scope(scope, recent_days)
 	if !ok {
-		result["response"] = "invalid"
+		result.Response = tool.Api_status_invalid
 		return result
 	}
 	message, ok := Alarm_document_message(data)
 	if !ok {
-		result["response"] = "invalid"
+		result.Response = tool.Api_status_invalid
 		return result
 	}
 
 	recipients, total, err := Alarm_document_recipients(db, title, config.IP, normalized_scope, normalized_days)
 	if err != nil {
-		result["response"] = "error"
+		result.Response = tool.Api_status_error
 		return result
 	}
 	if len(recipients) > tool.Alarm_document_recipient_cap {
-		result["response"] = "too_many"
-		result["count"] = len(recipients)
+		result.Response = tool.Api_status("too_many")
+		result.Count = len(recipients)
 		return result
 	}
 
-	result["response"] = "ok"
-	result["title"] = title
-	result["exists"] = exists
-	result["message"] = message
-	result["scope"] = normalized_scope
-	result["recent_days"] = normalized_days
-	result["data"] = recipients
-	result["count"] = len(recipients)
-	result["total"] = total
-	result["skipped"] = total - len(recipients)
+	result.Response = tool.Api_status_ok
+	result.Title = title
+	result.Exists = exists
+	result.Message = message
+	result.Scope = normalized_scope
+	result.Recent_days = normalized_days
+	result.Recipients = recipients
+	result.Count = len(recipients)
+	result.Total = total
+	result.Skipped = total - len(recipients)
 	return result
 }
 
 // Api_alarm_document_preview returns the recipients for the confirmation step.
-func Api_alarm_document_preview(config tool.Config, doc_name string, data string, scope string, recent_days int) map[string]any {
+func Api_alarm_document_preview(config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -224,20 +238,20 @@ func Api_alarm_document_preview(config tool.Config, doc_name string, data string
 }
 
 // Api_alarm_document_send validates again and enqueues the background send.
-func Api_alarm_document_send(config tool.Config, doc_name string, data string, scope string, recent_days int) map[string]any {
+func Api_alarm_document_send(config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	prepared := Alarm_document_prepare(db, config, doc_name, data, scope, recent_days)
-	if response, _ := prepared["response"].(string); response != "ok" {
+	if prepared.Response != tool.Api_status_ok {
 		return prepared
 	}
 
-	title, _ := prepared["title"].(string)
-	message, _ := prepared["message"].(string)
-	recipients, _ := prepared["data"].([]string)
+	title := prepared.Title
+	message := prepared.Message
+	recipients := prepared.Recipients
 	if len(recipients) == 0 {
-		return map[string]any{"response": "ok", "count": 0}
+		return Alarm_document_prepare_result{Response: tool.Api_status_ok, Count: 0}
 	}
 
 	body := `<a href="/w/` + tool.Url_parser(title) + `" rel="nofollow noopener">` + tool.HTML_escape(title) + `</a><br>` + message
@@ -249,10 +263,10 @@ func Api_alarm_document_send(config tool.Config, doc_name string, data string, s
 		Recipients: recipients,
 	}
 	if !tool.Queue_alarm_document_job(job) {
-		return map[string]any{"response": "busy"}
+		return Alarm_document_prepare_result{Response: tool.Api_status("busy")}
 	}
 
 	tool.Do_insert_auth_history(db, config.IP, "alarm_document ("+title+", "+strconv.Itoa(len(recipients))+")")
 
-	return map[string]any{"response": "ok", "count": len(recipients)}
+	return Alarm_document_prepare_result{Response: tool.Api_status_ok, Count: len(recipients)}
 }

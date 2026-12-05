@@ -9,14 +9,13 @@ func View_w_xref(config tool.Config, doc_name string, do_type string, num string
 	defer tool.DB_close(db)
 
 	api_data := Api_w_xref(config, num, doc_name, do_type)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" {
+	} else if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	data_list, _ := api_data["data"].([][]string)
+	data_list := api_data.Data
 	data_html := ""
 	data_sub := ""
 	page_url := ""
@@ -33,7 +32,10 @@ func View_w_xref(config tool.Config, doc_name string, do_type string, num string
 
 	data_html += "<ul>"
 	if do_type != "1" {
-		link_count, _ := api_data["link_count"].(string)
+		link_count := ""
+		if api_data.Link_count != nil {
+			link_count = *api_data.Link_count
+		}
 		if link_count == "" {
 			link_count = tool.Get_language(db, "data_missing", true)
 		} else {

@@ -5,7 +5,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_vote_list(config tool.Config, set_type string, num_str string) map[string]any {
+// Api_vote_list_result는 투표 목록 결과다.
+type Api_vote_list_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+	Has_next bool            `json:"has_next"`
+}
+
+func Api_vote_list(config tool.Config, set_type string, num_str string) (Api_vote_list_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -58,10 +65,5 @@ func Api_vote_list(config tool.Config, set_type string, num_str string) map[stri
 		data_list = data_list[:50]
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-	return_data["has_next"] = has_next
-
-	return return_data
+	return Api_vote_list_result{Response: tool.Api_status_ok, Data: data_list, Has_next: has_next}, nil
 }

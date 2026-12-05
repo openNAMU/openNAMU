@@ -17,7 +17,7 @@ import (
 type histRev struct {
 	id   string
 	data string
- hide string
+	hide string
 }
 
 // Setup_history_tool_db builds a DB with a regular group (view + history_view,

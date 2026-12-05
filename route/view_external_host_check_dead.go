@@ -17,15 +17,14 @@ func View_external_host_check_dead(config tool.Config, page_str string) string {
 	}
 
 	api_data := Api_external_host_check_dead_list(config, page_str)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" {
+	} else if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	data_list, _ := api_data["data"].([][]string)
-	total, _ := api_data["total"].(int)
+	data_list := api_data.Data
+	total := api_data.Total
 	page := tool.Str_to_int(page_str)
 	if page < 1 {
 		page = 1
@@ -66,8 +65,8 @@ func View_external_host_check_dead(config tool.Config, page_str string) string {
 	)
 
 	video_api := Api_external_video_check_dead_list(config)
-	if video_response, _ := video_api["response"].(string); video_response == "ok" {
-		if video_list, ok := video_api["data"].([][]string); ok && len(video_list) > 0 {
+	if video_api.Response == tool.Api_status_ok {
+		if video_list := video_api.Data; len(video_list) > 0 {
 			data_html += `<hr class="main_hr"><h3>` + lang("youtube_video_dead") + `</h3><ul>`
 			for _, video := range video_list {
 				data_html += `<li><a href="/w/` + tool.Url_parser(video[0]) + `">` + tool.HTML_escape(video[0]) + `</a>`

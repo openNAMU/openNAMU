@@ -55,7 +55,7 @@ func file_db_storage_setup(t *testing.T) *sql.DB {
 	return db
 }
 
-func file_db_storage_upload(t *testing.T, ip string, file_name string, data []byte, replace bool) map[string]any {
+func file_db_storage_upload(t *testing.T, ip string, file_name string, data []byte, replace bool) (route.Api_file_upload_result, *tool.Api_error) {
 	t.Helper()
 
 	return route.Api_file_upload_post_reader(
@@ -106,12 +106,12 @@ func Test_file_db_storage_roundtrip(t *testing.T) {
 	doc_name := "file:Photo.png"
 	payload := []byte("database backed file bytes")
 
-	result := file_db_storage_upload(t, "owner_ip", "Photo", payload, false)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("upload response = %v, want ok", result)
+	result, api_err := file_db_storage_upload(t, "owner_ip", "Photo", payload, false)
+	if api_err != nil {
+		t.Fatalf("upload error = %v, want ok", api_err)
 	}
-	if data, _ := result["data"].(string); data != doc_name {
-		t.Fatalf("upload data = %q, want %q", data, doc_name)
+	if result.Doc_name != doc_name {
+		t.Fatalf("upload data = %q, want %q", result.Doc_name, doc_name)
 	}
 
 	if got := file_db_storage_read(t, db, doc_name); !bytes.Equal(got, payload) {
@@ -155,9 +155,9 @@ func Test_file_db_storage_chunk_and_seek(t *testing.T) {
 		payload[index] = byte(index % 251)
 	}
 
-	result := file_db_storage_upload(t, "owner_ip", "Big", payload, false)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("upload response = %v, want ok", result)
+	_, api_err := file_db_storage_upload(t, "owner_ip", "Big", payload, false)
+	if api_err != nil {
+		t.Fatalf("upload error = %v, want ok", api_err)
 	}
 
 	if got := file_db_storage_count(t, db, doc_name); got != 3 {
@@ -200,9 +200,9 @@ func Test_file_db_storage_serve_content_range(t *testing.T) {
 
 	doc_name := "file:Range.png"
 	payload := []byte("0123456789abcdefghij")
-	result := file_db_storage_upload(t, "owner_ip", "Range", payload, false)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("upload response = %v, want ok", result)
+	_, api_err := file_db_storage_upload(t, "owner_ip", "Range", payload, false)
+	if api_err != nil {
+		t.Fatalf("upload error = %v, want ok", api_err)
 	}
 
 	gin.SetMode(gin.TestMode)
@@ -239,7 +239,7 @@ func Test_file_db_storage_replace_rename_delete(t *testing.T) {
 	db := file_db_storage_setup(t)
 
 	doc_name := "file:Logo.png"
-	if response, _ := file_db_storage_upload(t, "owner_ip", "Logo", []byte("first-bytes"), false)["response"].(string); response != "ok" {
+	if _, api_err := file_db_storage_upload(t, "owner_ip", "Logo", []byte("first-bytes"), false); api_err != nil {
 		t.Fatalf("initial upload failed")
 	}
 
@@ -250,9 +250,9 @@ func Test_file_db_storage_replace_rename_delete(t *testing.T) {
 	first_etag := first_reader.Etag()
 	_ = first_reader.Close()
 
-	result := file_db_storage_upload(t, "owner_ip", "Logo", []byte("second-bytes"), true)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("replace response = %v, want ok", result)
+	_, api_err := file_db_storage_upload(t, "owner_ip", "Logo", []byte("second-bytes"), true)
+	if api_err != nil {
+		t.Fatalf("replace error = %v, want ok", api_err)
 	}
 	if got := file_db_storage_read(t, db, doc_name); !bytes.Equal(got, []byte("second-bytes")) {
 		t.Fatalf("replace stored bytes = %q", got)
@@ -273,9 +273,9 @@ func Test_file_db_storage_replace_rename_delete(t *testing.T) {
 
 	rename_values := url.Values{}
 	rename_values.Set("name", "Logo2")
-	rename_result := route.Api_edit_file_rename_post(tool.Config{IP: "owner_ip"}, doc_name, rename_values)
-	if response, _ := rename_result["response"].(string); response != "ok" {
-		t.Fatalf("rename response = %v, want ok", rename_result)
+	_, rename_err := route.Api_edit_file_rename_post(tool.Config{IP: "owner_ip"}, doc_name, rename_values)
+	if rename_err != nil {
+		t.Fatalf("rename error = %v, want ok", rename_err)
 	}
 	new_doc_name := "file:Logo2.png"
 	if got := file_db_storage_read(t, db, new_doc_name); !bytes.Equal(got, []byte("second-bytes")) {
@@ -285,9 +285,9 @@ func Test_file_db_storage_replace_rename_delete(t *testing.T) {
 		t.Fatalf("old doc blob rows = %d, want 0", got)
 	}
 
-	delete_result := route.Api_edit_file_delete_post(tool.Config{IP: "owner_ip"}, new_doc_name, url.Values{})
-	if response, _ := delete_result["response"].(string); response != "ok" {
-		t.Fatalf("delete response = %v, want ok", delete_result)
+	_, delete_err := route.Api_edit_file_delete_post(tool.Config{IP: "owner_ip"}, new_doc_name, url.Values{})
+	if delete_err != nil {
+		t.Fatalf("delete error = %v, want ok", delete_err)
 	}
 	if got := file_db_storage_count(t, db, new_doc_name); got != 0 {
 		t.Fatalf("deleted blob rows = %d, want 0", got)
@@ -302,16 +302,16 @@ func Test_file_db_storage_rejects_oversize_and_empty(t *testing.T) {
 	}
 
 	oversize := make([]byte, 1000*1000+1)
-	result := file_db_storage_upload(t, "owner_ip", "Oversize", oversize, false)
-	if data, _ := result["data"].(string); data != "file too large" {
+	result, api_err := file_db_storage_upload(t, "owner_ip", "Oversize", oversize, false)
+	if api_err == nil || api_err.Code != "file too large" {
 		t.Fatalf("oversize result = %v, want file too large", result)
 	}
 	if got := file_db_storage_count(t, db, "file:Oversize.png"); got != 0 {
 		t.Fatalf("oversize chunk rows = %d, want 0 (rolled back)", got)
 	}
 
-	empty_result := file_db_storage_upload(t, "owner_ip", "Empty", []byte{}, false)
-	if data, _ := empty_result["data"].(string); data != "invalid data" {
+	empty_result, empty_result_err := file_db_storage_upload(t, "owner_ip", "Empty", []byte{}, false)
+	if empty_result_err == nil || empty_result_err.Code != "invalid data" {
 		t.Fatalf("empty result = %v, want invalid data", empty_result)
 	}
 }
@@ -323,9 +323,9 @@ func Test_file_db_storage_requires_upload_permission(t *testing.T) {
 		t.Fatalf("remove upload permission: %v", err)
 	}
 
-	result := file_db_storage_upload(t, "1.2.3.4", "Anon", []byte("bytes"), false)
-	if response, _ := result["response"].(string); response != "require auth" {
-		t.Fatalf("anonymous upload response = %v, want require auth", result)
+	_, api_err := file_db_storage_upload(t, "1.2.3.4", "Anon", []byte("bytes"), false)
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("anonymous upload error = %v, want require auth", api_err)
 	}
 	if got := file_db_storage_count(t, db, "file:Anon.png"); got != 0 {
 		t.Fatalf("anonymous upload wrote %d chunk rows", got)
@@ -352,7 +352,7 @@ func Test_file_db_storage_reads_legacy_local_files(t *testing.T) {
 	}
 
 	// 저장 모드가 DB여도 예전 로컬 파일은 계속 읽을 수 있어야 한다.
-	if exist := route.Api_image_exist(storage_name); exist["exist"] != "1" {
+	if exist := route.Api_image_exist(storage_name); !exist.Exists() {
 		t.Fatalf("legacy local file not reported: %v", exist)
 	}
 	if _, valid := tool.Get_user_profile_image_name(db, "Legacy.png"); !valid {
@@ -380,9 +380,9 @@ func Test_file_db_storage_allows_files_over_16mb(t *testing.T) {
 		payload[index] = byte(index % 253)
 	}
 
-	result := file_db_storage_upload(t, "owner_ip", "Huge", payload, false)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("large upload response = %v, want ok", result)
+	_, api_err := file_db_storage_upload(t, "owner_ip", "Huge", payload, false)
+	if api_err != nil {
+		t.Fatalf("large upload error = %v, want ok", api_err)
 	}
 
 	want_chunks := (len(payload) + tool.File_blob_chunk_size - 1) / tool.File_blob_chunk_size
@@ -420,7 +420,7 @@ func Test_file_db_storage_local_mode_reads_db_blobs(t *testing.T) {
 	db := file_db_storage_setup(t)
 
 	payload := []byte("db-backed-bytes")
-	if response, _ := file_db_storage_upload(t, "owner_ip", "Switch", payload, false)["response"].(string); response != "ok" {
+	if _, api_err := file_db_storage_upload(t, "owner_ip", "Switch", payload, false); api_err != nil {
 		t.Fatal("upload failed")
 	}
 
@@ -433,7 +433,7 @@ func Test_file_db_storage_local_mode_reads_db_blobs(t *testing.T) {
 	}
 
 	storage_name := tool.File_name_to_dir("Switch", "png")
-	if exist := route.Api_image_exist(storage_name); exist["exist"] != "1" {
+	if exist := route.Api_image_exist(storage_name); !exist.Exists() {
 		t.Fatalf("db blob not reported after switching to local: %v", exist)
 	}
 	if _, valid := tool.Get_user_profile_image_name(db, "Switch.png"); !valid {

@@ -80,31 +80,37 @@ func Query_related_redirects(db tool.DB_runner, candidate_ids []string) (map[str
 	return redirect_set, nil
 }
 
-func Api_w_related(config tool.Config, doc_name string, raw_data string) (return_data map[string]any) {
+// Api_w_related_result는 관련 문서 목록 결과다.
+type Api_w_related_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+}
+
+func Api_w_related(config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			return_data = Related_failure_result("related document processing", fmt.Errorf("%v", recovered))
+			return_data, api_err = Related_failure_result("related document processing", fmt.Errorf("%v", recovered))
 		}
 	}()
 
 	if doc_name == "" {
-		return map[string]any{"response": "error", "data": "invalid document"}
+		return Api_w_related_result{}, tool.Api_error_general("invalid document")
 	}
 
 	db := tool.DB_connect() // opened once; reused by the redirect-source check below and by later ACL/redirect queries (§6)
 	defer tool.DB_close(db)
 	if !Related_document_enabled(db) {
-		return Empty_related_result()
+		return Empty_related_result(), nil
 	}
 
 	// Enforce the source ACL here so direct API callers do not rely on View_w or Api_w_raw to authorize the document.
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_w_related_result{}, tool.Api_error_require_auth("")
 	}
 
 	// These are successful no-result cases, not processing failures.
 	if raw_data == "" || Related_is_namespace(doc_name) {
-		return Empty_related_result()
+		return Empty_related_result(), nil
 	}
 
 	// §1 explicit redirect-source exclusion: a document that is (or looks like) a /w_from redirect source must not get
@@ -115,7 +121,7 @@ func Api_w_related(config tool.Config, doc_name string, raw_data string) (return
 		return Related_failure_result("redirect source lookup", err)
 	}
 	if redirect_source_set[doc_name] {
-		return Empty_related_result()
+		return Empty_related_result(), nil
 	}
 
 	candidates, err := tool.Search_index_related(doc_name, raw_data) // readiness + lock handled internally (§4)
@@ -137,24 +143,18 @@ func Api_w_related(config tool.Config, doc_name string, raw_data string) (return
 		return tool.Check_acl(db, candidate_name, "", "render", config.IP)
 	})
 
-	return_data = make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = result
-	return return_data
+	return Api_w_related_result{Response: tool.Api_status_ok, Data: result}, nil
 }
 
 // Empty_related_result : consistent success shape for excluded sources — same response/data keys as the happy path,
 // so every caller validates uniformly. §16 never returns an unkeyed empty map.
-func Empty_related_result() map[string]any {
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = []string{}
-	return return_data
+func Empty_related_result() Api_w_related_result {
+	return Api_w_related_result{Response: tool.Api_status_ok, Data: []string{}}
 }
 
-func Related_failure_result(operation string, err error) map[string]any {
+func Related_failure_result(operation string, err error) (Api_w_related_result, *tool.Api_error) {
 	log.Printf("[RELATED] %s failed: %v", operation, err)
-	return map[string]any{"response": "error"}
+	return Api_w_related_result{}, tool.Api_error_general("")
 }
 
 func Related_candidate_names(candidates []tool.Search_related_hit, redirect_set map[string]bool, can_render func(string) bool) []string {

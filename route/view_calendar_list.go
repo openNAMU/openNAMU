@@ -6,13 +6,14 @@ func View_calendar_list(config tool.Config) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_calendar_list(config)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
+	api_data, api_err := Api_calendar_list(config)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
 	}
 
-	data_list, _ := api_data["data"].([][]string)
+	data_list := api_data.Data
 
 	data_html := ""
 	if tool.Check_permission(db, "calendar_create", config.IP) {

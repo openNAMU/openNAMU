@@ -7,19 +7,15 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_register_submit_post(config tool.Config, id string, pw string, email string, question string, answer string, invite_hash string) map[string]any {
+func Api_register_submit_post(config tool.Config, id string, pw string, email string, question string, answer string, invite_hash string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if id == "" || pw == "" || question == "" {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 	if tool.Invite_required(db) && !tool.Invite_valid(db, invite_hash) {
-		return_data["response"] = "error"
-		return_data["data"] = "invite error"
-		return return_data
+		return tool.Api_error_general("invite error")
 	}
 	encode := tool.Get_main_encode(db)
 	application, err := stdjson.Marshal(map[string]string{
@@ -33,8 +29,7 @@ func Api_register_submit_post(config tool.Config, id string, pw string, email st
 		"invite":   invite_hash,
 	})
 	if err != nil {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(tool.DB_change("delete from user_set where id = ? and name = 'application'"), id); err != nil {
@@ -46,6 +41,5 @@ func Api_register_submit_post(config tool.Config, id string, pw string, email st
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

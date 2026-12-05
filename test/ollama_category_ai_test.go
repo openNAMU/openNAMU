@@ -62,14 +62,11 @@ func Test_Api_category_suggest_ai_validates_output(t *testing.T) {
 	}))
 	defer server.Close()
 
-	out := route.Api_category_suggest_ai_at(tool.Config{IP: "admin_ip"}, "Target", server.URL)
-	if out["response"] != "ok" {
-		t.Fatalf("response = %v, want ok (%+v)", out["response"], out)
+	out, api_err := route.Api_category_suggest_ai_at(tool.Config{IP: "admin_ip"}, "Target", server.URL)
+	if api_err != nil {
+		t.Fatalf("error = %v, want ok", api_err)
 	}
-	suggestions, ok := out["data"].([]route.Category_suggestion)
-	if !ok {
-		t.Fatalf("data type = %T, want []route.Category_suggestion", out["data"])
-	}
+	suggestions := out.Data
 	names := []string{}
 	for _, suggestion := range suggestions {
 		names = append(names, suggestion.Name)
@@ -97,9 +94,9 @@ func Test_Api_category_suggest_ai_requires_ollama_provider(t *testing.T) {
 	}))
 	defer server.Close()
 
-	out := route.Api_category_suggest_ai_at(tool.Config{IP: "admin_ip"}, "Target", server.URL)
-	if out["data"] != "provider" {
-		t.Fatalf("data = %v, want provider", out["data"])
+	_, api_err := route.Api_category_suggest_ai_at(tool.Config{IP: "admin_ip"}, "Target", server.URL)
+	if api_err == nil || api_err.Code != "provider" {
+		t.Fatalf("error = %v, want provider", api_err)
 	}
 }
 
@@ -116,9 +113,9 @@ func Test_Api_category_suggest_ai_requires_permissions(t *testing.T) {
 	}))
 	defer server.Close()
 
-	out := route.Api_category_suggest_ai_at(tool.Config{IP: "anonymous_ip"}, "Target", server.URL)
-	if out["response"] != "require auth" {
-		t.Fatalf("response = %v, want require auth", out["response"])
+	_, api_err := route.Api_category_suggest_ai_at(tool.Config{IP: "anonymous_ip"}, "Target", server.URL)
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("error = %v, want require auth", api_err)
 	}
 }
 
@@ -256,9 +253,9 @@ func Test_Api_category_suggest_ai_disabled_by_ai_setting(t *testing.T) {
 	}))
 	defer server.Close()
 
-	out := route.Api_category_suggest_ai_at(tool.Config{IP: "admin_ip"}, "Target", server.URL)
-	if out["data"] != "ai disabled" {
-		t.Fatalf("data = %v, want ai disabled", out["data"])
+	_, api_err := route.Api_category_suggest_ai_at(tool.Config{IP: "admin_ip"}, "Target", server.URL)
+	if api_err == nil || api_err.Code != "ai disabled" {
+		t.Fatalf("error = %v, want ai disabled", api_err)
 	}
 }
 

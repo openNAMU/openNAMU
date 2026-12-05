@@ -56,14 +56,11 @@ func buggy_record_bbs_comment_dates(db *sql.DB, t *testing.T, user_name string) 
 
 // record_bbs_comment_get returns the board -> date map from the fixed API.
 func record_bbs_comment_get(db *sql.DB, user_name, page string) map[string]string {
-	res := route.Api_record_bbs_comment(tool.Config{IP: user_name}, user_name, page)
-	if res["response"] != "ok" {
-		panic("record_bbs_comment response is not ok: " + fmt.Sprint(res))
+	res, api_err := route.Api_record_bbs_comment(tool.Config{IP: user_name}, user_name, page)
+	if api_err != nil {
+		panic("record_bbs_comment response is not ok: " + fmt.Sprint(api_err))
 	}
-	data, ok := res["data"].([][]string)
-	if !ok {
-		panic("record_bbs_comment data is not [][]string")
-	}
+	data := res.Data
 	out := make(map[string]string)
 	for _, d := range data {
 		out[d[0]] = d[1]
@@ -156,14 +153,11 @@ func sc_order_special(db *sql.DB, t *testing.T) {
 		record_test_seed_comment(db, t, sid, "1", date, "alice")
 	}
 
-	res := route.Api_record_bbs_comment(tool.Config{IP: "alice"}, "alice", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs_comment(tool.Config{IP: "alice"}, "alice", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	data, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
+	data := res.Data
 	want := []string{"11", "10", "9", "2", "0", "-1"}
 	if len(data) != len(want) {
 		t.Fatalf("len = %d, want %d", len(data), len(want))

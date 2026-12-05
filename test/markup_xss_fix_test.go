@@ -33,6 +33,17 @@ func Markup_xss_response(t *testing.T, result map[string]any, want string) {
 	}
 }
 
+func Markup_xss_api_error(t *testing.T, api_err *tool.Api_error, want string) {
+	t.Helper()
+	response := "ok"
+	if api_err != nil {
+		response = string(api_err.Status)
+	}
+	if response != want {
+		t.Fatalf("API error = %#v, want %q", api_err, want)
+	}
+}
+
 func Markup_xss_assert_escaped(t *testing.T, context string, rendered string) {
 	t.Helper()
 	if strings.Contains(rendered, `<script>window.__retired_markup_xss__`) {
@@ -211,7 +222,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 			admin_config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 			// document body markup keeps rejecting the retired values.
 			for _, retired := range []string{"html", "custom"} {
-				Markup_xss_response(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", "document_markup", retired), "error")
+				Markup_xss_api_error(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", "document_markup", retired), "error")
 				got := tool.Get_document_setting_value(db, "MarkupWriteTarget", "document_markup", "")
 				if got != "namumark" {
 					t.Errorf("rejected Api_w_set_put changed document_markup to %q, want namumark", got)
@@ -220,7 +231,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 					"document_markup": {retired},
 					"why":             {"should not persist"},
 				})
-				Markup_xss_response(t, result, "error")
+				Markup_xss_api_error(t, result, "error")
 				if got := tool.Get_document_setting_value(db, "MarkupWriteTarget", "document_markup", ""); got != "namumark" {
 					t.Errorf("rejected ACL markup %q changed setting to %q", retired, got)
 				}
@@ -230,12 +241,12 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 			}
 			// custom stays rejected on the owner-controlled top markups, html is stored.
 			for _, set_name := range []string{"document_top_markup", "document_editor_top_markup"} {
-				Markup_xss_response(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", set_name, "custom"), "error")
+				Markup_xss_api_error(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", set_name, "custom"), "error")
 				got := tool.Get_document_setting_value(db, "MarkupWriteTarget", set_name, "")
 				if got != "plain" {
 					t.Errorf("rejected Api_w_set_put changed %s to %q, want plain", set_name, got)
 				}
-				Markup_xss_response(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", set_name, "html"), "ok")
+				Markup_xss_api_error(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", set_name, "html"), "ok")
 				got = tool.Get_document_setting_value(db, "MarkupWriteTarget", set_name, "")
 				if got != "html" {
 					t.Errorf("Api_w_set_put stored %s as %q, want html", set_name, got)
@@ -246,7 +257,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 				"document_top_markup": {"custom"},
 				"why":                 {"should not partially update"},
 			})
-			Markup_xss_response(t, top_custom_result, "error")
+			Markup_xss_api_error(t, top_custom_result, "error")
 			if got := tool.Get_document_setting_value(db, "MarkupWriteTarget", "document_top_markup", ""); got != "html" {
 				t.Errorf("rejected top markup custom changed setting to %q, want html", got)
 			}
@@ -261,7 +272,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 				"document_top_markup": {"html"},
 				"why":                 {"owner selects html"},
 			})
-			Markup_xss_response(t, top_html_result, "ok")
+			Markup_xss_api_error(t, top_html_result, "ok")
 			if got := tool.Get_document_setting_value(db, "MarkupWriteTarget", "document_top_markup", ""); got != "html" {
 				t.Errorf("accepted top markup html stored %q, want html", got)
 			}
@@ -269,12 +280,12 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 				t.Errorf("accepted top markup html changed document markup to %q, want plain", got)
 			}
 
-			Markup_xss_response(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", "document_markup", "raw"), "ok")
+			Markup_xss_api_error(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", "document_markup", "raw"), "ok")
 			if got := tool.Get_document_setting_value(db, "MarkupWriteTarget", "document_markup", ""); got != "plain" {
 				t.Errorf("raw document markup stored as %q, want canonical plain", got)
 			}
-			Markup_xss_response(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", "document_top_markup", "plain"), "ok")
-			Markup_xss_response(t, route.Api_acl_post(admin_config, "MarkupWriteTarget", false, url.Values{
+			Markup_xss_api_error(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", "document_top_markup", "plain"), "ok")
+			Markup_xss_api_error(t, route.Api_acl_post(admin_config, "MarkupWriteTarget", false, url.Values{
 				"document_markup": {"plain"},
 				"why":             {"safe update"},
 			}), "ok")
@@ -295,7 +306,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 					"bottom_body":        "NEW_BOTTOM_BODY",
 					"bottom_body_markup": "plain",
 				})
-				Markup_xss_response(t, phrase_result, "error")
+				Markup_xss_api_error(t, phrase_result, "error")
 				var body_setting string
 				if err := db.QueryRow(`select data from other where name = 'body' and coverage = ''`).Scan(&body_setting); err != nil || body_setting != "OLD_BODY_SETTING" {
 					t.Errorf("rejected phrase markup %q partially changed body setting: %q, %v", retired, body_setting, err)
@@ -312,7 +323,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 				"bottom_body":        "NEW_BOTTOM_BODY_HTML_SETTING",
 				"bottom_body_markup": "html",
 			})
-			Markup_xss_response(t, phrase_html_result, "ok")
+			Markup_xss_api_error(t, phrase_html_result, "ok")
 			var body_html_setting string
 			if err := db.QueryRow(`select data from other where name = 'body' and coverage = ''`).Scan(&body_html_setting); err != nil || body_html_setting != "NEW_BODY_HTML_SETTING" {
 				t.Errorf("accepted phrase markup html did not save body setting: %q, %v", body_html_setting, err)
@@ -331,18 +342,18 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 			exec(`insert into bbs_set (set_name, set_code, set_id, set_data) values ('bbs_markup', '', '301', 'plain')`)
 			for _, retired := range []string{"html", "custom"} {
 				result := route.Api_bbs_w_set_put(tool.Config{IP: "bbs_manager_ip", Session: &emptySession{}}, "301", "bbs_markup", retired, "")
-				Markup_xss_response(t, result, "error")
+				Markup_xss_api_error(t, result, "error")
 				var current_markup string
 				if err := db.QueryRow(`select set_data from bbs_set where set_name = 'bbs_markup' and set_id = '301'`).Scan(&current_markup); err != nil || current_markup != "plain" {
 					t.Errorf("rejected BBS markup %q changed stored value to %q: %v", retired, current_markup, err)
 				}
 			}
-			Markup_xss_response(t, route.Api_bbs_w_set_put(tool.Config{IP: "bbs_manager_ip", Session: &emptySession{}}, "301", "bbs_markup", "raw", ""), "ok")
+			Markup_xss_api_error(t, route.Api_bbs_w_set_put(tool.Config{IP: "bbs_manager_ip", Session: &emptySession{}}, "301", "bbs_markup", "raw", ""), "ok")
 			var bbs_markup string
 			if err := db.QueryRow(`select set_data from bbs_set where set_name = 'bbs_markup' and set_id = '301'`).Scan(&bbs_markup); err != nil || bbs_markup != "plain" {
 				t.Errorf("raw BBS markup stored as %q, want canonical plain: %v", bbs_markup, err)
 			}
-			Markup_xss_response(t, route.Api_bbs_w_set_put(tool.Config{IP: "bbs_manager_ip", Session: &emptySession{}}, "301", "bbs_markup", "normal", ""), "ok")
+			Markup_xss_api_error(t, route.Api_bbs_w_set_put(tool.Config{IP: "bbs_manager_ip", Session: &emptySession{}}, "301", "bbs_markup", "normal", ""), "ok")
 			if err := db.QueryRow(`select set_data from bbs_set where set_name = 'bbs_markup' and set_id = '301'`).Scan(&bbs_markup); err != nil || bbs_markup != "normal" {
 				t.Errorf("BBS normal sentinel stored as %q, want normal: %v", bbs_markup, err)
 			}
@@ -462,7 +473,7 @@ func Test_acl_bulk_self_page_exception_does_not_authorize_other_documents(t *tes
 				"document_markup": {"raw"},
 				"why":             {"self page"},
 			})
-			Markup_xss_response(t, self_result, "ok")
+			Markup_xss_api_error(t, self_result, "ok")
 			if got := tool.Get_document_setting_value(db, "user:alice_ip", "document_markup", ""); got != "plain" {
 				t.Fatalf("self-page ACL update stored markup %q, want plain", got)
 			}
@@ -471,12 +482,12 @@ func Test_acl_bulk_self_page_exception_does_not_authorize_other_documents(t *tes
 				"title_name":      {"BulkAclTarget"},
 				"document_markup": {"raw"},
 			})
-			Markup_xss_response(t, bulk_result, "require auth")
+			Markup_xss_api_error(t, bulk_result, "require auth")
 			if got := tool.Get_document_setting_value(db, "BulkAclTarget", "document_markup", ""); got != "namumark" {
 				t.Fatalf("unauthorized bulk ACL changed target markup to %q", got)
 			}
 			cross_user_result := route.Api_acl_post(alice_config, "BulkAclTarget", false, url.Values{"document_markup": {"plain"}})
-			Markup_xss_response(t, cross_user_result, "require auth")
+			Markup_xss_api_error(t, cross_user_result, "require auth")
 
 			exec(`insert into alist (name, acl) values ('acl_manager_group', 'document_acl_manage')`)
 			exec(`insert into user_set (name, id, data) values ('acl', 'acl_manager_ip', 'acl_manager_group')`)
@@ -484,7 +495,7 @@ func Test_acl_bulk_self_page_exception_does_not_authorize_other_documents(t *tes
 				"title_name":      {"BulkAclTarget"},
 				"document_markup": {"plain"},
 			})
-			Markup_xss_response(t, manager_result, "ok")
+			Markup_xss_api_error(t, manager_result, "ok")
 			if got := tool.Get_document_setting_value(db, "BulkAclTarget", "document_markup", ""); got != "plain" {
 				t.Fatalf("authorized bulk ACL did not update target markup: %q", got)
 			}

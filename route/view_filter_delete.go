@@ -17,8 +17,7 @@ func View_filter_delete(config tool.Config, kind string, name string, values url
 		return tool.Get_error_page(db, config, "auth")
 	}
 	if values != nil {
-		result := Api_filter_delete_post(config, kind, name)
-		if result["response"] != "ok" {
+		if api_err := Api_filter_delete_post(config, kind, name); api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/filter/" + kind)

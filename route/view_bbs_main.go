@@ -214,8 +214,8 @@ func View_bbs_main(config tool.Config, page string) string {
 	bbs_id_to_name := map[string]string{}
 
 	data_html := "<ul>"
-	Bbs_list, ok := bbs_list_api_data["data"].([][]string)
-	if !ok {
+	Bbs_list := bbs_list_api_data.Data
+	if bbs_list_api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
 	for _, in_data := range Bbs_list {
@@ -248,7 +248,7 @@ func View_bbs_main(config tool.Config, page string) string {
 	data_html += Bbs_list_example_ui(db)
 
 	bbs_api_data := Api_bbs(config, "", page, "")
-	bbs_data, _ := bbs_api_data["data"].([]map[string]string)
+	bbs_data := bbs_api_data.Data
 	data_html += Get_bbs_list_ui(db, config, bbs_data, bbs_id_to_name)
 
 	menu := [][]any{

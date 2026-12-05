@@ -39,8 +39,8 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 	og_image := ""
 
 	raw_data_api := Api_w_raw(config, doc_name, "", "")
-	raw_response, _ := raw_data_api["response"].(string)
-	if raw_response != "ok" {
+	raw_response := raw_data_api.Response
+	if raw_response != tool.Api_status_ok {
 		error_setting := "error_404"
 		error_language := "document_404_error"
 		status = http.StatusNotFound
@@ -64,9 +64,12 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 			}
 		}
 
-		raw_data, _ = raw_data_api["data"].(string)
-		render_data_api := Api_w_render(config, doc_name, raw_data, "normal", "")
-		render_data, _ = render_data_api["data"].(string)
+		raw_data = raw_data_api.Data_string()
+		render_data_api, render_err := Api_w_render(config, doc_name, raw_data, "normal", "")
+		if render_err != nil {
+			return tool.Get_error_page(db, config, "error"), http.StatusInternalServerError
+		}
+		render_data = render_data_api.Data
 		og_image = View_w_get_first_image(render_data)
 		if strings.HasPrefix(og_image, "/") {
 			domain := tool.Get_domain(db, true)
@@ -139,21 +142,17 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 
 	// 사용할 수 없는 YouTube 영상이 있으면 본문 뒤에 알린다.
 	if status == http.StatusOK {
-		video_api := Api_w_video_check(config, doc_name)
-		if video_response, ok := video_api["response"].(string); ok && video_response == "ok" {
-			if video_ids, ok := video_api["data"].([]string); ok && len(video_ids) > 0 {
-				render_data += View_w_video_check_html(db, video_ids)
-			}
+		video_api, video_api_err := Api_w_video_check(config, doc_name)
+		if video_api_err == nil && len(video_api.Data) > 0 {
+			render_data += View_w_video_check_html(db, video_api.Data)
 		}
 	}
 
 	// §3 related documents render after body and before bottom_body (category was merged earlier at line 116).
 	if status == http.StatusOK && Related_document_enabled(db) {
-		related_api := Api_w_related(config, doc_name, raw_data)
-		if related_response, ok := related_api["response"].(string); ok && related_response == "ok" {
-			if related_names, ok := related_api["data"].([]string); ok && len(related_names) > 0 {
-				render_data += View_related_documents_html(db, config, doc_name, related_names)
-			}
+		related_api, related_err := Api_w_related(config, doc_name, raw_data)
+		if related_err == nil && len(related_api.Data) > 0 {
+			render_data += View_related_documents_html(db, config, doc_name, related_api.Data)
 		}
 	}
 
@@ -235,8 +234,8 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 
 	enable_comment := tool.Get_setting(db, "enable_comment", "")
 	if status == http.StatusOK && len(enable_comment) > 0 && enable_comment[0][0] != "" {
-		comment_api := Api_w_comment(config, doc_name)
-		comment_code, _ := comment_api["data"].(string)
+		comment_api, _ := Api_w_comment(config, doc_name)
+		comment_code := comment_api.Data
 		comment_data := View_bbs_in_w_comment(db, config, "0", comment_code, "", 1)
 		if comment_data != "" {
 			render_data += `<div class="opennamu_clearfix"></div>` + comment_data

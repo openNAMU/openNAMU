@@ -22,12 +22,11 @@ func View_user_password(config tool.Config, values url.Values) string {
 			password_repeat = values.Get("password_check")
 		}
 		api_data := Api_user_password_post(config, current_password, password, password_repeat)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if response != "ok" {
-			error_name, _ := api_data["data"].(string)
+		if api_data != nil {
+			error_name := api_data.Code
 			if error_name == "" {
 				error_name = "error"
 			}

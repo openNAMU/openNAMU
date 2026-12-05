@@ -7,25 +7,21 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_auth_fix_post(config tool.Config, user_name string, values url.Values) map[string]any {
+func Api_auth_fix_post(config tool.Config, user_name string, values url.Values) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "auth_fix", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	password := ""
 	if !tool.QueryRow_DB(db, "select data from user_set where id = ? and name = 'pw'", []any{&password}, user_name) {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 
 	choice := values.Get("select")
 	if (choice == "password_change" || choice == "2fa_password_change") && values.Get("new_password") != values.Get("password_check") {
-		return_data["response"] = "password different"
-		return return_data
+		return tool.New_api_error(tool.Api_status("password different"), "")
 	}
 
 	encode := ""
@@ -57,6 +53,5 @@ func Api_auth_fix_post(config tool.Config, user_name string, values url.Values) 
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

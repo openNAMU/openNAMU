@@ -82,10 +82,7 @@ func View_auth_give_list(config tool.Config, num string, include_default bool) s
 	data_html += `<hr class="main_hr">`
 
 	api_data := Api_list_auth_give(config, num, include_default)
-	api_data_list, ok := api_data["data"].([][]string)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
+	api_data_list := api_data.Data
 	data_html += Get_ui_auth_give_list(db, config, api_data_list)
 
 	base_url := "/auth/give_list/{}"

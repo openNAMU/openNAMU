@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"opennamu/route"
+	"opennamu/route/tool"
 )
 
 type bbs_board_creation_result struct {
@@ -36,16 +37,15 @@ func Test_Bbs_board_creation_sequential_reserved_ids_and_reuse(t *testing.T) {
 			Bbs_assert_board_creation_response(t, route.Api_bbs_make(Identifier_config("admin_ip"), "board_seq_fallback_type", "invalid"))
 			Bbs_assert_board_id_and_type(t, db, "board_seq_fallback_type", "3", "comment")
 
-			deleted := route.Api_bbs_delete(Identifier_config("admin_ip"), "3")
-			if deleted["response"] != "ok" {
-				t.Fatalf("delete highest board response=%v, want ok", deleted)
+			if deleted := route.Api_bbs_delete(Identifier_config("admin_ip"), "3"); deleted != nil {
+				t.Fatalf("delete highest board error=%v, want nil", deleted)
 			}
 			Bbs_assert_board_creation_response(t, route.Api_bbs_list_post(Identifier_config("admin_ip"), "board_after_delete_reuses_id", "thread"))
 			Bbs_assert_board_id_and_type(t, db, "board_after_delete_reuses_id", "3", "thread")
 
 			special_delete := route.Api_bbs_delete(Identifier_config("admin_ip"), "-1")
-			if special_delete["response"] != "error" || special_delete["data"] != "not allowed" {
-				t.Fatalf("delete reserved thread board response=%v, want not allowed", special_delete)
+			if special_delete == nil || special_delete.Status != tool.Api_status_error || special_delete.Code != "not allowed" {
+				t.Fatalf("delete reserved thread board error=%v, want not allowed", special_delete)
 			}
 			for _, reserved := range [][3]string{{"0", "document_comment", "comment"}, {"-1", "thread", "thread"}, {"-2", "report_bbs", "comment"}} {
 				Bbs_assert_board_id_and_type(t, db, reserved[1], reserved[0], reserved[2])
@@ -85,12 +85,12 @@ func Test_Bbs_board_creation_permission_and_transaction_rollback(t *testing.T) {
 			if err := db.QueryRow("select count(*) from bbs_set").Scan(&before_count); err != nil {
 				t.Fatal(err)
 			}
-			for _, response := range []map[string]any{
+			for _, response := range []*tool.Api_error{
 				route.Api_bbs_make(Identifier_config("unauthorized_board_creator"), "board_denied_make", "comment"),
 				route.Api_bbs_list_post(Identifier_config("unauthorized_board_creator"), "board_denied_list_post", "thread"),
 			} {
-				if response["response"] != "require auth" {
-					t.Fatalf("unauthorized board creation response=%v, want require auth", response)
+				if response == nil || response.Status != tool.Api_status_require_auth {
+					t.Fatalf("unauthorized board creation error=%v, want require auth", response)
 				}
 			}
 			var after_count int
@@ -364,13 +364,16 @@ func Bbs_run_concurrent_board_creation(db *sql.DB, api_path string, actor_count 
 				}
 			}()
 			config := Identifier_config(actor_ids[index])
-			var response map[string]any
+			var response *tool.Api_error
 			if path == "make" {
 				response = route.Api_bbs_make(config, name, board_type)
 			} else {
 				response = route.Api_bbs_list_post(config, name, board_type)
 			}
-			results[index].response, _ = response["response"].(string)
+			results[index].response = "ok"
+			if response != nil {
+				results[index].response = string(response.Status)
+			}
 		}(index)
 	}
 	close(start)
@@ -425,10 +428,10 @@ func Bbs_assert_concurrent_board_creation(t *testing.T, db *sql.DB, group string
 	}
 }
 
-func Bbs_assert_board_creation_response(t *testing.T, response map[string]any) {
+func Bbs_assert_board_creation_response(t *testing.T, response *tool.Api_error) {
 	t.Helper()
-	if response["response"] != "ok" {
-		t.Fatalf("board creation response=%v, want ok", response)
+	if response != nil {
+		t.Fatalf("board creation error=%v, want nil", response)
 	}
 }
 

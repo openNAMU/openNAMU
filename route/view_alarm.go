@@ -17,11 +17,11 @@ func View_alarm(config tool.Config, user_name string, values url.Values) string 
 		return tool.Get_error_page(db, config, "auth")
 	}
 	if is_change {
-		result := Api_alarm_delete_post(config, user_name, values.Get("delete"), values.Get("all") != "")
-		if result["response"] == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if result["response"] != "ok" {
+		api_err := Api_alarm_delete_post(config, user_name, values.Get("delete"), values.Get("all") != "")
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
 			return tool.Get_error_page(db, config, "error")
 		}
 		return_path := "/alarm"

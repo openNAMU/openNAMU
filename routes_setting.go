@@ -124,20 +124,28 @@ func Register_setting_routes(r *gin.Engine) {
 	})
 
 	r.GET("/api/v2/setting/:set_name", func(c *gin.Context) {
-		data := route.Api_setting(Make_route_config(c), c.Param("set_name"), "")
-		c.JSON(http.StatusOK, data)
+		payload, api_err := route.Api_setting(Make_route_config(c), c.Param("set_name"), "")
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, payload)
 	})
 	r.GET("/api/v2/setting/:set_name/:coverage", func(c *gin.Context) {
-		data := route.Api_setting(Make_route_config(c), c.Param("set_name"), c.Param("coverage"))
-		c.JSON(http.StatusOK, data)
+		payload, api_err := route.Api_setting(Make_route_config(c), c.Param("set_name"), c.Param("coverage"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, payload)
 	})
 	r.PUT("/api/v2/setting/:set_name", func(c *gin.Context) {
-		data := route.Api_setting_put(Make_route_config(c), c.Param("set_name"), c.PostForm("data"), c.PostForm("coverage"))
-		c.JSON(http.StatusOK, data)
+		api_err := route.Api_setting_put(Make_route_config(c), c.Param("set_name"), c.PostForm("data"), c.PostForm("coverage"))
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 	r.DELETE("/api/v2/setting/:set_name", func(c *gin.Context) {
-		data := route.Api_setting_delete(Make_route_config(c), c.Param("set_name"))
-		c.JSON(http.StatusOK, data)
+		api_err := route.Api_setting_delete(Make_route_config(c), c.Param("set_name"))
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 
 	r.GET("/robots.txt", func(c *gin.Context) {

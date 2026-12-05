@@ -33,8 +33,8 @@ func Test_bbs_comment_duplicate_notification(t *testing.T) {
 					"2",
 					"reply data",
 				)
-				if res["response"] != "ok" {
-					t.Fatalf("response = %v, want ok", res["response"])
+				if res.Response != "ok" {
+					t.Fatalf("response = %v, want ok", res.Response)
 				}
 
 				if count := notice_count(db, "owner_parent"); count != 1 {
@@ -62,8 +62,8 @@ func Test_bbs_comment_duplicate_notification(t *testing.T) {
 					"2",
 					"reply data",
 				)
-				if res["response"] != "ok" {
-					t.Fatalf("response = %v, want ok", res["response"])
+				if res.Response != "ok" {
+					t.Fatalf("response = %v, want ok", res.Response)
 				}
 
 				if count := notice_count(db, "author_one"); count != 1 {
@@ -89,8 +89,8 @@ func Test_bbs_comment_duplicate_notification(t *testing.T) {
 					"0",
 					"top comment by owner",
 				)
-				if res["response"] != "ok" {
-					t.Fatalf("response = %v, want ok", res["response"])
+				if res.Response != "ok" {
+					t.Fatalf("response = %v, want ok", res.Response)
 				}
 
 				if count := notice_count(db, "reply_owner"); count != 0 {
@@ -113,8 +113,8 @@ func Test_bbs_comment_duplicate_notification(t *testing.T) {
 					"2",
 					"reply by parent",
 				)
-				if res["response"] != "ok" {
-					t.Fatalf("response = %v, want ok", res["response"])
+				if res.Response != "ok" {
+					t.Fatalf("response = %v, want ok", res.Response)
 				}
 
 				if count := notice_count(db, "author"); count != 1 {
@@ -139,8 +139,8 @@ func Test_bbs_comment_duplicate_notification(t *testing.T) {
 					"0",
 					"top-level comment",
 				)
-				if res["response"] != "ok" {
-					t.Fatalf("response = %v, want ok", res["response"])
+				if res.Response != "ok" {
+					t.Fatalf("response = %v, want ok", res.Response)
 				}
 
 				if count := notice_count(db, "top_owner"); count != 1 {
@@ -168,8 +168,8 @@ func Test_bbs_comment_duplicate_notification(t *testing.T) {
 					"2",
 					"reply data",
 				)
-				if res["response"] != "ok" {
-					t.Fatalf("response = %v, want ok", res["response"])
+				if res.Response != "ok" {
+					t.Fatalf("response = %v, want ok", res.Response)
 				}
 
 				if count := notice_count(db, "direct_owner"); count != 1 {
@@ -203,8 +203,8 @@ func Test_bbs_comment_duplicate_notification(t *testing.T) {
 					"2",
 					"reply data",
 				)
-				if res["response"] != "ok" {
-					t.Fatalf("response = %v, want ok", res["response"])
+				if res.Response != "ok" {
+					t.Fatalf("response = %v, want ok", res.Response)
 				}
 
 				if count := notice_count(db, "owner"); count != 1 {

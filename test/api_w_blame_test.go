@@ -57,11 +57,13 @@ func Grant_blame_group(t *testing.T, db *sql.DB, ip string, group string) {
 func Get_blame_data(t *testing.T, doc_name string, rev string, ip string) (string, []map[string]string) {
 	t.Helper()
 
-	api_data := route.Api_w_blame(Identifier_config(ip), doc_name, rev)
-	response, _ := api_data["response"].(string)
-	line_list, _ := api_data["data"].([]map[string]string)
+	api_data, api_err := route.Api_w_blame(Identifier_config(ip), doc_name, rev)
+	response := "ok"
+	if api_err != nil {
+		response = string(api_err.Status)
+	}
 
-	return response, line_list
+	return response, api_data.Data
 }
 
 // Test_api_w_blame_lines checks that every line is credited to the revision
@@ -104,19 +106,19 @@ func Test_api_w_blame_lines(t *testing.T) {
 	}
 
 	// A revision number limits the attribution to that revision.
-	api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "2")
-	if response, _ := api_data["response"].(string); response != "ok" {
-		t.Fatalf("revision blame response = %q", response)
+	api_data, api_err := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "2")
+	if api_err != nil || api_data.Response != tool.Api_status_ok {
+		t.Fatalf("revision blame error = %v", api_err)
 	}
-	revision_list, _ := api_data["data"].([]map[string]string)
+	revision_list := api_data.Data
 	if len(revision_list) != 2 {
 		t.Fatalf("revision blame lines = %d, want 2", len(revision_list))
 	}
 	if revision_list[1]["rev"] != "2" || revision_list[1]["ip"] != "user_a" {
 		t.Fatalf("revision 2 attribution = %v", revision_list[1])
 	}
-	if revision, _ := api_data["revision"].(string); revision != "2" {
-		t.Fatalf("revision = %q, want 2", revision)
+	if api_data.Revision != "2" {
+		t.Fatalf("revision = %q, want 2", api_data.Revision)
 	}
 }
 
@@ -259,15 +261,15 @@ func Test_api_w_blame_truncated(t *testing.T) {
 		}
 	}
 
-	api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "")
-	if response, _ := api_data["response"].(string); response != "ok" {
-		t.Fatalf("response = %q", response)
+	api_data, api_err := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "")
+	if api_err != nil || api_data.Response != tool.Api_status_ok {
+		t.Fatalf("error = %v", api_err)
 	}
-	if truncated, _ := api_data["truncated"].(string); truncated != "true" {
-		t.Fatalf("truncated = %q, want true", truncated)
+	if api_data.Truncated != "true" {
+		t.Fatalf("truncated = %q, want true", api_data.Truncated)
 	}
 
-	line_list, _ := api_data["data"].([]map[string]string)
+	line_list := api_data.Data
 	if len(line_list) != revision_count {
 		t.Fatalf("lines = %d, want %d", len(line_list), revision_count)
 	}
@@ -301,9 +303,9 @@ func Test_api_w_blame_too_large(t *testing.T) {
 		t.Fatalf("insert history: %v", err)
 	}
 
-	api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "")
-	if response, _ := api_data["response"].(string); response != "too large" {
-		t.Fatalf("response = %q, want too large", response)
+	_, api_err := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "")
+	if api_err == nil || api_err.Status != tool.Api_status("too large") {
+		t.Fatalf("error = %v, want too large", api_err)
 	}
 
 	html := route.View_w_blame(Identifier_config("owner_ip"), doc_name, "")
@@ -447,8 +449,8 @@ func Test_api_w_blame_turso(t *testing.T) {
 		t.Fatalf("turso attribution = %v", line_list)
 	}
 
-	if revision, _ := route.Api_w_blame(Identifier_config("admin_ip"), doc_name, "2")["revision"].(string); revision != "2" {
-		t.Fatalf("turso revision = %q", revision)
+	if revision_data, _ := route.Api_w_blame(Identifier_config("admin_ip"), doc_name, "2"); revision_data.Revision != "2" {
+		t.Fatalf("turso revision = %q", revision_data.Revision)
 	}
 }
 
@@ -468,11 +470,11 @@ func Test_api_w_blame_mysql(t *testing.T) {
 		t.Fatalf("mysql attribution = %v", line_list)
 	}
 
-	api_data := route.Api_w_blame(Identifier_config("admin_ip"), doc_name, "2")
-	if revision, _ := api_data["revision"].(string); revision != "2" {
-		t.Fatalf("mysql revision = %q", revision)
+	api_data, _ := route.Api_w_blame(Identifier_config("admin_ip"), doc_name, "2")
+	if api_data.Revision != "2" {
+		t.Fatalf("mysql revision = %q", api_data.Revision)
 	}
-	revision_list, _ := api_data["data"].([]map[string]string)
+	revision_list := api_data.Data
 	if len(revision_list) != 2 {
 		t.Fatalf("mysql revision lines = %d, want 2", len(revision_list))
 	}
@@ -666,24 +668,27 @@ func Test_api_w_blame_revision_parameter(t *testing.T) {
 	Seed_blame_history(t, db, doc_name, "")
 
 	for _, rev := range []string{"", "0", "1", "3", "999999"} {
-		api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, rev)
-		if response, _ := api_data["response"].(string); response != "ok" && response != "not exist" {
-			t.Fatalf("rev %q response = %q", rev, response)
+		api_data, api_err := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, rev)
+		if api_err != nil && api_err.Status != tool.Api_status_not_exist {
+			t.Fatalf("rev %q error = %v", rev, api_err)
+		}
+		if api_err == nil && api_data.Response != tool.Api_status_ok {
+			t.Fatalf("rev %q response = %q", rev, api_data.Response)
 		}
 	}
 
 	for _, rev := range []string{"abc", "-1", "1abc"} {
-		api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, rev)
-		if response, _ := api_data["response"].(string); response == "require auth" {
+		_, api_err := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, rev)
+		if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 			t.Fatalf("rev %q unexpectedly requires auth", rev)
 		}
 	}
 
 	// A revision number larger than the newest revision returns the whole
 	// document, and the reported revision is the newest one.
-	api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "999999")
-	if revision, _ := api_data["revision"].(string); revision != "3" {
-		t.Fatalf("revision = %q, want 3", revision)
+	api_data, _ := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "999999")
+	if api_data.Revision != "3" {
+		t.Fatalf("revision = %q, want 3", api_data.Revision)
 	}
 }
 
@@ -730,8 +735,8 @@ func Test_api_w_blame_revision_content(t *testing.T) {
 	doc_name := "BlameRevisionContentDoc"
 	Seed_blame_history(t, db, doc_name, "")
 
-	api_data := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "2")
-	line_list, _ := api_data["data"].([]map[string]string)
+	api_data, _ := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "2")
+	line_list := api_data.Data
 	if len(line_list) != 2 {
 		t.Fatalf("lines = %d, want 2", len(line_list))
 	}

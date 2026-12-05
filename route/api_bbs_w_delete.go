@@ -6,11 +6,9 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) map[string]any {
+func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-
-	return_data := make(map[string]any)
 
 	bbs_name := ""
 	if !tool.QueryRow_DB(
@@ -19,10 +17,7 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) map[st
 		[]any{&bbs_name},
 		set_id,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "bbs"
-
-		return return_data
+		return tool.Api_error_not_exist("bbs")
 	}
 
 	title := ""
@@ -33,10 +28,7 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) map[st
 		set_id,
 		set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
-
-		return return_data
+		return tool.Api_error_not_exist("post")
 	}
 
 	user_id := ""
@@ -47,10 +39,7 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) map[st
 		set_id,
 		set_code,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
-
-		return return_data
+		return tool.Api_error_not_exist("post")
 	}
 
 	delete_allowed := tool.Check_permission(db, "bbs_delete", config.IP)
@@ -58,9 +47,7 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) map[st
 		delete_allowed = true
 	}
 	if !delete_allowed {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
@@ -96,15 +83,11 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) map[st
 		return nil
 	}); err != nil {
 		if err == bbs_board_missing_error {
-			return_data["response"] = "not exist"
-			return_data["data"] = "bbs"
-			return return_data
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
 	tool.Search_bbs_index_update(db, set_id, set_code)
 
-	return_data["response"] = "ok"
-
-	return return_data
+	return nil
 }

@@ -55,39 +55,29 @@ func View_bbs_in_internal(config tool.Config, set_id string, page_num string, so
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	bbs_name_data := Api_bbs_num_to_name(db, set_id)
-	bbs_name, ok := bbs_name_data["data"].(string)
-	if !ok {
+	bbs_name := Api_bbs_num_to_name(db, set_id).Data
+	if bbs_name == "" {
 		return tool.Get_error_page(db, config, "error")
 	}
 	if bbs_name == "" {
 		return tool.Get_redirect("/bbs/main")
 	}
 
-	var data_api map[string]any
+	var data_api Api_bbs_rows_result
 	if show_filter {
 		data_api = Api_bbs_internal(config, set_id, page_num, sort_type, filter)
 	} else {
 		data_api = Api_bbs(config, set_id, page_num, sort_type)
 	}
-	api_response, ok := data_api["response"].(string)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
-	if api_response == "require auth" {
+	api_response := data_api.Response
+	if api_response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if api_response != "ok" {
+	if api_response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
-	data_api_in, ok := data_api["data"].([]map[string]string)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
-	has_next, ok := data_api["has_next"].(bool)
-	if !ok {
-		return tool.Get_error_page(db, config, "error")
-	}
+	data_api_in := data_api.Data
+	has_next := data_api.Has_next
 
 	data_html := ""
 	if show_filter {
@@ -200,8 +190,8 @@ func View_bbs_in_internal(config tool.Config, set_id string, page_num string, so
 	}
 	if !tool.IP_or_user(config.IP) {
 		board_watch_label := tool.Get_language(db, "bbs_board_watch", true)
-		if watch_data := Api_bbs_board_watch_view(config, set_id); watch_data["response"] == "ok" {
-			if watch_info, ok := watch_data["data"].(map[string]string); ok && watch_info["watched"] == "true" {
+		if watch_data := Api_bbs_board_watch_view(config, set_id); watch_data.Response == tool.Api_status_ok {
+			if watch_data.Data["watched"] == "true" {
 				board_watch_label = tool.Get_language(db, "bbs_board_watch_remove", true)
 			}
 		}

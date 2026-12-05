@@ -34,34 +34,42 @@ func Get_remote_version(branch string) string {
 		return ""
 	}
 
-	version_data := map[string]any{}
+	version_data := struct {
+		R_ver string `json:"r_ver"`
+		Beta  struct {
+			R_ver string `json:"r_ver"`
+		} `json:"beta"`
+	}{}
 	decoder := stdjson.NewDecoder(io.LimitReader(response.Body, 1<<20))
 	if err := decoder.Decode(&version_data); err != nil {
 		return ""
 	}
-	if branch == "beta" {
-		if beta_data, ok := version_data["beta"].(map[string]any); ok {
-			if version, ok := beta_data["r_ver"].(string); ok {
-				return version
-			}
-		}
+	if branch == "beta" && version_data.Beta.R_ver != "" {
+		return version_data.Beta.R_ver
 	}
-	version, _ := version_data["r_ver"].(string)
-	return version
+
+	return version_data.R_ver
 }
 
-func Api_version(config tool.Config) map[string]any {
+// Api_version_result는 버전 정보 응답이다.
+type Api_version_result struct {
+	Version      string `json:"version"`
+	Db_version   string `json:"db_version"`
+	Skin_version string `json:"skin_version"`
+	Build        string `json:"build"`
+}
+
+func Api_version(config tool.Config) Api_version_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	version_list := tool.Get_last_version()
 	up_data := Get_version_branch(db)
 
-	return_data := make(map[string]any)
-	return_data["version"] = version_list["r_ver"]
-	return_data["db_version"] = version_list["c_ver"]
-	return_data["skin_version"] = version_list["s_ver"]
-	return_data["build"] = up_data
-
-	return return_data
+	return Api_version_result{
+		Version:      version_list["r_ver"],
+		Db_version:   version_list["c_ver"],
+		Skin_version: version_list["s_ver"],
+		Build:        up_data,
+	}
 }

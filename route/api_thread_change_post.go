@@ -6,15 +6,15 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_thread_change_post(config tool.Config, topic_num string, new_title string, new_sub string) map[string]any {
+func Api_thread_change_post(config tool.Config, topic_num string, new_title string, new_sub string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_post_manage", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 	if !Thread_bbs_root_exists(db, topic_num) {
-		return map[string]any{"response": "not exist", "data": "thread"}
+		return tool.Api_error_not_exist("thread")
 	}
 
 	old_title := ""
@@ -28,7 +28,7 @@ func Api_thread_change_post(config tool.Config, topic_num string, new_title stri
 		new_sub = old_sub
 	}
 	if !tool.Do_title_length_check(db, new_title, "document") || !tool.Do_title_length_check(db, new_sub, "topic") {
-		return map[string]any{"response": "error", "data": "title length"}
+		return tool.Api_error_general("title length")
 	}
 
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -50,5 +50,5 @@ func Api_thread_change_post(config tool.Config, topic_num string, new_title stri
 		panic(err)
 	}
 
-	return map[string]any{"response": "ok"}
+	return nil
 }

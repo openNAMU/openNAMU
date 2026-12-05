@@ -65,7 +65,7 @@ func Test_User_register_post_keeps_invite_requirement_for_others(t *testing.T) {
 		t.Fatalf("valid invite resolve = (%q, %q), want no error and a hash", error_name, resolved_hash)
 	}
 	result := route.Api_add_user_invite(config, "invited_user", "password123", "", "", resolved_hash)
-	if result["response"] != "ok" {
+	if result != nil {
 		t.Fatalf("valid invite registration response = %v, want ok", result)
 	}
 

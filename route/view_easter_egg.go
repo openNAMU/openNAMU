@@ -11,8 +11,7 @@ func View_easter_egg(config tool.Config, values url.Values) string {
 	defer tool.DB_close(db)
 
 	if values != nil {
-		result := Api_easter_egg_post(config)
-		if result["response"] != "ok" {
+		if api_err := Api_easter_egg_post(config); api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 	}

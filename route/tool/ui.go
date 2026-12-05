@@ -314,6 +314,18 @@ func Api_post_redirect(db *sql.DB, config Config, api_data map[string]any, redir
 	return Get_redirect(redirect)
 }
 
+// Api_post_redirect_error는 타입이 있는 API 결과를 사용하는 View용 변환기다.
+func Api_post_redirect_error(db *sql.DB, config Config, api_err *Api_error, redirect string) string {
+	if api_err == nil {
+		return Get_redirect(redirect)
+	}
+	if api_err.Status == Api_status_require_auth {
+		return Get_error_page(db, config, "auth")
+	}
+
+	return Get_error_page(db, config, "error")
+}
+
 func Get_redirect_target(data string) (string, bool) {
 	if !strings.HasPrefix(data, redirect_marker) {
 		return "", false

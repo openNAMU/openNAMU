@@ -25,9 +25,9 @@ func View_register_submit(config tool.Config, values url.Values) string {
 		return tool.Get_redirect("/register")
 	}
 	if values != nil {
-		result := Api_register_submit_post(config, id, pw, email, question, values.Get("answer"), invite_hash)
-		if result["response"] != "ok" {
-			if result["data"] == "invite error" {
+		api_err := Api_register_submit_post(config, id, pw, email, question, values.Get("answer"), invite_hash)
+		if api_err != nil {
+			if api_err.Code == "invite error" {
 				return tool.Get_error_page(db, config, "invite error")
 			}
 			return tool.Get_error_page(db, config, "error")

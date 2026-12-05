@@ -13,10 +13,10 @@ import (
 // title/body-snippet/tag search inputs which all call Search_highlight.
 func Test_Search_highlight(t *testing.T) {
 	tests := []struct {
-		name    string
-		data    string
-		key     string
-		want    string
+		name string
+		data string
+		key  string
+		want string
 	}{
 		{
 			name: "entity amp not marked",

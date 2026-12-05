@@ -1051,11 +1051,9 @@ func (class *namu_ast) resolve_macros(body string) string {
 		"footnote_seed": class.data,
 		"render_type":   class.render_type,
 	}, "html", class.parameter).Main()
-	if resolved_data, ok := resolved["data"].(string); ok {
-		resolved_data = strings.ReplaceAll(resolved_data, namu_ast_hidden_newline, shared.Macromark_literal_newline)
-		return strings.ReplaceAll(resolved_data, namu_ast_hidden_backslash, shared.Macromark_literal_backslash)
-	}
-	return body
+	resolved_data := resolved.Data
+	resolved_data = strings.ReplaceAll(resolved_data, namu_ast_hidden_newline, shared.Macromark_literal_newline)
+	return strings.ReplaceAll(resolved_data, namu_ast_hidden_backslash, shared.Macromark_literal_backslash)
 }
 
 // footnote_block_html renders the footnotes that have not been flushed yet and

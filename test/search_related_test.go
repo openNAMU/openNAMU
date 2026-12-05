@@ -98,15 +98,11 @@ func Test_Search_related_child(t *testing.T) {
 
 	related_names := func(doc_name string) []string {
 		t.Helper()
-		result := route.Api_func_search_related(anon, doc_name)
-		if response, _ := result["response"].(string); response != "ok" {
-			t.Fatalf("Api_func_search_related(%q) response = %v, want ok", doc_name, result["response"])
+		result, api_err := route.Api_func_search_related(anon, doc_name)
+		if api_err != nil {
+			t.Fatalf("Api_func_search_related(%q) error = %v, want ok", doc_name, api_err)
 		}
-		names, ok := result["data"].([]string)
-		if !ok {
-			t.Fatalf("Api_func_search_related(%q) data type = %T, want []string", doc_name, result["data"])
-		}
-		return names
+		return result.Data
 	}
 
 	// 자기 자신, 네임스페이스, redirect source, 열람 불가 후보가 모두 제외된다.
@@ -123,9 +119,9 @@ func Test_Search_related_child(t *testing.T) {
 	exec(`update other set data = '1' where name = 'related_document_enabled'`)
 
 	// 기준 문서 열람 권한이 없으면 require auth를 유지한다.
-	result := route.Api_func_search_related(anon, "SecretSource")
-	if response, _ := result["response"].(string); response != "require auth" {
-		t.Fatalf("restricted source response = %v, want require auth", result["response"])
+	_, api_err := route.Api_func_search_related(anon, "SecretSource")
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("restricted source error = %v, want require auth", api_err)
 	}
 
 	// 빈 이름/공백/없는 문서는 성공적인 빈 결과다.

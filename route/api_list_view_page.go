@@ -2,7 +2,13 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_list_view_page(config tool.Config, num string, set_type string) map[string]any {
+// Api_list_view_page_result는 조회수 목록 결과다.
+type Api_list_view_page_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_list_view_page(config tool.Config, num string, set_type string) Api_list_view_page_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -37,8 +43,5 @@ func Api_list_view_page(config tool.Config, num string, set_type string) map[str
 		data_list = append(data_list, []string{doc_name, view_count})
 	}
 
-	return map[string]any{
-		"response": "ok",
-		"data":     data_list,
-	}
+	return Api_list_view_page_result{Response: tool.Api_status_ok, Data: data_list}
 }

@@ -4,7 +4,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_func_auth_post(config tool.Config, ip string, what string) map[string]any {
+func Api_func_auth_post(config tool.Config, ip string, what string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -14,8 +14,5 @@ func Api_func_auth_post(config tool.Config, ip string, what string) map[string]a
 
 	tool.Do_insert_auth_history(db, ip, what)
 
-	new_data := make(map[string]any)
-	new_data["response"] = "ok"
-
-	return new_data
+	return nil
 }

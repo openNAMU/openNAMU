@@ -98,12 +98,12 @@ func Test_User_document_ip_owner_only_for_owner(t *testing.T) {
 	}
 
 	raw := route.Api_w_raw(owner, "user:"+ip_user_document_ip, "", "")
-	if response, _ := raw["response"].(string); response != "ok" {
-		t.Fatalf("owner raw response = %v, want ok", raw["response"])
+	if raw.Response != tool.Api_status_ok {
+		t.Fatalf("owner raw response = %v, want ok", raw.Response)
 	}
 	raw = route.Api_w_raw(other, "user:"+ip_user_document_ip, "", "")
-	if response, _ := raw["response"].(string); response != "require auth" {
-		t.Fatalf("other IP raw response = %v, want require auth", raw["response"])
+	if raw.Response != tool.Api_status_require_auth {
+		t.Fatalf("other IP raw response = %v, want require auth", raw.Response)
 	}
 }
 

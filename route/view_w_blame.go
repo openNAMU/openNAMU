@@ -16,8 +16,11 @@ func View_w_blame(config tool.Config, doc_name string, rev string) string {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	api_data := Api_w_blame(config, doc_name, rev)
-	response, _ := api_data["response"].(string)
+	api_data, api_err := Api_w_blame(config, doc_name, rev)
+	response := "ok"
+	if api_err != nil {
+		response = string(api_err.Status)
+	}
 
 	if response == "require auth" {
 		return tool.Get_error_page(db, config, "auth")
@@ -37,9 +40,9 @@ func View_w_blame(config tool.Config, doc_name string, rev string) string {
 		return tool.Get_redirect("/history/" + tool.Url_parser(doc_name))
 	}
 
-	line_list, _ := api_data["data"].([]map[string]string)
-	revision, _ := api_data["revision"].(string)
-	truncated, _ := api_data["truncated"].(string)
+	line_list := api_data.Data
+	revision := api_data.Revision
+	truncated := api_data.Truncated
 
 	data_html := ""
 	if truncated == "true" {

@@ -23,11 +23,11 @@ func View_filter_add(config tool.Config, kind string, name string, values url.Va
 	}
 
 	if values != nil {
-		result := Api_filter_add_post(config, kind, name, values)
-		if result["response"] == "redirect" {
+		api_err := Api_filter_add_post(config, kind, name, values)
+		if api_err != nil && api_err.Status == tool.Api_status("redirect") {
 			return tool.Get_redirect("/filter/document")
 		}
-		if result["response"] != "ok" {
+		if api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/filter/" + kind)

@@ -6,19 +6,15 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_history_add_post(config tool.Config, doc_name string, content string, get_ip string, send string) map[string]any {
+func Api_history_add_post(config tool.Config, doc_name string, content string, get_ip string, send string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_permission(db, "history_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if doc_name == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid document"
-		return return_data
+		return tool.Api_error_general("invalid document")
 	}
 
 	content = strings.ReplaceAll(content, "\r", "")
@@ -34,6 +30,5 @@ func Api_history_add_post(config tool.Config, doc_name string, content string, g
 		"add",
 	)
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

@@ -126,20 +126,20 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 			"from":          from,
 			"include":       include,
 		}, "html", parameter_data).Main()
-		rendered_data := rendered["data"].(string)
+		rendered_data := rendered.Data
 		// Block elements keep no break before a closing folding tag.
 		rendered_data = strings.ReplaceAll(rendered_data, "</div><br></div></details>", "</div></div></details>")
 
 		if render_type == "setting" {
-			return map[string]string{"data": rendered_data, "js_data": rendered["js_data"].(string)}
+			return map[string]string{"data": rendered_data, "js_data": rendered.Js_data}
 		}
 		return map[string]string{
 			"data":    `<div class="opennamu_render_complete">` + shared.Auto_link_html(db, requester, doc_name, rendered_data) + `</div>`,
-			"js_data": rendered["js_data"].(string),
+			"js_data": rendered.Js_data,
 		}
 	}
 
-	render_data := make(map[string]any)
+	render_data := macro.Render_result{}
 	backlink_list := map[string][]string{}
 	backlink_entries := []backlink_parser.Namumark_entry{}
 	backlink_count := 0
@@ -149,25 +149,21 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 	if backlink_mode && (markup == "namumark" || markup == "namumark_beta") {
 		backlink_entries, backlink_count, backlink_redirect = backlink_parser.Collect_namumark(db, doc_name, data)
 		backlink_supported = true
-		render_data["data"] = ""
-		render_data["js_data"] = ""
+		render_data = macro.Render_result{}
 	} else if backlink_mode {
 		backlink_list, backlink_count, backlink_supported = backlink_parser.Get_backlink(data, markup)
-		render_data["data"] = ""
-		render_data["js_data"] = ""
+		render_data = macro.Render_result{}
 	} else {
 		switch markup {
 		case "markdown":
 			render_data = macro.Markdown(db, doc_data_set, parameter_data)
 		case "plain", "raw":
-			render_data["data"] = strings.ReplaceAll(tool.HTML_escape(data), "\n", "<br>")
-			render_data["js_data"] = ""
+			render_data = macro.Render_result{Data: strings.ReplaceAll(tool.HTML_escape(data), "\n", "<br>")}
 		case "macromark":
 			render_data_class := macro.Macromark_new(db, doc_data_set, "html", parameter_data)
 			render_data = render_data_class.Main()
 		default:
-			render_data["data"] = strings.ReplaceAll(tool.HTML_escape(data), "\n", "<br>")
-			render_data["js_data"] = ""
+			render_data = macro.Render_result{Data: strings.ReplaceAll(tool.HTML_escape(data), "\n", "<br>")}
 		}
 	}
 
@@ -236,12 +232,12 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 
 	if render_type == "setting" {
 		return map[string]string{
-			"data":    render_data["data"].(string),
-			"js_data": render_data["js_data"].(string),
+			"data":    render_data.Data,
+			"js_data": render_data.Js_data,
 		}
 	}
 
-	rendered_html := render_data["data"].(string)
+	rendered_html := render_data.Data
 	// Included fragments are linked by the enclosing page pass, so one page
 	// keeps one link budget and one link per target.
 	if !backlink_mode && render_type != "include" {
@@ -250,7 +246,7 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 
 	return map[string]string{
 		"data":    "<div id=\"opennamu_render_complete\" class=\"opennamu_render_complete\">" + rendered_html + "</div>",
-		"js_data": render_data["js_data"].(string),
+		"js_data": render_data.Js_data,
 	}
 }
 

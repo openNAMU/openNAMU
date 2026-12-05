@@ -7,15 +7,12 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_edit_delete_post(config tool.Config, doc_name string, send string, agree string) map[string]any {
+func Api_edit_delete_post(config tool.Config, doc_name string, send string, agree string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if !tool.Check_acl(db, doc_name, "", "document_delete", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	// The delete (backlink capture + content removal) is one critical section.
@@ -33,24 +30,13 @@ func Api_edit_delete_post(config tool.Config, doc_name string, send string, agre
 		doc_name,
 	)
 	if !exist {
-		return_data["response"] = "not exist"
-
-		return return_data
+		return tool.Api_error_not_exist("")
 	} else if !tool.Do_edit_slow_check(db, config, "edit") {
-		return_data["response"] = "error"
-		return_data["data"] = "slow edit limit"
-
-		return return_data
+		return tool.Api_error_general("slow edit limit")
 	} else if !tool.Do_edit_send_require_check(db, config, send) {
-		return_data["response"] = "error"
-		return_data["data"] = "send require"
-
-		return return_data
+		return tool.Api_error_general("send require")
 	} else if !tool.Do_edit_text_checkbox_check(db, config, agree) {
-		return_data["response"] = "error"
-		return_data["data"] = "checkbox check require"
-
-		return return_data
+		return tool.Api_error_general("checkbox check require")
 	}
 
 	rows := tool.Query_DB(
@@ -98,7 +84,5 @@ func Api_edit_delete_post(config tool.Config, doc_name string, send string, agre
 	}
 	tool.Search_index_sync(db, doc_name)
 
-	return_data["response"] = "ok"
-
-	return return_data
+	return nil
 }

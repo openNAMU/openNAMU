@@ -51,7 +51,7 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 				{50, "no_next_50"},
 			}
 			for _, case_item := range cases {
-				t.Run("record_bbs_" + case_item.name, func(t *testing.T) {
+				t.Run("record_bbs_"+case_item.name, func(t *testing.T) {
 					db := new_record_db(t, backend)
 					defer tool.DB_close(db)
 
@@ -133,7 +133,7 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 			}
 
 			for _, case_item := range cases {
-				t.Run("record_bbs_comment_" + case_item.name, func(t *testing.T) {
+				t.Run("record_bbs_comment_"+case_item.name, func(t *testing.T) {
 					db := new_record_db(t, backend)
 					defer tool.DB_close(db)
 
@@ -215,7 +215,7 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 			}
 
 			for _, case_item := range cases {
-				t.Run("record_bbs_in_" + case_item.name, func(t *testing.T) {
+				t.Run("record_bbs_in_"+case_item.name, func(t *testing.T) {
 					db := new_record_db(t, backend)
 					defer tool.DB_close(db)
 
@@ -291,7 +291,7 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 			}
 
 			for _, case_item := range cases {
-				t.Run("record_bbs_comment_in_" + case_item.name, func(t *testing.T) {
+				t.Run("record_bbs_comment_in_"+case_item.name, func(t *testing.T) {
 					db := new_record_db(t, backend)
 					defer tool.DB_close(db)
 

@@ -2,24 +2,32 @@ package route
 
 import (
 	"database/sql"
+	"errors"
 
 	"opennamu/route/tool"
 )
 
-func Api_bbs_w_blind_post(config tool.Config, set_id string, set_code string, blind bool) map[string]any {
+// Api_bbs_blind_result는 숨김 토글 결과다.
+type Api_bbs_blind_result struct {
+	Response tool.Api_status `json:"response"`
+	Blind    *string         `json:"data,omitempty"`
+}
+
+func Api_bbs_w_blind_post(config tool.Config, set_id string, set_code string, blind bool) Api_bbs_blind_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_bbs_blind_result{Response: tool.Api_status_ok}
 	if !tool.Check_permission(db, "bbs_post_manage", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 		return return_data
 	}
 
 	_, exists := tool.Get_bbs_data_value(db, set_id, set_code, "title")
 	if !exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "post"
+		return_data.Response = tool.Api_status("not exist")
+		blind_value := "post"
+		return_data.Blind = &blind_value
 		return return_data
 	}
 
@@ -37,17 +45,20 @@ func Api_bbs_w_blind_post(config tool.Config, set_id string, set_code string, bl
 		_, err := tx.Exec(tool.DB_change("delete from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?"), set_id, set_code)
 		return err
 	}); err != nil {
-		if Bbs_board_missing_response(return_data, err, "bbs") {
-			return return_data
+		if errors.Is(err, bbs_board_missing_error) {
+			missing := "bbs"
+			return Api_bbs_blind_result{Response: tool.Api_status_not_exist, Blind: &missing}
 		}
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
+	return_data.Response = tool.Api_status("ok")
 	if blind {
-		return_data["data"] = "O"
+		blind_value := "O"
+		return_data.Blind = &blind_value
 	} else {
-		return_data["data"] = ""
+		blind_value := ""
+		return_data.Blind = &blind_value
 	}
 	return return_data
 }

@@ -16,15 +16,14 @@ func View_render(config tool.Config, doc_name string, rev string) string {
 	}
 
 	data_api := Api_w_raw(config, doc_name, "", rev)
-	response, _ := data_api["response"].(string)
-	if response == "require auth" {
+	if data_api.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if response != "ok" {
+	if data_api.Response != tool.Api_status_ok {
 		return tool.Get_redirect("/history/" + tool.Url_parser(doc_name))
 	}
 
-	raw_data, _ := data_api["data"].(string)
+	raw_data := data_api.Data_string()
 	parameter_data := map[string]any{}
 	parameter_data["__opennamu_skin_set"] = Get_render_setting_parameter(db, config)
 	if strings.Contains(strings.ToLower(raw_data), "[username") {

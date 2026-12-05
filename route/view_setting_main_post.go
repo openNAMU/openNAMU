@@ -6,6 +6,6 @@ func View_setting_main_post(config tool.Config, form map[string]string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_setting_main_post(config, form)
-	return tool.Api_post_redirect(db, config, api_data, "/setting/main")
+	api_err := Api_setting_main_post(config, form)
+	return tool.Api_post_redirect_error(db, config, api_err, "/setting/main")
 }

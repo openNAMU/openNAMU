@@ -6,18 +6,17 @@ func View_history_report(config tool.Config, doc_name string, rev string, reason
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	target_api := Api_history_report_target(config, doc_name, rev)
-	response, _ := target_api["response"].(string)
-	if response == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
-	}
-	if response == "not exist" {
-		return tool.Get_redirect("/history/" + tool.Url_parser(doc_name))
-	}
-	if response != "ok" {
+	target_api, target_err := Api_history_report_target(config, doc_name, rev)
+	if target_err != nil {
+		if target_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
+		if target_err.Status == tool.Api_status_not_exist {
+			return tool.Get_redirect("/history/" + tool.Url_parser(doc_name))
+		}
 		return tool.Get_error_page(db, config, "error")
 	}
-	revision, _ := target_api["data"].(string)
+	revision := target_api.Data
 	if revision == "" {
 		return tool.Get_error_page(db, config, "error")
 	}
@@ -25,9 +24,8 @@ func View_history_report(config tool.Config, doc_name string, rev string, reason
 	target_path := "/history_tool/" + revision + "/" + tool.Url_parser(doc_name)
 	target_title := doc_name + " (r" + revision + ")"
 	if submit {
-		api_data := Api_history_report_post(config, doc_name, revision, reason, captcha)
-		response, _ := api_data["response"].(string)
-		if response == "ok" {
+		_, api_err := Api_history_report_post(config, doc_name, revision, reason, captcha)
+		if api_err == nil {
 			body := `<div>` + tool.Get_language(db, "report_submitted", true) + `</div><hr class="main_hr"><a href="` + tool.HTML_escape(target_path) + `">` + tool.HTML_escape(target_title) + `</a>`
 			return tool.Get_template(
 				db,
@@ -39,16 +37,16 @@ func View_history_report(config tool.Config, doc_name string, rev string, reason
 				map[string]string{},
 			)
 		}
-		if response == "require auth" {
+		if api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if api_data["data"] == "recaptcha" {
+		if api_err.Code == "recaptcha" {
 			return tool.Get_error_page(db, config, "recaptcha")
 		}
-		if api_data["data"] == "daily limit" {
+		if api_err.Code == "daily limit" {
 			return tool.Get_error_page(db, config, "daily limit")
 		}
-		if api_data["data"] != "report reason" {
+		if api_err.Code != "report reason" {
 			return tool.Get_error_page(db, config, "error")
 		}
 	}

@@ -6,14 +6,17 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_page_view(config tool.Config, doc_name string) map[string]any {
+// Api_w_page_view_result는 조회수 결과다.
+type Api_w_page_view_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     int             `json:"data"`
+}
+
+func Api_w_page_view(config tool.Config, doc_name string) Api_w_page_view_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return map[string]any{
-		"response": "ok",
-		"data":     Document_page_view_read(db, doc_name),
-	}
+	return Api_w_page_view_result{Response: tool.Api_status_ok, Data: Document_page_view_read(db, doc_name)}
 }
 
 func Document_page_view_read(db *sql.DB, doc_name string) int {

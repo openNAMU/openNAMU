@@ -11,17 +11,16 @@ func View_calendar_edit(config tool.Config, id string, values url.Values) string
 	defer tool.DB_close(db)
 
 	if values == nil {
-		api_data := Api_calendar_view(config, id, "")
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if response != "ok" {
+		api_data, api_err := Api_calendar_view(config, id, "")
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
 			return tool.Get_redirect("/calendar")
 		}
 
-		calendar_data, ok := api_data["data"].(map[string]string)
-		if !ok {
+		calendar_data := api_data.Data
+		if calendar_data == nil {
 			return tool.Get_redirect("/calendar")
 		}
 		if calendar_data["owner"] != config.IP && !tool.Check_permission(db, "calendar_manage", config.IP) {
@@ -48,15 +47,14 @@ func View_calendar_edit(config tool.Config, id string, values url.Values) string
 		)
 	}
 
-	api_data := Api_calendar_edit(config, id, values.Get("name"), values.Get("subject"))
-	response, _ := api_data["response"].(string)
-	if response == "ok" {
+	api_err := Api_calendar_edit(config, id, values.Get("name"), values.Get("subject"))
+	if api_err == nil {
 		return tool.Get_redirect("/calendar/" + tool.Url_parser(id))
 	}
-	if response == "require auth" {
+	if api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if response == "not exist" {
+	if api_err.Status == tool.Api_status_not_exist {
 		return tool.Get_redirect("/calendar")
 	}
 

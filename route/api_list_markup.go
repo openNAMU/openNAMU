@@ -5,12 +5,14 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-func Api_list_markup(config tool.Config) map[string]any {
+// Api_list_markup_result는 문법 목록 결과다.
+type Api_list_markup_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+}
+
+func Api_list_markup(config tool.Config) Api_list_markup_result {
 	data := markup.List_markup()
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data
-
-	return return_data
+	return Api_list_markup_result{Response: tool.Api_status_ok, Data: data}
 }

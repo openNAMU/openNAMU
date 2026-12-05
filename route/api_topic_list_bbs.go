@@ -6,12 +6,18 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_topic_list_bbs(config tool.Config, num string, doc_name string, do_type string) map[string]any {
+// Api_topic_list_result는 토픽 목록 결과다.
+type Api_topic_list_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_topic_list_bbs(config tool.Config, num string, doc_name string, do_type string) (Api_topic_list_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) || !tool.Check_acl(db, thread_bbs_id, "", "bbs_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": [][]string{}}
+		return Api_topic_list_result{Response: tool.Api_status_require_auth, Data: [][]string{}}, nil
 	}
 
 	page := tool.Str_to_int(num)
@@ -65,7 +71,7 @@ func Api_topic_list_bbs(config tool.Config, num string, doc_name string, do_type
 		data_list = append(data_list, []string{code, sub, stop, agree, ip_pre, ip_render, date, id})
 	}
 
-	return map[string]any{"response": "ok", "data": data_list}
+	return Api_topic_list_result{Response: tool.Api_status_ok, Data: data_list}, nil
 }
 
 func Thread_bbs_document_exists(db *sql.DB, doc_name string) bool {

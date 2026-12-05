@@ -62,17 +62,17 @@ func Test_v5_sqlite_read_during_write(t *testing.T) {
 		}()
 		// exact-host + case normalization (V5 fix 1-2).
 		r := route.Api_external_docs_for_host(anon, "1", "https://example.com/Page")
-		if r["response"] != "ok" {
+		if r.Response != tool.Api_status_ok {
 			t.Errorf("docs_for_host response=%v (want ok)", r)
 		}
 		r = route.Api_external_docs_for_host(anon, "1", "https://EXAMPL.eCom/page")
-		if r["response"] != "ok" {
-			t.Errorf("docs_for_host case response=%v (want ok)", r)
+		if r.Response != tool.Api_status_ok {
+			t.Errorf("docs_for_host case response=%v (want ok)", r.Response)
 		}
 		// all-hosts / batched IN paging (V5 fix 4; requires setting_backlink).
 		r = route.Api_external_all_hosts(admin, "1")
-		if r["response"] != "ok" {
-			t.Errorf("all_hosts response=%v (want ok)", r)
+		if r.Response != tool.Api_status_ok {
+			t.Errorf("all_hosts response=%v (want ok)", r.Response)
 		}
 	}()
 

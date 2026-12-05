@@ -67,12 +67,11 @@ func View_user_setting(config tool.Config, values url.Values) string {
 
 	if values != nil {
 		api_data := Api_user_setting_post(config, values)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
-		if response != "ok" {
-			error_name, _ := api_data["data"].(string)
+		if api_data != nil {
+			error_name := api_data.Code
 			if error_name == "" {
 				error_name = "error"
 			}

@@ -73,12 +73,12 @@ func Test_Api_bbs_search_fallback_preserves_board_acl_filter(t *testing.T) {
 			}
 
 			result := route.Api_bbs_search(config, "needle", "", "1")
-			if result["response"] != "ok" {
+			if result.Response != "ok" {
 				t.Fatalf("BBS search response = %#v, want ok", result)
 			}
-			data_list, ok := result["data"].([]map[string]string)
-			if !ok {
-				t.Fatalf("BBS search data type = %T, want []map[string]string", result["data"])
+			data_list := result.Data
+			if data_list == nil {
+				t.Fatalf("BBS search data type = %T, want []map[string]string", result.Data)
 			}
 			if len(data_list) != 1 || data_list[0]["set_id"] != "2" || data_list[0]["title"] != "needle topic 2" {
 				t.Fatalf("BBS search results = %#v, want only the visible board's post", data_list)

@@ -5,7 +5,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_list_recent_block(config tool.Config, num string, set_type string, why string, user_name string) map[string]any {
+// Api_list_recent_block_result는 최근 차단 목록 결과다.
+type Api_list_recent_block_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_list_recent_block(config tool.Config, num string, set_type string, why string, user_name string) Api_list_recent_block_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -166,9 +172,5 @@ func Api_list_recent_block(config tool.Config, num string, set_type string, why 
 		}
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-
-	return return_data
+	return Api_list_recent_block_result{Response: tool.Api_status_ok, Data: data_list}
 }

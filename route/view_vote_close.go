@@ -41,14 +41,14 @@ func View_vote_close(config tool.Config, id string, values url.Values) string {
 		body := `<form method="post"><button type="submit">` + tool.Get_language(db, action, true) + `</button></form>`
 		return Vote_page(db, config, tool.Get_language(db, action, true), body)
 	}
-	api_data := Api_vote_close_post(config, id)
-	if api_data["response"] == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
-	}
-	if api_data["response"] != "ok" {
+	api_data, api_err := Api_vote_close_post(config, id)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
 		return tool.Get_redirect("/vote")
 	}
-	next, _ = api_data["data"].(string)
+	next = api_data.Next
 	if next == "open" || next == "n_open" || next == "secret_open" {
 		return tool.Get_redirect("/vote/end/" + tool.Url_parser(id))
 	}

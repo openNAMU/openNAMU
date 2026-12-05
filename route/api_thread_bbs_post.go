@@ -9,29 +9,38 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, content string, topic string, title string) map[string]any {
+// Api_thread_bbs_post_result는 토론 글/댓글 작성 결과다.
+type Api_thread_bbs_post_result struct {
+	Response            tool.Api_status `json:"response"`
+	Topic_num           string          `json:"topic_num,omitempty"`
+	Comment_num         string          `json:"comment_num,omitempty"`
+	Data                string          `json:"data,omitempty"`
+	Retry_after_seconds int             `json:"retry_after_seconds,omitempty"`
+}
+
+func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, content string, topic string, title string) Api_thread_bbs_post_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_thread_bbs_post_result{}
 	data := strings.ReplaceAll(content, "\r", "")
 	if data == "" {
-		return_data["response"] = "empty data"
+		return_data.Response = tool.Api_status("empty data")
 		return return_data
 	}
 	if !tool.Do_edit_slow_check(db, config, "thread") {
-		return_data["response"] = "error"
-		return_data["data"] = "slow edit limit"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "slow edit limit"
 		return return_data
 	}
 	if !tool.Do_edit_filter(db, config, "", data) {
-		return_data["response"] = "error"
-		return_data["data"] = "edit filter (content)"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "edit filter (content)"
 		return return_data
 	}
 	if !tool.Do_bbs_max_length_check(db, config, data) {
-		return_data["response"] = "error"
-		return_data["data"] = "bbs overflow max length"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "bbs overflow max length"
 		return return_data
 	}
 
@@ -45,8 +54,8 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 			thread_bbs_id,
 			topic_num,
 		) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "thread"
+			return_data.Response = tool.Api_status("not exist")
+			return_data.Data = "thread"
 			return return_data
 		}
 		if sub == "" {
@@ -59,7 +68,7 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 			)
 		}
 		if !tool.Check_acl(db, thread_bbs_id, "", "bbs_comment", config.IP) {
-			return_data["response"] = "require auth"
+			return_data.Response = tool.Api_status("require auth")
 			return return_data
 		}
 	} else {
@@ -73,28 +82,28 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 			sub = tool.Get_language(db, "make_new_topic", true)
 		}
 		if !tool.Check_acl(db, thread_bbs_id, "", "bbs_edit", config.IP) {
-			return_data["response"] = "require auth"
+			return_data.Response = tool.Api_status("require auth")
 			return return_data
 		}
 	}
 
 	if !tool.Check_acl(db, name, "", "render", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status("require auth")
 		return return_data
 	}
 	if !tool.Do_title_length_check(db, name, "document") {
-		return_data["response"] = "error"
-		return_data["data"] = "title length"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "title length"
 		return return_data
 	}
 	if !tool.Do_title_length_check(db, sub, "topic") {
-		return_data["response"] = "error"
-		return_data["data"] = "topic title length"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "topic title length"
 		return return_data
 	}
 	if !tool.Do_edit_filter(db, config, "", sub) {
-		return_data["response"] = "error"
-		return_data["data"] = "edit filter (title)"
+		return_data.Response = tool.Api_status("error")
+		return_data.Data = "edit filter (title)"
 		return return_data
 	}
 
@@ -125,13 +134,13 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 			return Thread_bbs_insert_post_tx(tx, topic_num, name, sub, data, config.IP)
 		}); err != nil {
 			if errors.Is(err, tool.BbsSlowModeError) {
-				return_data["response"] = "error"
-				return_data["data"] = "slow_mode"
-				return_data["retry_after_seconds"] = retry_after
+				return_data.Response = tool.Api_status("error")
+				return_data.Data = "slow_mode"
+				return_data.Retry_after_seconds = retry_after
 				return return_data
 			}
-			return_data["response"] = "error"
-			return_data["data"] = "thread"
+			return_data.Response = tool.Api_status("error")
+			return_data.Data = "thread"
 			return return_data
 		}
 		tool.Search_bbs_index_update(db, thread_bbs_id, topic_num)
@@ -187,9 +196,9 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 			return execErr
 		}); err != nil {
 			if errors.Is(err, tool.BbsSlowModeError) {
-				return_data["response"] = "error"
-				return_data["data"] = "slow_mode"
-				return_data["retry_after_seconds"] = retry_after
+				return_data.Response = tool.Api_status("error")
+				return_data.Data = "slow_mode"
+				return_data.Retry_after_seconds = retry_after
 				return return_data
 			}
 			panic(err)
@@ -197,16 +206,16 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 		tool.Search_bbs_index_update_comment(db, thread_bbs_id, topic_num, id)
 		Topic_reference_notify(db, config, data, id, topic_num, thread_bbs_id, name, sub, "bbs")
 		Bbs_watch_notify(db, config, thread_bbs_id, topic_num, id, "thread", sub, Thread_bbs_post_user(db, topic_num), "")
-		return_data["comment_num"] = id
+		return_data.Comment_num = id
 	}
 
-	return_data["response"] = "ok"
-	return_data["topic_num"] = topic_num
+	return_data.Response = tool.Api_status("ok")
+	return_data.Topic_num = topic_num
 	if topic_num == "0" {
-		return_data["comment_num"] = "1"
+		return_data.Comment_num = "1"
 	}
-	if _, ok := return_data["comment_num"]; !ok {
-		return_data["comment_num"] = "1"
+	if return_data.Comment_num == "" {
+		return_data.Comment_num = "1"
 	}
 	return return_data
 }

@@ -43,49 +43,50 @@ type blame_line struct {
 
 // Api_w_blame attributes every line of the document to the revision that last
 // changed it.
-func Api_w_blame(config tool.Config, doc_name string, rev string) map[string]any {
+// Api_w_blame_result는 blame 결과다.
+type Api_w_blame_result struct {
+	Response  tool.Api_status     `json:"response"`
+	Data      []map[string]string `json:"data"`
+	Revision  string              `json:"revision"`
+	Truncated string              `json:"truncated"`
+}
+
+func Api_w_blame(config tool.Config, doc_name string, rev string) (Api_w_blame_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-
 	if !tool.Check_permission(db, "history_view", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_w_blame_result{}, tool.Api_error_require_auth("")
 	}
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_w_blame_result{}, tool.Api_error_require_auth("")
 	}
 
 	hidden_auth := tool.Check_permission(db, "hidel", config.IP)
 	revision_list, truncated, response := Get_blame_revision_list(db, doc_name, rev, hidden_auth)
 	if response != "ok" {
-		return_data["response"] = response
-		return return_data
+		return Api_w_blame_result{}, tool.New_api_error(tool.Api_status(response), "")
 	}
 
 	if len(revision_list) == 0 {
-		return_data["response"] = "not exist"
-		return return_data
+		return Api_w_blame_result{}, tool.Api_error_not_exist("")
 	}
 
 	// A very large document would produce a huge table and stresses the line
 	// diff, so the attribution is refused instead of partially computed.
 	if Get_blame_line_count(revision_list[len(revision_list)-1].data) > blame_max_line {
-		return_data["response"] = "too large"
-		return return_data
+		return Api_w_blame_result{}, tool.New_api_error("too large", "")
 	}
 
 	line_list := Get_blame_line_list(revision_list)
 
-	return_data["response"] = "ok"
-	return_data["data"] = Get_blame_line_map_list(line_list)
-	return_data["revision"] = revision_list[len(revision_list)-1].id
-	return_data["truncated"] = strconv.FormatBool(truncated)
-
-	return return_data
+	return Api_w_blame_result{
+		Response:  tool.Api_status_ok,
+		Data:      Get_blame_line_map_list(line_list),
+		Revision:  revision_list[len(revision_list)-1].id,
+		Truncated: strconv.FormatBool(truncated),
+	}, nil
 }
 
 // Get_blame_revision_list loads the revisions used for the attribution. A

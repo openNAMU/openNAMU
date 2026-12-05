@@ -11,14 +11,19 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_vote_add_post(config tool.Config, data string) map[string]any {
+// Api_vote_add_result는 투표 생성 결과다.
+type Api_vote_add_result struct {
+	Response tool.Api_status `json:"response"`
+	Id       string          `json:"data,omitempty"`
+}
+
+func Api_vote_add_post(config tool.Config, data string) (Api_vote_add_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_vote_add_result{}
 	if !tool.Check_permission(db, "vote", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	values := url.Values{}
@@ -26,9 +31,7 @@ func Api_vote_add_post(config tool.Config, data string) map[string]any {
 		if err := stdjson.Unmarshal([]byte(data), &values); err != nil {
 			parsed, parse_err := url.ParseQuery(data)
 			if parse_err != nil {
-				return_data["response"] = "error"
-				return_data["data"] = "invalid data"
-				return return_data
+				return return_data, tool.Api_error_general("invalid data")
 			}
 			values = parsed
 		}
@@ -38,33 +41,25 @@ func Api_vote_add_post(config tool.Config, data string) map[string]any {
 	subject := values.Get("subject")
 	options := Vote_options(values.Get("data"))
 	if name == "" || len(options) < 2 {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid data"
-		return return_data
+		return return_data, tool.Api_error_general("invalid data")
 	}
 
 	for index := range options {
 		options[index] = strings.TrimSpace(options[index])
 		if options[index] == "" {
-			return_data["response"] = "error"
-			return_data["data"] = "invalid data"
-			return return_data
+			return return_data, tool.Api_error_general("invalid data")
 		}
 	}
 
 	acl := strings.TrimSpace(values.Get("acl_select"))
 	if !Acl_value_valid(db, acl) {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid acl"
-		return return_data
+		return return_data, tool.Api_error_general("invalid acl")
 	}
 
 	date := strings.TrimSpace(values.Get("date"))
 	if date != "" {
 		if parsed_date, err := time.Parse("2006-01-02", date); err != nil || parsed_date.Before(time.Now().AddDate(0, 0, -1)) {
-			return_data["response"] = "error"
-			return_data["data"] = "invalid date"
-			return return_data
+			return return_data, tool.Api_error_general("invalid date")
 		}
 	}
 
@@ -130,7 +125,8 @@ func Api_vote_add_post(config tool.Config, data string) map[string]any {
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = id
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Id = id
+
+	return return_data, nil
 }

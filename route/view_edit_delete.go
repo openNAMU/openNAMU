@@ -13,11 +13,10 @@ func View_edit_delete(config tool.Config, doc_name string) string {
 	}
 
 	raw_data := Api_w_raw(config, doc_name, "true", "")
-	response, _ := raw_data["response"].(string)
-	exist, _ := raw_data["exist"].(bool)
-	if response == "require auth" {
+	exist := raw_data.Exist != nil && *raw_data.Exist
+	if raw_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" || !exist {
+	} else if raw_data.Response != tool.Api_status_ok || !exist {
 		return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
 	}
 

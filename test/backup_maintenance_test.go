@@ -2573,11 +2573,11 @@ func Test_Api_setting_sitemap_post_preserves_file_error(t *testing.T) {
 	}
 	t.Chdir(dir)
 
-	result := route.Api_setting_sitemap_post(tool.Config{IP: "audit-admin"})
-	if result["response"] != "error" {
-		t.Fatalf("expected sitemap API error, got %#v", result)
+	_, api_err := route.Api_setting_sitemap_post(tool.Config{IP: "audit-admin"})
+	if api_err == nil || api_err.Status != tool.Api_status_error {
+		t.Fatalf("expected sitemap API error, got %#v", api_err)
 	}
-	if result["error"] != "file write error : sitemap.xml" {
-		t.Fatalf("sitemap API error contract changed: %#v", result["error"])
+	if api_err.Code != "file write error : sitemap.xml" {
+		t.Fatalf("sitemap API error contract changed: %#v", api_err.Code)
 	}
 }

@@ -33,6 +33,11 @@ func Register_bbs_excellent_api_routes(r *gin.Engine) {
 			c.JSON(http.StatusOK, map[string]any{"response": "error", "data": "state"})
 			return
 		}
-		c.JSON(http.StatusOK, Api_bbs_excellent_exclusion_set(Make_route_config(c), c.Param("set_id"), c.Param("set_code"), excluded))
+		data, api_err := Api_bbs_excellent_exclusion_set(Make_route_config(c), c.Param("set_id"), c.Param("set_code"), excluded)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, data)
 	})
 }

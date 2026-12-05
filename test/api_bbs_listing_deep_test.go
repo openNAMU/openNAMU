@@ -35,15 +35,15 @@ func Test_Api_bbs_listing_pinned_pagination_and_activity_cache(t *testing.T) {
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	first_page := route.Api_bbs(config, board_id, "1", "activity")
-	if first_page["response"] != "ok" {
-		t.Fatalf("first page response = %v, want ok", first_page["response"])
+	if first_page.Response != "ok" {
+		t.Fatalf("first page response = %v, want ok", first_page.Response)
 	}
-	first_data, ok := first_page["data"].([]map[string]string)
-	if !ok || len(first_data) != 52 {
-		t.Fatalf("first page data = %T(%v), want 52 posts", first_page["data"], first_page["data"])
+	first_data := first_page.Data
+	if len(first_data) != 52 {
+		t.Fatalf("first page data = %T(%v), want 52 posts", first_page.Data, first_page.Data)
 	}
-	if first_page["has_next"] != true {
-		t.Fatalf("first page has_next = %v, want true", first_page["has_next"])
+	if first_page.Has_next != true {
+		t.Fatalf("first page has_next = %v, want true", first_page.Has_next)
 	}
 	if first_data[0]["set_code"] != "1002" || first_data[1]["set_code"] != "1001" || first_data[0]["pinned"] != "1" {
 		t.Fatalf("pinned posts = %q/%q with pinned=%q, want 1002/1001 and pinned=1", first_data[0]["set_code"], first_data[1]["set_code"], first_data[0]["pinned"])
@@ -81,9 +81,9 @@ func Test_Api_bbs_listing_pinned_pagination_and_activity_cache(t *testing.T) {
 	}
 
 	second_page := route.Api_bbs(config, board_id, "2", "activity")
-	second_data, ok := second_page["data"].([]map[string]string)
-	if !ok || len(second_data) != 5 || second_page["has_next"] != false {
-		t.Fatalf("second page = %T(%v), has_next=%v; want 2 pinned + 3 ordinary and false", second_page["data"], second_page["data"], second_page["has_next"])
+	second_data := second_page.Data
+	if len(second_data) != 5 || second_page.Has_next != false {
+		t.Fatalf("second page = %T(%v), has_next=%v; want 2 pinned + 3 ordinary and false", second_page.Data, second_page.Data, second_page.Has_next)
 	}
 	if second_data[0]["set_code"] != "1002" || second_data[1]["set_code"] != "1001" || second_data[2]["set_code"] != "3" || second_data[3]["set_code"] != "2" || second_data[4]["set_code"] != "1" {
 		t.Fatalf("second page order = %q, %q, %q, %q, %q; want pinned 1002/1001 then ordinary posts 3/2/1", second_data[0]["set_code"], second_data[1]["set_code"], second_data[2]["set_code"], second_data[3]["set_code"], second_data[4]["set_code"])

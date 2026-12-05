@@ -8,9 +8,18 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_image_exist(name string) map[string]any {
+// Api_image_exist_result는 저장 파일명 존재 확인 결과다. 기존 JSON과 같은 문자열을 쓴다.
+type Api_image_exist_result struct {
+	Exist string `json:"exist,omitempty"`
+}
+
+func (result Api_image_exist_result) Exists() bool {
+	return result.Exist == "1"
+}
+
+func Api_image_exist(name string) Api_image_exist_result {
 	if name == "" || filepath.Base(name) != name || strings.Contains(name, "..") {
-		return map[string]any{}
+		return Api_image_exist_result{}
 	}
 
 	db := tool.DB_connect()
@@ -19,7 +28,7 @@ func Api_image_exist(name string) map[string]any {
 	if tool.File_blob_available(db) {
 		document_name, found := Get_image_file_document(db, name)
 		if found && tool.File_blob_exists(db, document_name) {
-			return map[string]any{"exist": "1"}
+			return Api_image_exist_result{Exist: "1"}
 		}
 	}
 
@@ -28,11 +37,11 @@ func Api_image_exist(name string) map[string]any {
 		// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 존재로 본다.
 		document_name, found := Get_image_file_document(db, name)
 		if found && tool.File_blob_exists(db, document_name) {
-			return map[string]any{"exist": "1"}
+			return Api_image_exist_result{Exist: "1"}
 		}
 
-		return map[string]any{}
+		return Api_image_exist_result{}
 	}
 
-	return map[string]any{"exist": "1"}
+	return Api_image_exist_result{Exist: "1"}
 }

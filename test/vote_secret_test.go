@@ -13,11 +13,11 @@ import (
 
 func Vote_secret_add(t *testing.T, config tool.Config, values url.Values) string {
 	t.Helper()
-	out := route.Api_vote_add_post(config, values.Encode())
-	if out["response"] != "ok" {
-		t.Fatalf("vote add response = %v (%+v)", out["response"], out)
+	out, api_err := route.Api_vote_add_post(config, values.Encode())
+	if api_err != nil {
+		t.Fatalf("vote add error = %v", api_err)
 	}
-	id, _ := out["data"].(string)
+	id := out.Id
 	if id == "" {
 		t.Fatalf("vote add returned empty id: %+v", out)
 	}
@@ -75,9 +75,9 @@ func Test_secret_vote_hashes_voters_and_owner(t *testing.T) {
 		t.Fatal("owner hash matched a different identity")
 	}
 
-	out := route.Api_vote_select_post(admin, id, "0")
-	if out["response"] != "ok" {
-		t.Fatalf("first vote response = %v (%+v)", out["response"], out)
+	api_err := route.Api_vote_select_post(admin, id, "0")
+	if api_err != nil {
+		t.Fatalf("first vote error = %v", api_err)
 	}
 	voter_hash := Vote_secret_query(t, db, "select user from vote where id = ? and type = 'select'", id)
 	if len(voter_hash) != 64 {
@@ -93,13 +93,13 @@ func Test_secret_vote_hashes_voters_and_owner(t *testing.T) {
 		t.Fatal("raw voter identity was stored")
 	}
 
-	out = route.Api_vote_select_post(admin, id, "1")
-	if out["response"] != "already voted" {
-		t.Fatalf("duplicate vote response = %v, want already voted", out["response"])
+	api_err = route.Api_vote_select_post(admin, id, "1")
+	if api_err == nil || api_err.Status != tool.Api_status("already voted") {
+		t.Fatalf("duplicate vote error = %v, want already voted", api_err)
 	}
-	out = route.Api_vote_select_post(other, id, "1")
-	if out["response"] != "ok" {
-		t.Fatalf("other identity vote response = %v (%+v)", out["response"], out)
+	api_err = route.Api_vote_select_post(other, id, "1")
+	if api_err != nil {
+		t.Fatalf("other identity vote error = %v", api_err)
 	}
 
 	end_body := route.View_vote_end(admin, id)
@@ -109,9 +109,9 @@ func Test_secret_vote_hashes_voters_and_owner(t *testing.T) {
 		}
 	}
 
-	out = route.Api_vote_close_post(admin, id)
-	if out["response"] != "ok" || out["data"] != "secret_close" {
-		t.Fatalf("owner close response = %+v, want secret_close", out)
+	close_out, close_err := route.Api_vote_close_post(admin, id)
+	if close_err != nil || close_out.Response != tool.Api_status_ok || close_out.Next != "secret_close" {
+		t.Fatalf("owner close result = %+v err=%v, want secret_close", close_out, close_err)
 	}
 }
 
@@ -145,8 +145,8 @@ func Test_existing_public_and_private_votes_keep_raw_users(t *testing.T) {
 		if count := Vote_secret_query(t, db, "select count(*) from vote where id = ? and name = 'hash_salt'", id); count != "0" {
 			t.Fatalf("%s has unexpected salt row", test_case.name)
 		}
-		if out := route.Api_vote_select_post(admin, id, "0"); out["response"] != "ok" {
-			t.Fatalf("%s vote response = %v", test_case.name, out["response"])
+		if api_err := route.Api_vote_select_post(admin, id, "0"); api_err != nil {
+			t.Fatalf("%s vote error = %v", test_case.name, api_err)
 		}
 		if got := Vote_secret_query(t, db, "select user from vote where id = ? and type = 'select'", id); got != admin.IP {
 			t.Fatalf("%s stored voter = %q, want raw identity", test_case.name, got)
@@ -164,8 +164,8 @@ func Test_secret_vote_appears_in_open_and_close_lists(t *testing.T) {
 		"data":          {"가\n나"},
 		"secret_select": {"Y"},
 	})
-	open := route.Api_vote_list(admin, "open", "1")
-	open_list, _ := open["data"].([][]string)
+	open, _ := route.Api_vote_list(admin, "open", "1")
+	open_list := open.Data
 	found := false
 	for _, row := range open_list {
 		if row[1] == id && row[2] == "secret_open" {
@@ -176,11 +176,11 @@ func Test_secret_vote_appears_in_open_and_close_lists(t *testing.T) {
 		t.Fatalf("secret_open vote missing from open list: %+v", open_list)
 	}
 
-	if out := route.Api_vote_close_post(admin, id); out["response"] != "ok" {
+	if out, api_err := route.Api_vote_close_post(admin, id); api_err != nil || out.Response != tool.Api_status_ok {
 		t.Fatalf("close secret vote = %+v", out)
 	}
-	closed := route.Api_vote_list(admin, "close", "1")
-	close_list, _ := closed["data"].([][]string)
+	closed, _ := route.Api_vote_list(admin, "close", "1")
+	close_list := closed.Data
 	found = false
 	for _, row := range close_list {
 		if row[1] == id && row[2] == "secret_close" {

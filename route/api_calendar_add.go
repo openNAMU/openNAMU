@@ -7,27 +7,28 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_calendar_add(config tool.Config, name string, subject string) map[string]any {
+// Api_calendar_add_result는 캘린더 생성 결과다.
+type Api_calendar_add_result struct {
+	Response tool.Api_status `json:"response"`
+	Id       string          `json:"data,omitempty"`
+}
+
+func Api_calendar_add(config tool.Config, name string, subject string) (Api_calendar_add_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_calendar_add_result{}
 	if !Calendar_view_allowed(db, config.IP) || !tool.Check_permission(db, "calendar_create", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	name = Calendar_text_normalize(name)
 	subject = Calendar_text_normalize(subject)
 	if name == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "empty data"
-		return return_data
+		return return_data, tool.Api_error_general("empty data")
 	}
 	if !tool.Do_edit_filter(db, config, "", name) || !tool.Do_edit_filter(db, config, "", subject) {
-		return_data["response"] = "error"
-		return_data["data"] = "edit filter (content)"
-		return return_data
+		return return_data, tool.Api_error_general("edit filter (content)")
 	}
 
 	id := ""
@@ -66,7 +67,7 @@ func Api_calendar_add(config tool.Config, name string, subject string) map[strin
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = id
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Id = id
+	return return_data, nil
 }

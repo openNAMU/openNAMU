@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"opennamu/route"
+	"opennamu/route/tool"
 )
 
 // -----------------------------------------------------------------------------
@@ -70,9 +71,8 @@ func Bbs_delete_test_setup(t *testing.T, backend string) *sql.DB {
 // Bbs_delete_create_board makes a deletable board and returns its numeric ID.
 func Bbs_delete_create_board(t *testing.T, db *sql.DB, board_name, board_type string) string {
 	t.Helper()
-	response := route.Api_bbs_make(Identifier_config("admin_ip"), board_name, board_type)
-	if response["response"] != "ok" {
-		t.Fatalf("Api_bbs_make(%q) response=%v", board_name, response)
+	if response := route.Api_bbs_make(Identifier_config("admin_ip"), board_name, board_type); response != nil {
+		t.Fatalf("Api_bbs_make(%q) error=%v", board_name, response)
 	}
 	var created_board_id string
 	if err := db.QueryRow("select set_id from bbs_set where set_name='bbs_name' and set_code='' and set_data=?", board_name).Scan(&created_board_id); err != nil {
@@ -87,7 +87,7 @@ func Bbs_delete_create_board(t *testing.T, db *sql.DB, board_name, board_type st
 func Bbs_delete_seed_post_and_comment(t *testing.T, db *sql.DB, board_id string) (post_code, comment_code string) {
 	t.Helper()
 	edit_response := route.Api_bbs_w_edit_post(Identifier_config("admin_ip"), board_id, "", "", "", "seed post body", "", "", "")
-	if edit_response["response"] != "ok" {
+	if edit_response.Response != "ok" {
 		t.Fatalf("Api_bbs_w_edit_post(new post %q) response=%v", board_id, edit_response)
 	}
 	var created_post_code string
@@ -96,7 +96,7 @@ func Bbs_delete_seed_post_and_comment(t *testing.T, db *sql.DB, board_id string)
 	}
 	post_code = created_post_code
 	comment_response := route.Api_bbs_w_comment_post(Identifier_config("admin_ip"), board_id, post_code, "", "seeded comment for deletion race")
-	if comment_response["response"] != "ok" {
+	if comment_response.Response != "ok" {
 		t.Fatalf("seeded comment %q: response=%v", board_id, comment_response)
 	}
 	// derive the seed comment code.
@@ -176,7 +176,8 @@ func Bbs_delete_race(t *testing.T, db *sql.DB, board_id, post_code, write_mode s
 	var wait_group sync.WaitGroup
 	wait_group.Add(2)
 	var mutex sync.Mutex
-	var delete_resp, writer_resp map[string]any
+	var delete_resp *tool.Api_error
+	var writer_resp route.Api_bbs_post_result
 	var panic_errors []error
 
 	go func() {
@@ -204,7 +205,7 @@ func Bbs_delete_race(t *testing.T, db *sql.DB, board_id, post_code, write_mode s
 			}
 		}()
 		<-start
-		var response map[string]any
+		var response route.Api_bbs_post_result
 		if write_mode == "post" {
 			response = route.Api_bbs_w_edit_post(Identifier_config("admin_ip"), board_id, "", "", "", "racing top-level post", "", "", "")
 		} else {
@@ -229,9 +230,9 @@ func Bbs_delete_race(t *testing.T, db *sql.DB, board_id, post_code, write_mode s
 	for _, panic_err := range panic_errors {
 		t.Errorf("goroutine panic: %v", panic_err)
 	}
-	delete_ok = delete_resp["response"] == "ok"
-	if writer_resp != nil {
-		writer_response, _ = writer_resp["response"].(string)
+	delete_ok = delete_resp == nil
+	if writer_resp.Response != "" {
+		writer_response = string(writer_resp.Response)
 	}
 	if writer_response != "ok" && writer_response != "not exist" && writer_response != "require auth" {
 		t.Errorf("writer returned unexpected response %q (map=%v)", writer_response, writer_resp)
@@ -310,8 +311,8 @@ func Test_Bss_delete_recreate_id_reuse(t *testing.T) {
 			}
 
 			// delete it.
-			if response := route.Api_bbs_delete(admin, old_id); response["response"] != "ok" {
-				t.Fatalf("delete old board %q: response=%v", old_id, response)
+			if response := route.Api_bbs_delete(admin, old_id); response != nil {
+				t.Fatalf("delete old board %q: error=%v", old_id, response)
 			}
 			if remaining_content, _ := Bbs_board_content(db, old_id); remaining_content > 0 {
 				t.Fatalf("old board %q not fully removed: content=%d", old_id, remaining_content)
@@ -370,7 +371,7 @@ func Test_Bss_delete_unrelated_board_independent(t *testing.T) {
 					}()
 					<-start
 					response := route.Api_bbs_w_comment_post(admin, b_id, b_post, "", "unrelated board comment")
-					if response["response"] != "ok" {
+					if response.Response != "ok" {
 						err_ch <- fmt.Errorf("unrelated write response=%v", response)
 					}
 				}()
@@ -416,7 +417,7 @@ func Test_Bss_delete_vs_comment_edit_or_delete(t *testing.T) {
 					}()
 					<-start
 					response := route.Api_bbs_delete(admin, board_id)
-					delete_ok = response["response"] == "ok"
+					delete_ok = response == nil
 				}()
 				go func() {
 					defer wait_group.Done()
@@ -426,19 +427,19 @@ func Test_Bss_delete_vs_comment_edit_or_delete(t *testing.T) {
 						}
 					}()
 					<-start
-					var response map[string]any
+					var response_status string
 					switch i % 4 {
 					case 0:
-						response = route.Api_bbs_w_edit_post(admin, board_id, post_code, "", "edited title", "edited post body", "", "", "")
+						response_status = Bbs_response_status(route.Api_bbs_w_edit_post(admin, board_id, post_code, "", "edited title", "edited post body", "", "", ""))
 					case 1:
-						response = route.Api_bbs_w_delete(admin, board_id, post_code)
+						response_status = Bbs_error_status(route.Api_bbs_w_delete(admin, board_id, post_code))
 					case 2:
-						response = route.Api_bbs_w_edit_post(admin, board_id, post_code, comment_code, "", "edited comment", "", "", "")
+						response_status = Bbs_response_status(route.Api_bbs_w_edit_post(admin, board_id, post_code, comment_code, "", "edited comment", "", "", ""))
 					default:
-						response = route.Api_bbs_w_comment_one_delete(admin, board_id, post_code+"-"+comment_code)
+						response_status = Bbs_error_status(route.Api_bbs_w_comment_one_delete(admin, board_id, post_code+"-"+comment_code))
 					}
-					if response["response"] != "ok" && response["response"] != "not exist" && response["response"] != "require auth" {
-						err_ch <- fmt.Errorf("writer response=%v", response)
+					if response_status != "ok" && response_status != "not exist" && response_status != "require auth" {
+						err_ch <- fmt.Errorf("writer response=%v", response_status)
 					}
 				}()
 				close(start)
@@ -472,7 +473,7 @@ func Test_Bss_delete_vs_delete(t *testing.T) {
 				start := make(chan struct{})
 				var wait_group sync.WaitGroup
 				panic_ch := make(chan error, 2)
-				responses := make(chan map[string]any, 2)
+				responses := make(chan *tool.Api_error, 2)
 				for d := 0; d < 2; d++ {
 					wait_group.Add(1)
 					go func() {
@@ -492,12 +493,12 @@ func Test_Bss_delete_vs_delete(t *testing.T) {
 				Bbs_check_goroutine_panic(t, panic_ch)
 				success_count := 0
 				for response := range responses {
-					switch response["response"] {
-					case "ok":
+					if response == nil {
 						success_count++
-					case "not exist":
-					default:
-						t.Fatalf("concurrent delete returned unexpected response: %v", response)
+						continue
+					}
+					if response.Status != tool.Api_status_not_exist {
+						t.Fatalf("concurrent delete returned unexpected error: %v", response)
 					}
 				}
 				if success_count != 1 {
@@ -509,6 +510,17 @@ func Test_Bss_delete_vs_delete(t *testing.T) {
 			}
 		})
 	}
+}
+
+func Bbs_response_status(response route.Api_bbs_post_result) string {
+	return string(response.Response)
+}
+
+func Bbs_error_status(api_err *tool.Api_error) string {
+	if api_err == nil {
+		return "ok"
+	}
+	return string(api_err.Status)
 }
 
 // Scenario I: lock lifecycle on MariaDB. A deletion transaction holds the board
@@ -583,7 +595,7 @@ func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 		t.Fatalf("board write transaction did not acquire its lock within %v", bbs_race_timeout)
 	}
 	type delete_call_result struct {
-		response    map[string]any
+		response    *tool.Api_error
 		panic_error error
 	}
 	delete_done := make(chan delete_call_result, 1)
@@ -605,7 +617,7 @@ func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 	response := route.Api_bbs_w_comment_post(admin, b_id, b_post, "", "unrelated while A lock held")
-	if response["response"] != "ok" {
+	if response.Response != "ok" {
 		close(release)
 		<-transaction_done
 		<-delete_done
@@ -629,8 +641,8 @@ func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 	if delete_result.panic_error != nil {
 		t.Fatalf("board A delete panicked: %v", delete_result.panic_error)
 	}
-	if delete_result.response["response"] != "ok" {
-		t.Fatalf("board A delete response after lock release: %v", delete_result.response)
+	if delete_result.response != nil {
+		t.Fatalf("board A delete error after lock release: %v", delete_result.response)
 	}
 	if content, err := Bbs_board_content(db, a_id); err != nil || content != 0 {
 		t.Fatalf("board A remains after deletion: content=%d err=%v", content, err)

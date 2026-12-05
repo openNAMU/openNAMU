@@ -20,8 +20,7 @@ func View_user_skin(config tool.Config, values url.Values) string {
 			_ = config.Session.Save()
 		} else {
 			api_data := Api_user_skin_post(config, skin)
-			response, _ := api_data["response"].(string)
-			if response != "ok" {
+			if api_data != nil {
 				return tool.Get_error_page(db, config, "error")
 			}
 		}

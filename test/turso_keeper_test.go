@@ -123,7 +123,6 @@ func Test_keeper_turso_off_baseline(t *testing.T) {
 	}
 }
 
-
 // keeper regression sanity for sqlite: Start x2 + churn must stay error-free
 // (full behavior is covered by the existing sqlite_busy keeper tests).
 func Test_keeper_sqlite_sanity(t *testing.T) {

@@ -6,12 +6,18 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_down(config tool.Config, doc_name string) map[string]any {
+// Api_w_down_result는 하위 문서 목록 결과다.
+type Api_w_down_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+}
+
+func Api_w_down(config tool.Config, doc_name string) Api_w_down_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return map[string]any{"response": "require auth", "data": []string{}}
+		return Api_w_down_result{Response: tool.Api_status_require_auth, Data: []string{}}
 	}
 
 	rows := tool.Query_DB(
@@ -40,9 +46,5 @@ func Api_w_down(config tool.Config, doc_name string) map[string]any {
 
 	sort.Strings(title_list)
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = title_list
-
-	return return_data
+	return Api_w_down_result{Response: tool.Api_status_ok, Data: title_list}
 }

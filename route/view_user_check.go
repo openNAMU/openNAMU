@@ -21,15 +21,13 @@ func View_user_check(config tool.Config, name string, check_type string, page st
 
 	result := Api_user_check_rows(db, config.IP, name, check_type, page_num, plus_name)
 
-	response, ok := result["response"].(string)
-	if !ok || response == "require auth" {
+	if result.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	rows := result["rows"].([]map[string]string)
+	rows := result.Rows
 
-	simple, _ := result["simple"].(bool)
-	if simple {
+	if result.Simple {
 		data := `<a href="/list/user/check/` + tool.Url_parser(name) + `">(` + tool.Get_language(db, "check", true) + `)</a><ul>`
 		for _, row := range rows {
 			if row["masked"] == "true" {
@@ -44,10 +42,16 @@ func View_user_check(config tool.Config, name string, check_type string, page st
 		return tool.Get_template(db, config, name, data, []any{"(" + tool.Get_language(db, "check", true) + ")"}, [][]any{{"manager", tool.Get_language(db, "return", true)}}, map[string]string{})
 	}
 
-	same_ip_exist, _ := result["same_ip_exist"].(bool)
-	show_qa, _ := result["show_qa"].(bool)
-	qa_question, _ := result["qa_question"].(string)
-	qa_answer, _ := result["qa_answer"].(string)
+	same_ip_exist := result.Same_ip_exist != nil && *result.Same_ip_exist
+	show_qa := result.Show_qa != nil && *result.Show_qa
+	qa_question := ""
+	if result.Qa_question != nil {
+		qa_question = *result.Qa_question
+	}
+	qa_answer := ""
+	if result.Qa_answer != nil {
+		qa_answer = *result.Qa_answer
+	}
 
 	data := ""
 	if show_qa {

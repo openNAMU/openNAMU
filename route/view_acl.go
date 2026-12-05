@@ -111,16 +111,15 @@ func View_acl(config tool.Config, doc_name string, multiple bool, values url.Val
 	}
 
 	if values != nil {
-		api_data := Api_acl_post(config, doc_name, multiple, values)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if response == "redirect" {
-			return tool.Get_redirect("/acl")
-		}
-		if response != "ok" {
-			error_name, _ := api_data["data"].(string)
+		api_err := Api_acl_post(config, doc_name, multiple, values)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
+			if api_err.Status == tool.Api_status("redirect") {
+				return tool.Get_redirect("/acl")
+			}
+			error_name := api_err.Code
 			if error_name == "" {
 				error_name = "error"
 			}

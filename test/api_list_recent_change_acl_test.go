@@ -59,13 +59,13 @@ func Recent_change_titles(t *testing.T, config tool.Config, num string) []string
 	t.Helper()
 
 	result := route.Api_list_recent_change(config, "normal", "50", num)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("recent change response = %v, want ok", result["response"])
+	if result.Response != tool.Api_status_ok {
+		t.Fatalf("recent change response = %v, want ok", result.Response)
 	}
 
-	rows, ok := result["data"].([][]string)
-	if !ok {
-		t.Fatalf("recent change data type = %T", result["data"])
+	rows := result.Data
+	if rows == nil {
+		t.Fatalf("recent change data missing")
 	}
 
 	title_list := []string{}

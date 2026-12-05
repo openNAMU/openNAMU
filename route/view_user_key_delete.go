@@ -13,11 +13,10 @@ func View_user_key_delete(config tool.Config, values url.Values) string {
 	}
 	if values != nil {
 		api_data := Api_user_key_delete_post(config)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 			return tool.Get_redirect("/login")
 		}
-		if response != "ok" {
+		if api_data != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/change")

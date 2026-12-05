@@ -8,11 +8,9 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send string, agree string) map[string]any {
+func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send string, agree string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-
-	return_data := make(map[string]any)
 
 	data := ""
 	hide := ""
@@ -27,25 +25,16 @@ func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send 
 	data = strings.ReplaceAll(data, "\r", "")
 	data = tool.Do_edit_replace(db, data)
 	if !exist {
-		return_data["response"] = "not exist"
-
-		return return_data
+		return tool.Api_error_not_exist("")
 	} else if hide != "" && !tool.Check_permission(db, "hidel", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	} else if !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	} else if !tool.Do_edit_slow_check(db, config, "edit") {
-		return_data["response"] = "error"
-		return_data["data"] = "slow edit limit"
-
-		return return_data
+		return tool.Api_error_general("slow edit limit")
 	}
 	if error_name := Edit_post_content_validation_error(db, config, doc_name, data, send, agree); error_name != "" {
-		return map[string]any{"response": "error", "data": error_name}
+		return tool.Api_error_general(error_name)
 	}
 
 	// The revert (content commit) and its backlink index update are one critical
@@ -80,7 +69,5 @@ func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send 
 
 	markup.Get_render(db, doc_name, data, "backlink")
 
-	return_data["response"] = "ok"
-
-	return return_data
+	return nil
 }

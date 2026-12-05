@@ -93,9 +93,9 @@ func Test_View_edit_file_delete_post_flow(t *testing.T) {
 				t.Fatalf("invalid file no longer takes precedence over auth in the View: %q", unauthorized_invalid_output)
 			}
 
-			invalid_response := route.Api_edit_file_delete_post(admin_config, "file:../invalid.png", url.Values{})
-			if invalid_response["response"] != "error" || invalid_response["data"] != "invalid file" {
-				t.Fatalf("invalid file API response=%v, want invalid file error", invalid_response)
+			_, invalid_err := route.Api_edit_file_delete_post(admin_config, "file:../invalid.png", url.Values{})
+			if invalid_err == nil || invalid_err.Status != tool.Api_status_error || invalid_err.Code != "invalid file" {
+				t.Fatalf("invalid file API error=%v, want invalid file error", invalid_err)
 			}
 			invalid_output := route.View_edit_file_delete(admin_config, "file:../invalid.png", url.Values{})
 			if !strings.Contains(invalid_output, tool.Get_language(db, "file_exist_error", true)) {

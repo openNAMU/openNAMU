@@ -15,8 +15,7 @@ func View_record_reset(config tool.Config, user_name string, values url.Values) 
 		return tool.Get_error_page(db, config, "error")
 	}
 	if values != nil {
-		result := Api_record_reset_post(config, user_name)
-		if result["response"] != "ok" {
+		if api_err := Api_record_reset_post(config, user_name); api_err != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/record/" + tool.Url_parser(user_name))

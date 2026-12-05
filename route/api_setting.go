@@ -27,23 +27,27 @@ func Setting_list() map[string]string {
 	return setting_acl
 }
 
-func Api_setting(config tool.Config, set_name string, coverage string) map[string]any {
+// Api_setting_result는 설정 값 조회 결과다.
+type Api_setting_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data,omitempty"`
+}
+
+func Api_setting(config tool.Config, set_name string, coverage string) (Api_setting_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	setting_acl := Setting_list()
-	return_data := make(map[string]any)
+	return_data := Api_setting_result{}
 
 	if val, ok := setting_acl[set_name]; ok {
 		if val != "" {
 			if !tool.Check_permission(db, "setting_manage", config.IP) {
-				return_data["response"] = "require auth"
-
-				return return_data
+				return return_data, tool.Api_error_require_auth("")
 			}
 		}
 
-		return_data["response"] = "ok"
+		return_data.Response = tool.Api_status_ok
 		setting_data := tool.Get_setting(db, set_name, coverage)
 		if len(setting_data) == 0 {
 			default_value := ""
@@ -52,13 +56,10 @@ func Api_setting(config tool.Config, set_name string, coverage string) map[strin
 			}
 			setting_data = [][]string{{default_value, coverage}}
 		}
-		return_data["data"] = setting_data
+		return_data.Data = setting_data
 
-		return return_data
-	} else {
-		return_data["response"] = "error"
-		return_data["data"] = "not exist"
-
-		return return_data
+		return return_data, nil
 	}
+
+	return return_data, tool.Api_error_general("not exist")
 }

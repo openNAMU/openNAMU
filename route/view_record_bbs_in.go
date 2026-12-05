@@ -1,27 +1,26 @@
 package route
 
 import (
-	"strconv"
 	"opennamu/route/tool"
+	"strconv"
 )
 
 func View_record_bbs_in(config tool.Config, user_name string, set_id string, page string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_record_bbs_in(config, user_name, set_id, page)
-	response, _ := api_data["response"].(string)
-	if response != "ok" {
+	api_data, api_err := Api_record_bbs_in(config, user_name, set_id, page)
+	if api_err != nil {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
-	data_list, _ := api_data["data"].([]string)
+	data_list := api_data.Data
 	data_html := ""
-	bbs_name, _ := Api_bbs_num_to_name(db, set_id)["data"].(string)
+	bbs_name := Api_bbs_num_to_name(db, set_id).Data
 
 	for _, set_code := range data_list {
 		api_data := Api_bbs_w(config, set_id, set_code)
-		api_data_in, _ := api_data["data"].(map[string]string)
+		api_data_in := api_data.Data
 		title := api_data_in["title"]
 		date := api_data_in["date"]
 		link := `<a href="/bbs/w/` + tool.Url_parser(set_id) + `/` + tool.Url_parser(set_code) + `">` + tool.HTML_escape(title) + `</a>`
@@ -30,10 +29,8 @@ func View_record_bbs_in(config tool.Config, user_name string, set_id string, pag
 	page_int := tool.Str_to_int(page)
 	has_next := false
 	if len(data_list) == 50 {
-		next_api_data := Api_record_bbs_in(config, user_name, set_id, strconv.Itoa(page_int+1))
-		next_response, _ := next_api_data["response"].(string)
-		next_data, _ := next_api_data["data"].([]string)
-		has_next = next_response == "ok" && len(next_data) > 0
+		next_api_data, next_api_err := Api_record_bbs_in(config, user_name, set_id, strconv.Itoa(page_int+1))
+		has_next = next_api_err == nil && len(next_api_data.Data) > 0
 	}
 	data_html += tool.Get_page_control(db, page_int, len(data_list), 50, "/record_bbs_in/"+tool.Url_parser(set_id)+"/"+tool.Url_parser(user_name)+"/{}", has_next)
 

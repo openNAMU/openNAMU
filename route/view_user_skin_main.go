@@ -43,8 +43,7 @@ func View_user_skin_main(config tool.Config, values url.Values) string {
 		}
 		if !anonymous {
 			api_data := Api_user_setting_skin_set_main_post(config, user_set_list)
-			response, _ := api_data["response"].(string)
-			if response != "ok" {
+			if api_data != nil {
 				return tool.Get_error_page(db, config, "error")
 			}
 		}

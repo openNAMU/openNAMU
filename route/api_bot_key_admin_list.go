@@ -8,14 +8,14 @@ import (
 )
 
 // Api_bot_key_admin_list returns every bot key for the owner admin page.
-func Api_bot_key_admin_list(config tool.Config) map[string]any {
+func Api_bot_key_admin_list(config tool.Config) Api_bot_key_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_bot_key_list_result{}
 
 	if !tool.Check_permission(db, "owner", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 
@@ -39,8 +39,8 @@ func Api_bot_key_admin_list(config tool.Config) map[string]any {
 		})
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = data_list
 
 	return return_data
 }

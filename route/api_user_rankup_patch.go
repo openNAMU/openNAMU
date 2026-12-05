@@ -8,13 +8,19 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_user_rankup_patch(config tool.Config, values url.Values) map[string]any {
+// Api_user_rankup_patch_result는 조건 처리 결과다.
+type Api_user_rankup_patch_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data,omitempty"`
+}
+
+func Api_user_rankup_patch(config tool.Config, values url.Values) Api_user_rankup_patch_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_user_rankup_patch_result{Response: tool.Api_status_ok}
 	if !tool.Check_permission(db, "rankup_manage", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 
@@ -26,13 +32,13 @@ func Api_user_rankup_patch(config tool.Config, values url.Values) map[string]any
 		coverage = strings.TrimSpace(values.Get("rankup_name"))
 	}
 	if coverage == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid name"
+		return_data.Response = tool.Api_status_error
+		return_data.Data = "invalid name"
 		return return_data
 	}
 	if !tool.Auth_group_name_rankup(coverage) {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid name"
+		return_data.Response = tool.Api_status_error
+		return_data.Data = "invalid name"
 		return return_data
 	}
 
@@ -55,15 +61,15 @@ func Api_user_rankup_patch(config tool.Config, values url.Values) map[string]any
 		}); err != nil {
 			panic(err)
 		}
-		return_data["response"] = "ok"
-		return_data["data"] = coverage
+		return_data.Response = tool.Api_status_ok
+		return_data.Data = coverage
 		return return_data
 	}
 
 	condition_list, ok := tool.Rankup_condition_list(condition)
 	if !ok {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid condition"
+		return_data.Response = tool.Api_status_error
+		return_data.Data = "invalid condition"
 		return return_data
 	}
 
@@ -82,7 +88,7 @@ func Api_user_rankup_patch(config tool.Config, values url.Values) map[string]any
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = coverage
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = coverage
 	return return_data
 }

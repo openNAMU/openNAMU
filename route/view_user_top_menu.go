@@ -17,11 +17,10 @@ func View_user_top_menu(config tool.Config, values url.Values) string {
 			content = values.Get("data")
 		}
 		api_data := Api_user_top_menu_post(config, content)
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 			return tool.Get_redirect("/user")
 		}
-		if response != "ok" {
+		if api_data != nil {
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/change/top_menu")

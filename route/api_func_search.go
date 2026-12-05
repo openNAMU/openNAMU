@@ -67,7 +67,14 @@ func Api_func_search_ui(config tool.Config, title_list []string, keyword string,
 	return data_list
 }
 
-func Api_func_search(config tool.Config, keyword string, num_str string, search_type string) map[string]any {
+// Api_func_search_result는 검색 결과다.
+type Api_func_search_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     []string        `json:"data"`
+	Has_next bool            `json:"has_next"`
+}
+
+func Api_func_search(config tool.Config, keyword string, num_str string, search_type string) Api_func_search_result {
 	page := tool.Str_to_int(num_str)
 	num := 0
 	if page*search_result_page_size > 0 {
@@ -79,11 +86,7 @@ func Api_func_search(config tool.Config, keyword string, num_str string, search_
 
 	title_list, has_next := Search_allowed_title_list(config, db, keyword, search_type, num, search_result_page_size+1)
 
-	return map[string]any{
-		"response": "ok",
-		"data":     title_list,
-		"has_next": has_next,
-	}
+	return Api_func_search_result{Response: tool.Api_status_ok, Data: title_list, Has_next: has_next}
 }
 
 // Search_sql_title_list reads one chunk of search results from the database.

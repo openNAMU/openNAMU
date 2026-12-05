@@ -7,9 +7,8 @@ func View_login_register_post(config tool.Config, id string, password string, pa
 	defer tool.DB_close(db)
 
 	return_data := Api_login_register(config, id, password, password_check)
-	response, _ := return_data["response"].(string)
-	if response == "error" {
-		error_name, _ := return_data["data"].(string)
+	if return_data.Response == tool.Api_status_error {
+		error_name := return_data.Data
 
 		switch error_name {
 		case "login user":

@@ -2,7 +2,13 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_list_long_page(config tool.Config, num string, set_type string) map[string]any {
+// Api_list_long_page_result는 긴 문서 목록 결과다.
+type Api_list_long_page_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_list_long_page(config tool.Config, num string, set_type string) Api_list_long_page_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -41,9 +47,5 @@ func Api_list_long_page(config tool.Config, num string, set_type string) map[str
 		data_list = append(data_list, []string{doc_name, length})
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-
-	return return_data
+	return Api_list_long_page_result{Response: tool.Api_status_ok, Data: data_list}
 }

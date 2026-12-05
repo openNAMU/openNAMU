@@ -13,10 +13,9 @@ func View_w_xref_reset(config tool.Config, doc_name string) string {
 	}
 
 	api_data := Api_w_raw(config, doc_name, "", "")
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" {
+	} else if api_data.Response != tool.Api_status_ok {
 		return tool.Get_redirect("/w/" + tool.Url_parser(doc_name))
 	}
 

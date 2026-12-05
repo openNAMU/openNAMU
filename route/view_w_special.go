@@ -249,12 +249,10 @@ func View_w_category_suggestion_data(db *sql.DB, config tool.Config, doc_name st
 
 	data := ""
 	if Related_document_enabled(db) && tool.Search_index_ready() {
-		suggestion_api := Api_category_suggest(config, doc_name)
-		if response, _ := suggestion_api["response"].(string); response == "ok" {
-			if suggestions, ok := suggestion_api["data"].([]Category_suggestion); ok {
-				if suggestion_html := Category_suggestion_html(db, doc_name, suggestions, "category_related_suggestion"); suggestion_html != "" {
-					data += suggestion_html
-				}
+		suggestion_api, suggestion_err := Api_category_suggest(config, doc_name)
+		if suggestion_err == nil {
+			if suggestion_html := Category_suggestion_html(db, doc_name, suggestion_api.Data, "category_related_suggestion"); suggestion_html != "" {
+				data += suggestion_html
 			}
 		}
 	}

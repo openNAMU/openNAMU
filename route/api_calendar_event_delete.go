@@ -7,40 +7,32 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_calendar_event_delete(config tool.Config, id string, code string) map[string]any {
+func Api_calendar_event_delete(config tool.Config, id string, code string) (Api_calendar_event_month_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_calendar_event_month_result{}
 	if !Calendar_view_allowed(db, config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	id, id_ok := Calendar_id_normalize(id)
 	code, code_ok := Calendar_code_normalize(code)
 	if !id_ok || !code_ok {
-		return_data["response"] = "not exist"
-		return_data["data"] = "event"
-		return return_data
+		return return_data, tool.Api_error_not_exist("event")
 	}
 
 	event_data, event_exists := Calendar_event_get(db, id, code)
 	if !event_exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "event"
-		return return_data
+		return return_data, tool.Api_error_not_exist("event")
 	}
 
 	calendar_data, calendar_exists := Calendar_meta_get(db, id)
 	if !calendar_exists {
-		return_data["response"] = "not exist"
-		return_data["data"] = "calendar"
-		return return_data
+		return return_data, tool.Api_error_not_exist("calendar")
 	}
 	if !Calendar_manage_allowed(db, config, calendar_data["owner"], event_data["user"]) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	month := ""
@@ -68,19 +60,15 @@ func Api_calendar_event_delete(config tool.Config, id string, code string) map[s
 		return err
 	}); err != nil {
 		if errors.Is(err, calendar_missing_error) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "calendar"
-			return return_data
+			return return_data, tool.Api_error_not_exist("calendar")
 		}
 		if errors.Is(err, calendar_event_missing_error) {
-			return_data["response"] = "not exist"
-			return_data["data"] = "event"
-			return return_data
+			return return_data, tool.Api_error_not_exist("event")
 		}
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return_data["month"] = month
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Month = month
+	return return_data, nil
 }

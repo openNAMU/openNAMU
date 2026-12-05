@@ -110,9 +110,8 @@ func Test_namumark_macromark_horizontal_rule_dispatch(t *testing.T) {
 
 func Test_namumark_macromark_horizontal_rule_macro_baseline(t *testing.T) {
 	result := macro.Macromark_new(nil, map[string]string{"data": `[hr()]`}, "html").Main()
-	got, ok := result["data"].(string)
-	if !ok || got != `<hr>` {
-		t.Fatalf("MacroMark hr output = %#v, want %q", result["data"], `<hr>`)
+	if result.Data != `<hr>` {
+		t.Fatalf("MacroMark hr output = %q, want %q", result.Data, `<hr>`)
 	}
 }
 
@@ -184,9 +183,8 @@ func Test_namumark_macromark_list_macro_baseline(t *testing.T) {
 		{input: `[ul([li([b(bold)])])]`, want: `<ul><li style="margin-left: 0px;" class="opennamu_list_1"><b>bold</b></li></ul>`},
 	} {
 		result := macro.Macromark_new(nil, map[string]string{"data": test_case.input}, "html").Main()
-		got, ok := result["data"].(string)
-		if !ok || got != test_case.want {
-			t.Errorf("MacroMark render(%q) = %#v, want %q", test_case.input, result["data"], test_case.want)
+		if result.Data != test_case.want {
+			t.Errorf("MacroMark render(%q) = %q, want %q", test_case.input, result.Data, test_case.want)
 		}
 	}
 }
@@ -239,9 +237,9 @@ func Test_namumark_macromark_list_alignment(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			result := macro.Macromark_new(nil, map[string]string{"data": test_case.input}, "html").Main()
-			got, ok := result["data"].(string)
-			if !ok || got != test_case.want {
-				t.Fatalf("MacroMark output = %#v, want %q", result["data"], test_case.want)
+			got := result.Data
+			if got != test_case.want {
+				t.Fatalf("MacroMark output = %#v, want %q", result.Data, test_case.want)
 			}
 		})
 	}
@@ -264,9 +262,9 @@ func Test_namumark_macromark_quote_alignment(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			result := macro.Macromark_new(nil, map[string]string{"data": test_case.input}, "html").Main()
-			got, ok := result["data"].(string)
-			if !ok || got != test_case.want {
-				t.Fatalf("MacroMark output = %#v, want %q", result["data"], test_case.want)
+			got := result.Data
+			if got != test_case.want {
+				t.Fatalf("MacroMark output = %#v, want %q", result.Data, test_case.want)
 			}
 		})
 	}
@@ -285,9 +283,9 @@ func Test_namumark_macromark_footnote_title_is_derived_from_body(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			result := macro.Macromark_new(nil, map[string]string{"data": test_case.input, "doc_name": "FootnoteTitle"}, "html").Main()
-			got, ok := result["data"].(string)
+			got, ok := result.Data, true
 			if !ok || !strings.Contains(got, test_case.want) {
-				t.Fatalf("MacroMark footnote output = %#v, want to contain %q", result["data"], test_case.want)
+				t.Fatalf("MacroMark footnote output = %#v, want to contain %q", result.Data, test_case.want)
 			}
 		})
 	}
@@ -309,7 +307,7 @@ func Test_namumark_macromark_footnote_output_parity(t *testing.T) {
 			if !ok {
 				t.Fatalf("NamuMark rendered data has unexpected type")
 			}
-			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "FootnoteParity"}, "html").Main()["data"].(string)
+			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "FootnoteParity"}, "html").Main().Data, true
 			if !ok {
 				t.Fatalf("MacroMark rendered data has unexpected type")
 			}
@@ -340,7 +338,7 @@ func Test_namumark_macromark_named_footnote_output_parity(t *testing.T) {
 			if !ok {
 				t.Fatalf("NamuMark rendered data has unexpected type")
 			}
-			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": macromark_input, "doc_name": "NamedFootnoteParity"}, "html", test_case.settings).Main()["data"].(string)
+			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": macromark_input, "doc_name": "NamedFootnoteParity"}, "html", test_case.settings).Main().Data, true
 			if !ok {
 				t.Fatalf("MacroMark rendered data has unexpected type")
 			}
@@ -495,7 +493,7 @@ func Test_namumark_macromark_new_macro_output_parity(t *testing.T) {
 			if !ok {
 				t.Fatalf("NamuMark rendered data has unexpected type")
 			}
-			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "NewMacroParity"}, "html", test_case.settings).Main()["data"].(string)
+			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "NewMacroParity"}, "html", test_case.settings).Main().Data, true
 			if !ok {
 				t.Fatalf("MacroMark rendered data has unexpected type")
 			}
@@ -585,7 +583,7 @@ func Test_namumark_macromark_media_output_parity(t *testing.T) {
 			if !ok {
 				t.Fatalf("NamuMark rendered data has unexpected type")
 			}
-			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": input, "doc_name": "MediaParity"}, "html").Main()["data"].(string)
+			macromark_data, ok := macro.Macromark_new(nil, map[string]string{"data": input, "doc_name": "MediaParity"}, "html").Main().Data, true
 			if !ok {
 				t.Fatalf("MacroMark rendered data has unexpected type")
 			}
@@ -609,7 +607,7 @@ func Test_namumark_macromark_media_twitter_dark_theme(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(nil, "MediaDark", input, "view", test_case.settings, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(nil, map[string]string{"data": input, "doc_name": "MediaDark"}, "html", test_case.settings).Main()["data"].(string)
+			macromark_data := macro.Macromark_new(nil, map[string]string{"data": input, "doc_name": "MediaDark"}, "html", test_case.settings).Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -689,10 +687,7 @@ func Test_namumark_macromark_helper_macro_parity(t *testing.T) {
 				t.Fatalf("NamuMark rendered data has unexpected type: %T", namumark_result["data"])
 			}
 			macromark_result := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "HelperDoc", "render_type": render_type}, "html", params).Main()
-			macromark_data, ok := macromark_result["data"].(string)
-			if !ok {
-				t.Fatalf("MacroMark rendered data has unexpected type: %T", macromark_result["data"])
-			}
+			macromark_data := macromark_result.Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -717,9 +712,9 @@ func Test_namumark_macromark_helper_macro_values(t *testing.T) {
 		{input: "[username(ip,load_name=1)]", want: `<span class="opennamu_render_ip">1.2.3.4</span>`},
 	} {
 		result := macro.Macromark_new(db, map[string]string{"data": test_case.input, "doc_name": "HelperValue"}, "html", map[string]any{"ip": "1.2.3.4"}).Main()
-		got, ok := result["data"].(string)
-		if !ok || got != test_case.want {
-			t.Fatalf("MacroMark render(%q) = %#v, want %q", test_case.input, result["data"], test_case.want)
+		got := result.Data
+		if got != test_case.want {
+			t.Fatalf("MacroMark render(%q) = %#v, want %q", test_case.input, result.Data, test_case.want)
 		}
 	}
 }
@@ -760,10 +755,7 @@ func Test_namumark_macromark_block_output_parity(t *testing.T) {
 				t.Fatalf("NamuMark rendered data has unexpected type: %T", namumark_result["data"])
 			}
 			macromark_result := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "OutputParity", "render_type": render_type}, "html").Main()
-			macromark_data, ok := macromark_result["data"].(string)
-			if !ok {
-				t.Fatalf("MacroMark rendered data has unexpected type: %T", macromark_result["data"])
-			}
+			macromark_data := macromark_result.Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -881,7 +873,7 @@ func Test_namumark_macromark_skin_formatting_settings(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(nil, "SkinDoc", test_case.namumark, "view", test_case.settings, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "SkinDoc"}, "html", test_case.settings).Main()["data"].(string)
+			macromark_data := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "SkinDoc"}, "html", test_case.settings).Main().Data
 			if namumark_data != test_case.want {
 				t.Fatalf("NamuMark output = %q, want %q", namumark_data, test_case.want)
 			}
@@ -910,7 +902,7 @@ func Test_namumark_macromark_html_block_parity(t *testing.T) {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(db, "HtmlDoc", test_case.input, "view", nil, 0, false)["data"].(string)
 			sanitized := shared.Namumark_sanitize_html(strings.Trim(strings.TrimSuffix(strings.TrimPrefix(test_case.input, "{{{#!html "), "}}}"), "\n"), shared.Namumark_html_allowed_tags(db))
-			macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": "[html(" + sanitized + ")]", "doc_name": "HtmlDoc"}, "html").Main()["data"].(string)
+			macromark_data := macro.Macromark_new(db, map[string]string{"data": "[html(" + sanitized + ")]", "doc_name": "HtmlDoc"}, "html").Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -960,7 +952,7 @@ func Test_namumark_macromark_file_parity(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(db, "FileDoc", test_case.namumark, "view", test_case.settings, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FileDoc"}, "html", test_case.settings).Main()["data"].(string)
+			macromark_data := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FileDoc"}, "html", test_case.settings).Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -992,7 +984,7 @@ func Test_namumark_macromark_file_media_macros(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(db, "MediaDoc", test_case.namumark, "view", nil, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "MediaDoc"}, "html").Main()["data"].(string)
+			macromark_data := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "MediaDoc"}, "html").Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -1019,7 +1011,7 @@ func Test_namumark_macromark_external_image_allowlist(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(db, "FilterDoc", test_case.namumark, "view", nil, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FilterDoc"}, "html").Main()["data"].(string)
+			macromark_data := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FilterDoc"}, "html").Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -1063,7 +1055,7 @@ func Test_namumark_macromark_link_parity(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(db, "Self", test_case.namumark, "view", nil, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "Self"}, "html").Main()["data"].(string)
+			macromark_data := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "Self"}, "html").Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -1080,7 +1072,7 @@ func Test_namumark_macromark_link_same_document_class(t *testing.T) {
 	}
 
 	namumark_data, _ := namumark.Render_namumark(db, "Self", "[[Self]]", "view", nil, 0, false)["data"].(string)
-	macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": "[a(Self)]", "doc_name": "Self"}, "html").Main()["data"].(string)
+	macromark_data := macro.Macromark_new(db, map[string]string{"data": "[a(Self)]", "doc_name": "Self"}, "html").Main().Data
 	if namumark_data != macromark_data {
 		t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 	}
@@ -1094,7 +1086,7 @@ func Test_namumark_macromark_link_escaping(t *testing.T) {
 	defer tool.DB_close(db)
 
 	// A label with quotes and angle brackets must not break out of the anchor.
-	result := macro.Macromark_new(db, map[string]string{"data": `[a(Target,label=<b>"x")]`, "doc_name": "Doc"}, "html").Main()["data"].(string)
+	result := macro.Macromark_new(db, map[string]string{"data": `[a(Target,label=<b>"x")]`, "doc_name": "Doc"}, "html").Main().Data
 	if strings.Contains(result, "<b>") {
 		t.Fatalf("label markup was not escaped: %q", result)
 	}
@@ -1103,7 +1095,7 @@ func Test_namumark_macromark_link_escaping(t *testing.T) {
 	}
 
 	// Non http(s) external targets must not become anchors.
-	blocked := macro.Macromark_new(db, map[string]string{"data": `[ex(javascript:alert(1),label=x)]`, "doc_name": "Doc"}, "html").Main()["data"].(string)
+	blocked := macro.Macromark_new(db, map[string]string{"data": `[ex(javascript:alert(1),label=x)]`, "doc_name": "Doc"}, "html").Main().Data
 	if strings.Contains(blocked, "javascript:") {
 		t.Fatalf("unsafe scheme reached the output: %q", blocked)
 	}
@@ -1233,7 +1225,7 @@ func Test_namumark_macromark_folding_macro(t *testing.T) {
 		},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
-			got, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FoldMacro"}, "html").Main()["data"].(string)
+			got := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FoldMacro"}, "html").Main().Data
 			if got != test_case.want {
 				t.Fatalf("MacroMark output = %q, want %q", got, test_case.want)
 			}
@@ -1272,7 +1264,7 @@ func Test_namumark_macromark_folding_parity(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(db, "FoldParity", test_case.namumark, "view", nil, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FoldParity"}, "html").Main()["data"].(string)
+			macromark_data := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "FoldParity"}, "html").Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -1415,7 +1407,7 @@ func Test_namumark_macromark_wiki_macro(t *testing.T) {
 		},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
-			got, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "WikiMacro"}, "html").Main()["data"].(string)
+			got := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "WikiMacro"}, "html").Main().Data
 			if got != test_case.want {
 				t.Fatalf("MacroMark output = %q, want %q", got, test_case.want)
 			}
@@ -1454,7 +1446,7 @@ func Test_namumark_macromark_wiki_parity(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(db, "WikiParity", test_case.namumark, "view", nil, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "WikiParity"}, "html").Main()["data"].(string)
+			macromark_data := macro.Macromark_new(db, map[string]string{"data": test_case.macromark, "doc_name": "WikiParity"}, "html").Main().Data
 			if namumark_data != macromark_data {
 				t.Fatalf("renderer outputs differ:\nNamumark: %q\nMacromark: %q", namumark_data, macromark_data)
 			}
@@ -1518,7 +1510,7 @@ func Test_namumark_macromark_footnote_modes_parity(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(nil, "FnMode", "x[* note] y", "view", test_case.settings, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(nil, map[string]string{"data": "x[ref(note)] y", "doc_name": "FnMode"}, "html", test_case.settings).Main()["data"].(string)
+			macromark_data := macro.Macromark_new(nil, map[string]string{"data": "x[ref(note)] y", "doc_name": "FnMode"}, "html", test_case.settings).Main().Data
 			got := normalize_prefix.ReplaceAllString(namumark_data, "PREFIX")
 			want := normalize_prefix.ReplaceAllString(macromark_data, "PREFIX")
 			if got != want {
@@ -1560,7 +1552,7 @@ func Test_namumark_macromark_footnote_mode_markup(t *testing.T) {
 		},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
-			got, _ := macro.Macromark_new(nil, map[string]string{"data": "[ref(note)]", "doc_name": "FnModeMarkup"}, "html", test_case.settings).Main()["data"].(string)
+			got := macro.Macromark_new(nil, map[string]string{"data": "[ref(note)]", "doc_name": "FnModeMarkup"}, "html", test_case.settings).Main().Data
 			for _, want := range test_case.contains {
 				if !strings.Contains(got, want) {
 					t.Fatalf("output %q missing %q", got, want)
@@ -1590,7 +1582,7 @@ func Test_namumark_macromark_footnote_block_marker_parity(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(nil, "FnBlock", test_case.namumark, "view", nil, 0, false)["data"].(string)
-			macromark_data, _ := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "FnBlock"}, "html").Main()["data"].(string)
+			macromark_data := macro.Macromark_new(nil, map[string]string{"data": test_case.macromark, "doc_name": "FnBlock"}, "html").Main().Data
 			got := normalize_prefix.ReplaceAllString(namumark_data, "PREFIX")
 			want := normalize_prefix.ReplaceAllString(macromark_data, "PREFIX")
 			if got != want {
@@ -1601,7 +1593,7 @@ func Test_namumark_macromark_footnote_block_marker_parity(t *testing.T) {
 }
 
 func Test_namumark_macromark_footnote_block_marker_ids(t *testing.T) {
-	got, _ := macro.Macromark_new(nil, map[string]string{"data": "a[ref(one)] b[fnblock()] c[ref(two)]", "doc_name": "FnBlockId"}, "html").Main()["data"].(string)
+	got := macro.Macromark_new(nil, map[string]string{"data": "a[ref(one)] b[fnblock()] c[ref(two)]", "doc_name": "FnBlockId"}, "html").Main().Data
 	if strings.Contains(got, "OpenNamuFootnoteBlockMarker") {
 		t.Fatalf("marker token leaked into output: %q", got)
 	}
@@ -1633,8 +1625,8 @@ func Test_namumark_macromark_macro_alias_names(t *testing.T) {
 		{name: "folding alias", short_form: "[folding(body,title=t)]", long_form: "[fold(body,title=t)]"},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
-			short_output, _ := macro.Macromark_new(db, map[string]string{"data": test_case.short_form, "doc_name": "AliasDoc"}, "html").Main()["data"].(string)
-			long_output, _ := macro.Macromark_new(db, map[string]string{"data": test_case.long_form, "doc_name": "AliasDoc"}, "html").Main()["data"].(string)
+			short_output := macro.Macromark_new(db, map[string]string{"data": test_case.short_form, "doc_name": "AliasDoc"}, "html").Main().Data
+			long_output := macro.Macromark_new(db, map[string]string{"data": test_case.long_form, "doc_name": "AliasDoc"}, "html").Main().Data
 			normalize_prefix := regexp.MustCompile(`open_namu_fn_[0-9a-f]{12}`)
 			if normalize_prefix.ReplaceAllString(short_output, "PREFIX") != normalize_prefix.ReplaceAllString(long_output, "PREFIX") {
 				t.Fatalf("alias outputs differ:\nshort: %q\nlong:  %q", short_output, long_output)

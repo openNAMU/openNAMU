@@ -77,10 +77,10 @@ func Test_Api_w_render_backlink_uses_saved_source(t *testing.T) {
 	// recorded in the index.
 	exec("insert into data (title, data) values ('RenderTarget','[[Beta]]')")
 
-	out := route.Api_w_render(config, "RenderTarget", "[[Secret]]", "backlink", "")
+	out, api_err := route.Api_w_render(config, "RenderTarget", "[[Secret]]", "backlink", "")
 
-	if resp, ok := out["response"].(string); !ok || resp != "ok" {
-		t.Fatalf("render response not ok: %v", out)
+	if api_err != nil || out.Response != tool.Api_status_ok {
+		t.Fatalf("render error: %v", api_err)
 	}
 	if c := Count_backlinks(db, "RenderTarget", "secret.example.com"); c != 0 {
 		t.Fatalf("unsaved external link was recorded (count=%d)", c)
@@ -99,13 +99,13 @@ func Test_Setting_backlink_reset_includes_non_public_doc(t *testing.T) {
 	defer tool.DB_close(db)
 
 	config := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(config, "normal")
+	out, api_err := route.Api_setting_backlink_reset_post_internal(config, "normal")
 
-	if resp, ok := out["response"].(string); !ok || resp != "ok" {
+	if api_err != nil || out.Response != tool.Api_status_ok {
 		t.Fatalf("rebuild response not ok: %v", out)
 	}
-	doc_count, _ := out["document_count"].(int)
-	total_count, _ := out["document_total"].(int)
+	doc_count := out.Document_count
+	total_count := out.Document_total
 	if doc_count != total_count {
 		t.Fatalf("rebuild processed %d of %d docs", doc_count, total_count)
 	}
@@ -135,8 +135,8 @@ func Test_Setting_backlink_reset_no_duplicate_external(t *testing.T) {
 	exec("insert into data_set (doc_name, doc_rev, set_name, set_data) values ('DupDoc', '', 'document_markup', 'namumark')")
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if resp, ok := out["response"].(string); !ok || resp != "ok" {
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
 		t.Fatalf("rebuild response not ok: %v", out)
 	}
 	if c := Count_backlinks(db, "DupDoc", "example.com"); c != 1 {
@@ -146,9 +146,9 @@ func Test_Setting_backlink_reset_no_duplicate_external(t *testing.T) {
 		t.Fatalf("② duplicate external backlink (DupDoc, sub.example.com): count=%d, want 1", c)
 	}
 
-	out2 := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if resp2, ok2 := out2["response"].(string); !ok2 || resp2 != "ok" {
-		t.Fatalf("2nd rebuild response not ok: %v", out2)
+	out2, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out2.Response != tool.Api_status_ok {
+		t.Fatalf("2nd rebuild response not ok: %v (%v)", out2, api_err)
 	}
 	if c := Count_backlinks(db, "DupDoc", "example.com"); c != 1 {
 		t.Fatalf("② duplicate external backlink after 2nd rebuild (DupDoc, example.com): count=%d, want 1", c)
@@ -171,8 +171,8 @@ func Test_Setting_backlink_reset_stores_only_domain(t *testing.T) {
 	exec("insert into data_set (doc_name, doc_rev, set_name, set_data) values ('DomDoc', '', 'document_markup', 'namumark')")
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if resp, ok := out["response"].(string); !ok || resp != "ok" {
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
 		t.Fatalf("rebuild response not ok: %v", out)
 	}
 	if c := Count_backlinks(db, "DomDoc", "example.com"); c != 1 {
@@ -205,12 +205,12 @@ func Test_Setting_backlink_reset_non_public_acl(t *testing.T) {
 	exec("insert into acl (title, data, type) values ('PrivateDoc', 'owner', 'view')")
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if resp, ok := out["response"].(string); !ok || resp != "ok" {
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
 		t.Fatalf("rebuild response not ok: %v", out)
 	}
-	total, _ := out["document_total"].(int)
-	processed, _ := out["document_count"].(int)
+	total := out.Document_total
+	processed := out.Document_count
 	if processed != total {
 		t.Fatalf("④ rebuild processed %d of %d docs (must process every doc, ignoring ACL)", processed, total)
 	}
@@ -237,15 +237,15 @@ func Test_Setting_backlink_reset_empty_db_wipes_stale_auto(t *testing.T) {
 	exec("insert into back (link, title, type, data) values ('GoneDoc','manual.example.com','cat_manual','')")
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if out["response"] != "ok" {
-		t.Fatalf("0-doc rebuild response = %v, want ok", out["response"])
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
+		t.Fatalf("0-doc rebuild response = %v, want ok", out.Response)
 	}
-	if count, ok := out["document_count"].(int); !ok || count != 0 {
-		t.Fatalf("0-doc rebuild document_count = %v, want 0", out["document_count"])
+	if out.Document_count != 0 {
+		t.Fatalf("0-doc rebuild document_count = %v, want 0", out.Document_count)
 	}
-	if total, ok := out["document_total"].(int); !ok || total != 0 {
-		t.Fatalf("0-doc rebuild document_total = %v, want 0", out["document_total"])
+	if out.Document_total != 0 {
+		t.Fatalf("0-doc rebuild document_total = %v, want 0", out.Document_total)
 	}
 	// Orphaned auto backlink must be wiped; manual backlink preserved.
 	var auto int
@@ -294,20 +294,20 @@ func Test_Setting_backlink_reset_empty_db(t *testing.T) {
 	defer tool.DB_close(db)
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if out["response"] != "ok" {
-		t.Fatalf("empty DB rebuild response = %v, want ok", out["response"])
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
+		t.Fatalf("empty DB rebuild response = %v, want ok", out.Response)
 	}
-	if count, ok := out["document_count"].(int); !ok || count != 0 {
-		t.Fatalf("empty DB rebuild document_count = %v, want 0", out["document_count"])
+	if out.Document_count != 0 {
+		t.Fatalf("empty DB rebuild document_count = %v, want 0", out.Document_count)
 	}
-	if err, ok := out["error_count"].(int); !ok || err != 0 {
-		t.Fatalf("empty DB rebuild error_count = %v, want 0", out["error_count"])
+	if out.Error_count != 0 {
+		t.Fatalf("empty DB rebuild error_count = %v, want 0", out.Error_count)
 	}
 	// document_total is 0; the 0-doc path now wipes stale auto backlinks and
 	// reports counts rather than short-circuiting before them.
-	if total, ok := out["document_total"].(int); !ok || total != 0 {
-		t.Fatalf("empty DB rebuild document_total = %v, want 0", out["document_total"])
+	if out.Document_total != 0 {
+		t.Fatalf("empty DB rebuild document_total = %v, want 0", out.Document_total)
 	}
 }
 
@@ -328,12 +328,12 @@ func Test_Setting_backlink_reset_success_replaces_originals(t *testing.T) {
 	exec("insert into data_set (doc_name, doc_rev, set_name, set_data) values ('Example','','link_count','7')")
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if out["response"] != "ok" {
-		t.Fatalf("rebuild response = %v, want ok", out["response"])
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
+		t.Fatalf("rebuild response = %v, want ok", out.Response)
 	}
-	total, _ := out["document_total"].(int)
-	count, _ := out["document_count"].(int)
+	total := out.Document_total
+	count := out.Document_count
 	if count != total {
 		t.Fatalf("rebuild processed %d of %d docs (all should succeed)", count, total)
 	}
@@ -369,12 +369,12 @@ func Test_Setting_backlink_reset_multi_page(t *testing.T) {
 	}
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if out["response"] != "ok" {
-		t.Fatalf("multi-page rebuild response = %v, want ok", out["response"])
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
+		t.Fatalf("multi-page rebuild response = %v, want ok", out.Response)
 	}
-	total, _ := out["document_total"].(int)
-	count, _ := out["document_count"].(int)
+	total := out.Document_total
+	count := out.Document_count
 	if count != total {
 		t.Fatalf("multi-page rebuild processed %d of %d docs (want all)", count, total)
 	}
@@ -406,12 +406,12 @@ func Test_Setting_backlink_reset_large(t *testing.T) {
 	}
 
 	admin := tool.Config{IP: "admin_ip"}
-	out := route.Api_setting_backlink_reset_post_internal(admin, "normal")
-	if out["response"] != "ok" {
-		t.Fatalf("large rebuild response = %v, want ok", out["response"])
+	out, api_err := route.Api_setting_backlink_reset_post_internal(admin, "normal")
+	if api_err != nil || out.Response != tool.Api_status_ok {
+		t.Fatalf("large rebuild response = %v, want ok", out.Response)
 	}
-	totalRows, _ := out["document_total"].(int)
-	count, _ := out["document_count"].(int)
+	totalRows := out.Document_total
+	count := out.Document_count
 	if totalRows != total {
 		t.Fatalf("large rebuild document_total = %d, want %d", totalRows, total)
 	}

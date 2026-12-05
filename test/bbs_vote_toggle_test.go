@@ -48,25 +48,58 @@ func Bbs_vote_test_config(user string) tool.Config {
 	return tool.Config{IP: user, Session: &emptySession{}}
 }
 
+func Bbs_vote_legacy_map(result route.Api_bbs_tabom_post_result, api_err *tool.Api_error) map[string]any {
+	response := string(result.Response)
+	if api_err != nil {
+		response = string(api_err.Status)
+	}
+	return_map := map[string]any{"response": response}
+	if api_err != nil {
+		if api_err.Code != "" {
+			return_map["data"] = api_err.Code
+		}
+		return return_map
+	}
+	if result.Data != nil {
+		vote := map[string]any{
+			"vote":       result.Data.Vote,
+			"up_count":   result.Data.Up_count,
+			"down_count": result.Data.Down_count,
+		}
+		if result.Data.Page != "" {
+			vote["page"] = result.Data.Page
+		}
+		return_map["data"] = vote
+	}
+	return return_map
+}
+
+func Bbs_vote_api_post(config tool.Config, set_id string, set_code string, vote_type string) map[string]any {
+	return Bbs_vote_legacy_map(route.Api_bbs_w_tabom_post(config, set_id, set_code, vote_type))
+}
+
+func Bbs_vote_api_comment_post(config tool.Config, set_id string, set_code string, comment_code string, vote_type string) map[string]any {
+	return Bbs_vote_legacy_map(route.Api_bbs_w_comment_tabom_post(config, set_id, set_code, comment_code, vote_type))
+}
+
 func Bbs_vote_test_call(t *testing.T, target string, config tool.Config, set_id string, set_code string, comment_code string, vote_type string) map[string]any {
 	t.Helper()
 	if target == "post" {
-		return route.Api_bbs_w_tabom_post(config, set_id, set_code, vote_type)
+		return Bbs_vote_api_post(config, set_id, set_code, vote_type)
 	}
-	return route.Api_bbs_w_comment_tabom_post(config, set_id, set_code, comment_code, vote_type)
+	return Bbs_vote_api_comment_post(config, set_id, set_code, comment_code, vote_type)
 }
 
 func Bbs_vote_test_comment_data(t *testing.T, config tool.Config, set_id string, set_code string, comment_code string) map[string]string {
 	t.Helper()
 	result := route.Api_bbs_w_comment_one(config, false, "", set_id+"-"+set_code+"-"+comment_code)
-	if result["response"] != "ok" {
+	if result.Response != tool.Api_status_ok {
 		t.Fatalf("read comment vote state: %#v", result)
 	}
-	comments, ok := result["data"].([]map[string]string)
-	if !ok || len(comments) != 1 {
-		t.Fatalf("comment vote state data = %#v, want one comment", result["data"])
+	if len(result.Data) != 1 {
+		t.Fatalf("comment vote state data = %#v, want one comment", result.Data)
 	}
-	return comments[0]
+	return result.Data[0]
 }
 
 func Bbs_vote_test_count(t *testing.T, db *sql.DB, set_name string, set_id string, set_code string) int {
@@ -204,7 +237,7 @@ func Test_bbs_vote_toggle_transition_matrix(t *testing.T) {
 
 					if target == "post" {
 						read_result := route.Api_bbs_w_tabom(config, "80", "1")
-						if read_result["response"] != "ok" || read_result["my_vote"] != step.want {
+						if read_result.Response != "ok" || read_result.My_vote != step.want {
 							t.Fatalf("read post vote = %#v, want %s", read_result, step.want)
 						}
 					} else if got := Bbs_vote_test_comment_data(t, config, "80", "1", "1")["my_vote"]; got != step.want {
@@ -213,11 +246,11 @@ func Test_bbs_vote_toggle_transition_matrix(t *testing.T) {
 				}
 			}
 
-			invalid := route.Api_bbs_w_tabom_post(config, "80", "1", "UP")
+			invalid := Bbs_vote_api_post(config, "80", "1", "UP")
 			if invalid["response"] != "error" || invalid["data"] != "vote_type" {
 				t.Fatalf("invalid post vote = %#v, want vote_type error", invalid)
 			}
-			invalid = route.Api_bbs_w_comment_tabom_post(config, "80", "1", "1", "")
+			invalid = Bbs_vote_api_comment_post(config, "80", "1", "1", "")
 			if invalid["response"] != "error" || invalid["data"] != "vote_type" {
 				t.Fatalf("invalid comment vote = %#v, want vote_type error", invalid)
 			}
@@ -295,7 +328,7 @@ func Test_bbs_vote_legacy_rows_and_counter_reconciliation(t *testing.T) {
 				seed_counter(counter.name, counter.value, counter.set_id, counter.set_code)
 			}
 
-			post_result := route.Api_bbs_w_tabom_post(Bbs_vote_test_config("admin_ip"), "81", "1", "up")
+			post_result := Bbs_vote_api_post(Bbs_vote_test_config("admin_ip"), "81", "1", "up")
 			if post_result["response"] != "ok" {
 				t.Fatalf("repair legacy post votes: %#v", post_result)
 			}
@@ -316,7 +349,7 @@ func Test_bbs_vote_legacy_rows_and_counter_reconciliation(t *testing.T) {
 				t.Fatalf("reconciled duplicate post down counters = %v, want [1 1]", got)
 			}
 
-			comment_result := route.Api_bbs_w_comment_tabom_post(Bbs_vote_test_config("admin_ip"), "81", "1", "1", "up")
+			comment_result := Bbs_vote_api_comment_post(Bbs_vote_test_config("admin_ip"), "81", "1", "1", "up")
 			if comment_result["response"] != "ok" {
 				t.Fatalf("repair legacy comment votes: %#v", comment_result)
 			}
@@ -343,7 +376,7 @@ func Test_bbs_vote_legacy_rows_and_counter_reconciliation(t *testing.T) {
 			if got := Bbs_vote_test_counter_values(t, db, "tabom_count", "81", "2"); strings.Join(got, ",") != "41" {
 				t.Fatalf("unrelated post counter changed: %v, want [41]", got)
 			}
-			missing_counter_result := route.Api_bbs_w_tabom_post(Bbs_vote_test_config("admin_ip"), "81", "3", "up")
+			missing_counter_result := Bbs_vote_api_post(Bbs_vote_test_config("admin_ip"), "81", "3", "up")
 			if missing_counter_result["response"] != "ok" {
 				t.Fatalf("repair missing post counter: %#v", missing_counter_result)
 			}
@@ -375,35 +408,35 @@ func Test_bbs_vote_updates_existing_recommendation_scores(t *testing.T) {
 			if got := Bbs_global_excellent_has_post(t, route.Api_bbs(config, "", "1", "excellent"), "87", "1"); got {
 				t.Fatal("zero-score post appeared in excellent recommendations")
 			}
-			best_before := route.Api_bbs_w_comment_best(config, "87", "1")["data"].([]map[string]string)
+			best_before := route.Api_bbs_w_comment_best(config, "87", "1").Data
 			if len(best_before) != 0 {
 				t.Fatalf("zero-score comment appeared in BEST: %#v", best_before)
 			}
 
-			if result := route.Api_bbs_w_tabom_post(config, "87", "1", "up"); result["response"] != "ok" {
+			if result := Bbs_vote_api_post(config, "87", "1", "up"); result["response"] != "ok" {
 				t.Fatalf("post upvote: %#v", result)
 			}
 			if !Bbs_global_excellent_has_post(t, route.Api_bbs(config, "", "1", "excellent"), "87", "1") {
 				t.Fatal("upvoted post did not enter existing excellent ranking")
 			}
-			if result := route.Api_bbs_w_comment_tabom_post(config, "87", "1", "1", "up"); result["response"] != "ok" {
+			if result := Bbs_vote_api_comment_post(config, "87", "1", "1", "up"); result["response"] != "ok" {
 				t.Fatalf("comment upvote: %#v", result)
 			}
-			best_after_up := route.Api_bbs_w_comment_best(config, "87", "1")["data"].([]map[string]string)
+			best_after_up := route.Api_bbs_w_comment_best(config, "87", "1").Data
 			if len(best_after_up) != 1 || best_after_up[0]["best_score"] != "1" {
 				t.Fatalf("upvoted comment BEST result = %#v, want score 1", best_after_up)
 			}
 
-			if result := route.Api_bbs_w_tabom_post(config, "87", "1", "down"); result["response"] != "ok" {
+			if result := Bbs_vote_api_post(config, "87", "1", "down"); result["response"] != "ok" {
 				t.Fatalf("post vote switch: %#v", result)
 			}
 			if Bbs_global_excellent_has_post(t, route.Api_bbs(config, "", "1", "excellent"), "87", "1") {
 				t.Fatal("downvoted post remained in excellent ranking")
 			}
-			if result := route.Api_bbs_w_comment_tabom_post(config, "87", "1", "1", "down"); result["response"] != "ok" {
+			if result := Bbs_vote_api_comment_post(config, "87", "1", "1", "down"); result["response"] != "ok" {
 				t.Fatalf("comment vote switch: %#v", result)
 			}
-			best_after_down := route.Api_bbs_w_comment_best(config, "87", "1")["data"].([]map[string]string)
+			best_after_down := route.Api_bbs_w_comment_best(config, "87", "1").Data
 			if len(best_after_down) != 0 {
 				t.Fatalf("downvoted comment remained in BEST: %#v", best_after_down)
 			}
@@ -440,7 +473,7 @@ func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
 	if _, err := db.Exec(`insert into bbs_set (set_name, set_code, set_id, set_data) values ('bbs_only_my_data_view_acl', '', '82', 'owner')`); err != nil {
 		t.Fatalf("set private post ACL: %v", err)
 	}
-	private_result := route.Api_bbs_w_tabom_post(member, "82", "1", "up")
+	private_result := Bbs_vote_api_post(member, "82", "1", "up")
 	if private_result["response"] != "require auth" {
 		t.Fatalf("private post vote = %#v, want require auth", private_result)
 	}
@@ -454,7 +487,7 @@ func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_data, set_id, set_code) values ('blind', 'O', '82', '1')`); err != nil {
 		t.Fatalf("blind post: %v", err)
 	}
-	blind_post_result := route.Api_bbs_w_tabom_post(member, "82", "1", "up")
+	blind_post_result := Bbs_vote_api_post(member, "82", "1", "up")
 	if blind_post_result["response"] != "require auth" {
 		t.Fatalf("blind post vote = %#v, want require auth", blind_post_result)
 	}
@@ -465,7 +498,7 @@ func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_data, set_id, set_code) values ('blind', 'O', '82-1', '1')`); err != nil {
 		t.Fatalf("blind comment: %v", err)
 	}
-	blind_comment_result := route.Api_bbs_w_comment_tabom_post(member, "82", "1", "1", "up")
+	blind_comment_result := Bbs_vote_api_comment_post(member, "82", "1", "1", "up")
 	if blind_comment_result["response"] != "require auth" {
 		t.Fatalf("blind comment vote = %#v, want require auth", blind_comment_result)
 	}
@@ -477,8 +510,8 @@ func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
 		t.Fatal("blind comment vote controls were rendered to a non-manager")
 	}
 
-	invalid_post := route.Api_bbs_w_tabom_post(admin, "82", "1", "neutral")
-	invalid_comment := route.Api_bbs_w_comment_tabom_post(admin, "82", "1", "1", "neutral")
+	invalid_post := Bbs_vote_api_post(admin, "82", "1", "neutral")
+	invalid_comment := Bbs_vote_api_comment_post(admin, "82", "1", "1", "neutral")
 	if invalid_post["response"] != "error" || invalid_post["data"] != "vote_type" || invalid_comment["response"] != "error" || invalid_comment["data"] != "vote_type" {
 		t.Fatalf("invalid vote responses = post %#v comment %#v", invalid_post, invalid_comment)
 	}
@@ -489,7 +522,7 @@ func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
 	if _, err := db.Exec(`update bbs_data set set_data = '' where set_name = 'comment' and set_id = '82-1' and set_code = '1'`); err != nil {
 		t.Fatalf("delete comment body: %v", err)
 	}
-	deleted_result := route.Api_bbs_w_comment_tabom_post(admin, "82", "1", "1", "up")
+	deleted_result := Bbs_vote_api_comment_post(admin, "82", "1", "1", "up")
 	if deleted_result["response"] != "not exist" || deleted_result["data"] != "comment" {
 		t.Fatalf("deleted comment vote = %#v, want not exist", deleted_result)
 	}
@@ -500,7 +533,7 @@ func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
 	if _, err := db.Exec(`update bbs_set set set_data = 'owner' where set_name = 'bbs_view_acl' and set_id = '82'`); err != nil {
 		t.Fatalf("make board private: %v", err)
 	}
-	private_board := route.Api_bbs_w_comment_tabom_post(member, "82", "1", "1", "down")
+	private_board := Bbs_vote_api_comment_post(member, "82", "1", "1", "down")
 	if private_board["response"] != "require auth" {
 		t.Fatalf("private board comment vote = %#v, want require auth", private_board)
 	}

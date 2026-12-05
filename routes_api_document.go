@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"opennamu/route"
+	"opennamu/route/tool"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,8 +37,8 @@ func Register_api_document_routes(r *gin.Engine) {
 			return
 		}
 
-		data := route.Api_document_edit_values(Make_route_config(c), document_name(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		api_err := route.Api_document_edit_values(Make_route_config(c), document_name(c), post_form(c))
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 
 	r.POST("/api/v2/document/delete/*doc_name", func(c *gin.Context) {
@@ -46,8 +47,8 @@ func Register_api_document_routes(r *gin.Engine) {
 			return
 		}
 
-		data := route.Api_document_delete_values(Make_route_config(c), document_name(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		api_err := route.Api_document_delete_values(Make_route_config(c), document_name(c), post_form(c))
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 
 	r.POST("/api/v2/document/revert/*doc_name", func(c *gin.Context) {
@@ -56,8 +57,8 @@ func Register_api_document_routes(r *gin.Engine) {
 			return
 		}
 
-		data := route.Api_document_revert_values(Make_route_config(c), document_name(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		api_err := route.Api_document_revert_values(Make_route_config(c), document_name(c), post_form(c))
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 
 	r.POST("/api/v2/document/delete_multiple", func(c *gin.Context) {
@@ -66,41 +67,62 @@ func Register_api_document_routes(r *gin.Engine) {
 			return
 		}
 
-		data := route.Api_document_delete_multiple_values(Make_route_config(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		api_err := route.Api_document_delete_multiple_values(Make_route_config(c), post_form(c))
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 
 	r.POST("/api/v2/document/move_all", func(c *gin.Context) {
-		data := route.Api_document_move_all_values(Make_route_config(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		payload, api_err := route.Api_document_move_all_values(Make_route_config(c), post_form(c))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, payload)
 	})
 
 	r.POST("/api/v2/document/move/*doc_name", func(c *gin.Context) {
-		data := route.Api_document_move_values(Make_route_config(c), document_name(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		payload, api_err := route.Api_document_move_values(Make_route_config(c), document_name(c), post_form(c))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, payload)
 	})
 
 	r.POST("/api/v2/document/history_hide/*doc_name", func(c *gin.Context) {
 		values := post_form(c)
-		data := route.Api_history_hidden_post(Make_route_config(c), document_name(c), values.Get("rev"))
-		c.JSON(http.StatusOK, data)
+		payload, api_err := route.Api_history_hidden_post(Make_route_config(c), document_name(c), values.Get("rev"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, payload)
 	})
 
 	r.POST("/api/v2/document/history_delete/*doc_name", func(c *gin.Context) {
 		values := post_form(c)
-		data := route.Api_history_delete_post(Make_route_config(c), document_name(c), values.Get("rev"))
-		c.JSON(http.StatusOK, data)
+		if api_err := route.Api_history_delete_post(Make_route_config(c), document_name(c), values.Get("rev")); api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, tool.Api_error_response{Response: tool.Api_status_ok})
 	})
 
 	r.POST("/api/v2/document/history_send/*doc_name", func(c *gin.Context) {
 		values := post_form(c)
-		data := route.Api_history_send_post(Make_route_config(c), document_name(c), values.Get("rev"), values.Get("send"))
-		c.JSON(http.StatusOK, data)
+		if api_err := route.Api_history_send_post(Make_route_config(c), document_name(c), values.Get("rev"), values.Get("send")); api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, tool.Api_error_response{Response: tool.Api_status_ok})
 	})
 
 	r.POST("/api/v2/document/history_reset/*doc_name", func(c *gin.Context) {
-		data := route.Api_history_reset_post(Make_route_config(c), document_name(c))
-		c.JSON(http.StatusOK, data)
+		if api_err := route.Api_history_reset_post(Make_route_config(c), document_name(c)); api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, tool.Api_error_response{Response: tool.Api_status_ok})
 	})
 
 	r.POST("/api/v2/document/acl/*doc_name", func(c *gin.Context) {
@@ -109,13 +131,21 @@ func Register_api_document_routes(r *gin.Engine) {
 	})
 
 	r.POST("/api/v2/file/delete/*doc_name", func(c *gin.Context) {
-		data := route.Api_file_delete_values(Make_route_config(c), document_name(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		payload, api_err := route.Api_file_delete_values(Make_route_config(c), document_name(c), post_form(c))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, payload)
 	})
 
 	r.POST("/api/v2/file/rename/*doc_name", func(c *gin.Context) {
-		data := route.Api_file_rename_values(Make_route_config(c), document_name(c), post_form(c))
-		c.JSON(http.StatusOK, data)
+		payload, api_err := route.Api_file_rename_values(Make_route_config(c), document_name(c), post_form(c))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, payload)
 	})
 
 	r.GET("/api/v2/document/history/:num/*doc_name", func(c *gin.Context) {
@@ -124,12 +154,16 @@ func Register_api_document_routes(r *gin.Engine) {
 	})
 
 	r.GET("/api/v2/document/diff/:before_rev/:after_rev/*doc_name", func(c *gin.Context) {
-		data := route.Api_w_diff(
+		data, api_err := route.Api_w_diff(
 			Make_route_config(c),
 			document_name(c),
 			c.Param("before_rev"),
 			c.Param("after_rev"),
 		)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
 		c.JSON(http.StatusOK, data)
 	})
 }

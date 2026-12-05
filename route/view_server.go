@@ -94,11 +94,11 @@ func View_server_action(config tool.Config, action string, post bool) string {
 	}
 
 	if post {
-		result := Api_server_action_post(config, action)
-		if result["response"] == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if result["response"] != "ok" {
+		api_err := Api_server_action_post(config, action)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
 			return Server_action_error(db, config, action, fmt.Errorf("server action rejected"))
 		}
 		if !Begin_server_action() {

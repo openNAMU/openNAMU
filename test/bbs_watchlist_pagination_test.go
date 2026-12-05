@@ -36,7 +36,7 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 
 						want1 := bbs_watch_min(total, 50)
 						want2 := bbs_watch_min(bbs_watch_sub(total, 50), 50)
-						want3 := bbs_watch_max(total - 100, 0)
+						want3 := bbs_watch_max(total-100, 0)
 
 						if len(page1) != want1 {
 							t.Fatalf("total=%d page1 len = %d, want %d", total, len(page1), want1)
@@ -102,11 +102,11 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 
 				t.Run("varying_insertion_order", func(t *testing.T) {
 					user := "insertion_user"
-				ascending := append([]int{}, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
-				descending := make([]int, len(ascending))
-				for i := range ascending {
-					descending[i] = ascending[len(ascending)-1-i]
-				}
+					ascending := append([]int{}, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+					descending := make([]int, len(ascending))
+					for i := range ascending {
+						descending[i] = ascending[len(ascending)-1-i]
+					}
 
 					first_db := new_record_db(t, backend)
 					defer tool.DB_close(first_db)
@@ -123,9 +123,9 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 					if !slice_equal(ascending_ids, descending_ids) {
 						t.Fatalf("insertion order changed API order: ascending=%v descending=%v", ascending_ids, descending_ids)
 					}
-				if !slice_equal(ascending_ids, bbs_watch_codes_with_set("2", codes)) {
-					t.Fatalf("stable expected order not produced: got %v want %v", ascending_ids, bbs_watch_codes_with_set("2", codes))
-				}
+					if !slice_equal(ascending_ids, bbs_watch_codes_with_set("2", codes)) {
+						t.Fatalf("stable expected order not produced: got %v want %v", ascending_ids, bbs_watch_codes_with_set("2", codes))
+					}
 				})
 			})
 
@@ -316,8 +316,8 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 				seed_user_watch(db, t, "bbs_watchlist", user, "3-42")
 
 				out := route.Api_bbs_watch_post(tool.Config{IP: user, Session: &emptySession{}}, "-1", "42")
-				if out["response"] != "ok" {
-					t.Fatalf("unwatch response = %v, want ok", out)
+				if out != nil {
+					t.Fatalf("unwatch error = %v, want nil", out)
 				}
 
 				if count_user_watch_rows(db, "bbs_watchlist", user, "-1-42") != 0 {
@@ -398,12 +398,11 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 				seed_user_watch(db, t, "bbs_watchlist", owner, "2-99")
 
 				res := route.Api_user_watch_list(tool.Config{IP: viewer, Session: &emptySession{}}, owner, "1", "bbs_watchlist")
-				if res["response"] != "require auth" {
-					t.Fatalf("viewer response = %v, want require auth", res["response"])
+				if res.Response != tool.Api_status_require_auth {
+					t.Fatalf("viewer response = %v, want require auth", res.Response)
 				}
-				data, ok := res["data"].([]route.User_watch_item)
-				if !ok || len(data) != 0 {
-					t.Fatalf("viewer data type or length = %v, want []route.User_watch_item{}", res["data"])
+				if len(res.Data) != 0 {
+					t.Fatalf("viewer data length = %v, want []route.User_watch_item{}", res.Data)
 				}
 
 				html := route.View_user_watch_list(tool.Config{IP: viewer, Session: &emptySession{}}, "1", "bbs_watchlist")
@@ -472,16 +471,11 @@ func bbs_watch_page_items(db *sql.DB, t *testing.T, user string, page int) []str
 func bbs_watch_api_items(db *sql.DB, t *testing.T, user string, page int) []route.User_watch_item {
 	res := route.Api_user_watch_list(tool.Config{IP: user, Session: &emptySession{}}, user, fmt.Sprint(page), "bbs_watchlist")
 
-	response, ok := res["response"].(string)
-	if !ok || response != "ok" {
-		t.Fatalf("bbs watch api response = %v, want ok", res["response"])
+	if res.Response != tool.Api_status_ok {
+		t.Fatalf("bbs watch api response = %v, want ok", res.Response)
 	}
 
-	items, ok := res["data"].([]route.User_watch_item)
-	if !ok {
-		t.Fatalf("bbs watch api data is not []route.User_watch_item: %v", res["data"])
-	}
-	return items
+	return res.Data
 }
 
 func collect_bbs_watch_pages(db *sql.DB, t *testing.T, user string) []string {

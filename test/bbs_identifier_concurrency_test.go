@@ -54,27 +54,28 @@ func Test_Bbs_identifier_concurrent_post_and_thread_creation(t *testing.T) {
 				board := strconv.Itoa(930000 + repetition)
 				Seed_bbs_identifier_board(t, db, board, "identifier board", "comment", 60)
 				results := Run_bbs_identifier_api_writes(16, false, fmt.Sprintf("post_%s_%d", backend, repetition), "data", func(config tool.Config, index int) map[string]any {
-					return route.Api_bbs_w_edit_post(config, board, "", "", fmt.Sprintf("post title %d", index), "post body", "", "", "")
+					return Bbs_post_api_response(route.Api_bbs_w_edit_post(config, board, "", "", fmt.Sprintf("post title %d", index), "post body", "", "", ""))
 				})
 				Assert_bbs_identifier_api_results(t, db, results, board, []string{"title", "data", "user_id"}, 16, 0)
 			}
 
 			for repetition := 0; repetition < 3; repetition++ {
 				results := Run_bbs_identifier_api_writes(16, false, fmt.Sprintf("thread_%s_%d", backend, repetition), "topic_num", func(config tool.Config, index int) map[string]any {
-					return route.Api_thread_bbs_post(config, "0", "identifier-document", "thread body", "identifier-document", fmt.Sprintf("thread title %d", index))
+					return Thread_post_api_response(route.Api_thread_bbs_post(config, "0", "identifier-document", "thread body", "identifier-document", fmt.Sprintf("thread title %d", index)))
 				})
 				Assert_bbs_identifier_api_results(t, db, results, "-1", []string{"title", "data", "user_id"}, 16, 0)
 			}
 
 			Seed_bbs_identifier_board(t, db, "0", "document comments", "comment", 0)
 			document_comment_results := Run_bbs_identifier_api_writes(16, false, "document_comment_"+backend, "data", func(_ tool.Config, index int) map[string]any {
-				return route.Api_bbs_w_post(Identifier_config("admin_ip"), "0", fmt.Sprintf("document title %d", index), "document comment")
+				return Bbs_post_api_response(route.Api_bbs_w_post(Identifier_config("admin_ip"), "0", fmt.Sprintf("document title %d", index), "document comment"))
 			})
 			Assert_bbs_identifier_api_results(t, db, document_comment_results, "0", []string{"title", "data", "user_id"}, 16, 0)
 
 			document_name := "identifier_document_comment_" + backend
 			first_document_comment_results := Run_bbs_identifier_api_writes(16, false, "first_document_comment_"+backend, "data", func(config tool.Config, _ int) map[string]any {
-				return route.Api_w_comment(config, document_name)
+				comment_data, api_err := route.Api_w_comment(config, document_name)
+				return W_comment_api_response(comment_data, api_err)
 			})
 			var document_comment_code string
 			for _, result := range first_document_comment_results {
@@ -117,11 +118,11 @@ func Test_Bbs_identifier_concurrent_post_and_thread_creation(t *testing.T) {
 				t.Fatalf("query highest post code before deletion: %v", err)
 			}
 			deleted := route.Api_bbs_w_delete(Identifier_config("admin_ip"), "930000", deleted_code)
-			if deleted["response"] != "ok" {
-				t.Fatalf("post delete response=%v", deleted)
+			if deleted != nil {
+				t.Fatalf("post delete error=%v", deleted)
 			}
 			recreated := route.Api_bbs_w_edit_post(Identifier_config("post_recreated_after_delete"), "930000", "", "", "recreated post", "post body", "", "", "")
-			if recreated["response"] != "ok" || recreated["data"] != deleted_code {
+			if recreated.Response != "ok" || recreated.Data != deleted_code {
 				t.Fatalf("post recreation after deletion = %v, want code %s", recreated, deleted_code)
 			}
 			for _, field := range []string{"title", "data", "user_id"} {
@@ -134,12 +135,12 @@ func Test_Bbs_identifier_concurrent_post_and_thread_creation(t *testing.T) {
 			board := "939900"
 			Seed_bbs_identifier_board(t, db, board, "slow identifier board", "comment", 60)
 			regular_same_actor := Run_bbs_identifier_api_writes(16, true, "same_regular_"+backend, "data", func(config tool.Config, index int) map[string]any {
-				return route.Api_bbs_w_edit_post(config, board, "", "", fmt.Sprintf("same title %d", index), "post body", "", "", "")
+				return Bbs_post_api_response(route.Api_bbs_w_edit_post(config, board, "", "", fmt.Sprintf("same title %d", index), "post body", "", "", ""))
 			})
 			Assert_bbs_identifier_api_results(t, db, regular_same_actor, board, []string{"title", "data", "user_id"}, 1, 15)
 
 			thread_same_actor := Run_bbs_identifier_api_writes(16, true, "same_thread_"+backend, "topic_num", func(config tool.Config, index int) map[string]any {
-				return route.Api_thread_bbs_post(config, "0", "identifier-document", "thread body", "identifier-document", fmt.Sprintf("same thread title %d", index))
+				return Thread_post_api_response(route.Api_thread_bbs_post(config, "0", "identifier-document", "thread body", "identifier-document", fmt.Sprintf("same thread title %d", index)))
 			})
 			Assert_bbs_identifier_api_results(t, db, thread_same_actor, "-1", []string{"title", "data", "user_id"}, 1, 15)
 		})
@@ -157,7 +158,7 @@ func Test_Bbs_identifier_concurrent_comment_creation(t *testing.T) {
 				post_code := strconv.Itoa(repetition + 1)
 				Seed_bbs_identifier_post(t, db, board, post_code, fmt.Sprintf("post_%d_owner", repetition))
 				results := Run_bbs_identifier_api_writes(16, false, fmt.Sprintf("comment_%s_%d", backend, repetition), "data", func(config tool.Config, index int) map[string]any {
-					return route.Api_bbs_w_comment_post(config, board, post_code, "0", fmt.Sprintf("comment body %d", index))
+					return Bbs_post_api_response(route.Api_bbs_w_comment_post(config, board, post_code, "0", fmt.Sprintf("comment body %d", index)))
 				})
 				Assert_bbs_identifier_api_results(t, db, results, board+"-"+post_code, []string{"comment", "comment_date", "comment_user_id"}, 16, 0)
 			}
@@ -166,7 +167,7 @@ func Test_Bbs_identifier_concurrent_comment_creation(t *testing.T) {
 			Seed_bbs_identifier_board(t, db, post_scope_board, "post lock board", "comment", 0)
 			Seed_bbs_identifier_post(t, db, post_scope_board, "1", "post_scope_owner")
 			post_scope_results := Run_bbs_identifier_api_writes(16, false, "post_scope_"+backend, "data", func(config tool.Config, index int) map[string]any {
-				return route.Api_bbs_w_comment_post(config, post_scope_board, "1", "0", fmt.Sprintf("post-scope comment %d", index))
+				return Bbs_post_api_response(route.Api_bbs_w_comment_post(config, post_scope_board, "1", "0", fmt.Sprintf("post-scope comment %d", index)))
 			})
 			Assert_bbs_identifier_api_results(t, db, post_scope_results, post_scope_board+"-1", []string{"comment", "comment_date", "comment_user_id"}, 16, 0)
 
@@ -174,7 +175,7 @@ func Test_Bbs_identifier_concurrent_comment_creation(t *testing.T) {
 			Seed_bbs_identifier_board(t, db, legacy_board, "legacy lock board", "comment", 0)
 			Seed_bbs_identifier_legacy_post(t, db, legacy_board, "1", "legacy_owner")
 			legacy_results := Run_bbs_identifier_api_writes(16, false, "legacy_post_"+backend, "data", func(config tool.Config, index int) map[string]any {
-				return route.Api_bbs_w_comment_post(config, legacy_board, "1", "0", fmt.Sprintf("legacy comment %d", index))
+				return Bbs_post_api_response(route.Api_bbs_w_comment_post(config, legacy_board, "1", "0", fmt.Sprintf("legacy comment %d", index)))
 			})
 			Assert_bbs_identifier_api_results(t, db, legacy_results, legacy_board+"-1", []string{"comment", "comment_date", "comment_user_id"}, 16, 0)
 			var legacy_comment_count string
@@ -184,25 +185,25 @@ func Test_Bbs_identifier_concurrent_comment_creation(t *testing.T) {
 
 			Seed_bbs_identifier_board(t, db, "-1", "thread", "thread", 0)
 			created_topic := route.Api_thread_bbs_post(Identifier_config("thread_topic_owner"), "0", "identifier-document", "topic body", "identifier-document", "comment identifier topic")
-			if created_topic["response"] != "ok" {
+			if created_topic.Response != "ok" {
 				t.Fatalf("seed thread topic response=%v", created_topic)
 			}
-			topic_code, ok := created_topic["topic_num"].(string)
-			if !ok || topic_code == "" {
-				t.Fatalf("seed thread topic code=%v", created_topic["topic_num"])
+			topic_code := created_topic.Topic_num
+			if topic_code == "" {
+				t.Fatalf("seed thread topic code=%v", created_topic.Topic_num)
 			}
 			for repetition := 0; repetition < 3; repetition++ {
 				results := Run_bbs_identifier_api_writes(16, false, fmt.Sprintf("thread_comment_%s_%d", backend, repetition), "comment_num", func(config tool.Config, _ int) map[string]any {
-					return route.Api_thread_bbs_post(config, topic_code, "", "thread comment body", "", "")
+					return Thread_post_api_response(route.Api_thread_bbs_post(config, topic_code, "", "thread comment body", "", ""))
 				})
 				Assert_bbs_identifier_api_results(t, db, results, "-1-"+topic_code, []string{"comment", "comment_date", "comment_user_id"}, 16, 0)
 			}
 			deleted_comments := route.Api_bbs_w_comment_all_delete(Identifier_config("admin_ip"), "-1", topic_code)
-			if deleted_comments["response"] != "ok" {
-				t.Fatalf("thread comment deletion response=%v", deleted_comments)
+			if deleted_comments != nil {
+				t.Fatalf("thread comment deletion error=%v", deleted_comments)
 			}
 			recreated_comment := route.Api_thread_bbs_post(Identifier_config("comment_after_delete"), topic_code, "", "comment after deletion", "", "")
-			if recreated_comment["response"] != "ok" || recreated_comment["comment_num"] != "1" {
+			if recreated_comment.Response != "ok" || recreated_comment.Comment_num != "1" {
 				t.Fatalf("thread comment after deletion = %v, want code 1", recreated_comment)
 			}
 			for _, field := range []string{"comment", "comment_date", "comment_user_id"} {
@@ -399,6 +400,32 @@ func Seed_bbs_identifier_legacy_post(t *testing.T, db *sql.DB, board string, pos
 		if _, err := db.Exec("insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)", row[0], row[1], row[2], row[3]); err != nil {
 			t.Fatalf("seed legacy BBS identifier post %q/%q: %v", board, post_code, err)
 		}
+	}
+}
+
+func Bbs_post_api_response(result route.Api_bbs_post_result) map[string]any {
+	return map[string]any{
+		"response":    string(result.Response),
+		"data":        result.Data,
+		"topic_num":   result.Data,
+		"comment_num": result.Data,
+	}
+}
+
+func W_comment_api_response(result route.Api_w_comment_result, api_err *tool.Api_error) map[string]any {
+	response := "ok"
+	if api_err != nil {
+		response = string(api_err.Status)
+	}
+	return map[string]any{"response": response, "data": result.Data}
+}
+
+func Thread_post_api_response(result route.Api_thread_bbs_post_result) map[string]any {
+	return map[string]any{
+		"response":    string(result.Response),
+		"data":        result.Data,
+		"topic_num":   result.Topic_num,
+		"comment_num": result.Comment_num,
 	}
 }
 

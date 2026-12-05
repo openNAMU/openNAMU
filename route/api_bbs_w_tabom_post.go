@@ -62,52 +62,48 @@ func Bbs_post_vote_target_check(tx *sql.Tx, db *sql.DB, set_id string, set_code 
 	return "ok", nil
 }
 
-func Api_bbs_w_tabom_post(config tool.Config, set_id string, set_code string, vote_type string) map[string]any {
+func Api_bbs_w_tabom_post(config tool.Config, set_id string, set_code string, vote_type string) (Api_bbs_tabom_post_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if Bbs_is_special_board(set_id) && set_id != "0" && set_id != thread_bbs_id {
-		return_data["response"] = "not allowed"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.New_api_error("not allowed", "")
 	}
 
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_require_auth("")
 	}
 
 	if !tool.Check_acl(db, set_id, "", "bbs_comment", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_require_auth("")
 	}
 	if !Bbs_tabom_vote_type_valid(vote_type) {
-		return_data["response"] = "error"
-		return_data["data"] = "vote_type"
-		return return_data
+		return Api_bbs_tabom_post_result{}, tool.Api_error_general("vote_type")
 	}
 
 	auth_info := tool.Get_auth_info(db, config.IP)
-	var result map[string]any
+	var result Api_bbs_tabom_post_result
+	var result_err *tool.Api_error
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
 		target_response, target_err := Bbs_post_vote_target_check(tx, db, set_id, set_code, config.IP, auth_info)
 		if target_err != nil {
 			return target_err
 		}
 		if target_response != "ok" {
-			result = map[string]any{"response": target_response}
 			if target_response == "not exist" {
-				result["data"] = "post"
+				result_err = tool.Api_error_not_exist("post")
+			} else {
+				result_err = tool.New_api_error(tool.Api_status(target_response), "")
 			}
 			return nil
 		}
-		result, target_err = Api_bbs_tabom_post(tx, config.IP, set_id, set_code, vote_type)
+		result, result_err, target_err = Api_bbs_tabom_post(tx, config.IP, set_id, set_code, vote_type)
 		return target_err
 	}); err != nil {
-		if Bbs_board_missing_response(return_data, err, "bbs") {
-			return return_data
+		if errors.Is(err, bbs_board_missing_error) {
+			return Api_bbs_tabom_post_result{}, tool.Api_error_not_exist("bbs")
 		}
-		return map[string]any{"response": "error", "data": "database"}
+		return Api_bbs_tabom_post_result{}, tool.Api_error_general("database")
 	}
-	return result
+	return result, result_err
 }

@@ -20,7 +20,7 @@ func View_thread(config tool.Config, topic_num string, doc_name string, page str
 	}
 
 	api_data := Api_thread_bbs_post(config, topic_num, doc_name, values.Get("content"), values.Get("topic"), values.Get("title"))
-	response, _ := api_data["response"].(string)
+	response := api_data.Response
 	if new_topic && response == "empty data" {
 		return tool.Get_redirect("/bbs/in/" + tool.Url_parser(thread_bbs_id))
 	}
@@ -34,7 +34,7 @@ func View_thread(config tool.Config, topic_num string, doc_name string, page str
 		return error_page("auth")
 	}
 	if response != "ok" {
-		error_name, _ := api_data["data"].(string)
+		error_name := api_data.Data
 		if error_name == "" {
 			error_name = "error"
 		}
@@ -42,8 +42,8 @@ func View_thread(config tool.Config, topic_num string, doc_name string, page str
 	}
 
 	if new_topic {
-		topic_num, _ = api_data["topic_num"].(string)
+		topic_num = api_data.Topic_num
 	}
-	comment_num, _ := api_data["comment_num"].(string)
+	comment_num := api_data.Comment_num
 	return tool.Get_redirect("/bbs/w/" + tool.Url_parser(thread_bbs_id) + "/" + tool.Url_parser(topic_num) + "#" + tool.Url_parser(comment_num))
 }

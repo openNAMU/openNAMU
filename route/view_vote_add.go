@@ -13,12 +13,11 @@ func View_vote_add(config tool.Config, values url.Values) string {
 		return tool.Get_error_page(db, config, "auth")
 	}
 	if values != nil {
-		api_data := Api_vote_add_post(config, values.Encode())
-		response, _ := api_data["response"].(string)
-		if response == "ok" {
+		_, api_err := Api_vote_add_post(config, values.Encode())
+		if api_err == nil {
 			return tool.Get_redirect("/vote")
 		}
-		if response == "require auth" {
+		if api_err.Status == tool.Api_status_require_auth {
 			return tool.Get_error_page(db, config, "auth")
 		}
 		return tool.Get_error_page(db, config, "error")

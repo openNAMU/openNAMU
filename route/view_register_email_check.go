@@ -41,9 +41,8 @@ func View_register_email_check(config tool.Config, values url.Values) string {
 		return tool.Get_redirect("/register/submit")
 	}
 
-	result := Api_add_user_invite(config, id, pw, email, "", invite_hash)
-	if result["response"] != "ok" {
-		if result["data"] == "invite error" {
+	if api_err := Api_add_user_invite(config, id, pw, email, "", invite_hash); api_err != nil {
+		if api_err.Code == "invite error" {
 			return tool.Get_error_page(db, config, "invite error")
 		}
 		return tool.Get_error_page(db, config, "register error")

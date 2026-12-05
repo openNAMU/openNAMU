@@ -2,13 +2,19 @@ package route
 
 import (
 	"context"
+	"fmt"
 	"opennamu/route/tool"
 
 	"github.com/google/generative-ai-go/genai"
 	"google.golang.org/api/option"
 )
 
-func Api_func_llm(config tool.Config, prompt string) map[string]any {
+// Api_func_llm_result는 LLM 응답 결과다.
+type Api_func_llm_result struct {
+	Data string `json:"data"`
+}
+
+func Api_func_llm(config tool.Config, prompt string) Api_func_llm_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -36,7 +42,5 @@ func Api_func_llm(config tool.Config, prompt string) map[string]any {
 
 	text := resp.Candidates[0].Content.Parts[0]
 
-	return_data := make(map[string]any)
-	return_data["data"] = text
-	return return_data
+	return Api_func_llm_result{Data: fmt.Sprint(text)}
 }

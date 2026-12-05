@@ -549,7 +549,7 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 	cfg := tool.Config{IP: "admin-9"}
 
 	// 25a. valid value persists.
-	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "203.0.113.0/24"}); r["response"] != "ok" {
+	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "203.0.113.0/24"}); r != nil {
 		t.Fatalf("valid trusted_proxies rejected: %v", r)
 	}
 	if got := firstSetting(db, "trusted_proxies"); got != "203.0.113.0/24" {
@@ -557,7 +557,7 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 	}
 
 	// 25b. catch-all rejected; previous value preserved.
-	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "0.0.0.0/0"}); r["response"] != "error" {
+	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "0.0.0.0/0"}); r == nil || r.Status != tool.Api_status_error {
 		t.Fatalf("catch-all accepted: %v", r)
 	}
 	if got := firstSetting(db, "trusted_proxies"); got != "203.0.113.0/24" {
@@ -565,7 +565,7 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 	}
 
 	// 25c. malformed rejected; previous value preserved.
-	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "not-an-ip"}); r["response"] != "error" {
+	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "not-an-ip"}); r == nil || r.Status != tool.Api_status_error {
 		t.Fatalf("malformed accepted: %v", r)
 	}
 	if got := firstSetting(db, "trusted_proxies"); got != "203.0.113.0/24" {

@@ -145,15 +145,15 @@ func Bbs_subscription_toggle(db *sql.DB, user_id string, watch_type string, set_
 	return Bbs_board_write_transaction(db, set_id, set_code, toggle)
 }
 
-func Api_bbs_bookmark_post(config tool.Config, set_id string, set_code string) map[string]any {
+func Api_bbs_bookmark_post(config tool.Config, set_id string, set_code string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 	if !Bbs_subscription_post_id_valid(set_id, set_code) {
-		return map[string]any{"response": "not exist", "data": "post"}
+		return tool.Api_error_not_exist("post")
 	}
 
 	key := Bbs_watch_key(set_id, set_code)
@@ -163,9 +163,9 @@ func Api_bbs_bookmark_post(config tool.Config, set_id string, set_code string) m
 	if !post_exists || !can_view {
 		if !has_bookmark {
 			if !post_exists {
-				return map[string]any{"response": "not exist", "data": "post"}
+				return tool.Api_error_not_exist("post")
 			}
-			return map[string]any{"response": "require auth"}
+			return tool.Api_error_require_auth("")
 		}
 		if err := tool.DB_transaction_retry(db, func(tx *sql.Tx) error {
 			_, err := tx.Exec(
@@ -178,27 +178,33 @@ func Api_bbs_bookmark_post(config tool.Config, set_id string, set_code string) m
 		}); err != nil {
 			panic(err)
 		}
-		return map[string]any{"response": "ok"}
+		return nil
 	}
 
 	if err := Bbs_subscription_toggle(db, config.IP, bbs_bookmark_list_type, set_id, set_code, key); err != nil {
 		if errors.Is(err, bbs_board_missing_error) {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
-	return map[string]any{"response": "ok"}
+	return nil
 }
 
-func Api_bbs_bookmark_view(config tool.Config, set_id string, set_code string) map[string]any {
+// Api_bbs_subscription_view_result는 게시판 감시 상태 결과다.
+type Api_bbs_subscription_view_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     map[string]string `json:"data,omitempty"`
+}
+
+func Api_bbs_bookmark_view(config tool.Config, set_id string, set_code string) Api_bbs_subscription_view_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_require_auth}
 	}
 	if !Bbs_subscription_post_id_valid(set_id, set_code) {
-		return map[string]any{"response": "not exist"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 	}
 	key := Bbs_watch_key(set_id, set_code)
 	bookmarked := tool.Get_user_set_data_match(db, config.IP, bbs_bookmark_list_type, key)
@@ -221,22 +227,22 @@ func Api_bbs_bookmark_view(config tool.Config, set_id string, set_code string) m
 	if !bbs_exists || !post_exists || !can_view {
 		if !bookmarked {
 			if !bbs_exists || !post_exists {
-				return map[string]any{"response": "not exist"}
+				return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 			}
-			return map[string]any{"response": "require auth"}
+			return Api_bbs_subscription_view_result{Response: tool.Api_status_require_auth}
 		}
-		return map[string]any{
-			"response": "ok",
-			"data": map[string]string{
+		return Api_bbs_subscription_view_result{
+			Response: tool.Api_status_ok,
+			Data: map[string]string{
 				"available": "false",
 				"watched":   "true",
 			},
 		}
 	}
 
-	return map[string]any{
-		"response": "ok",
-		"data": map[string]string{
+	return Api_bbs_subscription_view_result{
+		Response: tool.Api_status_ok,
+		Data: map[string]string{
 			"available": "true",
 			"bbs_name":  bbs_name,
 			"title":     title,
@@ -245,15 +251,15 @@ func Api_bbs_bookmark_view(config tool.Config, set_id string, set_code string) m
 	}
 }
 
-func Api_bbs_board_watch_post(config tool.Config, set_id string) map[string]any {
+func Api_bbs_board_watch_post(config tool.Config, set_id string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 	if !Bbs_subscription_board_id_valid(set_id) {
-		return map[string]any{"response": "not exist", "data": "bbs"}
+		return tool.Api_error_not_exist("bbs")
 	}
 	watching := tool.Get_user_set_data_match(db, config.IP, bbs_board_watch_list_type, set_id)
 	bbs_name := ""
@@ -267,9 +273,9 @@ func Api_bbs_board_watch_post(config tool.Config, set_id string) map[string]any 
 	if !can_view {
 		if !watching {
 			if !bbs_exists {
-				return map[string]any{"response": "not exist", "data": "bbs"}
+				return tool.Api_error_not_exist("bbs")
 			}
-			return map[string]any{"response": "require auth"}
+			return tool.Api_error_require_auth("")
 		}
 		if err := tool.DB_transaction_retry(db, func(tx *sql.Tx) error {
 			_, err := tx.Exec(
@@ -282,27 +288,27 @@ func Api_bbs_board_watch_post(config tool.Config, set_id string) map[string]any 
 		}); err != nil {
 			panic(err)
 		}
-		return map[string]any{"response": "ok"}
+		return nil
 	}
 
 	if err := Bbs_subscription_toggle(db, config.IP, bbs_board_watch_list_type, set_id, "", set_id); err != nil {
 		if errors.Is(err, bbs_board_missing_error) {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return tool.Api_error_not_exist("bbs")
 		}
 		panic(err)
 	}
-	return map[string]any{"response": "ok"}
+	return nil
 }
 
-func Api_bbs_board_watch_view(config tool.Config, set_id string) map[string]any {
+func Api_bbs_board_watch_view(config tool.Config, set_id string) Api_bbs_subscription_view_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_require_auth}
 	}
 	if !Bbs_subscription_board_id_valid(set_id) {
-		return map[string]any{"response": "not exist"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 	}
 	watching := tool.Get_user_set_data_match(db, config.IP, bbs_board_watch_list_type, set_id)
 	bbs_name := ""
@@ -315,21 +321,21 @@ func Api_bbs_board_watch_view(config tool.Config, set_id string) map[string]any 
 	if !bbs_exists || !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
 		if !watching {
 			if !bbs_exists {
-				return map[string]any{"response": "not exist"}
+				return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 			}
-			return map[string]any{"response": "require auth"}
+			return Api_bbs_subscription_view_result{Response: tool.Api_status_require_auth}
 		}
-		return map[string]any{
-			"response": "ok",
-			"data": map[string]string{
+		return Api_bbs_subscription_view_result{
+			Response: tool.Api_status_ok,
+			Data: map[string]string{
 				"available": "false",
 				"watched":   "true",
 			},
 		}
 	}
-	return map[string]any{
-		"response": "ok",
-		"data": map[string]string{
+	return Api_bbs_subscription_view_result{
+		Response: tool.Api_status_ok,
+		Data: map[string]string{
 			"available": "true",
 			"bbs_name":  bbs_name,
 			"watched":   strconv.FormatBool(watching),
@@ -337,20 +343,20 @@ func Api_bbs_board_watch_view(config tool.Config, set_id string) map[string]any 
 	}
 }
 
-func Api_bbs_tag_watch_post(config tool.Config, set_id string, tag string) map[string]any {
+func Api_bbs_tag_watch_post(config tool.Config, set_id string, tag string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return tool.Api_error_require_auth("")
 	}
 	tag = strings.TrimSpace(tag)
 	if !Bbs_tag_watch_value_valid(tag) {
-		return map[string]any{"response": "error", "data": "tag"}
+		return tool.Api_error_general("tag")
 	}
 	if set_id != "" {
 		if !Bbs_subscription_board_id_valid(set_id) {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return tool.Api_error_not_exist("bbs")
 		}
 		bbs_name := ""
 		if !tool.QueryRow_DB(
@@ -359,10 +365,10 @@ func Api_bbs_tag_watch_post(config tool.Config, set_id string, tag string) map[s
 			[]any{&bbs_name},
 			set_id,
 		) {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return tool.Api_error_not_exist("bbs")
 		}
 		if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
-			return map[string]any{"response": "require auth"}
+			return tool.Api_error_require_auth("")
 		}
 	}
 
@@ -395,24 +401,24 @@ func Api_bbs_tag_watch_post(config tool.Config, set_id string, tag string) map[s
 	}); err != nil {
 		panic(err)
 	}
-	return map[string]any{"response": "ok"}
+	return nil
 }
 
-func Api_bbs_tag_watch_view(config tool.Config, set_id string, tag string) map[string]any {
+func Api_bbs_tag_watch_view(config tool.Config, set_id string, tag string) Api_bbs_subscription_view_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_require_auth}
 	}
 	tag = strings.TrimSpace(tag)
 	if !Bbs_tag_watch_value_valid(tag) {
-		return map[string]any{"response": "not exist"}
+		return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 	}
 	bbs_name := ""
 	if set_id != "" {
 		if !Bbs_subscription_board_id_valid(set_id) {
-			return map[string]any{"response": "not exist"}
+			return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 		}
 		if !tool.QueryRow_DB(
 			db,
@@ -420,16 +426,16 @@ func Api_bbs_tag_watch_view(config tool.Config, set_id string, tag string) map[s
 			[]any{&bbs_name},
 			set_id,
 		) {
-			return map[string]any{"response": "not exist"}
+			return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 		}
 		if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
-			return map[string]any{"response": "require auth"}
+			return Api_bbs_subscription_view_result{Response: tool.Api_status_require_auth}
 		}
 	}
 	watching := len(Bbs_tag_watch_rows(db, config.IP, tag)) > 0
-	return map[string]any{
-		"response": "ok",
-		"data": map[string]string{
+	return Api_bbs_subscription_view_result{
+		Response: tool.Api_status_ok,
+		Data: map[string]string{
 			"available": "true",
 			"bbs_name":  bbs_name,
 			"tag":       tag,

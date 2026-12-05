@@ -19,6 +19,6 @@ func View_setting_404_page_post(config tool.Config, form map[string]string) stri
 		return View_setting_404_page_data(db, config, page, content, true)
 	}
 
-	api_data := Api_setting_404_page_post(config, page, content)
-	return tool.Api_post_redirect(db, config, api_data, "/setting/404_page")
+	api_err := Api_setting_404_page_post(config, page, content)
+	return tool.Api_post_redirect_error(db, config, api_err, "/setting/404_page")
 }

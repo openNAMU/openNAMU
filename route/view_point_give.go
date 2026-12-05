@@ -15,11 +15,11 @@ func View_point_give(config tool.Config, values url.Values) string {
 	}
 
 	if values != nil {
-		result := Api_point_give_post(config, values.Get("user_name"), values.Get("amount"))
-		if result["response"] == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if result["response"] != "ok" {
+		_, api_err := Api_point_give_post(config, values.Get("user_name"), values.Get("amount"))
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/point/give")

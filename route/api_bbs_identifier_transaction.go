@@ -88,15 +88,6 @@ func Bbs_board_write_transaction(db *sql.DB, board_id string, post_code string, 
 	return err
 }
 
-func Bbs_board_missing_response(return_data map[string]any, err error, data string) bool {
-	if !errors.Is(err, bbs_board_missing_error) {
-		return false
-	}
-	return_data["response"] = "not exist"
-	return_data["data"] = data
-	return true
-}
-
 // Bbs_board_id_allocation_transaction serializes allocation across all user
 // boards without reusing an existing board/post scope. Local backends anchor
 // the transaction on reserved board 0 (or its existing special-board fallback).

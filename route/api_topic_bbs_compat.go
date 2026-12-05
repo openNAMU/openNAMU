@@ -2,38 +2,72 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_topic_bbs(config tool.Config, tool_name string, topic_num string, s_num string, e_num string) map[string]any {
+// Api_topic_bbs_comment는 토픽 댓글 정보다.
+type Api_topic_bbs_comment struct {
+	Id        string `json:"id"`
+	Data      string `json:"data"`
+	Date      string `json:"date"`
+	Ip        string `json:"ip"`
+	Ip_render string `json:"ip_render"`
+	Blind     string `json:"blind"`
+}
+
+// Api_topic_bbs_language는 토픽 UI 언어 문자열이다.
+type Api_topic_bbs_language struct {
+	Tool   string `json:"tool"`
+	Render string `json:"render"`
+}
+
+// Api_topic_bbs_result는 토픽 조회 결과다.
+type Api_topic_bbs_result struct {
+	Response tool.Api_status         `json:"response"`
+	Length   string                  `json:"length,omitempty"`
+	Data     []Api_topic_bbs_comment `json:"data,omitempty"`
+	Language *Api_topic_bbs_language `json:"language,omitempty"`
+}
+
+func Api_topic_bbs(config tool.Config, tool_name string, topic_num string, s_num string, e_num string) (Api_topic_bbs_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	thread_data := Api_thread_bbs(config, tool_name, topic_num, s_num, e_num)
 	if tool_name == "length" {
-		length, _ := thread_data["comment"].(string)
-		return map[string]any{
-			"response": thread_data["response"],
-			"length":   length,
+		if blocked, is_blocked := Api_thread_bbs_length_check(config, topic_num); is_blocked {
+			if blocked.Missing != nil {
+				return Api_topic_bbs_result{Response: blocked.Missing.Response}, nil
+			}
+			return Api_topic_bbs_result{Response: blocked.Denied.Response}, nil
 		}
+		length_data, length_err := Api_thread_bbs_length(config, topic_num)
+		if length_err != nil {
+			return Api_topic_bbs_result{Response: length_err.Status}, length_err
+		}
+		return Api_topic_bbs_result{Response: length_data.Response, Length: length_data.Comment}, nil
 	}
 
-	comments, _ := thread_data["data"].([]map[string]string)
-	data_list := []map[string]string{}
+	thread_data, thread_err := Api_thread_bbs(config, tool_name, topic_num, s_num, e_num)
+	if thread_err != nil {
+		return Api_topic_bbs_result{Response: thread_err.Status}, thread_err
+	}
+	result := Api_topic_bbs_result{Response: thread_data.Response}
+
+	comments := thread_data.Data
+	data_list := []Api_topic_bbs_comment{}
 	for _, comment := range comments {
-		data_list = append(data_list, map[string]string{
-			"id":        comment["code"],
-			"data":      comment["comment"],
-			"date":      comment["comment_date"],
-			"ip":        comment["comment_user_id"],
-			"ip_render": comment["comment_user_id_render"],
-			"blind":     comment["blind"],
+		data_list = append(data_list, Api_topic_bbs_comment{
+			Id:        comment["code"],
+			Data:      comment["comment"],
+			Date:      comment["comment_date"],
+			Ip:        comment["comment_user_id"],
+			Ip_render: comment["comment_user_id_render"],
+			Blind:     comment["blind"],
 		})
 	}
 
-	return map[string]any{
-		"response": thread_data["response"],
-		"data":     data_list,
-		"language": map[string]string{
-			"tool":   tool.Get_language(db, "tool", false),
-			"render": tool.Get_language(db, "render", false),
-		},
+	result.Data = data_list
+	result.Language = &Api_topic_bbs_language{
+		Tool:   tool.Get_language(db, "tool", false),
+		Render: tool.Get_language(db, "render", false),
 	}
+
+	return result, nil
 }

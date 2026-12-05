@@ -6,19 +6,15 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_user_email_check_post(config tool.Config, key string, email string, input_key string) map[string]any {
+func Api_user_email_check_post(config tool.Config, key string, email string, input_key string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	if tool.IP_or_user(config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if key == "" || email == "" || key != input_key {
-		return_data["response"] = "error"
-		return_data["data"] = "key error"
-		return return_data
+		return tool.Api_error_general("key error")
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		User_delete(tx, config.IP, "email")
@@ -27,6 +23,5 @@ func Api_user_email_check_post(config tool.Config, key string, email string, inp
 	}); err != nil {
 		panic(err)
 	}
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

@@ -87,10 +87,10 @@ func File_replace_acl_history_count(t *testing.T, db *sql.DB) int {
 	return count
 }
 
-func File_replace_acl_upload(t *testing.T, ip string, data []byte, replace bool) map[string]any {
+func File_replace_acl_upload(t *testing.T, ip string, data []byte, replace bool) (route.Api_file_upload_result, *tool.Api_error) {
 	t.Helper()
 
-	result := route.Api_file_upload_post_reader(
+	result, api_err := route.Api_file_upload_post_reader(
 		tool.Config{IP: ip},
 		"Logo",
 		bytes.NewReader(data),
@@ -103,7 +103,7 @@ func File_replace_acl_upload(t *testing.T, ip string, data []byte, replace bool)
 		replace,
 	)
 
-	return result
+	return result, api_err
 }
 
 // Test_file_replace_requires_page_edit_permission locks the fix for the upload
@@ -117,9 +117,9 @@ func Test_file_replace_requires_page_edit_permission(t *testing.T) {
 	attacker_bytes := []byte("ATTACKER-REPLACED-BYTES")
 
 	// 1. 익명 사용자는 페이지 편집 권한이 없으므로 교체할 수 없다.
-	result := File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, true)
-	if response, _ := result["response"].(string); response != "require auth" {
-		t.Fatalf("anonymous replace response = %v, want require auth", result)
+	_, api_err := File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, true)
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("anonymous replace error = %v, want require auth", api_err)
 	}
 	if stored, _ := os.ReadFile(stored_path); !bytes.Equal(stored, []byte("ORIGINAL-OWNER-BYTES")) {
 		t.Fatalf("anonymous replace changed stored bytes: %q", stored)
@@ -129,15 +129,15 @@ func Test_file_replace_requires_page_edit_permission(t *testing.T) {
 	}
 
 	// 2. replace를 쓰지 않은 기존 동작은 그대로다.
-	result = File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, false)
-	if data, _ := result["data"].(string); data != "already exist" {
-		t.Fatalf("replace=false response = %v, want already exist", result)
+	_, api_err = File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, false)
+	if api_err == nil || api_err.Code != "already exist" {
+		t.Fatalf("replace=false error = %v, want already exist", api_err)
 	}
 
 	// 3. 관리자는 교체할 수 있고, 교체 기록이 남는다.
-	result = File_replace_acl_upload(t, "owner_ip", attacker_bytes, true)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("owner replace response = %v, want ok", result)
+	_, api_err = File_replace_acl_upload(t, "owner_ip", attacker_bytes, true)
+	if api_err != nil {
+		t.Fatalf("owner replace error = %v, want ok", api_err)
 	}
 	if stored, _ := os.ReadFile(stored_path); !bytes.Equal(stored, attacker_bytes) {
 		t.Fatalf("owner replace did not change stored bytes: %q", stored)
@@ -169,9 +169,9 @@ func Test_file_replace_allows_page_editor(t *testing.T) {
 	}
 
 	new_bytes := []byte("USER-REPLACED-BYTES")
-	result := File_replace_acl_upload(t, "user_ip", new_bytes, true)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("editor replace response = %v, want ok", result)
+	_, api_err := File_replace_acl_upload(t, "user_ip", new_bytes, true)
+	if api_err != nil {
+		t.Fatalf("editor replace error = %v, want ok", api_err)
 	}
 	if stored, _ := os.ReadFile(stored_path); !bytes.Equal(stored, new_bytes) {
 		t.Fatalf("editor replace did not change stored bytes: %q", stored)
@@ -191,17 +191,17 @@ func Test_file_replace_orphan_file_needs_delete_permission(t *testing.T) {
 	stored_path := File_replace_acl_seed_page(t, db, image_dir, false)
 	attacker_bytes := []byte("ATTACKER-REPLACED-BYTES")
 
-	result := File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, true)
-	if response, _ := result["response"].(string); response != "require auth" {
-		t.Fatalf("anonymous orphan replace response = %v, want require auth", result)
+	_, api_err := File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, true)
+	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("anonymous orphan replace error = %v, want require auth", api_err)
 	}
 	if stored, _ := os.ReadFile(stored_path); !bytes.Equal(stored, []byte("ORIGINAL-OWNER-BYTES")) {
 		t.Fatalf("anonymous orphan replace changed stored bytes: %q", stored)
 	}
 
-	result = File_replace_acl_upload(t, "owner_ip", attacker_bytes, true)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("owner orphan replace response = %v, want ok", result)
+	_, api_err = File_replace_acl_upload(t, "owner_ip", attacker_bytes, true)
+	if api_err != nil {
+		t.Fatalf("owner orphan replace error = %v, want ok", api_err)
 	}
 	if stored, _ := os.ReadFile(stored_path); !bytes.Equal(stored, attacker_bytes) {
 		t.Fatalf("owner orphan replace did not change stored bytes: %q", stored)

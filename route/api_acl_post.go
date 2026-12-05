@@ -93,27 +93,25 @@ func Acl_document_set_value(db tool.DB_runner, doc_name string, set_name string)
 	return data
 }
 
-func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url.Values) map[string]any {
+func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url.Values) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	allowed := tool.Check_permission(db, "document_acl_manage", config.IP)
 	if !multiple && strings.HasPrefix(doc_name, "user:") && strings.TrimPrefix(doc_name, "user:") == config.IP {
 		allowed = true
 	}
 	if !allowed {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 
 	for _, field := range []string{"document_top_markup", "document_editor_top_markup"} {
 		if _, exists := values[field]; exists && !Setting_markup_trusted_value_valid(values.Get(field)) {
-			return map[string]any{"response": "error", "data": "invalid data"}
+			return tool.Api_error_general("invalid data")
 		}
 	}
 	if _, exists := values["document_markup"]; exists && !Setting_markup_value_valid(values.Get("document_markup")) {
-		return map[string]any{"response": "error", "data": "invalid data"}
+		return tool.Api_error_general("invalid data")
 	}
 
 	if values.Get("acl_action") != "" {
@@ -121,14 +119,10 @@ func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url
 		group := values.Get("acl_group")
 		action := values.Get("acl_action")
 		if !tool.Arr_in_str(document_acl_group_fields, field) || !tool.Arr_in_str([]string{"add", "delete"}, action) || group == "" {
-			return_data["response"] = "error"
-			return_data["data"] = "error"
-			return return_data
+			return tool.Api_error_general("error")
 		}
 		if action == "add" && !Acl_value_valid(db, group) {
-			return_data["response"] = "error"
-			return_data["data"] = "error"
-			return return_data
+			return tool.Api_error_general("error")
 		}
 
 		names := []string{doc_name}
@@ -151,8 +145,7 @@ func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url
 		}); err != nil {
 			panic(err)
 		}
-		return_data["response"] = "ok"
-		return return_data
+		return nil
 	}
 
 	if multiple {
@@ -192,12 +185,10 @@ func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url
 		}); err != nil {
 			panic(err)
 		}
-		return_data["response"] = "ok"
-		return return_data
+		return nil
 	}
 	if doc_name == "" {
-		return_data["response"] = "redirect"
-		return return_data
+		return tool.New_api_error(tool.Api_status("redirect"), "")
 	}
 
 	old_markup := tool.Get_document_setting_value(db, doc_name, "document_markup", "")
@@ -232,6 +223,5 @@ func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url
 			markup.Get_render(db, doc_name, data, "backlink")
 		}
 	}
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

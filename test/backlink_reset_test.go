@@ -27,8 +27,8 @@ func Test_Reset_rebuilds_backlinks(t *testing.T) {
 	exec("insert into data (title, data, type) values ('bl_dst_b', 'content b', 'document')")
 	exec("insert into data (title, data, type) values ('bl_nolink', 'no links here', 'document')")
 
-	out := route.Api_setting_backlink_reset_post(admin)
-	if out["response"] != "ok" {
+	out, api_err := route.Api_setting_backlink_reset_post(admin)
+	if api_err != nil || out.Response != tool.Api_status_ok {
 		t.Fatalf("reset response = %v, want ok", out)
 	}
 
@@ -70,12 +70,12 @@ func Test_Reset_does_not_restore_deleted_doc(t *testing.T) {
 	// when rebuilt and must NOT be restored.
 	exec("delete from data where title = 'bl_del_a'")
 
-	out := route.Api_setting_backlink_reset_post(admin)
+	out, api_err := route.Api_setting_backlink_reset_post(admin)
 	// The deleted doc has no content at reset time, so it is not enumerated and
 	// cannot be rebuilt; the remaining doc rebuilds cleanly. The response must
 	// therefore reflect a clean rebuild (never an error state that would imply
 	// a restoration of a doc that should not exist).
-	if out["response"] != "ok" {
+	if api_err != nil || out.Response != tool.Api_status_ok {
 		t.Fatalf("reset response = %v, want ok (deleted doc must not be restored)", out)
 	}
 	// The deleted doc must have no backlink rows (it was wiped and must NOT be

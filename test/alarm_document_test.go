@@ -113,37 +113,37 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 	config := alarm_document_config(alarm_document_admin_ip)
 
 	result := route.Api_alarm_document_preview(config, "DocA", "<b>hello</b>", "all", 0)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("preview response = %v", result["response"])
+	if result.Response != tool.Api_status("ok") {
+		t.Fatalf("preview response = %v", result.Response)
 	}
-	if count, _ := result["count"].(int); count != 4 {
-		t.Fatalf("preview count = %v, want 4", result["count"])
+	if result.Count != 4 {
+		t.Fatalf("preview count = %v, want 4", result.Count)
 	}
-	if total, _ := result["total"].(int); total != 8 {
-		t.Fatalf("preview total = %v, want 8", result["total"])
+	if result.Total != 8 {
+		t.Fatalf("preview total = %v, want 8", result.Total)
 	}
 
 	// 최근 범위 옵션
 	result = route.Api_alarm_document_preview(config, "DocA", "<b>hello</b>", "recent", 30)
-	if count, _ := result["count"].(int); count != 3 {
-		t.Fatalf("recent preview count = %v, want 3", result["count"])
+	if result.Count != 3 {
+		t.Fatalf("recent preview count = %v, want 3", result.Count)
 	}
 
 	// 삭제 문서(history만 존재)
 	result = route.Api_alarm_document_preview(config, "DeletedDoc", "deleted", "all", 0)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("deleted doc preview response = %v", result["response"])
+	if result.Response != tool.Api_status("ok") {
+		t.Fatalf("deleted doc preview response = %v", result.Response)
 	}
-	if exists, _ := result["exists"].(bool); exists {
+	if result.Exists {
 		t.Fatal("deleted document was reported as existing")
 	}
 
 	// 메시지 검증
-	if response, _ := route.Api_alarm_document_preview(config, "DocA", "", "all", 0)["response"].(string); response != "invalid" {
-		t.Fatalf("empty message response = %v", response)
+	if got := route.Api_alarm_document_preview(config, "DocA", "", "all", 0).Response; got != tool.Api_status("invalid") {
+		t.Fatalf("empty message response = %v", got)
 	}
-	if response, _ := route.Api_alarm_document_preview(config, "DocA", strings.Repeat("a", 4001), "all", 0)["response"].(string); response != "invalid" {
-		t.Fatalf("long message response = %v", response)
+	if got := route.Api_alarm_document_preview(config, "DocA", strings.Repeat("a", 4001), "all", 0).Response; got != tool.Api_status("invalid") {
+		t.Fatalf("long message response = %v", got)
 	}
 
 	// 상한
@@ -151,16 +151,16 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 	tool.Alarm_document_recipient_cap = 2
 	result = route.Api_alarm_document_preview(config, "DocA", "<b>hello</b>", "all", 0)
 	tool.Alarm_document_recipient_cap = previous_cap
-	if response, _ := result["response"].(string); response != "too_many" {
-		t.Fatalf("over-cap response = %v", result["response"])
+	if result.Response != tool.Api_status("too_many") {
+		t.Fatalf("over-cap response = %v", result.Response)
 	}
-	if count, _ := result["count"].(int); count != 4 {
-		t.Fatalf("over-cap count = %v, want 4", result["count"])
+	if result.Count != 4 {
+		t.Fatalf("over-cap count = %v, want 4", result.Count)
 	}
 
 	// 권한 없음
-	if response, _ := route.Api_alarm_document_preview(alarm_document_config("1.2.3.4"), "DocA", "x", "all", 0)["response"].(string); response != "require auth" {
-		t.Fatalf("non-admin response = %v", response)
+	if got := route.Api_alarm_document_preview(alarm_document_config("1.2.3.4"), "DocA", "x", "all", 0).Response; got != tool.Api_status("require auth") {
+		t.Fatalf("non-admin response = %v", got)
 	}
 }
 
@@ -205,11 +205,11 @@ func Test_Api_alarm_document_send_async(t *testing.T) {
 
 	config := alarm_document_config(alarm_document_admin_ip)
 	result := route.Api_alarm_document_send(config, "DocA", "<b>async</b>", "all", 0)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("send response = %v", result["response"])
+	if result.Response != tool.Api_status("ok") {
+		t.Fatalf("send response = %v", result.Response)
 	}
-	if count, _ := result["count"].(int); count != 4 {
-		t.Fatalf("send count = %v, want 4", result["count"])
+	if result.Count != 4 {
+		t.Fatalf("send count = %v, want 4", result.Count)
 	}
 
 	wait_alarm_document_notices(t, db, []string{"Alice", "Bob", "Carol", "SettingUser"}, "DocA", "<b>async</b>")
@@ -237,8 +237,8 @@ func Test_Api_alarm_document_send_deleted_document(t *testing.T) {
 
 	config := alarm_document_config(alarm_document_admin_ip)
 	result := route.Api_alarm_document_send(config, "DeletedDoc", "deleted notice", "all", 0)
-	if response, _ := result["response"].(string); response != "ok" {
-		t.Fatalf("deleted doc send response = %v", result["response"])
+	if result.Response != tool.Api_status("ok") {
+		t.Fatalf("deleted doc send response = %v", result.Response)
 	}
 
 	wait_alarm_document_notices(t, db, []string{"Alice"}, "DeletedDoc", "deleted notice")

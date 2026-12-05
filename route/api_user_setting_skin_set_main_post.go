@@ -6,19 +6,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_user_setting_skin_set_main_post(config tool.Config, user_set_list map[string]string) map[string]any {
+func Api_user_setting_skin_set_main_post(config tool.Config, user_set_list map[string]string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
-
 	if tool.IP_or_user(config.IP) {
-		return_data["response"] = "require auth"
-
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
-
-	return_data["response"] = "ok"
 
 	set_list := Get_main_skin_set_list(db)
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -37,7 +31,7 @@ func Api_user_setting_skin_set_main_post(config tool.Config, user_set_list map[s
 		panic(err)
 	}
 
-	return return_data
+	return nil
 }
 
 func Get_main_skin_set_list(db *sql.DB) map[string][][]string {

@@ -39,12 +39,12 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 				wg.Add(1)
 				go func(i int) {
 					defer wg.Done()
-				defer func() {
-					if r := recover(); r != nil {
-						_ = r
-						atomic.AddInt64(&panic_count, 1)
-					}
-				}()
+					defer func() {
+						if r := recover(); r != nil {
+							_ = r
+							atomic.AddInt64(&panic_count, 1)
+						}
+					}()
 
 					tool.Send_alarm(db, "conc_from", target, fmt.Sprintf("concurrent %d", i))
 				}(i)
@@ -85,10 +85,10 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 			) && first_id != "" {
 				before_delete := count
 
-				out := route.Api_alarm_delete_post(tool.Config{IP: target}, "", first_id, false)
-				response := ""
-				if v, ok := out["response"].(string); ok {
-					response = v
+				api_err := route.Api_alarm_delete_post(tool.Config{IP: target}, "", first_id, false)
+				response := "ok"
+				if api_err != nil {
+					response = string(api_err.Status)
 				}
 				after_delete := notice_count(db, target)
 

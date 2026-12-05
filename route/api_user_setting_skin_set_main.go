@@ -2,14 +2,17 @@ package route
 
 import "opennamu/route/tool"
 
-func Api_user_setting_skin_set_main(config tool.Config) map[string]any {
+// Api_user_setting_skin_set_main_result는 스킨 설정 결과다.
+type Api_user_setting_skin_set_main_result struct {
+	Response tool.Api_status   `json:"response"`
+	Data     map[string]string `json:"data"`
+}
+
+func Api_user_setting_skin_set_main(config tool.Config) Api_user_setting_skin_set_main_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	set_list := Get_main_skin_set_list(db)
-
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
 
 	db_set_list := map[string]string{}
 	for k := range set_list {
@@ -25,7 +28,5 @@ func Api_user_setting_skin_set_main(config tool.Config) map[string]any {
 		db_set_list[k] = data
 	}
 
-	return_data["data"] = db_set_list
-
-	return return_data
+	return Api_user_setting_skin_set_main_result{Response: tool.Api_status_ok, Data: db_set_list}
 }

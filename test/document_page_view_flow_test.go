@@ -22,18 +22,18 @@ func Test_api_w_page_view_standalone_contract(t *testing.T) {
 			const doc_name = "PageViewApiTarget"
 
 			post_result := route.Api_w_page_view_post(config, doc_name)
-			if post_result["response"] != "ok" || len(post_result) != 1 {
-				t.Fatalf("page-view post response = %#v, want only response=ok", post_result)
+			if post_result != nil {
+				t.Fatalf("page-view post error = %#v, want nil", post_result)
 			}
-			if result := route.Api_w_page_view(config, doc_name); result["response"] != "ok" || result["data"] != 1 {
+			if result := route.Api_w_page_view(config, doc_name); result.Response != "ok" || result.Data != 1 {
 				t.Fatalf("standalone page-view read = %#v, want ok with count 1", result)
 			}
 
 			post_result = route.Api_w_page_view_post(config, doc_name)
-			if post_result["response"] != "ok" {
-				t.Fatalf("second page-view post = %#v, want ok", post_result)
+			if post_result != nil {
+				t.Fatalf("second page-view post error = %#v, want nil", post_result)
 			}
-			if result := route.Api_w_page_view(config, doc_name); result["response"] != "ok" || result["data"] != 2 {
+			if result := route.Api_w_page_view(config, doc_name); result.Response != "ok" || result.Data != 2 {
 				t.Fatalf("page-view read after second post = %#v, want count 2", result)
 			}
 
@@ -58,10 +58,10 @@ func Test_api_w_page_view_standalone_contract(t *testing.T) {
 			if _, err := db.Exec(`insert into other (name, data, coverage) values ('not_use_view_count', '1', '')`); err != nil {
 				t.Fatalf("disable view counts: %v", err)
 			}
-			if post_result := route.Api_w_page_view_post(config, doc_name); post_result["response"] != "ok" {
-				t.Fatalf("disabled page-view post = %#v, want ok", post_result)
+			if post_result := route.Api_w_page_view_post(config, doc_name); post_result != nil {
+				t.Fatalf("disabled page-view post error = %#v, want nil", post_result)
 			}
-			if result := route.Api_w_page_view(config, doc_name); result["response"] != "ok" || result["data"] != 0 {
+			if result := route.Api_w_page_view(config, doc_name); result.Response != "ok" || result.Data != 0 {
 				t.Fatalf("disabled page-view read = %#v, want ok with count 0", result)
 			}
 			for _, doc_rev := range counter_revisions {
@@ -93,9 +93,8 @@ func Test_api_w_page_view_post_concurrent_updates(t *testing.T) {
 							write_errors <- "page-view post panicked"
 						}
 					}()
-					result := route.Api_w_page_view_post(config, doc_name)
-					if result["response"] != "ok" {
-						write_errors <- "page-view post did not return ok"
+					if result := route.Api_w_page_view_post(config, doc_name); result != nil {
+						write_errors <- "page-view post returned an error"
 					}
 				}()
 			}
@@ -106,7 +105,7 @@ func Test_api_w_page_view_post_concurrent_updates(t *testing.T) {
 			}
 
 			result := route.Api_w_page_view(config, doc_name)
-			if result["response"] != "ok" || result["data"] != writer_count {
+			if result.Response != "ok" || result.Data != writer_count {
 				t.Fatalf("page-view count after concurrent posts = %#v, want %d", result, writer_count)
 			}
 			for _, doc_rev := range []string{tool.Get_month(), tool.Get_date()} {

@@ -7,13 +7,19 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_auth_invite_post(config tool.Config, action string, value string) map[string]any {
+// Api_auth_invite_result는 초대 토큰 발급/폐기 결과다.
+type Api_auth_invite_result struct {
+	Response tool.Api_status `json:"response"`
+	Token    string          `json:"token,omitempty"`
+}
+
+func Api_auth_invite_post(config tool.Config, action string, value string) Api_auth_invite_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := map[string]any{}
+	return_data := Api_auth_invite_result{}
 	if !tool.Check_permission(db, "user_manage", config.IP) {
-		return_data["response"] = "require auth"
+		return_data.Response = tool.Api_status_require_auth
 		return return_data
 	}
 
@@ -27,7 +33,7 @@ func Api_auth_invite_post(config tool.Config, action string, value string) map[s
 		}
 		raw, err := json.Marshal(record)
 		if err != nil {
-			return_data["response"] = "error"
+			return_data.Response = tool.Api_status_error
 			return return_data
 		}
 
@@ -42,12 +48,12 @@ func Api_auth_invite_post(config tool.Config, action string, value string) map[s
 			tool.Do_insert_auth_history(tx, config.IP, "invite_make")
 			return nil
 		}); err != nil {
-			return_data["response"] = "error"
+			return_data.Response = tool.Api_status_error
 			return return_data
 		}
 
-		return_data["response"] = "ok"
-		return_data["token"] = token
+		return_data.Response = tool.Api_status_ok
+		return_data.Token = token
 		return return_data
 
 	case "revoke":
@@ -70,17 +76,17 @@ func Api_auth_invite_post(config tool.Config, action string, value string) map[s
 			}
 			return nil
 		}); err != nil {
-			return_data["response"] = "error"
+			return_data.Response = tool.Api_status_error
 			return return_data
 		}
 		if !revoked {
-			return_data["response"] = "error"
+			return_data.Response = tool.Api_status_error
 			return return_data
 		}
-		return_data["response"] = "ok"
+		return_data.Response = tool.Api_status_ok
 		return return_data
 	}
 
-	return_data["response"] = "error"
+	return_data.Response = tool.Api_status_error
 	return return_data
 }

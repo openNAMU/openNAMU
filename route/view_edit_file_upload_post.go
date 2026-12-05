@@ -42,7 +42,7 @@ func View_edit_file_upload_post(config tool.Config, upload_files []Upload_file_d
 			file_reader = bytes.NewReader(v.File_data)
 		}
 
-		data := Api_file_upload_post_reader(
+		upload_result, api_err := Api_file_upload_post_reader(
 			config,
 			v.File_name,
 			file_reader,
@@ -54,18 +54,18 @@ func View_edit_file_upload_post(config tool.Config, upload_files []Upload_file_d
 			len(upload_files) > 1,
 			v.Replace == "1",
 		)
-		if data["response"] != "ok" {
-			if data["response"] == "require auth" {
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
 				return tool.Get_error_page(db, config, "auth")
 			}
 
-			error_name, _ := data["data"].(string)
+			error_name := api_err.Code
 			if error_name == "" {
 				error_name = "upload error"
 			}
 			return tool.Get_error_page(db, config, error_name)
 		}
-		last_doc, _ = data["data"].(string)
+		last_doc = upload_result.Doc_name
 	}
 
 	if last_doc == "" {

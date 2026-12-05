@@ -115,32 +115,32 @@ func Test_Bbs_slow_issue_a_moderator_post_edit_does_not_refresh_owner(t *testing
 	}
 
 	moderator := route.Api_bbs_w_edit_post(tool.Config{IP: "admin_ip", Session: &emptySession{}}, board, post, "", "moderated title", "moderated body", "", "", "")
-	if moderator["response"] != "ok" {
+	if moderator.Response != "ok" {
 		t.Fatalf("moderator edit response=%v, want ok", moderator)
 	}
 	new_post := route.Api_bbs_w_edit_post(tool.Config{IP: author, Session: &emptySession{}}, board, "", "", "new title", "new body", "", "", "")
-	if new_post["response"] != "ok" {
-		t.Fatalf("moderator edit incorrectly reset owner's board cooldown: response=%v data=%v", new_post["response"], new_post["data"])
+	if new_post.Response != "ok" {
+		t.Fatalf("moderator edit incorrectly reset owner's board cooldown: response=%v data=%v", new_post.Response, new_post.Data)
 	}
-	new_code, ok := new_post["data"].(string)
-	if !ok || new_code == "" {
-		t.Fatalf("new post code = %v, want non-empty string", new_post["data"])
+	new_code := new_post.Data
+	if new_code == "" {
+		t.Fatalf("new post code = %v, want non-empty string", new_post.Data)
 	}
 	if _, exists := tool.Get_bbs_data_value(db, board, new_code, tool.Bbs_post_creation_time_name); !exists {
 		t.Fatalf("new top-level post did not persist immutable creation metadata")
 	}
 	read := route.Api_bbs_w(tool.Config{IP: "admin_ip", Session: &emptySession{}}, board, new_code)
-	read_data, ok := read["data"].(map[string]string)
-	if read["response"] != "ok" || !ok {
-		t.Fatalf("post read response=%v data type=%T", read["response"], read["data"])
+	read_data := read.Data
+	if read.Response != tool.Api_status_ok || read_data == nil {
+		t.Fatalf("post read response=%v", read.Response)
 	}
 	if _, visible := read_data[tool.Bbs_post_creation_time_name]; visible {
 		t.Fatalf("internal creation metadata leaked through Api_bbs_w: %q", tool.Bbs_post_creation_time_name)
 	}
 	listing := route.Api_bbs(tool.Config{IP: "admin_ip", Session: &emptySession{}}, board, "1", "date")
-	listed_posts, ok := listing["data"].([]map[string]string)
-	if listing["response"] != "ok" || !ok {
-		t.Fatalf("board listing response=%v data type=%T", listing["response"], listing["data"])
+	listed_posts := listing.Data
+	if listing.Response != tool.Api_status_ok {
+		t.Fatalf("board listing response=%v", listing.Response)
 	}
 	for _, listed_post := range listed_posts {
 		if listed_post["set_code"] == new_code {
@@ -163,12 +163,12 @@ func Test_Bbs_slow_issue_a_thread_comment_api_does_not_reset_author(t *testing.T
 	}
 
 	created := route.Api_thread_bbs_post(cfg("userA"), "0", "", "topic body", "Issue A topic", "")
-	if created["response"] != "ok" {
+	if created.Response != "ok" {
 		t.Fatalf("topic creation response=%v, want ok", created)
 	}
-	topic_num, ok := created["topic_num"].(string)
-	if !ok || topic_num == "" {
-		t.Fatalf("topic_num = %v, want non-empty string", created["topic_num"])
+	topic_num := created.Topic_num
+	if topic_num == "" {
+		t.Fatalf("topic_num = %v, want non-empty string", created.Topic_num)
 	}
 	old_wall := walltimeAt(time.Now().Add(-2 * time.Hour))
 	if _, err := db.Exec(`update bbs_data set set_data = ? where set_name = 'date' and set_id = '-1' and set_code = ?`, old_wall, topic_num); err != nil {
@@ -179,11 +179,11 @@ func Test_Bbs_slow_issue_a_thread_comment_api_does_not_reset_author(t *testing.T
 	}
 
 	comment_b := route.Api_thread_bbs_post(cfg("userB"), topic_num, "", "comment by B", "", "")
-	if comment_b["response"] != "ok" {
+	if comment_b.Response != "ok" {
 		t.Fatalf("user B comment response=%v, want ok", comment_b)
 	}
 	comment_a := route.Api_thread_bbs_post(cfg("userA"), topic_num, "", "comment by A", "", "")
-	if comment_a["response"] != "ok" {
-		t.Fatalf("user B's comment incorrectly reset user A's cooldown: response=%v data=%v", comment_a["response"], comment_a["data"])
+	if comment_a.Response != "ok" {
+		t.Fatalf("user B's comment incorrectly reset user A's cooldown: response=%v data=%v", comment_a.Response, comment_a.Data)
 	}
 }

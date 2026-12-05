@@ -14,20 +14,22 @@ func View_setting_backlink_reset_post(config tool.Config, form map[string]string
 	if load != "normal" && load != "slow" {
 		load = "fast"
 	}
-	api_data := Api_setting_backlink_reset_post_internal(config, load)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
-		return tool.Get_error_page(db, config, "auth")
-	} else if response != "ok" && response != "partial_failure" && response != "failure" {
+	api_data, api_err := Api_setting_backlink_reset_post_internal(config, load)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
+
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	document_count_value, _ := api_data["document_count"].(int)
-	error_count, _ := api_data["error_count"].(int)
+	response := api_data.Response
+	document_count_value := api_data.Document_count
+	error_count := api_data.Error_count
 	data_html := "<ul>"
-	if response == "partial_failure" {
+	if response == tool.Api_status_partial_failure {
 		data_html += "<li>" + tool.Get_language(db, "backlink_reset_partial", true) + "</li>"
-	} else if response == "failure" {
+	} else if response == tool.Api_status_failure {
 		data_html += "<li>" + tool.Get_language(db, "backlink_reset_failed", true) + "</li>"
 	}
 	data_html += "<li>" + tool.Get_language(db, "reset_all_backlink", true) + " : " + strconv.Itoa(document_count_value) + "</li>"

@@ -6,11 +6,17 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_vote_close_post(config tool.Config, id string) map[string]any {
+// Api_vote_close_result는 투표 상태 변경 결과다.
+type Api_vote_close_result struct {
+	Response tool.Api_status `json:"response"`
+	Next     string          `json:"data,omitempty"`
+}
+
+func Api_vote_close_post(config tool.Config, id string) (Api_vote_close_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_vote_close_result{}
 
 	type_data := ""
 	if !tool.QueryRow_DB(
@@ -19,19 +25,15 @@ func Api_vote_close_post(config tool.Config, id string) map[string]any {
 		[]any{&type_data},
 		id,
 	) {
-		return_data["response"] = "not exist"
-		return_data["data"] = "vote"
-		return return_data
+		return return_data, tool.Api_error_not_exist("vote")
 	}
 
 	if !tool.Check_permission(db, "vote", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	if !tool.Vote_owner_matches(db, id, config.IP) && !tool.Check_permission(db, "vote_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return return_data, tool.Api_error_require_auth("")
 	}
 
 	next := "n_close"
@@ -68,7 +70,8 @@ func Api_vote_close_post(config tool.Config, id string) map[string]any {
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = next
-	return return_data
+	return_data.Response = tool.Api_status_ok
+	return_data.Next = next
+
+	return return_data, nil
 }

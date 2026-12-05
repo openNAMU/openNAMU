@@ -7,10 +7,10 @@ func View_list_old_page(config tool.Config, num string, set_type string, filter 
 	defer tool.DB_close(db)
 
 	api_data := Api_list_old_page(config, num, set_type, filter)
-	if api_data["response"] != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "error")
 	}
-	api_data_list, _ := api_data["data"].([][]string)
+	api_data_list := api_data.Data
 
 	if set_type != "old" {
 		set_type = "new"

@@ -594,25 +594,32 @@ func Bbs_filter_sql(filter bbs_filter, row_alias string, user_id string) (string
 	return filter_sql, filter_values
 }
 
-func Api_bbs(config tool.Config, bbs_num string, page string, sort_type string) map[string]any {
+// Api_bbs_rows_result는 게시판 글/검색 목록 결과다.
+type Api_bbs_rows_result struct {
+	Response tool.Api_status     `json:"response"`
+	Data     []map[string]string `json:"data"`
+	Has_next bool                `json:"has_next"`
+}
+
+func Api_bbs(config tool.Config, bbs_num string, page string, sort_type string) Api_bbs_rows_result {
 	return Api_bbs_internal(config, bbs_num, page, sort_type, bbs_filter{})
 }
 
-func Api_bbs_filter(config tool.Config, bbs_num string, filter_data string) map[string]any {
+func Api_bbs_filter(config tool.Config, bbs_num string, filter_data string) Api_bbs_rows_result {
 	page, filter_path := Bbs_filter_path_data(filter_data)
 	return Api_bbs_internal(config, bbs_num, page, "", Bbs_filter_parse(filter_path))
 }
 
-func Api_bbs_internal(config tool.Config, bbs_num string, page string, sort_type string, filter bbs_filter) map[string]any {
+func Api_bbs_internal(config tool.Config, bbs_num string, page string, sort_type string, filter bbs_filter) Api_bbs_rows_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if bbs_num == "" && !tool.Check_permission(db, "bbs_main_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": []map[string]string{}, "has_next": false}
+		return Api_bbs_rows_result{Response: tool.Api_status_require_auth, Data: []map[string]string{}, Has_next: false}
 	}
 
 	if bbs_num != "" && !tool.Check_acl(db, bbs_num, "", "bbs_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": []map[string]string{}, "has_next": false}
+		return Api_bbs_rows_result{Response: tool.Api_status_require_auth, Data: []map[string]string{}, Has_next: false}
 	}
 
 	append_post_view_and_filter_sql := func(query string, row_alias string, values []any) (string, []any) {
@@ -875,12 +882,7 @@ func Api_bbs_internal(config tool.Config, bbs_num string, page string, sort_type
 		}
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list
-
-	return_data["has_next"] = has_next
-	return return_data
+	return Api_bbs_rows_result{Response: tool.Api_status_ok, Data: data_list, Has_next: has_next}
 }
 
 // Bbs_thread_document returns the document a board -1 discussion is attached to.

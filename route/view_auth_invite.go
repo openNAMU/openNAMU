@@ -19,13 +19,13 @@ func View_auth_invite(config tool.Config, values url.Values) string {
 	if values != nil {
 		if values.Get("make") != "" {
 			result := Api_auth_invite_post(config, "make", "")
-			if result["response"] != "ok" {
+			if result.Response != tool.Api_status_ok {
 				return tool.Get_error_page(db, config, "error")
 			}
-			token, _ = result["token"].(string)
+			token = result.Token
 		} else if revoke := strings.TrimSpace(values.Get("revoke")); revoke != "" {
 			result := Api_auth_invite_post(config, "revoke", revoke)
-			if result["response"] != "ok" {
+			if result.Response != tool.Api_status_ok {
 				return tool.Get_error_page(db, config, "error")
 			}
 			return tool.Get_redirect("/auth/invite")

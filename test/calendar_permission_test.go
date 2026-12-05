@@ -66,53 +66,53 @@ func Test_calendar_permission_groups(t *testing.T) {
 		t.Fatalf("calendar_manage must not grant admin default features")
 	}
 
-	added := route.Api_calendar_add(admin, "관리 대상", "")
-	id, _ := added["data"].(string)
-	if added["response"] != "ok" {
-		t.Fatalf("admin calendar add = %#v", added)
+	added, add_err := route.Api_calendar_add(admin, "관리 대상", "")
+	id := added.Id
+	if add_err != nil {
+		t.Fatalf("admin calendar add = %#v", add_err)
 	}
 
-	if got := route.Api_calendar_view(limited, id, ""); got["response"] != "ok" {
-		t.Fatalf("limited user cannot read calendar: %#v", got)
+	if _, view_err := route.Api_calendar_view(limited, id, ""); view_err != nil {
+		t.Fatalf("limited user cannot read calendar: %#v", view_err)
 	}
-	if got := route.Api_calendar_add(limited, "불가", ""); got["response"] != "require auth" {
-		t.Fatalf("limited calendar add = %#v, want require auth", got)
+	if _, add_err := route.Api_calendar_add(limited, "불가", ""); add_err == nil || add_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("limited calendar add = %#v, want require auth", add_err)
 	}
-	if got := route.Api_calendar_event_add(limited, id, "2024-01-01", "불가", ""); got["response"] != "require auth" {
-		t.Fatalf("limited event add = %#v, want require auth", got)
-	}
-
-	admin_event := route.Api_calendar_event_add(admin, id, "2024-01-01", "관리자 일정", "")
-	if admin_event["response"] != "ok" {
-		t.Fatalf("admin event add = %#v, want ok", admin_event)
-	}
-	if got := route.Api_calendar_add(writer, "작성자 캘린더", ""); got["response"] != "ok" {
-		t.Fatalf("writer calendar add = %#v, want ok", got)
-	}
-	writer_event := route.Api_calendar_event_add(writer, id, "2024-01-02", "작성자 일정", "")
-	if writer_event["response"] != "ok" {
-		t.Fatalf("writer event add = %#v, want ok", writer_event)
-	}
-	if got := route.Api_calendar_edit(writer, id, "불가", ""); got["response"] != "require auth" {
-		t.Fatalf("writer calendar edit = %#v, want require auth", got)
-	}
-	if got := route.Api_calendar_event_edit(writer, id, "1", "2024-01-03", "불가", ""); got["response"] != "require auth" {
-		t.Fatalf("writer editing another author's event = %#v, want require auth", got)
-	}
-	if got := route.Api_calendar_event_edit(writer, id, "2", "2024-01-03", "작성자 수정", ""); got["response"] != "ok" {
-		t.Fatalf("writer editing own event = %#v, want ok", got)
+	if _, event_err := route.Api_calendar_event_add(limited, id, "2024-01-01", "불가", ""); event_err == nil || event_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("limited event add = %#v, want require auth", event_err)
 	}
 
-	if got := route.Api_calendar_edit(manager, id, "관리자 수정", ""); got["response"] != "ok" {
-		t.Fatalf("manager calendar edit = %#v, want ok", got)
+	_, admin_event_err := route.Api_calendar_event_add(admin, id, "2024-01-01", "관리자 일정", "")
+	if admin_event_err != nil {
+		t.Fatalf("admin event add = %#v, want ok", admin_event_err)
 	}
-	if got := route.Api_calendar_event_edit(manager, id, "1", "2024-01-02", "관리자 수정 일정", ""); got["response"] != "ok" {
-		t.Fatalf("manager event edit = %#v, want ok", got)
+	if _, add_err := route.Api_calendar_add(writer, "작성자 캘린더", ""); add_err != nil {
+		t.Fatalf("writer calendar add = %v, want ok", add_err)
 	}
-	if got := route.Api_calendar_event_delete(manager, id, "1"); got["response"] != "ok" {
-		t.Fatalf("manager event delete = %#v, want ok", got)
+	_, writer_event_err := route.Api_calendar_event_add(writer, id, "2024-01-02", "작성자 일정", "")
+	if writer_event_err != nil {
+		t.Fatalf("writer event add = %#v, want ok", writer_event_err)
 	}
-	if got := route.Api_calendar_delete(manager, id); got["response"] != "ok" {
-		t.Fatalf("manager calendar delete = %#v, want ok", got)
+	if edit_err := route.Api_calendar_edit(writer, id, "불가", ""); edit_err == nil || edit_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("writer calendar edit = %#v, want require auth", edit_err)
+	}
+	if _, event_err := route.Api_calendar_event_edit(writer, id, "1", "2024-01-03", "불가", ""); event_err == nil || event_err.Status != tool.Api_status_require_auth {
+		t.Fatalf("writer editing another author's event = %#v, want require auth", event_err)
+	}
+	if _, event_err := route.Api_calendar_event_edit(writer, id, "2", "2024-01-03", "작성자 수정", ""); event_err != nil {
+		t.Fatalf("writer editing own event = %#v, want ok", event_err)
+	}
+
+	if edit_err := route.Api_calendar_edit(manager, id, "관리자 수정", ""); edit_err != nil {
+		t.Fatalf("manager calendar edit = %#v, want ok", edit_err)
+	}
+	if _, event_err := route.Api_calendar_event_edit(manager, id, "1", "2024-01-02", "관리자 수정 일정", ""); event_err != nil {
+		t.Fatalf("manager event edit = %#v, want ok", event_err)
+	}
+	if _, event_err := route.Api_calendar_event_delete(manager, id, "1"); event_err != nil {
+		t.Fatalf("manager event delete = %#v, want ok", event_err)
+	}
+	if delete_err := route.Api_calendar_delete(manager, id); delete_err != nil {
+		t.Fatalf("manager calendar delete = %#v, want ok", delete_err)
 	}
 }

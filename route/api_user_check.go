@@ -37,9 +37,9 @@ func Api_user_check_rows(
 	check_type string,
 	page_num int,
 	plus_name string,
-) map[string]any {
+) Api_user_check_rows_result {
 	if !tool.Check_permission(db, "check", inspector_ip) {
-		return map[string]any{"response": "require auth"}
+		return Api_user_check_rows_result{Response: tool.Api_status_require_auth}
 	}
 
 	name = strings.TrimSpace(name)
@@ -75,7 +75,7 @@ func Hideip_names(db *sql.DB, names []string) map[string]bool {
 // IP it reverse-lookups names and excludes hideip accounts; when the subject
 // is a name it returns the subject's distinct IPs, masked when the subject
 // holds hideip.
-func Simple_rows(db *sql.DB, name string, name_is_ip bool, offset int) map[string]any {
+func Simple_rows(db *sql.DB, name string, name_is_ip bool, offset int) Api_user_check_rows_result {
 	maps := []map[string]string{}
 
 	// A page past the end (offset == math.MaxInt as returned by Page_offset)
@@ -126,7 +126,7 @@ func Simple_rows(db *sql.DB, name string, name_is_ip bool, offset int) map[strin
 // it belongs to a hideip account and was reached only through an IP lookup (not
 // an explicitly named side); hideip rows explicitly named on either side are
 // shown with ip/ua masked.
-func Normal_rows(db *sql.DB, name string, plus_name string, name_is_ip bool, plus_is_ip bool, offset int) map[string]any {
+func Normal_rows(db *sql.DB, name string, plus_name string, name_is_ip bool, plus_is_ip bool, offset int) Api_user_check_rows_result {
 	maps := []map[string]string{}
 
 	// A page past the end (offset == math.MaxInt as returned by Page_offset)
@@ -201,16 +201,31 @@ func Normal_row_map(row map[string]string, protect bool) map[string]string {
 	return m
 }
 
-func Simple_response(maps []map[string]string) map[string]any {
-	return map[string]any{
-		"response":  "success",
-		"simple":    true,
-		"rows":      maps,
-		"row_count": len(maps),
+// Api_user_check_rows_result는 사용자 검사 결과다.
+type Api_user_check_rows_result struct {
+	Response      tool.Api_status     `json:"response"`
+	Simple        bool                `json:"simple"`
+	Rows          []map[string]string `json:"rows"`
+	Row_count     int                 `json:"row_count"`
+	Same_ip_exist *bool               `json:"same_ip_exist,omitempty"`
+	Show_qa       *bool               `json:"show_qa,omitempty"`
+	Qa_question   *string             `json:"qa_question,omitempty"`
+	Qa_answer     *string             `json:"qa_answer,omitempty"`
+}
+
+func Simple_response(maps []map[string]string) Api_user_check_rows_result {
+	if maps == nil {
+		maps = []map[string]string{}
+	}
+	return Api_user_check_rows_result{
+		Response:  tool.Api_status("success"),
+		Simple:    true,
+		Rows:      maps,
+		Row_count: len(maps),
 	}
 }
 
-func Normal_response(db *sql.DB, maps []map[string]string, name string, plus_name string, name_is_ip bool, plus_is_ip bool, offset int) map[string]any {
+func Normal_response(db *sql.DB, maps []map[string]string, name string, plus_name string, name_is_ip bool, plus_is_ip bool, offset int) Api_user_check_rows_result {
 	page_num := offset/ua_page_size + 1
 
 	same_ip_exist := false
@@ -235,14 +250,17 @@ func Normal_response(db *sql.DB, maps []map[string]string, name string, plus_nam
 		}
 	}
 
-	return map[string]any{
-		"response":      "success",
-		"simple":        false,
-		"rows":          maps,
-		"row_count":     len(maps),
-		"same_ip_exist": same_ip_exist,
-		"show_qa":       show_qa,
-		"qa_question":   qa_question,
-		"qa_answer":     qa_answer,
+	if maps == nil {
+		maps = []map[string]string{}
+	}
+	return Api_user_check_rows_result{
+		Response:      tool.Api_status("success"),
+		Simple:        false,
+		Rows:          maps,
+		Row_count:     len(maps),
+		Same_ip_exist: &same_ip_exist,
+		Show_qa:       &show_qa,
+		Qa_question:   &qa_question,
+		Qa_answer:     &qa_answer,
 	}
 }

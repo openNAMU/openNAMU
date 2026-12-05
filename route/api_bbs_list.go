@@ -38,12 +38,18 @@ type BBS_item struct {
 	Date string
 }
 
-func Api_bbs_list(config tool.Config) map[string]any {
+// Api_bbs_list_result는 게시판 목록 결과다.
+type Api_bbs_list_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_bbs_list(config tool.Config) Api_bbs_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_main_view", config.IP) {
-		return map[string]any{"response": "require auth", "data": [][]string{}}
+		return Api_bbs_list_result{Response: tool.Api_status_require_auth, Data: [][]string{}}
 	}
 
 	rows := tool.Query_DB(
@@ -104,9 +110,5 @@ func Api_bbs_list(config tool.Config) map[string]any {
 		data_list_sub = append(data_list_sub, []string{item.Name, item.Id, item.Type, item.Date})
 	}
 
-	return_data := make(map[string]any)
-	return_data["response"] = "ok"
-	return_data["data"] = data_list_sub
-
-	return return_data
+	return Api_bbs_list_result{Response: tool.Api_status_ok, Data: data_list_sub}
 }

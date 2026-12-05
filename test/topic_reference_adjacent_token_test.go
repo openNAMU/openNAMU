@@ -353,9 +353,9 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 				reference_seed_thread_comment_user(db, tt, "10", "1", "thread_comment_1")
 				reference_seed_thread_comment_user(db, tt, "10", "2", "thread_comment_2")
 			}, "#0 #1 #2", "10", "-1", "thread", map[string]int{
-				"thread_post_user":   1,
-				"thread_comment_1":   1,
-				"thread_comment_2":   1,
+				"thread_post_user": 1,
+				"thread_comment_1": 1,
+				"thread_comment_2": 1,
 			})
 		})
 	}

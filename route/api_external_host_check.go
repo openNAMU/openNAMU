@@ -6,15 +6,28 @@ import (
 
 const external_host_check_page_size = 50
 
-func Api_external_host_check_dead_list(config tool.Config, page_str string) map[string]any {
+// Api_external_dead_list_result는 외부 링크 사망 목록 결과다.
+type Api_external_dead_list_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+	Total    int             `json:"total"`
+}
+
+// Api_external_status_result는 외부 호스트 검사 상태다.
+type Api_external_status_result struct {
+	Response     tool.Api_status `json:"response"`
+	Counts       map[string]int  `json:"counts"`
+	Last_checked string          `json:"last_checked"`
+}
+
+func Api_external_host_check_dead_list(config tool.Config, page_str string) Api_external_dead_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_external_dead_list_result{}
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = [][]string{}
-		return_data["total"] = 0
+		return_data.Response = tool.Api_status_require_auth
+		return_data.Data = [][]string{}
 		return return_data
 	}
 
@@ -57,35 +70,33 @@ func Api_external_host_check_dead_list(config tool.Config, page_str string) map[
 		last_checked := ""
 		last_code := ""
 		if err := rows.Scan(&doc_name, &host, &fail_since, &last_checked, &last_code); err != nil {
-			return_data["response"] = "error"
-			return_data["data"] = [][]string{}
-			return_data["total"] = 0
+			return_data.Response = tool.Api_status_error
+			return_data.Data = [][]string{}
 			return return_data
 		}
 		data = append(data, []string{doc_name, host, fail_since, last_checked, last_code})
 	}
 	if err := rows.Err(); err != nil {
-		return_data["response"] = "error"
-		return_data["data"] = [][]string{}
-		return_data["total"] = 0
+		return_data.Response = tool.Api_status_error
+		return_data.Data = [][]string{}
 		return return_data
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = data
-	return_data["total"] = total
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = data
+	return_data.Total = total
+
 	return return_data
 }
 
-func Api_external_host_check_status(config tool.Config) map[string]any {
+func Api_external_host_check_status(config tool.Config) Api_external_status_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_external_status_result{}
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["counts"] = map[string]int{}
-		return_data["last_checked"] = ""
+		return_data.Response = tool.Api_status_require_auth
+		return_data.Counts = map[string]int{}
 		return return_data
 	}
 
@@ -108,23 +119,24 @@ func Api_external_host_check_status(config tool.Config) map[string]any {
 		[]any{&last_checked},
 	)
 
-	return_data["response"] = "ok"
-	return_data["counts"] = counts
-	return_data["last_checked"] = last_checked
+	return_data.Response = tool.Api_status_ok
+	return_data.Counts = counts
+	return_data.Last_checked = last_checked
+
 	return return_data
 }
 
 // Api_external_video_check_dead_list lists documents that link to YouTube
 // videos whose availability check reached the dead threshold. The list is
 // capped because it is an admin overview, not an API pagination surface.
-func Api_external_video_check_dead_list(config tool.Config) map[string]any {
+func Api_external_video_check_dead_list(config tool.Config) Api_external_dead_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
+	return_data := Api_external_dead_list_result{}
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = [][]string{}
+		return_data.Response = tool.Api_status_require_auth
+		return_data.Data = [][]string{}
 		return return_data
 	}
 
@@ -157,12 +169,13 @@ func Api_external_video_check_dead_list(config tool.Config) map[string]any {
 		data = append(data, []string{doc_name, video_id, fail_since, last_checked, last_code})
 	}
 	if err := rows.Err(); err != nil {
-		return_data["response"] = "error"
-		return_data["data"] = [][]string{}
+		return_data.Response = tool.Api_status_error
+		return_data.Data = [][]string{}
 		return return_data
 	}
 
-	return_data["response"] = "ok"
-	return_data["data"] = data
+	return_data.Response = tool.Api_status_ok
+	return_data.Data = data
+
 	return return_data
 }

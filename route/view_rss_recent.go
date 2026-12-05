@@ -11,16 +11,16 @@ import (
 )
 
 type rss struct {
-	Version string   `xml:"version,attr"`
+	Version string      `xml:"version,attr"`
 	Channel rss_channel `xml:"channel"`
 }
 
 type rss_channel struct {
-	Title         string   `xml:"title"`
-	Link          string   `xml:"link"`
-	Description   string   `xml:"description"`
-	Language      string   `xml:"language"`
-	LastBuildDate string   `xml:"lastBuildDate"`
+	Title         string     `xml:"title"`
+	Link          string     `xml:"link"`
+	Description   string     `xml:"description"`
+	Language      string     `xml:"language"`
+	LastBuildDate string     `xml:"lastBuildDate"`
 	Item          []rss_item `xml:"item"`
 }
 
@@ -83,8 +83,8 @@ func View_rss_recent(config tool.Config, host string) string {
 	api_data := Api_list_recent_change(config, "", "50", "1")
 
 	var items []rss_item
-	if api_data["response"] == "ok" {
-		data_list, _ := api_data["data"].([][]string)
+	if api_data.Response == tool.Api_status_ok {
+		data_list := api_data.Data
 		for _, row := range data_list {
 			if len(items) >= 20 {
 				break
@@ -109,10 +109,10 @@ func View_rss_recent(config tool.Config, host string) string {
 
 			items = append(items, rss_item{
 				Title: doc_name,
-				Link: base_url + "/w/" + tool.Url_parser(doc_name),
+				Link:  base_url + "/w/" + tool.Url_parser(doc_name),
 				Guid: rss_guid{
 					IsPermaLink: false,
-					Value: doc_name + "|" + revision,
+					Value:       doc_name + "|" + revision,
 				},
 				PubDate:     Get_rss_pub_date(row[2]),
 				Description: description,

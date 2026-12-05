@@ -6,19 +6,16 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_filter_delete_post(config tool.Config, kind string, name string) map[string]any {
+func Api_filter_delete_post(config tool.Config, kind string, name string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	spec, ok := Get_filter_spec(kind)
 	if !ok {
-		return_data["response"] = "error"
-		return return_data
+		return tool.Api_error_general("")
 	}
 	if !tool.Check_permission(db, "filter_manage", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(tool.DB_change("delete from html_filter where html = ? and kind = ?"), name, spec.db_kind); err != nil {
@@ -35,6 +32,5 @@ func Api_filter_delete_post(config tool.Config, kind string, name string) map[st
 		panic(err)
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

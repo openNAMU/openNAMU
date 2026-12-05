@@ -10,21 +10,27 @@ import (
 
 var bbs_excellent_post_missing_error = errors.New("bbs excellent post does not exist")
 
-func Api_bbs_excellent_exclusion_set(config tool.Config, set_id string, set_code string, excluded bool) map[string]any {
+// Api_bbs_excellent_exclusion_result는 우수글 제외 상태 결과다.
+type Api_bbs_excellent_exclusion_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data"`
+}
+
+func Api_bbs_excellent_exclusion_set(config tool.Config, set_id string, set_code string, excluded bool) (Api_bbs_excellent_exclusion_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_manage", config.IP) {
-		return map[string]any{"response": "require auth"}
+		return Api_bbs_excellent_exclusion_result{}, tool.Api_error_require_auth("")
 	}
 
 	board_id, board_err := strconv.ParseInt(set_id, 10, 64)
 	post_code, post_err := strconv.ParseInt(set_code, 10, 64)
 	if board_err != nil || strconv.FormatInt(board_id, 10) != set_id {
-		return map[string]any{"response": "not exist", "data": "bbs"}
+		return Api_bbs_excellent_exclusion_result{}, tool.Api_error_not_exist("bbs")
 	}
 	if post_err != nil || post_code < 1 || strconv.FormatInt(post_code, 10) != set_code {
-		return map[string]any{"response": "not exist", "data": "post"}
+		return Api_bbs_excellent_exclusion_result{}, tool.Api_error_not_exist("post")
 	}
 
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
@@ -68,17 +74,17 @@ func Api_bbs_excellent_exclusion_set(config tool.Config, set_id string, set_code
 		return nil
 	}); err != nil {
 		if errors.Is(err, bbs_board_missing_error) {
-			return map[string]any{"response": "not exist", "data": "bbs"}
+			return Api_bbs_excellent_exclusion_result{}, tool.Api_error_not_exist("bbs")
 		}
 		if errors.Is(err, bbs_excellent_post_missing_error) {
-			return map[string]any{"response": "not exist", "data": "post"}
+			return Api_bbs_excellent_exclusion_result{}, tool.Api_error_not_exist("post")
 		}
-		return map[string]any{"response": "error", "data": "database"}
+		return Api_bbs_excellent_exclusion_result{}, tool.Api_error_general("database")
 	}
 
 	state := "restored"
 	if excluded {
 		state = "excluded"
 	}
-	return map[string]any{"response": "ok", "data": state}
+	return Api_bbs_excellent_exclusion_result{Response: tool.Api_status_ok, Data: state}, nil
 }

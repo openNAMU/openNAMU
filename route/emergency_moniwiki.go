@@ -115,13 +115,13 @@ func Emergency_import_moniwiki(db *sql.DB, reader *bufio.Reader, source_path str
 		return Document_backup_write_json(output_path, backup)
 	}
 
-	result := Document_backup_apply(db, backup)
-	if response, _ := result["response"].(string); response != "ok" {
-		return fmt.Errorf("import failed: %v", result)
+	result, api_err := Document_backup_apply(db, backup)
+	if api_err != nil {
+		return fmt.Errorf("import failed: %v", api_err)
 	}
 
-	imported, _ := result["imported"].(int)
-	skipped, _ := result["skipped"].(int)
+	imported := result.Imported
+	skipped := result.Skipped
 	fmt.Printf("MoniWiki import: pages=%d imported=%d skipped=%d\n", page_count, imported, skipped)
 
 	return nil

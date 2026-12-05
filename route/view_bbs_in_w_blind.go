@@ -49,11 +49,10 @@ func View_bbs_in_w_blind_post(config tool.Config, set_id string, set_code string
 	}
 
 	api_data := Api_bbs_w_blind_post(config, set_id, set_code, blind == "1")
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if response != "ok" {
+	if api_data.Response != tool.Api_status_ok {
 		return tool.Get_error_page(db, config, "not found")
 	}
 

@@ -13,11 +13,10 @@ func View_user_setting_field(config tool.Config, field string, values url.Values
 	}
 	if values != nil {
 		api_data := Api_user_setting_field_post(config, field, values.Get("data"))
-		response, _ := api_data["response"].(string)
-		if response == "require auth" {
+		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
 			return tool.Get_redirect("/user")
 		}
-		if response != "ok" {
+		if api_data != nil {
 			return tool.Get_error_page(db, config, "user name error")
 		}
 		return tool.Get_redirect("/change")

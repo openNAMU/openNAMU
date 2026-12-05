@@ -29,9 +29,9 @@ func Test_Api_edit_post_validation_responses(t *testing.T) {
 
 	for _, test_case := range cases {
 		t.Run(test_case.name, func(t *testing.T) {
-			response := route.Api_edit_post(test_case.config, test_case.doc_name, "content", "", "", "")
-			if response["response"] != "error" || response["data"] != test_case.want {
-				t.Fatalf("response=%v, want response=error data=%q", response, test_case.want)
+			api_err := route.Api_edit_post(test_case.config, test_case.doc_name, "content", "", "", "")
+			if api_err == nil || api_err.Status != tool.Api_status_error || api_err.Code != test_case.want {
+				t.Fatalf("response=%v, want response=error data=%q", api_err, test_case.want)
 			}
 		})
 	}

@@ -6,13 +6,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_page_view_post(config tool.Config, doc_name string) map[string]any {
+func Api_w_page_view_post(config tool.Config, doc_name string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	Document_page_view_increment(db, doc_name)
 
-	return map[string]any{"response": "ok"}
+	return nil
 }
 
 func Document_page_view_increment(db *sql.DB, doc_name string) {

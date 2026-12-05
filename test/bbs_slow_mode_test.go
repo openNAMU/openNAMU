@@ -282,38 +282,38 @@ func Test_Bbs_slow_mode_post_setting_api_auth_and_validation(t *testing.T) {
 	admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	user := tool.Config{IP: owner, Session: &emptySession{}}
 
-	if response := route.Api_bbs_w_post_slow_mode(user, board, post); response["response"] != "require auth" {
-		t.Fatalf("unauthorized setting read response=%v, want require auth", response["response"])
+	if response := route.Api_bbs_w_post_slow_mode(user, board, post); response.Response != tool.Api_status_require_auth {
+		t.Fatalf("unauthorized setting read response=%v, want require auth", response.Response)
 	}
-	if response := route.Api_bbs_w_post_slow_mode_put(user, board, post, "120"); response["response"] != "require auth" {
-		t.Fatalf("unauthorized setting write response=%v, want require auth", response["response"])
+	if response := route.Api_bbs_w_post_slow_mode_put(user, board, post, "120"); response == nil || response.Status != tool.Api_status_require_auth {
+		t.Fatalf("unauthorized setting write response=%v, want require auth", response)
 	}
-	if response := route.Api_bbs_w_post_slow_mode_put(admin, board, post, "120"); response["response"] != "ok" {
-		t.Fatalf("authorized setting write response=%v, want ok", response["response"])
+	if api_err := route.Api_bbs_w_post_slow_mode_put(admin, board, post, "120"); api_err != nil {
+		t.Fatalf("authorized setting write error=%v, want nil", api_err)
 	}
-	if response := route.Api_bbs_w_post_slow_mode(admin, board, post); response["response"] != "ok" || response["data"] != "120" {
-		t.Fatalf("authorized setting read=%v, want 120", response)
+	if slow := route.Api_bbs_w_post_slow_mode(admin, board, post); slow.Response != tool.Api_status_ok || slow.Data != "120" {
+		t.Fatalf("authorized setting read=%v, want 120", slow)
 	}
 	for _, invalid := range []string{"-1", "86401", "1.5", "abc"} {
-		if response := route.Api_bbs_w_post_slow_mode_put(admin, board, post, invalid); response["response"] != "error" {
-			t.Fatalf("invalid interval %q response=%v, want error", invalid, response["response"])
+		if api_err := route.Api_bbs_w_post_slow_mode_put(admin, board, post, invalid); api_err == nil || api_err.Status != tool.Api_status_error {
+			t.Fatalf("invalid interval %q error=%v, want error", invalid, api_err)
 		}
 		if got := tool.Bbs_post_slow_interval(db, board, post); got != 120 {
 			t.Fatalf("invalid interval %q changed stored value to %d", invalid, got)
 		}
 	}
 
-	if response := route.Api_bbs_w_set_put(user, board, "bbs_slow_mode_seconds", "30", ""); response["response"] != "require auth" {
-		t.Fatalf("unauthorized board setting write response=%v, want require auth", response["response"])
+	if response := route.Api_bbs_w_set_put(user, board, "bbs_slow_mode_seconds", "30", ""); response == nil || response.Status != tool.Api_status_require_auth {
+		t.Fatalf("unauthorized board setting write error=%v, want require auth", response)
 	}
-	if response := route.Api_bbs_w_set_put(admin, board, "bbs_slow_mode_seconds", " 30 ", ""); response["response"] != "ok" {
-		t.Fatalf("normalized board setting write response=%v, want ok", response["response"])
+	if api_err := route.Api_bbs_w_set_put(admin, board, "bbs_slow_mode_seconds", " 30 ", ""); api_err != nil {
+		t.Fatalf("normalized board setting write error=%v, want nil", api_err)
 	}
 	if got := tool.Bbs_board_slow_interval(db, board); got != 30 {
 		t.Fatalf("normalized board interval = %d, want 30", got)
 	}
-	if response := route.Api_bbs_w_set_put(admin, board, "bbs_slow_mode_seconds", "86401", ""); response["response"] != "error" {
-		t.Fatalf("invalid board setting response=%v, want error", response["response"])
+	if response := route.Api_bbs_w_set_put(admin, board, "bbs_slow_mode_seconds", "86401", ""); response == nil || response.Status != tool.Api_status_error {
+		t.Fatalf("invalid board setting error=%v, want error", response)
 	}
 	if got := tool.Bbs_board_slow_interval(db, board); got != 30 {
 		t.Fatalf("invalid board setting changed stored value to %d", got)
@@ -654,15 +654,15 @@ func Test_BbsSlow_api_comment_post_contract(t *testing.T) {
 		return tool.Config{IP: user, Session: &emptySession{}}
 	}
 	r1 := route.Api_bbs_w_comment_post(cfg(), setID, setCode, "0", "comment one")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first comment response = %v, want ok", r1)
 	}
 	r2 := route.Api_bbs_w_comment_post(cfg(), setID, setCode, "0", "comment two")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	if ra, ok := r2["retry_after_seconds"].(int); !ok || ra <= 0 {
-		t.Fatalf("second comment retry_after_seconds missing or <=0: %v", r2["retry_after_seconds"])
+	if ra := r2.Retry_after_seconds; ra <= 0 {
+		t.Fatalf("second comment retry_after_seconds missing or <=0: %v", r2.Retry_after_seconds)
 	}
 	// A denied comment must not add a comment row.
 	if n := bbsCommentPostCount(db, t, setID, setCode); n != 1 {
@@ -680,24 +680,24 @@ func Test_Bbs_slow_single_comment_deletion_erases_derived_cooldown_evidence(t *t
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
 	created := route.Api_bbs_w_comment_post(cfg(user), board, post, "0", "comment to delete")
-	if created["response"] != "ok" {
+	if created.Response != "ok" {
 		t.Fatalf("initial comment response=%v, want ok", created)
 	}
-	comment_num, ok := created["data"].(string)
-	if !ok || comment_num == "" {
-		t.Fatalf("comment code=%v, want non-empty string", created["data"])
+	comment_num := created.Data
+	if comment_num == "" {
+		t.Fatalf("comment code=%v, want non-empty string", created.Data)
 	}
 	blocked := route.Api_bbs_w_comment_post(cfg(user), board, post, "0", "blocked before delete")
-	if blocked["response"] != "error" || blocked["data"] != "slow_mode" {
-		t.Fatalf("cooldown was not active before comment deletion: response=%v data=%v", blocked["response"], blocked["data"])
+	if blocked.Response != "error" || blocked.Data != "slow_mode" {
+		t.Fatalf("cooldown was not active before comment deletion: response=%v data=%v", blocked.Response, blocked.Data)
 	}
 	deleted := route.Api_bbs_w_comment_one_delete(cfg("admin_ip"), board, post+"-"+comment_num)
-	if deleted["response"] != "ok" {
-		t.Fatalf("comment deletion response=%v, want ok", deleted)
+	if deleted != nil {
+		t.Fatalf("comment deletion error=%v, want nil", deleted)
 	}
 	second := route.Api_bbs_w_comment_post(cfg(user), board, post, "0", "write after deletion")
-	if second["response"] != "ok" {
-		t.Fatalf("comment deletion did not erase derived cooldown evidence as documented: response=%v data=%v", second["response"], second["data"])
+	if second.Response != "ok" {
+		t.Fatalf("comment deletion did not erase derived cooldown evidence as documented: response=%v data=%v", second.Response, second.Data)
 	}
 }
 
@@ -715,21 +715,21 @@ func Test_Bbs_slow_post_deletion_erases_derived_cooldown_evidence(t *testing.T) 
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
 	first := route.Api_bbs_w_comment_post(cfg(user), board, "1", "0", "comment before delete")
-	if first["response"] != "ok" {
+	if first.Response != "ok" {
 		t.Fatalf("initial comment response=%v, want ok", first)
 	}
 	blocked := route.Api_bbs_w_comment_post(cfg(user), board, "1", "0", "blocked before delete")
-	if blocked["response"] != "error" || blocked["data"] != "slow_mode" {
-		t.Fatalf("cooldown was not active before deletion: response=%v data=%v", blocked["response"], blocked["data"])
+	if blocked.Response != "error" || blocked.Data != "slow_mode" {
+		t.Fatalf("cooldown was not active before deletion: response=%v data=%v", blocked.Response, blocked.Data)
 	}
 	deleted := route.Api_bbs_w_delete(cfg("admin_ip"), board, "1")
-	if deleted["response"] != "ok" {
+	if deleted != nil {
 		t.Fatalf("post deletion response=%v, want ok", deleted)
 	}
 	bbs_comment_seed_board(db, t, board, "2", "second post", "post_owner")
 	allowed := route.Api_bbs_w_comment_post(cfg(user), board, "2", "0", "write after deletion")
-	if allowed["response"] != "ok" {
-		t.Fatalf("post deletion did not erase derived cooldown evidence as documented: response=%v data=%v", allowed["response"], allowed["data"])
+	if allowed.Response != "ok" {
+		t.Fatalf("post deletion did not erase derived cooldown evidence as documented: response=%v data=%v", allowed.Response, allowed.Data)
 	}
 }
 
@@ -759,11 +759,11 @@ func Test_Bbs_slow_sqlite_simultaneous_api_writes(t *testing.T) {
 			response := route.Api_bbs_w_comment_post(config, board, post, "0", "simultaneous comment")
 			mutex.Lock()
 			defer mutex.Unlock()
-			if response["response"] == "ok" {
+			if response.Response == "ok" {
 				allowed++
 				return
 			}
-			if response["response"] != "error" || response["data"] != "slow_mode" {
+			if response.Response != "error" || response.Data != "slow_mode" {
 				if firstErr == nil {
 					firstErr = errors.New("unexpected concurrent write response")
 				}
@@ -804,16 +804,16 @@ func Test_BbsSlow_turso_comment_slow_mode(t *testing.T) {
 	config := func(user string) tool.Config { return tool.Config{IP: user, Session: &emptySession{}} }
 
 	first := route.Api_bbs_w_comment_post(config("TursoUser"), board, post, "0", "first Turso comment")
-	if first["response"] != "ok" {
+	if first.Response != "ok" {
 		t.Fatalf("first Turso comment response=%v, want ok", first)
 	}
 	case_variant := route.Api_bbs_w_comment_post(config("tursouser"), board, post, "0", "case-variant Turso comment")
-	if case_variant["response"] != "ok" {
-		t.Fatalf("Turso case variant shared cooldown: response=%v data=%v", case_variant["response"], case_variant["data"])
+	if case_variant.Response != "ok" {
+		t.Fatalf("Turso case variant shared cooldown: response=%v data=%v", case_variant.Response, case_variant.Data)
 	}
 	repeat := route.Api_bbs_w_comment_post(config("TursoUser"), board, post, "0", "repeated Turso comment")
-	if repeat["response"] != "error" || repeat["data"] != "slow_mode" {
-		t.Fatalf("same Turso identity response=%v data=%v, want error/slow_mode", repeat["response"], repeat["data"])
+	if repeat.Response != "error" || repeat.Data != "slow_mode" {
+		t.Fatalf("same Turso identity response=%v data=%v, want error/slow_mode", repeat.Response, repeat.Data)
 	}
 }
 
@@ -829,15 +829,15 @@ func Test_BbsSlow_api_thread_post_contract(t *testing.T) {
 	}
 	// New topic: board-level slow mode only.
 	r1 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "New Topic", "")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first thread post response = %v, want ok", r1)
 	}
 	r2 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "Second Topic", "")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second thread post response=%q data=%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second thread post response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	if ra, ok := r2["retry_after_seconds"].(int); !ok || ra <= 0 {
-		t.Fatalf("second thread post retry_after_seconds missing or <=0: %v", r2["retry_after_seconds"])
+	if ra := r2.Retry_after_seconds; ra <= 0 {
+		t.Fatalf("second thread post retry_after_seconds missing or <=0: %v", r2.Retry_after_seconds)
 	}
 }
 
@@ -862,12 +862,12 @@ func Test_BbsSlow_api_thread_post_no_content_on_deny(t *testing.T) {
 	}
 	before := countThreadPosts(db, t)
 	r1 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "T1", "")
-	if r1["response"] != "ok" {
+	if r1.Response != "ok" {
 		t.Fatalf("first thread post response = %v, want ok", r1)
 	}
 	r2 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "T2", "")
-	if r2["response"] != "error" || r2["data"] != "slow_mode" {
-		t.Fatalf("second thread post response=%q data=%q, want error/slow_mode", r2["response"], r2["data"])
+	if r2.Response != "error" || r2.Data != "slow_mode" {
+		t.Fatalf("second thread post response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 	after := countThreadPosts(db, t)
 	if after != before+1 {

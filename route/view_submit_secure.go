@@ -11,17 +11,15 @@ func View_bbs_in_w_post_secure(config tool.Config, set_id string, set_code strin
 	}
 
 	api_data := Api_bbs_w_comment_post(config, set_id, set_code, comment_select, data)
-	response, _ := api_data["response"].(string)
-	if response == "ok" {
-		comment_code, _ := api_data["data"].(string)
-		return tool.Get_redirect("/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code) + "#" + tool.Url_parser(comment_code))
+	if api_data.Response == tool.Api_status_ok {
+		return tool.Get_redirect("/bbs/w/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code) + "#" + tool.Url_parser(api_data.Data))
 	}
 
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
-	if response == "error" {
-		error_name, _ := api_data["data"].(string)
+	if api_data.Response == tool.Api_status_error {
+		error_name := api_data.Data
 		if error_name == "" {
 			error_name = "error"
 		}

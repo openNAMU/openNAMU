@@ -132,8 +132,8 @@ func Test_recent_change_pagination(t *testing.T) {
 				page1 := route.Api_list_recent_change(config_admin, "normal", "50", "1")
 				page2 := route.Api_list_recent_change(config_admin, "normal", "50", "2")
 
-				page1_data := page1["data"].([][]string)
-				page2_data := page2["data"].([][]string)
+				page1_data := page1.Data
+				page2_data := page2.Data
 				if len(page1_data) != 50 {
 					t.Fatalf("mixed page1 len = %d, want 50", len(page1_data))
 				}
@@ -167,8 +167,8 @@ func Test_recent_change_pagination(t *testing.T) {
 				admin_api := route.Api_list_recent_change(config_admin, "normal", "50", "1")
 				ip_api := route.Api_list_recent_change(config_ip, "normal", "50", "1")
 
-				admin_data := admin_api["data"].([][]string)
-				ip_data := ip_api["data"].([][]string)
+				admin_data := admin_api.Data
+				ip_data := ip_api.Data
 
 				if len(admin_data) != 50 {
 					t.Fatalf("admin hidden len = %d, want 50", len(admin_data))
@@ -218,14 +218,14 @@ func Test_recent_change_pagination(t *testing.T) {
 				ip_api := route.Api_list_recent_change(config_ip, "normal", "50", "1")
 				none_api := route.Api_list_recent_change(config_none, "normal", "50", "1")
 
-				if len(admin_api["data"].([][]string)) != 50 {
-					t.Fatalf("admin len = %d, want 50", len(admin_api["data"].([][]string)))
+				if len(admin_api.Data) != 50 {
+					t.Fatalf("admin len = %d, want 50", len(admin_api.Data))
 				}
-				if len(ip_api["data"].([][]string)) != 50 {
-					t.Fatalf("ip len = %d, want 50", len(ip_api["data"].([][]string)))
+				if len(ip_api.Data) != 50 {
+					t.Fatalf("ip len = %d, want 50", len(ip_api.Data))
 				}
-				if len(none_api["data"].([][]string)) != 0 {
-					t.Fatalf("none history_view len = %d, want 0", len(none_api["data"].([][]string)))
+				if len(none_api.Data) != 0 {
+					t.Fatalf("none history_view len = %d, want 0", len(none_api.Data))
 				}
 			})
 
@@ -252,9 +252,9 @@ func Test_recent_change_pagination(t *testing.T) {
 				normal_page1 := route.Api_list_recent_change(config_watch, "normal", "50", "1")
 				normal_page2 := route.Api_list_recent_change(config_watch, "normal", "50", "2")
 
-				watch_data := watch_page1["data"].([][]string)
-				normal1 := normal_page1["data"].([][]string)
-				normal2 := normal_page2["data"].([][]string)
+				watch_data := watch_page1.Data
+				normal1 := normal_page1.Data
+				normal2 := normal_page2.Data
 
 				if len(watch_data) != 50 {
 					t.Fatalf("watch len = %d, want 50", len(watch_data))

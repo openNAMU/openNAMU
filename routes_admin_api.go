@@ -27,7 +27,7 @@ func Register_admin_api_routes(r *gin.Engine) {
 		c.JSON(http.StatusOK, route.Api_func_auth(Make_route_config(c), user_name))
 	})
 	r.PATCH("/api/v2/auth/give", func(c *gin.Context) {
-		data := route.Api_give_auth_patch(
+		api_err := route.Api_give_auth_patch(
 			Make_route_config(c),
 			c.PostForm("auth"),
 			c.PostForm("change_auth"),
@@ -38,6 +38,6 @@ func Register_admin_api_routes(r *gin.Engine) {
 			c.PostForm("why"),
 			c.PostForm("action") == "release",
 		)
-		c.JSON(http.StatusOK, data)
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 }

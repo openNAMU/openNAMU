@@ -70,14 +70,11 @@ func sc_bbs_in_numeric(db *sql.DB, t *testing.T) {
 		t.Fatalf("pre-fix lex order not reproduced; got %v", buggy)
 	}
 
-	res := route.Api_record_bbs_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	got, ok := res["data"].([]string)
-	if !ok {
-		t.Fatalf("data is not []string: %v", res["data"])
-	}
+	got := res.Data
 	want := []string{"11", "10", "9", "2"}
 	for i, v := range got {
 		if v != want[i] {
@@ -95,14 +92,12 @@ func sc_bbs_in_boundary(db *sql.DB, t *testing.T) {
 	}
 
 	page1 := func() []string {
-		res := route.Api_record_bbs_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
-		got, _ := res["data"].([]string)
-		return got
+		res, _ := route.Api_record_bbs_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
+		return res.Data
 	}
 	page2 := func() []string {
-		res := route.Api_record_bbs_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "2")
-		got, _ := res["data"].([]string)
-		return got
+		res, _ := route.Api_record_bbs_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "2")
+		return res.Data
 	}
 
 	p1 := page1()
@@ -151,14 +146,11 @@ func sc_bbs_numeric(db *sql.DB, t *testing.T) {
 		record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
 	}
 
-	res := route.Api_record_bbs(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	got, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
+	got := res.Data
 	if len(got) != 4 {
 		t.Fatalf("len = %d, want 4", len(got))
 	}
@@ -177,14 +169,11 @@ func sc_bbs_comment_numeric(db *sql.DB, t *testing.T) {
 		record_test_seed_comment(db, t, set_id, "1", "2026-01-01 00:00:00", "admin_ip")
 	}
 
-	res := route.Api_record_bbs_comment(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs_comment(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	got, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
+	got := res.Data
 	if len(got) != 4 {
 		t.Fatalf("len = %d, want 4", len(got))
 	}
@@ -224,14 +213,11 @@ func sc_bbs_comment_in_date(db *sql.DB, t *testing.T) {
 		t.Fatalf("pre-fix set_code order not reproduced; got %v", buggy)
 	}
 
-	res := route.Api_record_bbs_comment_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs_comment_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	got, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
+	got := res.Data
 	if len(got) != 2 {
 		t.Fatalf("len = %d, want 2", len(got))
 	}
@@ -253,14 +239,11 @@ func sc_special_boards(db *sql.DB, t *testing.T) {
 		record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
 	}
 
-	res := route.Api_record_bbs(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
-	if res["response"] != "ok" {
-		t.Fatalf("response = %v, want ok", res["response"])
+	res, api_err := route.Api_record_bbs(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
+	if api_err != nil {
+		t.Fatalf("response = %v, want ok", api_err)
 	}
-	got, ok := res["data"].([][]string)
-	if !ok {
-		t.Fatalf("data is not [][]string: %v", res["data"])
-	}
+	got := res.Data
 	if len(got) != 4 {
 		t.Fatalf("len = %d, want 4", len(got))
 	}

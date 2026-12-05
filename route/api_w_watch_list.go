@@ -4,7 +4,13 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_w_watch_list(config tool.Config, name string, num_str string, do_type string) map[string]any {
+// Api_w_watch_list_result는 문서 감시 목록 결과다.
+type Api_w_watch_list_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     [][]string      `json:"data"`
+}
+
+func Api_w_watch_list(config tool.Config, name string, num_str string, do_type string) Api_w_watch_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
@@ -14,11 +20,10 @@ func Api_w_watch_list(config tool.Config, name string, num_str string, do_type s
 		num = page*50 - 50
 	}
 
-	return_data := make(map[string]any)
+	return_data := Api_w_watch_list_result{Response: tool.Api_status_ok, Data: [][]string{}}
 
 	if !tool.Check_permission(db, "doc_watch_list_view", config.IP) {
-		return_data["response"] = "require auth"
-		return_data["data"] = []string{}
+		return_data.Response = tool.Api_status_require_auth
 	} else {
 		query := ""
 		if do_type == "star_doc" {
@@ -62,8 +67,7 @@ func Api_w_watch_list(config tool.Config, name string, num_str string, do_type s
 			data_list = append(data_list, []string{ip_pre, ip_render})
 		}
 
-		return_data["response"] = "ok"
-		return_data["data"] = data_list
+		return_data.Data = data_list
 	}
 
 	return return_data

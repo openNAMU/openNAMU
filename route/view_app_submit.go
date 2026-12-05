@@ -19,11 +19,11 @@ func View_app_submit(config tool.Config, values url.Values) string {
 	}
 
 	if values != nil {
-		result := Api_app_submit_post(config, values)
-		if result["response"] == "require auth" {
-			return tool.Get_error_page(db, config, "auth")
-		}
-		if result["response"] != "ok" {
+		api_err := Api_app_submit_post(config, values)
+		if api_err != nil {
+			if api_err.Status == tool.Api_status_require_auth {
+				return tool.Get_error_page(db, config, "auth")
+			}
 			return tool.Get_error_page(db, config, "error")
 		}
 		return tool.Get_redirect("/app_submit")

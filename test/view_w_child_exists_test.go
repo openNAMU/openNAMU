@@ -11,8 +11,8 @@ import (
 )
 
 // Setup_child_exists_db builds a schema and seeds docs to cover:
-// - real children, orphaned children (no parent), and wildcard
-// 	(%, _, !) false-positive cases.
+//   - real children, orphaned children (no parent), and wildcard
+//     (%, _, !) false-positive cases.
 func Setup_child_exists_db(t *testing.T) *sql.DB {
 	t.Helper()
 

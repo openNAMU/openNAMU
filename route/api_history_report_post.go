@@ -8,30 +8,36 @@ import (
 	"opennamu/route/tool"
 )
 
-func Api_history_report_post(config tool.Config, doc_name string, rev string, reason string, captcha string) map[string]any {
+// Api_history_report_result는 리비전 신고 결과다.
+type Api_history_report_result struct {
+	Response tool.Api_status `json:"response"`
+	Data     string          `json:"data,omitempty"`
+}
+
+func Api_history_report_post(config tool.Config, doc_name string, rev string, reason string, captcha string) (Api_history_report_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	revision, response, error_data := History_report_target(db, config, doc_name, rev)
-	if response != "ok" {
-		return map[string]any{"response": response, "data": error_data}
+	revision, api_err := History_report_target(db, config, doc_name, rev)
+	if api_err != nil {
+		return Api_history_report_result{}, api_err
 	}
 
 	reason = strings.TrimSpace(strings.ReplaceAll(reason, "\r", ""))
 	if reason == "" || tool.Get_len(reason) > 1000 {
-		return map[string]any{"response": "error", "data": "report reason"}
+		return Api_history_report_result{}, tool.Api_error_general("report reason")
 	}
 	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
-		return map[string]any{"response": "error", "data": "recaptcha"}
+		return Api_history_report_result{}, tool.Api_error_general("recaptcha")
 	}
 	if !tool.Do_edit_filter(db, config, "", reason) {
-		return map[string]any{"response": "error", "data": "edit filter (content)"}
+		return Api_history_report_result{}, tool.Api_error_general("edit filter (content)")
 	}
 	if !tool.Do_bbs_max_length_check(db, config, reason) {
-		return map[string]any{"response": "error", "data": "bbs overflow max length"}
+		return Api_history_report_result{}, tool.Api_error_general("bbs overflow max length")
 	}
 	if !tool.Check_daily_limit(db, config.IP, "bbs_edit") {
-		return map[string]any{"response": "error", "data": "daily limit"}
+		return Api_history_report_result{}, tool.Api_error_general("daily limit")
 	}
 
 	target_path := "/history_tool/" + revision + "/" + tool.Url_parser(doc_name)
@@ -44,41 +50,42 @@ func Api_history_report_post(config tool.Config, doc_name string, rev string, re
 		reason,
 	)
 	if err != nil {
-		return map[string]any{"response": "error", "data": "error"}
+		return Api_history_report_result{}, tool.Api_error_general("error")
 	}
-	return map[string]any{"response": "ok", "data": set_code}
+	return Api_history_report_result{Response: tool.Api_status_ok, Data: set_code}, nil
 }
 
-func Api_history_report_target(config tool.Config, doc_name string, rev string) map[string]any {
+func Api_history_report_target(config tool.Config, doc_name string, rev string) (Api_history_report_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	revision, response, error_data := History_report_target(db, config, doc_name, rev)
-	if response != "ok" {
-		return map[string]any{"response": response, "data": error_data}
+	revision, api_err := History_report_target(db, config, doc_name, rev)
+	if api_err != nil {
+		return Api_history_report_result{}, api_err
 	}
-	return map[string]any{"response": "ok", "data": revision}
+
+	return Api_history_report_result{Response: tool.Api_status_ok, Data: revision}, nil
 }
 
-func History_report_target(db *sql.DB, config tool.Config, doc_name string, rev string) (string, string, string) {
+func History_report_target(db *sql.DB, config tool.Config, doc_name string, rev string) (string, *tool.Api_error) {
 	if !tool.Check_permission(db, "bbs_comment", config.IP) || !tool.Check_permission(db, "history_view", config.IP) {
-		return "", "require auth", ""
+		return "", tool.Api_error_require_auth("")
 	}
 	if doc_name == "" || !tool.Check_acl(db, doc_name, "", "render", config.IP) {
-		return "", "require auth", ""
+		return "", tool.Api_error_require_auth("")
 	}
 
 	revision_number, err := strconv.Atoi(strings.TrimSpace(rev))
 	if err != nil || revision_number < 1 {
-		return "", "error", "invalid revision"
+		return "", tool.Api_error_general("invalid revision")
 	}
 	revision := strconv.Itoa(revision_number)
 	hide, exists := tool.Get_history_revision_hide(db, doc_name, revision)
 	if !exists {
-		return "", "not exist", "revision"
+		return "", tool.Api_error_not_exist("revision")
 	}
 	if hide != "" && !tool.Check_permission(db, "hidel", config.IP) {
-		return "", "require auth", ""
+		return "", tool.Api_error_require_auth("")
 	}
-	return revision, "ok", ""
+	return revision, nil
 }

@@ -16,8 +16,8 @@ func View_history_reset(config tool.Config, doc_name string, values url.Values) 
 		return tool.Get_error_page(db, config, "error")
 	}
 	if values != nil {
-		api_data := Api_history_reset_post(config, doc_name)
-		return tool.Api_post_redirect(db, config, api_data, "/history/"+tool.Url_parser(doc_name))
+		api_err := Api_history_reset_post(config, doc_name)
+		return tool.Api_post_redirect_error(db, config, api_err, "/history/"+tool.Url_parser(doc_name))
 	}
 	return History_destructive_page(db, config, tool.Get_language(db, "history_reset", true), tool.Get_language(db, "reset", true), "history/"+tool.Url_parser(doc_name))
 }

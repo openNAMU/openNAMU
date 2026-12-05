@@ -17,21 +17,17 @@ func Category_manual_name(value string) string {
 	return "category:" + value
 }
 
-func Api_category_manual_post(config tool.Config, action string, category_name string, doc_name string) map[string]any {
+func Api_category_manual_post(config tool.Config, action string, category_name string, doc_name string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := make(map[string]any)
 	category_name = Category_manual_name(category_name)
 	doc_name = strings.TrimSpace(doc_name)
 	if category_name == "" || doc_name == "" {
-		return_data["response"] = "error"
-		return_data["data"] = "empty data"
-		return return_data
+		return tool.Api_error_general("empty data")
 	}
 	if !tool.Check_permission(db, "category_manual", config.IP) || !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
-		return_data["response"] = "require auth"
-		return return_data
+		return tool.Api_error_require_auth("")
 	}
 	document_data, _ := tool.Get_data_content(db, doc_name)
 	history_date := tool.Get_time()
@@ -46,8 +42,7 @@ func Api_category_manual_post(config tool.Config, action string, category_name s
 			doc_name,
 			category_name,
 		) {
-			return_data["response"] = "ok"
-			return return_data
+			return nil
 		}
 
 		if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -85,11 +80,8 @@ func Api_category_manual_post(config tool.Config, action string, category_name s
 			panic(err)
 		}
 	} else {
-		return_data["response"] = "error"
-		return_data["data"] = "invalid data"
-		return return_data
+		return tool.Api_error_general("invalid data")
 	}
 
-	return_data["response"] = "ok"
-	return return_data
+	return nil
 }

@@ -16,12 +16,11 @@ func View_setting_email_test_post(config tool.Config, form map[string]string) st
 		Setting_form_value(form, "title", ""),
 		Setting_form_value(form, "data", ""),
 	)
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
+	if api_data.Response == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	}
 	message := tool.Get_language(db, "error", true)
-	if response == "ok" {
+	if api_data.Response == tool.Api_status_ok {
 		message = tool.Get_language(db, "ok", true)
 	}
 
