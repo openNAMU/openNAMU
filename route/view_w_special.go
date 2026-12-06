@@ -247,25 +247,18 @@ func View_w_category_suggestion_data(db *sql.DB, config tool.Config, doc_name st
 		return ""
 	}
 
-	data := ""
+	suggestions := []Category_suggestion{}
 	if Related_document_enabled(db) && tool.Search_index_ready() {
 		suggestion_api, suggestion_err := Api_category_suggest(config, doc_name)
 		if suggestion_err == nil {
-			if suggestion_html := Category_suggestion_html(db, doc_name, suggestion_api.Data, "category_related_suggestion"); suggestion_html != "" {
-				data += suggestion_html
-			}
+			suggestions = suggestion_api.Data
 		}
 	}
+	ai_form := ""
 	if Ai_enabled(db) && Ai_provider(db) == "ollama" && tool.Check_permission(db, "ai_use", config.IP) {
-		if data != "" {
-			data += " "
-		}
-		data += Category_ai_suggest_form(db, doc_name)
+		ai_form = Category_ai_suggest_form(db, doc_name)
 	}
-	if data == "" {
-		return ""
-	}
-	return `<div class="opennamu_category_suggestion_area">` + data + `</div>`
+	return Category_suggestion_inline_html(db, doc_name, suggestions, ai_form)
 }
 
 func View_w_merge_category_data(db *sql.DB, config tool.Config, doc_name string, render_data string) string {
@@ -309,12 +302,9 @@ func Insert_category_suggestion_data(render_data string, suggestion_data string)
 	if category_start >= 0 {
 		category_end := strings.Index(render_data[category_start:], `</div>`)
 		if category_end >= 0 {
-			category_end += category_start + len(`</div>`)
-			return render_data[:category_end] + `<hr class="main_hr">` + suggestion_data + render_data[category_end:]
+			category_end += category_start
+			return render_data[:category_end] + suggestion_data + render_data[category_end:]
 		}
-	}
-	if render_data != "" {
-		render_data += `<hr class="main_hr">`
 	}
 	return render_data + suggestion_data
 }
