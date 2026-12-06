@@ -794,9 +794,10 @@ func Macromark_flatten_list_body(body string, ordered bool, start int) string {
 	index := 0
 	for index < len(body) && balanced {
 		if end := Macromark_list_container_end(body, index); end > index {
-			// A block element keeps its own markup (and its own lists), so the
-			// flatten pass copies it through untouched.
-			result.WriteString(body[index:end])
+			// A block element keeps its own markup. Its inner lists still get the
+			// NamuMark classes, so the container content is flattened on its own.
+			container := body[index:end]
+			result.WriteString(Macromark_flatten_document_lists(container))
 			index = end
 			continue
 		}
