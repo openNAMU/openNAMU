@@ -793,6 +793,14 @@ func Macromark_flatten_list_body(body string, ordered bool, start int) string {
 	balanced := true
 	index := 0
 	for index < len(body) && balanced {
+		if end := Macromark_list_container_end(body, index); end > index {
+			// A block element keeps its own markup (and its own lists), so the
+			// flatten pass copies it through untouched.
+			result.WriteString(body[index:end])
+			index = end
+			continue
+		}
+
 		switch {
 		case strings.HasPrefix(body[index:], "<ul>"):
 			current := len(levels) - 1
@@ -865,6 +873,62 @@ func Macromark_flatten_list_body(body string, ordered bool, start int) string {
 		return body
 	}
 	return result.String()
+}
+
+// Macromark_list_containers lists the block elements whose content must not be
+// flattened by the list pass (a folding or wiki block keeps its own lists).
+var Macromark_list_containers = []string{"details", "div", "pre", "code", "table", "blockquote", "syntax"}
+
+// Macromark_list_container_end returns the end offset of a block container that
+// starts at index, or -1 when the text at index is not a container.
+func Macromark_list_container_end(body string, index int) int {
+	if index >= len(body) || body[index] != '<' {
+		return -1
+	}
+	rest := body[index:]
+	if strings.HasPrefix(rest, "</") {
+		return -1
+	}
+	for _, name := range Macromark_list_containers {
+		if !strings.HasPrefix(rest, "<"+name) {
+			continue
+		}
+		tag_end := strings.IndexByte(rest, '>')
+		if tag_end < 0 {
+			return -1
+		}
+		if strings.HasSuffix(rest[:tag_end], "/") {
+			return index + tag_end + 1
+		}
+
+		depth := 1
+		offset := tag_end + 1
+		for offset < len(rest) {
+			next := strings.IndexByte(rest[offset:], '<')
+			if next < 0 {
+				return -1
+			}
+			next += offset
+			switch {
+			case strings.HasPrefix(rest[next:], "</"+name):
+				depth--
+				if depth == 0 {
+					close_end := strings.IndexByte(rest[next:], '>')
+					if close_end < 0 {
+						return -1
+					}
+					return index + next + close_end + 1
+				}
+			case strings.HasPrefix(rest[next:], "<"+name) && len(rest) > next+len(name)+1 && (rest[next+len(name)+1] == '>' || rest[next+len(name)+1] == ' '):
+				depth++
+			}
+			offset = next + 1
+		}
+
+		return -1
+	}
+
+	return -1
 }
 
 // Macromark_render_list_item_html wraps already-rendered content in a li element.

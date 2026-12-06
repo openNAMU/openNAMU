@@ -79,3 +79,21 @@ func Test_namumark_list_literal(t *testing.T) {
 		})
 	}
 }
+
+// Test_namumark_list_folding_nested checks that a list inside a folding block
+// that is itself inside a list item keeps its own nested rendering.
+func Test_namumark_list_folding_nested(t *testing.T) {
+	db := Setup_namumark_db(t)
+	defer tool.DB_close(db)
+
+	rendered := markup_render_for_test(t, db, "NestedFoldDoc", "* {{{#!folding A\n * B\n}}}\n다음 문단")
+	if !strings.Contains(rendered, `<div class="opennamu_folding"><ul><li`) {
+		t.Fatalf("nested list is not inside the folding:\n%s", rendered)
+	}
+	if !strings.Contains(rendered, "</li></ul></div></details></li></ul>") {
+		t.Fatalf("nesting structure is broken:\n%s", rendered)
+	}
+	if strings.Count(rendered, "<ul>") != 2 || strings.Count(rendered, "</ul>") != 2 {
+		t.Fatalf("list count is wrong:\n%s", rendered)
+	}
+}

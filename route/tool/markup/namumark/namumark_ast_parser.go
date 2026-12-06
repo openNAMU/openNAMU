@@ -1128,17 +1128,9 @@ func (class *namu_ast) parse_list_item_body(body string, lines []string, index *
 	block := body[open_index:]
 	depth := namu_ast_brace_delta(block)
 	for depth > 0 && *index < len(lines) {
-		// A list line inside an open literal is not folded into the item body: it
-		// stays a list item of the enclosing list, so the item HTML stays valid.
-		if namumark_list_regex.MatchString(lines[*index]) {
-			break
-		}
 		block += "\n" + lines[*index]
 		depth += namu_ast_brace_delta(lines[*index])
 		*index++
-	}
-	if depth > 0 && *index < len(lines) && namumark_list_regex.MatchString(lines[*index]) {
-		return class.parse_inlines(body)
 	}
 	if depth > 0 {
 		// A block that never closes stays literal text.
