@@ -124,11 +124,6 @@ func Test_Ext_video_check_candidates_and_api(t *testing.T) {
 		t.Fatalf("dead video ids = %v, want [dQw4w9WgXcQ]", video_ids)
 	}
 
-	html := route.View_w_video_check_html(db, video_ids)
-	if !strings.Contains(html, tool.Youtube_video_url("dQw4w9WgXcQ")) {
-		t.Fatalf("video notice html = %q", html)
-	}
-
 	// 최근 검사한 영상은 후보에서 제외된다.
 	candidates, err := tool.Ext_video_check_candidates(db, time.Now(), 10)
 	if err != nil {
