@@ -1156,5 +1156,6 @@
     "user_revert_reverted": "복원",
     "user_revert_skipped": "건너뜀",
     "user_revert_failed": "실패",
-    "user_revert_more_rows": "일부만 표시했습니다. 실행하면 나머지도 이어서 처리합니다."
+    "user_revert_more_rows": "일부만 표시했습니다. 실행하면 나머지도 이어서 처리합니다.",
+    "user_revert_status_same": "변경 없음"
 }

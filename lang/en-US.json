@@ -1241,5 +1241,6 @@
     "user_revert_reverted": "Restored",
     "user_revert_skipped": "Skipped",
     "user_revert_failed": "Failed",
-    "user_revert_more_rows": "Only part is shown. Running processes the rest in batches."
+    "user_revert_more_rows": "Only part is shown. Running processes the rest in batches.",
+    "user_revert_status_same": "No change"
 }

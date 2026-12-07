@@ -1145,5 +1145,6 @@
     "user_revert_reverted": "復元",
     "user_revert_skipped": "スキップ",
     "user_revert_failed": "失敗",
-    "user_revert_more_rows": "一部のみ表示しています。実行すると残りも続けて処理します。"
+    "user_revert_more_rows": "一部のみ表示しています。実行すると残りも続けて処理します。",
+    "user_revert_status_same": "変更なし"
 }

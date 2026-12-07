@@ -220,6 +220,8 @@ func User_revert_status_text(db *sql.DB, reason string) string {
 		return lang("hide")
 	case "created":
 		return lang("user_revert_status_created")
+	case "same":
+		return lang("user_revert_status_same")
 	}
 
 	return reason

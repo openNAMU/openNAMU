@@ -9,6 +9,7 @@ type Api_user_revert_counts struct {
 	Acl      int
 	Hidden   int
 	Created  int
+	Same     int
 }
 
 // Api_user_revert_preview_result is a read-only list of bulk revert targets.
@@ -38,7 +39,7 @@ func Api_user_revert_preview(config tool.Config, options User_revert_options) (A
 		return return_data, api_err
 	}
 
-	scan, api_err := User_revert_scan(db, config, options, user_revert_preview_limit, false)
+	scan, api_err := User_revert_scan(db, config, options, user_revert_preview_limit)
 	if api_err != nil {
 		return return_data, api_err
 	}
@@ -64,6 +65,9 @@ func Api_user_revert_preview(config tool.Config, options User_revert_options) (A
 			return_data.Skipped++
 		case "created":
 			return_data.Counts.Created++
+			return_data.Skipped++
+		case "same":
+			return_data.Counts.Same++
 			return_data.Skipped++
 		}
 	}

@@ -20,6 +20,7 @@ type User_revert_row struct {
 	Acl_denied  bool
 	Hidden      bool
 	Created     bool
+	Same        bool
 }
 
 // User_revert_scan_result is the shared result of the preview and run scan.
@@ -32,7 +33,7 @@ type User_revert_scan_result struct {
 
 // User_revert_scan builds the target list of the bulk revert for one batch.
 // It never writes to the database.
-func User_revert_scan(db *sql.DB, config tool.Config, options User_revert_options, want int, for_run bool) (User_revert_scan_result, *tool.Api_error) {
+func User_revert_scan(db *sql.DB, config tool.Config, options User_revert_options, want int) (User_revert_scan_result, *tool.Api_error) {
 	return_data := User_revert_scan_result{Rows: []User_revert_row{}}
 
 	query := "select title, id, coalesce(type, '') from history where ip = ?"
@@ -163,12 +164,13 @@ func User_revert_row_make(db *sql.DB, config tool.Config, options User_revert_op
 	row.Target_rev = target_rev
 	row.Deleted = !User_revert_doc_exists(db, title)
 	row.Created = target_rev == "" && !row.Deleted
+	row.Same = !row.Deleted && target_rev != "" && User_revert_same_content(db, title, target_rev)
 
 	if !row.Conflict {
 		row.Conflict = User_revert_conflict_check(db, title, last_rev, options.User)
 	}
 	row.Acl_denied = !tool.Check_acl(db, title, "", "document_edit", config.IP)
-	row.Hidden = !User_revert_hidden_check(db, title, first_rev, last_rev, options.IncludeHidden, hidel)
+	row.Hidden = !User_revert_hidden_check(db, title, first_rev, last_rev, target_rev, options.IncludeHidden, hidel)
 
 	return row, User_revert_skip_reason(row, options)
 }
@@ -186,6 +188,9 @@ func User_revert_skip_reason(row User_revert_row, options User_revert_options) s
 	}
 	if row.Deleted && options.Deleted != "restore" {
 		return "deleted"
+	}
+	if row.Same {
+		return "same"
 	}
 	if row.Acl_denied {
 		if options.Acl_denied == "stop" {
@@ -252,14 +257,31 @@ func User_revert_doc_exists(db *sql.DB, title string) bool {
 	return count > 0
 }
 
-// User_revert_hidden_check reports whether the user revisions may be reverted.
-func User_revert_hidden_check(db *sql.DB, title string, first_rev string, last_rev string, include_hidden bool, hidel bool) bool {
-	if !include_hidden {
+// User_revert_hidden_check reports whether hidden revisions may be reverted.
+// Hidden user revisions are excluded unless the operator both asked to include
+// them and holds the hidel permission; a hidden target revision always needs it.
+func User_revert_hidden_check(db *sql.DB, title string, first_rev string, last_rev string, target_rev string, include_hidden bool, hidel bool) bool {
+	if target_rev != "" && tool.Get_history_hide(db, title, target_rev) != "" && !hidel {
+		return false
+	}
+	if include_hidden && hidel {
 		return true
 	}
 	if tool.Get_history_hide(db, title, first_rev) == "" && tool.Get_history_hide(db, title, last_rev) == "" {
 		return true
 	}
 
-	return hidel
+	return false
+}
+
+// User_revert_same_content reports whether the document already has the
+// content of the target revision, so the run can skip a no-op revert.
+func User_revert_same_content(db *sql.DB, title string, target_rev string) bool {
+	content, _, exists := tool.Get_history_content(db, title, target_rev)
+	if !exists {
+		return false
+	}
+	current, current_exists := tool.Get_data_content(db, title)
+
+	return current_exists && current == content
 }

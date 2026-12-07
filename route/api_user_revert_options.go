@@ -39,6 +39,7 @@ type User_revert_options struct {
 	BatchSize     int
 	Cursor        string
 	Done          int
+	Invalid_time  string
 	Send          string
 }
 
@@ -65,9 +66,9 @@ func User_revert_options_parse(values url.Values) User_revert_options {
 		BatchSize:     tool.Str_to_int(values.Get("batch_size")),
 	}
 
-	options.Prefix = User_revert_option_lines(values.Get("prefix"))
-	options.ExcludePrefix = User_revert_option_lines(values.Get("exclude_prefix"))
-	options.Types = User_revert_option_lines(values.Get("types"))
+	options.Prefix = User_revert_option_values(values, "prefix")
+	options.ExcludePrefix = User_revert_option_values(values, "exclude_prefix")
+	options.Types = User_revert_option_values(values, "types[]")
 
 	if options.Mode == "" {
 		options.Mode = "before_first"
@@ -84,7 +85,9 @@ func User_revert_options_parse(values url.Values) User_revert_options {
 	if options.BatchSize < 1 || options.BatchSize > user_revert_batch_limit {
 		options.BatchSize = user_revert_default_batch_size
 	}
-	if options.MaxDocs < 0 || options.MaxDocs > user_revert_max_docs_limit {
+	if values.Get("max_docs") == "" {
+		options.MaxDocs = user_revert_default_max_docs
+	} else if options.MaxDocs < 0 || options.MaxDocs > user_revert_max_docs_limit {
 		options.MaxDocs = user_revert_default_max_docs
 	}
 	if options.Send == "" {
@@ -96,12 +99,16 @@ func User_revert_options_parse(values url.Values) User_revert_options {
 	if options.Until != "" {
 		if parsed, ok := User_revert_time_parse(options.Until); ok {
 			until = parsed
+		} else {
+			options.Invalid_time = "until"
 		}
 	}
 	since := until.Add(-user_revert_default_window)
 	if options.Since != "" {
 		if parsed, ok := User_revert_time_parse(options.Since); ok {
 			since = parsed
+		} else {
+			options.Invalid_time = "since"
 		}
 	}
 	options.Since = since.Format("2006-01-02 15:04:05")
@@ -121,6 +128,26 @@ func User_revert_time_parse(value string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// User_revert_option_values reads every submitted value of a repeatable
+// option, so preview and run keep the same filters.
+func User_revert_option_values(values url.Values, name string) []string {
+	list := []string{}
+	for _, value := range values[name] {
+		for _, line := range strings.Split(strings.ReplaceAll(value, "\r", ""), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			list = append(list, line)
+			if len(list) >= user_revert_max_filter {
+				return list
+			}
+		}
+	}
+
+	return list
+}
+
 // User_revert_option_lines splits a newline list option and keeps it bounded.
 func User_revert_option_lines(value string) []string {
 	list := []string{}
@@ -138,6 +165,17 @@ func User_revert_option_lines(value string) []string {
 	return list
 }
 
+// User_revert_option_choice reports whether value is one of the allowed ones.
+func User_revert_option_choice(value string, allowed ...string) bool {
+	for _, item := range allowed {
+		if value == item {
+			return true
+		}
+	}
+
+	return false
+}
+
 // User_revert_options_validate enforces the required confirmation fields.
 func User_revert_options_validate(options User_revert_options, for_run bool) *tool.Api_error {
 	if options.User == "" {
@@ -145,6 +183,24 @@ func User_revert_options_validate(options User_revert_options, for_run bool) *to
 	}
 	if len([]rune(options.User)) > 255 {
 		return tool.Api_error_general("user")
+	}
+	if options.Invalid_time != "" {
+		return tool.Api_error_general(options.Invalid_time)
+	}
+	if options.Since > options.Until {
+		return tool.Api_error_general("period")
+	}
+	if !User_revert_option_choice(options.Mode, "before_first", "before_last", "keep_latest") {
+		return tool.Api_error_general("mode")
+	}
+	if !User_revert_option_choice(options.Conflict, "skip", "force", "skip_report") {
+		return tool.Api_error_general("conflict")
+	}
+	if !User_revert_option_choice(options.Deleted, "skip", "restore") {
+		return tool.Api_error_general("deleted")
+	}
+	if !User_revert_option_choice(options.Acl_denied, "skip", "stop") {
+		return tool.Api_error_general("acl_denied")
 	}
 	if !for_run {
 		return nil

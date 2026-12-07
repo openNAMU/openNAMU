@@ -329,3 +329,89 @@ func Test_view_user_revert_page(t *testing.T) {
 		t.Fatalf("view run content = %q, want 원본 B", content)
 	}
 }
+
+func Test_user_revert_option_parsing(t *testing.T) {
+	// 존재하지 않는 값은 기본 100건, 0 은 무제한.
+	if options := route.User_revert_options_parse(url.Values{}); options.MaxDocs != 100 {
+		t.Fatalf("default max docs = %d, want 100", options.MaxDocs)
+	}
+	if options := route.User_revert_options_parse(url.Values{"max_docs": {"0"}}); options.MaxDocs != 0 {
+		t.Fatalf("unlimited max docs = %d, want 0", options.MaxDocs)
+	}
+
+	// types[]/prefix 는 반복 제출된 값을 모두 읽어야 한다(미리보기→실행 유지).
+	options := route.User_revert_options_parse(url.Values{
+		"user":           {"vandal_ip"},
+		"types[]":        {"edit", "move"},
+		"prefix":         {"A/", "B/"},
+		"exclude_prefix": {"A/test"},
+	})
+	if len(options.Types) != 2 || options.Types[0] != "edit" || options.Types[1] != "move" {
+		t.Fatalf("types = %v, want [edit move]", options.Types)
+	}
+	if len(options.Prefix) != 2 || len(options.ExcludePrefix) != 1 {
+		t.Fatalf("prefix = %v exclude = %v", options.Prefix, options.ExcludePrefix)
+	}
+
+	// 잘못된 날짜/역전된 기간은 조용히 기본값으로 바꾸지 않고 오류로 돌려준다.
+	bad := route.User_revert_options_parse(url.Values{"since": {"2026-13-99"}, "user": {"vandal_ip"}})
+	if api_err := route.User_revert_options_validate(bad, false); api_err == nil || api_err.Code != "since" {
+		t.Fatalf("invalid since error = %v, want since", api_err)
+	}
+	reversed := route.User_revert_options_parse(url.Values{"since": {"2026-05-05"}, "until": {"2026-01-01"}, "user": {"vandal_ip"}})
+	if api_err := route.User_revert_options_validate(reversed, false); api_err == nil || api_err.Code != "period" {
+		t.Fatalf("reversed period error = %v, want period", api_err)
+	}
+	unknown := route.User_revert_options_parse(url.Values{"mode": {"bogus"}, "user": {"vandal_ip"}})
+	if api_err := route.User_revert_options_validate(unknown, false); api_err == nil || api_err.Code != "mode" {
+		t.Fatalf("unknown mode error = %v, want mode", api_err)
+	}
+}
+
+func Test_user_revert_hidden_and_same_policy(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+
+	// 숨김 리비전만 있는 문서.
+	Seed_user_revert_document(t, db, "Vandal_H", "숨김 훼손", []User_revert_seed{
+		{id: "1", data: "원본 H", ip: "other_ip", date: "2026-01-01 00:00:00"},
+		{id: "2", data: "숨김 훼손", ip: "vandal_ip", date: "2026-01-02 00:00:00", hide: "O"},
+	})
+
+	config := Identifier_config("admin_ip")
+	options := User_revert_options_for("vandal_ip")
+	preview, _ := route.Api_user_revert_preview(config, options)
+	hidden, ok := User_revert_row_by_title(preview.Rows, "Vandal_H")
+	if !ok || !hidden.Hidden || hidden.Reason != "hidden" {
+		t.Fatalf("hidden row = %+v, want hidden skip", hidden)
+	}
+
+	// include_hidden(권한 보유) 이면 대상이 된다.
+	included := options
+	included.IncludeHidden = true
+	included_preview, _ := route.Api_user_revert_preview(config, included)
+	included_row, _ := User_revert_row_by_title(included_preview.Rows, "Vandal_H")
+	if included_row.Reason != "" || included_row.Hidden {
+		t.Fatalf("included row = %+v, want revert", included_row)
+	}
+
+	// 대상 리비전과 현재 내용이 같으면 변경 없음으로 건너뛴다.
+	Seed_user_revert_document(t, db, "Vandal_S", "원본 S", []User_revert_seed{
+		{id: "1", data: "원본 S", ip: "other_ip", date: "2026-01-01 00:00:00"},
+		{id: "2", data: "원본 S", ip: "vandal_ip", date: "2026-01-02 00:00:00"},
+	})
+	same_preview, _ := route.Api_user_revert_preview(config, options)
+	same_row, _ := User_revert_row_by_title(same_preview.Rows, "Vandal_S")
+	if !same_row.Same || same_row.Reason != "same" {
+		t.Fatalf("same row = %+v, want same skip", same_row)
+	}
+	result, api_err := route.Api_user_revert_post(config, options)
+	if api_err != nil {
+		t.Fatalf("run error: %v", api_err)
+	}
+	for _, title := range result.Reverted {
+		if title == "Vandal_S" {
+			t.Fatalf("same document reverted = %v", result.Reverted)
+		}
+	}
+}

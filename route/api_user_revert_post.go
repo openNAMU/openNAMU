@@ -54,7 +54,7 @@ func Api_user_revert_post(config tool.Config, options User_revert_options) (Api_
 			want = remaining
 		}
 	}
-	scan, api_err := User_revert_scan(db, config, options, want, true)
+	scan, api_err := User_revert_scan(db, config, options, want)
 	if api_err != nil {
 		return return_data, api_err
 	}
