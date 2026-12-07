@@ -66,6 +66,7 @@ func audit_http_server(t *testing.T, panic_cnt *atomic.Int64) *httptest.Server {
 			c.PostForm("copyright_agreement"),
 			"",
 			c.PostForm("ver"),
+			"",
 		)
 		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(data))
 	})

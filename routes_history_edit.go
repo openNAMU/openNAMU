@@ -105,7 +105,13 @@ func Register_history_edit_routes(r *gin.Engine) {
 		send := c.PostForm("send")
 		agree := c.PostForm("copyright_agreement")
 
-		route_data := route.View_edit_post(Make_route_config(c), doc_name, data, send, agree, Captcha_response_internal(c), c.PostForm("ver"))
+		route_data := route.View_edit_post(Make_route_config(c), doc_name, data, send, agree, Captcha_response_internal(c), c.PostForm("ver"), c.PostForm("merge_note"))
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
+	})
+
+	r.POST("/edit_merge_manual/*doc_name", func(c *gin.Context) {
+		doc_name := strings.TrimPrefix(c.Param("doc_name"), "/")
+		route_data := route.View_edit_merge_manual(Make_route_config(c), doc_name, c.PostForm("content"), c.PostForm("send"), c.PostForm("merge_note"))
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
 	})
 

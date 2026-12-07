@@ -26,7 +26,7 @@ func Register_document_extra_routes(r *gin.Engine) {
 	})
 	r.POST("/edit_from/*doc_name", func(c *gin.Context) {
 		_ = c.Request.ParseForm()
-		data := route.View_edit_post(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), c.PostForm("content"), c.PostForm("send"), c.PostForm("copyright_agreement"), Captcha_response_internal(c), c.PostForm("ver"))
+		data := route.View_edit_post(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), c.PostForm("content"), c.PostForm("send"), c.PostForm("copyright_agreement"), Captcha_response_internal(c), c.PostForm("ver"), c.PostForm("merge_note"))
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(data))
 	})
 

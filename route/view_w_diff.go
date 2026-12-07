@@ -40,31 +40,7 @@ func View_w_diff(config tool.Config, doc_name string, before_rev string, after_r
 	if len(diff_line_list) > 0 {
 		data_html = `<table style="width: 100%; white-space: pre-wrap;"><tr><td colspan="2">r` + tool.HTML_escape(before_rev) + ` &rarr; r` + tool.HTML_escape(after_rev) + `</td></tr>`
 
-		for _, line_data := range diff_line_list {
-			line_html := ""
-
-			for _, part_data := range line_data.part_list {
-				part_html := tool.HTML_escape(part_data.data)
-				switch part_data.diff_type {
-				case "insert":
-					part_html = `<span class="opennamu_diff_green">` + part_html + `</span>`
-				case "delete":
-					part_html = `<span class="opennamu_diff_red">` + part_html + `</span>`
-				}
-
-				line_html += part_html
-			}
-
-			if line_html == "" {
-				line_html = "&nbsp;"
-			}
-
-			data_html += `<tr>
-                <td style="width: 40px; user-select: none;">` + strconv.Itoa(line_data.line_number) + `</td>
-                <td>` + line_html + `</td>
-            </tr>`
-		}
-
+		data_html += Diff_table_rows(diff_line_list)
 		data_html += `</table>`
 	} else {
 		data_html = `<p>` + tool.Get_language(db, "diff_no_changes", true) + `</p>`
@@ -81,6 +57,35 @@ func View_w_diff(config tool.Config, doc_name string, before_rev string, after_r
 		},
 		map[string]string{},
 	)
+}
+
+func Diff_table_rows(diff_line_list []diff_line) string {
+	rows := ""
+	for _, line_data := range diff_line_list {
+		line_html := ""
+
+		for _, part_data := range line_data.part_list {
+			part_html := tool.HTML_escape(part_data.data)
+			switch part_data.diff_type {
+			case "insert":
+				part_html = `<span class="opennamu_diff_green">` + part_html + `</span>`
+			case "delete":
+				part_html = `<span class="opennamu_diff_red">` + part_html + `</span>`
+			}
+
+			line_html += part_html
+		}
+
+		if line_html == "" {
+			line_html = "&nbsp;"
+		}
+
+		rows += `<tr>
+            <td style="width: 40px; user-select: none;">` + strconv.Itoa(line_data.line_number) + `</td>
+            <td>` + line_html + `</td>
+        </tr>`
+	}
+	return rows
 }
 
 func Get_diff_line_list(diff_data_list []map[string]string) []diff_line {

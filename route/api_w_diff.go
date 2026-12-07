@@ -41,33 +41,7 @@ func Api_w_diff(config tool.Config, doc_name string, before_rev string, after_re
 		return Api_w_diff_result{}, tool.New_api_error(tool.Api_status(after_response), after_rev)
 	}
 
-	diff_tool := diffmatchpatch.New()
-
-	before_data = strings.ReplaceAll(before_data, "\r", "")
-	after_data = strings.ReplaceAll(after_data, "\r", "")
-
-	diff_list := diff_tool.DiffMain(before_data, after_data, true)
-	diff_list = diff_tool.DiffCleanupSemantic(diff_list)
-
-	data_list := make([]map[string]string, 0, len(diff_list))
-	for _, diff_data := range diff_list {
-		if diff_data.Text == "" {
-			continue
-		}
-
-		diff_type := "equal"
-		switch diff_data.Type {
-		case diffmatchpatch.DiffDelete:
-			diff_type = "delete"
-		case diffmatchpatch.DiffInsert:
-			diff_type = "insert"
-		}
-
-		data_list = append(data_list, map[string]string{
-			"type": diff_type,
-			"data": diff_data.Text,
-		})
-	}
+	data_list := Diff_data(before_data, after_data)
 
 	return Api_w_diff_result{
 		Response:   tool.Api_status_ok,
@@ -100,4 +74,36 @@ func Get_diff_revision(db *sql.DB, doc_name string, rev string, hidden_auth bool
 	}
 
 	return data, "ok"
+}
+
+// Diff_data returns the same diff representation used by the history diff view.
+func Diff_data(before string, after string) []map[string]string {
+	before = strings.ReplaceAll(before, "\r", "")
+	after = strings.ReplaceAll(after, "\r", "")
+
+	diff_tool := diffmatchpatch.New()
+	diff_list := diff_tool.DiffMain(before, after, true)
+	diff_list = diff_tool.DiffCleanupSemantic(diff_list)
+
+	data_list := make([]map[string]string, 0, len(diff_list))
+	for _, diff_data := range diff_list {
+		if diff_data.Text == "" {
+			continue
+		}
+
+		diff_type := "equal"
+		switch diff_data.Type {
+		case diffmatchpatch.DiffDelete:
+			diff_type = "delete"
+		case diffmatchpatch.DiffInsert:
+			diff_type = "insert"
+		}
+
+		data_list = append(data_list, map[string]string{
+			"type": diff_type,
+			"data": diff_data.Text,
+		})
+	}
+
+	return data_list
 }
