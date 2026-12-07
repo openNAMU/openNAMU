@@ -743,6 +743,7 @@ func Maintenance_daily(db *sql.DB) error {
 		{name: "auth history expire", run: func() error { return Maintenance_auth_history_expire(db) }},
 		{name: "sitemap", run: func() error { return Maintenance_sitemap_auto(db) }},
 		{name: "user title", run: func() error { return Maintenance_user_title(db) }},
+		{name: "event notice", run: func() error { return Maintenance_event_notice(db, today) }},
 	}
 
 	for _, maintenance_task := range maintenance_tasks {

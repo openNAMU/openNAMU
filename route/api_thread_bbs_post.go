@@ -209,6 +209,8 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 		return_data.Comment_num = id
 	}
 
+	tool.Event_notice_milestone_safe(db, config.IP, "topic", tool.Str_to_int(tool.Get_topic_count(db, config.IP)))
+
 	return_data.Response = tool.Api_status("ok")
 	return_data.Topic_num = topic_num
 	if topic_num == "0" {

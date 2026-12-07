@@ -101,6 +101,7 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 	tool.Search_index_sync(db, doc_name)
 
 	tool.Do_watchlist_alarm_send(db, config, doc_name)
+	tool.Event_notice_milestone_safe(db, config.IP, "edit", tool.Str_to_int(tool.Get_history_count(db, config.IP)))
 
 	markup.Get_render(db, doc_name, data, "backlink")
 	Notify_indexnow(db, doc_name)
