@@ -12,6 +12,24 @@ func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
+	if !tool.Do_edit_slow_check(db, config, "edit") {
+		return tool.Api_error_general("slow edit limit")
+	}
+
+	return Edit_revert_apply_with_db(db, config, doc_name, rev, send, agree)
+}
+
+// Edit_revert_apply restores one document to a revision. Bulk operators that
+// already authorized the request once use this instead of the per-document
+// slow edit check.
+func Edit_revert_apply(config tool.Config, doc_name string, rev string, send string, agree string) *tool.Api_error {
+	db := tool.DB_connect()
+	defer tool.DB_close(db)
+
+	return Edit_revert_apply_with_db(db, config, doc_name, rev, send, agree)
+}
+
+func Edit_revert_apply_with_db(db *sql.DB, config tool.Config, doc_name string, rev string, send string, agree string) *tool.Api_error {
 	data := ""
 	hide := ""
 	exist := tool.QueryRow_DB(
@@ -30,8 +48,6 @@ func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send 
 		return tool.Api_error_require_auth("")
 	} else if !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
 		return tool.Api_error_require_auth("")
-	} else if !tool.Do_edit_slow_check(db, config, "edit") {
-		return tool.Api_error_general("slow edit limit")
 	}
 	if error_name := Edit_post_content_validation_error(db, config, doc_name, data, send, agree); error_name != "" {
 		return tool.Api_error_general(error_name)

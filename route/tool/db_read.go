@@ -1049,3 +1049,16 @@ func Get_file_license_rows(db *sql.DB) *sql.Rows {
 func Get_email_filter_rows(db *sql.DB) *sql.Rows {
 	return Get_html_filter_html_rows(db, "email")
 }
+
+// Get_history_author returns the author (IP or name) of one revision.
+func Get_history_author(db *sql.DB, title string, revision string) string {
+	author := ""
+	QueryRow_DB(
+		db,
+		"select ip from history where title = ? and id = ?",
+		[]any{&author},
+		title,
+		revision,
+	)
+	return author
+}

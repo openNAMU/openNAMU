@@ -35,6 +35,10 @@ func View_main_manager(config tool.Config) string {
 	if tool.Check_permission(db, "owner", config.IP) {
 		bot_key_menu = `<li><a href="/bot_key_admin">` + lang("bot_key_admin") + `</a></li>`
 	}
+	user_revert_menu := ""
+	if tool.Check_permission(db, "history_manage", config.IP) {
+		user_revert_menu = `<li><a href="/user_revert">` + lang("user_revert") + `</a></li>`
+	}
 	ext_link_menu := ""
 	if tool.Check_permission(db, "setting_backlink", config.IP) {
 		ext_link_menu = `<li><a href="/ext_backlink_dead">` + lang("ext_link_dead_list") + `</a></li>`
@@ -46,6 +50,7 @@ func View_main_manager(config tool.Config) string {
 <li><a href="/acl_multiple">` + lang("mutiple_document_setting") + `</a></li>
 <li><a href="/manager/3">` + lang("check_user") + `</a></li>
 <li><a href="/list/user/multiple">` + lang("multiple_account") + `</a></li>
+` + user_revert_menu + `
 <li><a href="/manager/5">` + lang("authorize") + `</a></li>
 <li><a href="/auth/give">` + lang("multiple_authorize") + `</a></li>
 <li><a href="/auth/give_list">` + lang("auth_give_list") + `</a></li>

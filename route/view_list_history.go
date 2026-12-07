@@ -92,6 +92,7 @@ func View_list_history(config tool.Config, doc_name string, set_type string, num
 	if tool.Check_permission(db, "history_manage", config.IP) {
 		menu = append(menu, []any{"history_add/" + tool.Url_parser(doc_name), tool.Get_language(db, "history_add", true)})
 		menu = append(menu, []any{"history_reset/" + tool.Url_parser(doc_name), tool.Get_language(db, "history_reset", true)})
+		menu = append(menu, []any{"user_revert", tool.Get_language(db, "user_revert", true)})
 	}
 
 	out := tool.Get_template(

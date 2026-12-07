@@ -65,7 +65,12 @@ func View_history_tool(config tool.Config, doc_name string, rev string) string {
 	if tool.Check_permission(db, "history_manage", config.IP) {
 		data += `<h3>` + tool.Get_language(db, "owner", true) + `</h3><ul>`
 		data += `<li><a href="/history_delete/` + revision + `/` + doc_name_url + `">` + tool.Get_language(db, "history_delete", true) + `</a></li>`
-		data += `<li><a href="/history_send/` + revision + `/` + doc_name_url + `">` + tool.Get_language(db, "send_edit", true) + `</a></li></ul>`
+		data += `<li><a href="/history_send/` + revision + `/` + doc_name_url + `">` + tool.Get_language(db, "send_edit", true) + `</a></li>`
+		author := tool.Get_history_author(db, doc_name, revision)
+		if author != "" {
+			data += `<li><a href="/user_revert/` + tool.Url_parser(author) + `">` + tool.Get_language(db, "user_revert", true) + ` ("` + tool.HTML_escape(author) + `")</a></li>`
+		}
+		data += `</ul>`
 	}
 
 	return tool.Get_template(
