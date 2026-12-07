@@ -328,6 +328,7 @@
     "category_manual": "Manual category",
     "category_suggestion": "Suggested categories",
     "category_related_suggestion": "Related document suggestions",
+    "category_related_suggestion_setting_description": "Keeps the related documents section while turning off related-document category suggestions.",
     "category_ai_suggestion": "AI category suggestion",
     "category_ai_button": "AI suggest",
     "category_ai_error": "AI category suggestion failed. Check that Ollama is running and the model is configured.",

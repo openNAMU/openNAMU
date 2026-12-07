@@ -23,6 +23,9 @@ func Api_setting_main_post(config tool.Config, form map[string]string) *tool.Api
 	if enabled, exists := form[related_document_enabled_setting]; exists && enabled != "1" && enabled != "0" {
 		return tool.Api_error_general("error")
 	}
+	if enabled, exists := form[category_suggestion_enabled_setting]; exists && enabled != "1" && enabled != "0" {
+		return tool.Api_error_general("error")
+	}
 	// Validate trusted_proxies before it reaches the database, so an unsafe or
 	// malformed value is rejected and the previous valid setting is preserved.
 	if trusted_raw, exists := form["trusted_proxies"]; exists {

@@ -8,7 +8,16 @@ import (
 	"opennamu/route/tool"
 )
 
-const category_suggestion_limit = 5
+const (
+	category_suggestion_limit           = 5
+	category_suggestion_enabled_setting = "category_suggestion_enabled"
+)
+
+// Category_suggestion_enabled reports whether related-document category
+// suggestions are enabled. It is independent from related_document_enabled.
+func Category_suggestion_enabled(db *sql.DB) bool {
+	return tool.Get_setting_value_exact(db, category_suggestion_enabled_setting, "", "1") != "0"
+}
 
 // Category_suggestion is a category inferred from documents related to the
 // current document. Count is the number of related documents that use it.
@@ -44,6 +53,11 @@ func Api_category_suggest(config tool.Config, doc_name string) (return_data Api_
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
+	if !Category_suggestion_enabled(db) {
+		return_data.Response = tool.Api_status_ok
+		return return_data, nil
+	}
+
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
 		return return_data, tool.Api_error_require_auth("")
 	}
@@ -57,7 +71,7 @@ func Api_category_suggest(config tool.Config, doc_name string) (return_data Api_
 		return return_data, tool.Api_error_not_exist("")
 	}
 
-	related_api, related_err := Api_w_related(config, doc_name, raw_data)
+	related_api, related_err := Api_w_related_core_with_db(db, config, doc_name, raw_data)
 	if related_err != nil {
 		if related_err.Status == tool.Api_status_require_auth {
 			return return_data, tool.Api_error_require_auth("")

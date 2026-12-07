@@ -223,6 +223,7 @@
     "category_manual": "手動分類",
     "category_suggestion": "おすすめカテゴリ",
     "category_related_suggestion": "関連文書ベースのおすすめ",
+    "category_related_suggestion_setting_description": "文書下部の関連文書は残したまま、関連文書ベースの分類おすすめだけをオフにできます。",
     "category_ai_suggestion": "AIカテゴリ推薦",
     "category_ai_button": "AI推薦",
     "category_ai_error": "AIカテゴリ推薦に失敗しました。Ollamaの起動状態とモデル設定を確認してください。",

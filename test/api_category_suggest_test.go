@@ -177,12 +177,78 @@ func Test_Api_category_suggest_child(t *testing.T) {
 	}
 	tool.Search_index_set_ready(index)
 
-	out, suggestion_err := route.Api_category_suggest(tool.Config{IP: "admin_ip"}, "Target")
+	config := tool.Config{IP: "admin_ip"}
+
+	out, suggestion_err := route.Api_category_suggest(config, "Target")
 	if suggestion_err != nil {
 		t.Fatalf("suggestion error = %v, want ok", suggestion_err)
 	}
 	suggestions := out.Data
 	if len(suggestions) == 0 || suggestions[0].Name != "category:공통" {
 		t.Fatalf("suggestions = %+v, want category:공통 first", suggestions)
+	}
+
+	// Suggested categories can be turned off while the related-document
+	// section stays enabled.
+	Category_suggest_set_setting(t, db, "related_document_enabled", "1")
+	Category_suggest_set_setting(t, db, "category_suggestion_enabled", "0")
+	out, suggestion_err = route.Api_category_suggest(config, "Target")
+	if suggestion_err != nil || len(out.Data) != 0 {
+		t.Fatalf("disabled suggestion = %+v, err %v; want empty ok", out.Data, suggestion_err)
+	}
+	if view := route.View_w_category_suggestion_data(db, config, "Target"); view != "" {
+		t.Fatalf("disabled suggestion rendered %q", view)
+	}
+
+	// The related-document section can be off while suggestions stay enabled.
+	Category_suggest_set_setting(t, db, "related_document_enabled", "0")
+	Category_suggest_set_setting(t, db, "category_suggestion_enabled", "1")
+	out, suggestion_err = route.Api_category_suggest(config, "Target")
+	if suggestion_err != nil || len(out.Data) == 0 {
+		t.Fatalf("decoupled suggestion = %+v, err %v; want suggestions", out.Data, suggestion_err)
+	}
+	if view := route.View_w_category_suggestion_data(db, config, "Target"); !strings.Contains(view, "opennamu_category_suggestion_area") {
+		t.Fatalf("decoupled suggestion view = %q", view)
+	}
+
+	// Both disabled.
+	Category_suggest_set_setting(t, db, "category_suggestion_enabled", "0")
+	out, suggestion_err = route.Api_category_suggest(config, "Target")
+	if suggestion_err != nil || len(out.Data) != 0 {
+		t.Fatalf("both disabled suggestion = %+v, err %v; want empty", out.Data, suggestion_err)
+	}
+}
+
+func Category_suggest_set_setting(t *testing.T, db *sql.DB, name string, value string) {
+	t.Helper()
+	if _, err := db.Exec("delete from other where name = ?", name); err != nil {
+		t.Fatalf("clear setting %q: %v", name, err)
+	}
+	if value == "" {
+		return
+	}
+	if _, err := db.Exec("insert into other (name, data, coverage) values (?, ?, '')", name, value); err != nil {
+		t.Fatalf("seed setting %q: %v", name, err)
+	}
+}
+
+func Test_Api_setting_main_post_category_suggestion_setting(t *testing.T) {
+	db := Setup_rebuild_db(t)
+	defer tool.DB_close(db)
+
+	if !route.Category_suggestion_enabled(db) {
+		t.Fatal("category suggestions should default to enabled")
+	}
+
+	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
+	if api_err := route.Api_setting_main_post(config, map[string]string{"category_suggestion_enabled": "2"}); api_err == nil {
+		t.Fatal("invalid category_suggestion_enabled value was accepted")
+	}
+
+	if api_err := route.Api_setting_main_post(config, map[string]string{"category_suggestion_enabled": "0"}); api_err != nil {
+		t.Fatalf("valid category_suggestion_enabled value was rejected: %v", api_err)
+	}
+	if route.Category_suggestion_enabled(db) {
+		t.Fatal("category_suggestion_enabled=0 was not saved")
 	}
 }

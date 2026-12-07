@@ -248,7 +248,7 @@ func View_w_category_suggestion_data(db *sql.DB, config tool.Config, doc_name st
 	}
 
 	suggestions := []Category_suggestion{}
-	if Related_document_enabled(db) && tool.Search_index_ready() {
+	if Category_suggestion_enabled(db) && tool.Search_index_ready() {
 		suggestion_api, suggestion_err := Api_category_suggest(config, doc_name)
 		if suggestion_err == nil {
 			suggestions = suggestion_api.Data

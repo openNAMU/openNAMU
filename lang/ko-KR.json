@@ -223,6 +223,7 @@
     "category_manual": "수동 분류",
     "category_suggestion": "추천 분류",
     "category_related_suggestion": "관련 문서 기반 추천",
+    "category_related_suggestion_setting_description": "문서 하단의 관련 문서는 유지하고, 관련 문서 기반 분류 추천만 끌 수 있습니다.",
     "category_ai_suggestion": "AI 분류 추천",
     "category_ai_button": "AI 추천",
     "category_ai_error": "AI 분류 추천에 실패했습니다. Ollama 실행 상태와 모델 설정을 확인하세요.",

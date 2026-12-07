@@ -87,6 +87,25 @@ type Api_w_related_result struct {
 }
 
 func Api_w_related(config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
+	db := tool.DB_connect() // opened once; reused by the redirect-source check below and by later ACL/redirect queries (§6)
+	defer tool.DB_close(db)
+	if !Related_document_enabled(db) {
+		return Empty_related_result(), nil
+	}
+	return Api_w_related_core_with_db(db, config, doc_name, raw_data)
+}
+
+// Api_w_related_core runs the related-document pipeline without checking the
+// related_document_enabled setting. Callers that expose a separate switch (for
+// example category suggestions) can use the same search, redirect and ACL
+// filtering while keeping their own setting.
+func Api_w_related_core(config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
+	db := tool.DB_connect()
+	defer tool.DB_close(db)
+	return Api_w_related_core_with_db(db, config, doc_name, raw_data)
+}
+
+func Api_w_related_core_with_db(db *sql.DB, config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			return_data, api_err = Related_failure_result("related document processing", fmt.Errorf("%v", recovered))
@@ -95,12 +114,6 @@ func Api_w_related(config tool.Config, doc_name string, raw_data string) (return
 
 	if doc_name == "" {
 		return Api_w_related_result{}, tool.Api_error_general("invalid document")
-	}
-
-	db := tool.DB_connect() // opened once; reused by the redirect-source check below and by later ACL/redirect queries (§6)
-	defer tool.DB_close(db)
-	if !Related_document_enabled(db) {
-		return Empty_related_result(), nil
 	}
 
 	// Enforce the source ACL here so direct API callers do not rely on View_w or Api_w_raw to authorize the document.
