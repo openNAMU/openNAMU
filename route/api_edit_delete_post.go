@@ -11,6 +11,10 @@ func Api_edit_delete_post(config tool.Config, doc_name string, send string, agre
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
+	if tool.Edit_request_pending_exists(db, doc_name) {
+		return tool.Api_error_general("edit request pending")
+	}
+
 	if !tool.Check_acl(db, doc_name, "", "document_delete", config.IP) {
 		return tool.Api_error_require_auth("")
 	}

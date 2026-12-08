@@ -109,6 +109,23 @@ func Register_history_edit_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
 	})
 
+	r.GET("/edit_request/*doc_name", func(c *gin.Context) {
+		doc_name := strings.TrimPrefix(c.Param("doc_name"), "/")
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_edit_request(Make_route_config(c), doc_name, nil)))
+	})
+	r.POST("/edit_request/*doc_name", func(c *gin.Context) {
+		_ = c.Request.ParseForm()
+		doc_name := strings.TrimPrefix(c.Param("doc_name"), "/")
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_edit_request(Make_route_config(c), doc_name, c.Request.PostForm)))
+	})
+	r.GET("/edit_request_from/*doc_name", func(c *gin.Context) {
+		doc_name := strings.TrimPrefix(c.Param("doc_name"), "/")
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_edit_request_from(Make_route_config(c), doc_name)))
+	})
+	r.GET("/recent_edit_request", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_recent_edit_request(Make_route_config(c))))
+	})
+
 	r.POST("/edit_merge_manual/*doc_name", func(c *gin.Context) {
 		doc_name := strings.TrimPrefix(c.Param("doc_name"), "/")
 		route_data := route.View_edit_merge_manual(Make_route_config(c), doc_name, c.PostForm("content"), c.PostForm("send"), c.PostForm("merge_note"))

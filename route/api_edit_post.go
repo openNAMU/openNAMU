@@ -115,6 +115,10 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
+	if tool.Edit_request_pending_exists(db, doc_name) {
+		return tool.Api_error_general("edit request pending")
+	}
+
 	date := tool.Get_time()
 	data = Edit_post_normalize(db, data)
 
@@ -159,6 +163,10 @@ func Api_edit_post_with_merge(config tool.Config, doc_name string, data string, 
 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
+
+	if tool.Edit_request_pending_exists(db, doc_name) {
+		return result, tool.Api_error_general("edit request pending")
+	}
 
 	date := tool.Get_time()
 	data = Edit_post_normalize(db, data)

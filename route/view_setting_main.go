@@ -179,6 +179,7 @@ func Setting_main_fields() []setting_field {
 		{name: "edit_timeout", default_value: "5"},
 		{name: "document_content_max_length", default_value: ""},
 		{name: edit_auto_merge_setting, default_value: "1"},
+		{name: tool.Edit_request_keep_days_setting, default_value: "30"},
 		{name: "bbs_content_max_length", default_value: ""},
 		{name: "backup_count", default_value: ""},
 		{name: "ua_expiration_date", default_value: ""},
@@ -361,6 +362,9 @@ func View_setting_main_data(db *sql.DB, config tool.Config, values map[string]st
 	data.WriteString(`<label for="edit_auto_merge">` + lang("edit_auto_merge") + `</label>` + Main_hr())
 	data.WriteString(`<span>` + lang("edit_auto_merge_help") + `</span>` + Main_hr())
 	data.WriteString(`<select id="edit_auto_merge" name="edit_auto_merge">` + Setting_options(values["edit_auto_merge"], []string{"1", "0"}, map[string]string{"1": lang("on"), "0": lang("off")}) + `</select>` + Main_hr())
+	data.WriteString(`<label for="edit_request_keep_days">` + lang("edit_request_keep_days") + ` (` + lang("day") + `) (` + lang("off") + ` : ` + lang("empty") + `)</label>` + Main_hr())
+	data.WriteString(`<span>` + lang("edit_request_keep_days_help") + `</span>` + Main_hr())
+	data.WriteString(Setting_input("edit_request_keep_days", values["edit_request_keep_days"], "text") + Main_hr())
 	data.WriteString(`<label for="bbs_content_max_length">` + lang("bbs_content_max_length") + ` (` + lang("off") + ` : ` + lang("empty") + `)</label>` + Main_hr())
 	data.WriteString(Setting_input("bbs_content_max_length", values["bbs_content_max_length"], "text") + Main_hr())
 

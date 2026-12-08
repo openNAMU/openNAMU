@@ -30,6 +30,10 @@ func Edit_revert_apply(config tool.Config, doc_name string, rev string, send str
 }
 
 func Edit_revert_apply_with_db(db *sql.DB, config tool.Config, doc_name string, rev string, send string, agree string) *tool.Api_error {
+	if tool.Edit_request_pending_exists(db, doc_name) {
+		return tool.Api_error_general("edit request pending")
+	}
+
 	data := ""
 	hide := ""
 	exist := tool.QueryRow_DB(

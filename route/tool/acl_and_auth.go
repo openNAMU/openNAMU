@@ -997,6 +997,7 @@ func Check_auth(auth_info map[string]bool) map[string]bool {
 	}
 
 	if auth_info["edit"] {
+		auth_info["edit_request"] = true
 		auth_info["category_manual"] = true
 	}
 

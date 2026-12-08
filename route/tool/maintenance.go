@@ -744,6 +744,7 @@ func Maintenance_daily(db *sql.DB) error {
 		{name: "sitemap", run: func() error { return Maintenance_sitemap_auto(db) }},
 		{name: "user title", run: func() error { return Maintenance_user_title(db) }},
 		{name: "event notice", run: func() error { return Maintenance_event_notice(db, today) }},
+		{name: "edit request expire", run: func() error { _, err := Edit_request_cleanup(db); return err }},
 	}
 
 	for _, maintenance_task := range maintenance_tasks {

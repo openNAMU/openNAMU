@@ -10,7 +10,19 @@ func View_edit(config tool.Config, doc_name string, load_doc_name string) string
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	if !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
+	if tool.Edit_request_pending_exists(db, doc_name) {
+		return tool.Get_redirect("/edit_request_from/" + tool.Url_parser(doc_name))
+	}
+
+	current_rev := tool.Get_document_revision(db, doc_name)
+	can_edit := tool.Check_acl(db, doc_name, "", "document_edit", config.IP)
+	can_make := current_rev == "0" && tool.Check_acl(db, doc_name, "", "document_make_acl", config.IP)
+	request_mode := !can_edit && !can_make
+
+	if request_mode && (!tool.Check_acl(db, doc_name, "", "render", config.IP) || !tool.Check_permission(db, "edit_request", config.IP)) {
+		return tool.Get_error_page(db, config, "auth")
+	}
+	if !request_mode && !can_edit && !can_make {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
@@ -28,10 +40,11 @@ func View_edit(config tool.Config, doc_name string, load_doc_name string) string
 		raw_data_get = raw_data.Data_string()
 	}
 
-	return View_edit_page(db, config, doc_name, load_doc_name, raw_data_get, "", "", "")
+	return View_edit_page(db, config, doc_name, load_doc_name, raw_data_get, "", "", "", request_mode)
 }
 
-func View_edit_page(db *sql.DB, config tool.Config, doc_name string, load_doc_name string, raw_data_get string, send string, preview_name string, preview_data string) string {
+func View_edit_page(db *sql.DB, config tool.Config, doc_name string, load_doc_name string, raw_data_get string, send string, preview_name string, preview_data string, request_mode ...bool) string {
+	is_request := len(request_mode) > 0 && request_mode[0]
 
 	check_box := tool.Get_edit_check_box_ui(db)
 	bottom_text := tool.Get_edit_bottom_text_ui(db, "edit")
@@ -50,7 +63,12 @@ func View_edit_page(db *sql.DB, config tool.Config, doc_name string, load_doc_na
 	if preview_name != "" {
 		editor_data += `<hr class="main_hr"><h2>` + tool.Get_language(db, "preview", true) + ` (` + preview_name + `)</h2>` + preview_data
 	}
+	request_hidden := ""
+	if is_request {
+		request_hidden = `<input type="hidden" name="request" value="1">`
+	}
 	form_data := editor_top_text + `<form action="/edit/` + tool.Url_parser(doc_name) + `" method="post">
+        ` + request_hidden + `
         <input type="hidden" name="ver" value="` + tool.HTML_escape(revision) + `">
         <label for="edit_send">` + tool.Get_language(db, "why", true) + `</label>
         <input id="edit_send" class="__ON_INPUT__" type="text" name="send" value="` + tool.HTML_escape(send) + `">
@@ -63,7 +81,12 @@ func View_edit_page(db *sql.DB, config tool.Config, doc_name string, load_doc_na
 		config,
 		doc_name,
 		form_data,
-		[]any{"(" + tool.Get_language(db, "edit", true) + ")"},
+		[]any{"(" + func() string {
+			if is_request {
+				return tool.Get_language(db, "edit_request", true)
+			}
+			return tool.Get_language(db, "edit", true)
+		}() + ")"},
 		[][]any{
 			{"w/" + tool.Url_parser(doc_name), tool.Get_language(db, "return", true)},
 			{"delete/" + tool.Url_parser(doc_name), tool.Get_language(db, "delete", true)},

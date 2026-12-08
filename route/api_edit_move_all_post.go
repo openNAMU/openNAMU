@@ -51,6 +51,9 @@ func Api_edit_move_all_post(config tool.Config, source string, target string, ma
 
 	target_list := map[string]bool{}
 	for _, document := range documents {
+		if tool.Edit_request_pending_exists(db, document.old_name) || tool.Edit_request_pending_exists(db, document.new_name) {
+			return return_data, tool.Api_error_general("edit request pending")
+		}
 		if !tool.Check_acl(db, document.old_name, "", "document_move", config.IP) || !tool.Check_acl(db, document.new_name, "", "document_move", config.IP) {
 			return return_data, tool.Api_error_require_auth("")
 		}

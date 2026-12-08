@@ -371,6 +371,12 @@ func Api_edit_move_post(config tool.Config, doc_name string, values url.Values) 
 	defer tool.DB_close(db)
 
 	return_data := Api_edit_move_result{}
+	if tool.Edit_request_pending_exists(db, doc_name) {
+		return return_data, tool.Api_error_general("edit request pending")
+	}
+	if target := strings.TrimSpace(values.Get("title")); target != "" && tool.Edit_request_pending_exists(db, target) {
+		return return_data, tool.Api_error_general("edit request pending")
+	}
 	if !tool.Check_acl(db, doc_name, "", "document_move", config.IP) {
 		return return_data, tool.Api_error_require_auth("")
 	}

@@ -167,13 +167,17 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 		acl_color = 1
 	}
 	menu_acl := 0
+	edit_label := tool.Get_language(db, "edit", true)
 	if tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
 		menu_acl = 1
+	} else if status == http.StatusOK && tool.Check_acl(db, doc_name, "", "render", config.IP) && tool.Check_permission(db, "edit_request", config.IP) {
+		menu_acl = 1
+		edit_label = tool.Get_language(db, "edit_request", true)
 	}
 
 	watch_list := 0
 	menu := [][]any{
-		{"edit/" + tool.Url_parser(doc_name), tool.Get_language(db, "edit", true), menu_acl},
+		{"edit/" + tool.Url_parser(doc_name), edit_label, menu_acl},
 		{"topic/" + tool.Url_parser(doc_name), tool.Get_language(db, "thread_bbs", true), 1},
 		{"history/" + tool.Url_parser(doc_name), tool.Get_language(db, "history", true), history_color},
 		{"xref/" + tool.Url_parser(doc_name), tool.Get_language(db, "backlink", true)},
