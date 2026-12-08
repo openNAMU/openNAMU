@@ -291,7 +291,7 @@ func Check_update_version() {
 		return
 	}
 
-	if now_version == "20250527" || now_version == "20250529" || now_version == "20251201" || now_version == "20260824" || now_version == "20260901" || now_version == "20260902" {
+	if Update_version_source_supported(now_version) {
 		return
 	}
 
@@ -299,6 +299,27 @@ func Check_update_version() {
 		"[DB ERROR] unsupported DB version %s; run Python openNAMU v3.6.0-Beta-v56 or v58 first",
 		now_version,
 	)
+}
+
+// Update_version_source_supported lists the DB versions this binary can
+// migrate from. Every released c_ver must be added here when the DB version
+// moves, otherwise deployments of the previous release cannot start.
+func Update_version_source_supported(version string) bool {
+	for _, supported := range []string{
+		"20250527",
+		"20250529",
+		"20251201",
+		"20260824",
+		"20260901",
+		"20260902",
+		"20260903",
+	} {
+		if version == supported {
+			return true
+		}
+	}
+
+	return false
 }
 
 func Main_init() string {
