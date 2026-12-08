@@ -355,7 +355,7 @@ func Do_add_history(db DB_runner, doc_name string, data string, date string, ip 
 			value any
 		}{
 			{name: "last_edit", value: date},
-			{name: "length", value: Get_len(data)},
+			{name: "length", value: strconv.Itoa(Get_len(data))},
 		} {
 			Exec_DB(db, `delete from data_set where doc_name = ? and set_name = ?`, doc_name, setting.name)
 			Exec_DB(db, `insert into data_set (doc_name, doc_rev, set_name, set_data) values (?, '', ?, ?)`, doc_name, setting.name, setting.value)

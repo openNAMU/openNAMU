@@ -201,7 +201,7 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 			}
 			if _, err := tx.Exec(
 				tool.DB_change("insert into data_set (doc_name, doc_rev, set_name, set_data) values (?, '', 'link_count', ?)"),
-				doc_name, backlink_count,
+				doc_name, strconv.Itoa(backlink_count),
 			); err != nil {
 				return err
 			}

@@ -73,6 +73,23 @@ func Test_db_calls_use_db_change(t *testing.T) {
 			if db_call_prepared_receiver(text, match[0]) {
 				continue
 			}
+			// DB_change_skip 표시가 있는 호출은 의도적으로 방언 변환을 건너뛴다.
+			line_start := strings.LastIndexByte(text[:match[0]], '\n') + 1
+			marker_start := 0
+			if line_start > 1 {
+				if found := strings.LastIndexByte(text[:line_start-1], '\n'); found >= 0 {
+					marker_start = found + 1
+				}
+			}
+			line_end := strings.IndexByte(text[match[0]:], '\n')
+			if line_end < 0 {
+				line_end = len(text)
+			} else {
+				line_end += match[0]
+			}
+			if strings.Contains(text[marker_start:line_end], "DB_change_skip") {
+				continue
+			}
 			line := strings.Count(text[:match[0]], "\n") + 1
 			offenders = append(offenders, rel+":"+itoa(line))
 		}

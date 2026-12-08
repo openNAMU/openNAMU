@@ -73,6 +73,21 @@ func DB_make_MySQL(db *sql.DB, new_db_set map[string]string) {
 }
 
 func DB_column_exists(db *sql.DB, table_name string, column_name string) bool {
+	// PostgreSQL은 컬럼이 없어도 "select <테이블명> from <테이블>"을 테이블 행
+	// 참조로 해석해 성공하므로, 컬럼 존재 여부는 카탈로그로 확인해야 한다.
+	if Get_DB_type() == "postgres" {
+		exists := false
+		if err := db.QueryRow(
+			DB_change(`select exists (select 1 from information_schema.columns where table_name = ? and column_name = ?)`),
+			table_name,
+			column_name,
+		).Scan(&exists); err != nil {
+			return false
+		}
+
+		return exists
+	}
+
 	query := fmt.Sprintf(
 		"SELECT %s FROM %s LIMIT 1",
 		column_name,
@@ -205,7 +220,21 @@ func DB_create_index(db *sql.DB) {
 }
 
 func DB_make(db *sql.DB, new_db_set map[string]string) error {
-	if new_db_set["db_type"] == "mysql" {
+	if new_db_set["db_type"] == "postgres" {
+		if err := DB_make_Postgres(db, new_db_set); err != nil {
+			return err
+		}
+
+		target_db, err := DB_open_set(new_db_set)
+		if err != nil {
+			return err
+		}
+		defer DB_close(target_db)
+
+		db = target_db
+		// collate nocase 대응: 비결정적 ICU 콜레이션
+		Exec_DB(db, `create collation if not exists opennamu_ci (provider = icu, locale = 'und-u-ks-level2', deterministic = false)`)
+	} else if new_db_set["db_type"] == "mysql" {
 		DB_make_MySQL(db, new_db_set)
 
 		target_db, err := DB_open_set(new_db_set)
@@ -1381,4 +1410,32 @@ func Always_init(db *sql.DB, version string) {
 			`insert into other (name, data, coverage) values ("count_all_title", "0", "")`,
 		)
 	}
+}
+
+// DB_make_Postgres creates the target database. CREATE DATABASE cannot run
+// inside a transaction, so it is executed directly.
+func DB_make_Postgres(db *sql.DB, new_db_set map[string]string) error {
+	name := new_db_set["db_name"]
+	if name == "" {
+		name = "data"
+	}
+	for _, ch := range name {
+		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_') {
+			return fmt.Errorf("invalid postgres database name: %s", name)
+		}
+	}
+
+	exists := false
+	// DB_change_skip: PostgreSQL 카탈로그 조회 (방언 변환 불필요)
+	if err := db.QueryRow(`select exists (select 1 from pg_database where datname = $1)`, name).Scan(&exists); err != nil {
+		return fmt.Errorf("postgres database check: %w", err)
+	}
+	if !exists {
+		// DB_change_skip: PostgreSQL DDL (식별자 인용을 방언 변환이 건드리면 안 됨)
+		if _, err := db.Exec(`create database "` + name + `"`); err != nil {
+			return fmt.Errorf("postgres database create: %w", err)
+		}
+	}
+
+	return nil
 }

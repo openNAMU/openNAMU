@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	sqlite "modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 	_ "turso.tech/database/tursogo"
@@ -223,6 +225,50 @@ func Get_DB_set() map[string]string {
 	return new_db_set
 }
 
+// Get_DB_set_Postgres reads data/postgres.json like the MySQL settings file.
+func Get_DB_set_Postgres(new_db_set map[string]string) map[string]string {
+	path := filepath.Join("data", "postgres.json")
+	if !File_exist_check(path) {
+		return new_db_set
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return new_db_set
+	}
+
+	tmp := new_db_set
+	if err := json.Unmarshal(raw, &tmp); err != nil {
+		return tmp
+	}
+
+	if host, ok := tmp["host"]; ok && host != "" {
+		tmp["db_pg_host"] = host
+	} else {
+		tmp["db_pg_host"] = "127.0.0.1"
+	}
+	if port, ok := tmp["port"]; ok && port != "" {
+		tmp["db_pg_port"] = port
+	} else {
+		tmp["db_pg_port"] = "5432"
+	}
+	if user, ok := tmp["user"]; ok {
+		tmp["db_pg_user"] = user
+	} else {
+		tmp["db_pg_user"] = "postgres"
+	}
+	if pw, ok := tmp["password"]; ok {
+		tmp["db_pg_pw"] = pw
+	}
+	if sslmode, ok := tmp["sslmode"]; ok && sslmode != "" {
+		tmp["db_pg_sslmode"] = sslmode
+	} else {
+		tmp["db_pg_sslmode"] = "disable"
+	}
+
+	return tmp
+}
+
 func Get_DB_set_MySQL(new_db_set map[string]string) map[string]string {
 	path := filepath.Join("data", "mysql.json")
 	if !File_exist_check(path) {
@@ -365,6 +411,8 @@ func DB_boot() map[string]string {
 	new_db_set := Get_DB_set()
 	if new_db_set["db_type"] == "mysql" {
 		new_db_set = Get_DB_set_MySQL(new_db_set)
+	} else if new_db_set["db_type"] == "postgres" {
+		new_db_set = Get_DB_set_Postgres(new_db_set)
 	}
 
 	db_set = new_db_set
@@ -394,6 +442,20 @@ func DB_open_set_internal(new_db_set map[string]string, with_db_name bool) (*sql
 		}
 
 		return sql.Open("turso", filepath.Join(new_db_set["db_name"]+".db"))
+	}
+
+	if new_db_set["db_type"] == "postgres" {
+		// DB_open_set_init has no target database yet, so it connects to the
+		// default maintenance database.
+		database := "postgres"
+		if with_db_name && new_db_set["db_name"] != "" {
+			database = new_db_set["db_name"]
+		}
+		dsn := "postgres://" + url.QueryEscape(new_db_set["db_pg_user"]) + ":" + url.QueryEscape(new_db_set["db_pg_pw"]) +
+			"@" + new_db_set["db_pg_host"] + ":" + new_db_set["db_pg_port"] + "/" + url.PathEscape(database) +
+			"?sslmode=" + url.QueryEscape(new_db_set["db_pg_sslmode"])
+
+		return sql.Open("pgx", dsn)
 	}
 
 	dsn := new_db_set["db_mysql_user"] + ":" + new_db_set["db_mysql_pw"] + "@tcp(" + new_db_set["db_mysql_host"] + ":" + new_db_set["db_mysql_port"] + ")/"
@@ -552,9 +614,12 @@ func DB_change(data string) string {
 // database other than the active one (emergency conversion) keep their own
 // translation. Every SQL statement must go through this layer.
 func DB_change_for(db_type string, data string) string {
-	if db_type == "mysql" {
-		data = strings.Replace(data, "random()", "rand()", -1)
-		data = strings.Replace(data, "collate nocase", "collate utf8mb4_general_ci", -1)
+	switch db_type {
+	case "mysql":
+		data = strings.ReplaceAll(data, "random()", "rand()")
+		data = strings.ReplaceAll(data, "collate nocase", "collate utf8mb4_general_ci")
+	case "postgres":
+		data = DB_change_postgres(data)
 	}
 
 	return data
