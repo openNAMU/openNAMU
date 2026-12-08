@@ -567,7 +567,7 @@ func Backup_run(db *sql.DB, source_path string) error {
 	defer validate_db.Close()
 
 	status := ""
-	if err := validate_db.QueryRow("PRAGMA integrity_check").Scan(&status); err != nil {
+	if err := validate_db.QueryRow(DB_change("PRAGMA integrity_check")).Scan(&status); err != nil {
 		return fmt.Errorf("backup integrity check failed: %w", err)
 	}
 	if status != "ok" {
@@ -764,7 +764,7 @@ func Maintenance_daily(db *sql.DB) error {
 
 func Maintenance_vote_close(db *sql.DB, today string) error {
 	return DB_transaction(db, func(tx *sql.Tx) error {
-		rows, err := tx.Query(`SELECT id, type FROM vote WHERE (type = 'open' OR type = 'n_open') AND user = ''`)
+		rows, err := tx.Query(DB_change(`SELECT id, type FROM vote WHERE (type = 'open' OR type = 'n_open') AND user = ''`))
 		if err != nil {
 			return err
 		}
@@ -794,7 +794,7 @@ func Maintenance_vote_close(db *sql.DB, today string) error {
 
 		for _, vote := range vote_list {
 			end_date := ""
-			err := tx.QueryRow(`SELECT data FROM vote WHERE id = ? AND name = 'end_date' AND type = 'option'`, vote.id).Scan(&end_date)
+			err := tx.QueryRow(DB_change(`SELECT data FROM vote WHERE id = ? AND name = 'end_date' AND type = 'option'`), vote.id).Scan(&end_date)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue
 			}
@@ -814,7 +814,7 @@ func Maintenance_vote_close(db *sql.DB, today string) error {
 				new_type = "close"
 			}
 
-			_, err = tx.Exec(`UPDATE vote SET type = ? WHERE user = '' AND id = ? AND type = ?`, new_type, vote.id, vote.typ)
+			_, err = tx.Exec(DB_change(`UPDATE vote SET type = ? WHERE user = '' AND id = ? AND type = ?`), new_type, vote.id, vote.typ)
 			if err != nil {
 				return err
 			}
@@ -826,7 +826,7 @@ func Maintenance_vote_close(db *sql.DB, today string) error {
 
 func Maintenance_rb_expire(db *sql.DB) error {
 	return DB_transaction(db, func(tx *sql.Tx) error {
-		rows, err := tx.Query(`SELECT COALESCE(block, ''), COALESCE(end, ''), COALESCE(today, ''), COALESCE(blocker, ''), COALESCE(why, ''), COALESCE(band, ''), COALESCE(login, '') FROM rb WHERE end != '' AND ongoing = '1'`)
+		rows, err := tx.Query(DB_change(`SELECT COALESCE(block, ''), COALESCE(end, ''), COALESCE(today, ''), COALESCE(blocker, ''), COALESCE(why, ''), COALESCE(band, ''), COALESCE(login, '') FROM rb WHERE end != '' AND ongoing = '1'`))
 		if err != nil {
 			return err
 		}
@@ -862,7 +862,7 @@ func Maintenance_rb_expire(db *sql.DB) error {
 			if Auth_end_active(ban.end) {
 				continue
 			}
-			_, err := tx.Exec(`UPDATE rb SET ongoing = '' WHERE COALESCE(block, '') = ? AND COALESCE(end, '') = ? AND COALESCE(today, '') = ? AND COALESCE(blocker, '') = ? AND COALESCE(why, '') = ? AND COALESCE(band, '') = ? AND COALESCE(login, '') = ? AND ongoing = '1'`, ban.block, ban.end, ban.today, ban.blocker, ban.why, ban.band, ban.login)
+			_, err := tx.Exec(DB_change(`UPDATE rb SET ongoing = '' WHERE COALESCE(block, '') = ? AND COALESCE(end, '') = ? AND COALESCE(today, '') = ? AND COALESCE(blocker, '') = ? AND COALESCE(why, '') = ? AND COALESCE(band, '') = ? AND COALESCE(login, '') = ? AND ongoing = '1'`), ban.block, ban.end, ban.today, ban.blocker, ban.why, ban.band, ban.login)
 			if err != nil {
 				return err
 			}
@@ -874,7 +874,7 @@ func Maintenance_rb_expire(db *sql.DB) error {
 
 func Maintenance_auth_date_expire(db *sql.DB, today string) error {
 	return DB_transaction(db, func(tx *sql.Tx) error {
-		rows, err := tx.Query(`SELECT id, data FROM user_set WHERE name = 'auth_date'`)
+		rows, err := tx.Query(DB_change(`SELECT id, data FROM user_set WHERE name = 'auth_date'`))
 		if err != nil {
 			return err
 		}
@@ -910,12 +910,12 @@ func Maintenance_auth_date_expire(db *sql.DB, today string) error {
 			}
 
 			acl := ""
-			acl_err := tx.QueryRow(`SELECT data FROM user_set WHERE id = ? AND name = 'acl'`, id).Scan(&acl)
+			acl_err := tx.QueryRow(DB_change(`SELECT data FROM user_set WHERE id = ? AND name = 'acl'`), id).Scan(&acl)
 			if acl_err != nil && !errors.Is(acl_err, sql.ErrNoRows) {
 				return acl_err
 			}
 			acl_end := ""
-			err := tx.QueryRow(`SELECT data FROM user_set WHERE id = ? AND name = 'acl_end'`, id).Scan(&acl_end)
+			err := tx.QueryRow(DB_change(`SELECT data FROM user_set WHERE id = ? AND name = 'acl_end'`), id).Scan(&acl_end)
 			if err == nil {
 				if Auth_group_end_active(acl, acl_end) {
 					continue
@@ -924,12 +924,12 @@ func Maintenance_auth_date_expire(db *sql.DB, today string) error {
 				return err
 			}
 
-			_, err = tx.Exec(`UPDATE user_set SET data = 'user' WHERE id = ? AND name = 'acl'`, id)
+			_, err = tx.Exec(DB_change(`UPDATE user_set SET data = 'user' WHERE id = ? AND name = 'acl'`), id)
 			if err != nil {
 				return err
 			}
 
-			_, err = tx.Exec(`DELETE FROM user_set WHERE id = ? AND name = 'auth_date'`, id)
+			_, err = tx.Exec(DB_change(`DELETE FROM user_set WHERE id = ? AND name = 'auth_date'`), id)
 			if err != nil {
 				return err
 			}
@@ -955,7 +955,7 @@ func Maintenance_date_expired(value string, today string) bool {
 
 func Maintenance_document_acl_expire(db *sql.DB, today string) error {
 	return DB_transaction(db, func(tx *sql.Tx) error {
-		rows, err := tx.Query(`SELECT doc_name, doc_rev, set_data FROM data_set WHERE set_name = 'acl_date'`)
+		rows, err := tx.Query(DB_change(`SELECT doc_name, doc_rev, set_data FROM data_set WHERE set_name = 'acl_date'`))
 		if err != nil {
 			return err
 		}
@@ -997,12 +997,12 @@ func Maintenance_document_acl_expire(db *sql.DB, today string) error {
 				continue
 			}
 
-			_, err = tx.Exec(`DELETE FROM acl WHERE title = ? AND type = ?`, doc_name, doc_rev)
+			_, err = tx.Exec(DB_change(`DELETE FROM acl WHERE title = ? AND type = ?`), doc_name, doc_rev)
 			if err != nil {
 				return err
 			}
 
-			_, err = tx.Exec(`DELETE FROM data_set WHERE doc_name = ? AND doc_rev = ? AND set_name = 'acl_date'`, doc_name, doc_rev)
+			_, err = tx.Exec(DB_change(`DELETE FROM data_set WHERE doc_name = ? AND doc_rev = ? AND set_name = 'acl_date'`), doc_name, doc_rev)
 			if err != nil {
 				return err
 			}
@@ -1050,7 +1050,7 @@ func Maintenance_ua_expire(db *sql.DB) error {
 	cutoff_time := cutoff.Format("2006-01-02 15:04:05")
 
 	return DB_transaction(db, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`DELETE FROM ua_d WHERE today < ?`, cutoff_time)
+		_, err := tx.Exec(DB_change(`DELETE FROM ua_d WHERE today < ?`), cutoff_time)
 		return err
 	})
 }
@@ -1070,7 +1070,7 @@ func Maintenance_auth_history_expire(db *sql.DB) error {
 	cutoff_time := cutoff.Format("2006-01-02 15:04:05")
 
 	return DB_transaction(db, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`DELETE FROM re_admin WHERE time < ?`, cutoff_time)
+		_, err := tx.Exec(DB_change(`DELETE FROM re_admin WHERE time < ?`), cutoff_time)
 		return err
 	})
 }
@@ -1103,7 +1103,7 @@ func Maintenance_sitemap_auto(db *sql.DB) error {
 }
 
 func Maintenance_user_title(db *sql.DB) error {
-	rows, err := db.Query(`SELECT id FROM user_set WHERE name = 'user_title' AND data = '✅'`)
+	rows, err := db.Query(DB_change(`SELECT id FROM user_set WHERE name = 'user_title' AND data = '✅'`))
 	if err != nil {
 		return err
 	}
@@ -1138,7 +1138,7 @@ func Maintenance_user_title(db *sql.DB) error {
 
 	return DB_transaction(db, func(tx *sql.Tx) error {
 		for _, id := range admin_title_ids {
-			_, err := tx.Exec(`UPDATE user_set SET data = '☑️' WHERE name = 'user_title' AND data = '✅' AND id = ?`, id)
+			_, err := tx.Exec(DB_change(`UPDATE user_set SET data = '☑️' WHERE name = 'user_title' AND data = '✅' AND id = ?`), id)
 			if err != nil {
 				return err
 			}

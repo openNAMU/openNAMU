@@ -545,7 +545,14 @@ func DB_identity() string {
 }
 
 func DB_change(data string) string {
-	if Get_DB_type() == "mysql" {
+	return DB_change_for(Get_DB_type(), data)
+}
+
+// DB_change_for applies the dialect of db_type, so callers that talk to a
+// database other than the active one (emergency conversion) keep their own
+// translation. Every SQL statement must go through this layer.
+func DB_change_for(db_type string, data string) string {
+	if db_type == "mysql" {
 		data = strings.Replace(data, "random()", "rand()", -1)
 		data = strings.Replace(data, "collate nocase", "collate utf8mb4_general_ci", -1)
 	}

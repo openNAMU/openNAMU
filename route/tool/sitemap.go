@@ -157,7 +157,7 @@ func Remove_sitemap_stale_files(count int) error {
 }
 
 func Query_titles(db *sql.DB, query string) ([]string, error) {
-	rows, err := db.Query(query)
+	rows, err := db.Query(DB_change(query))
 	if err != nil {
 		return nil, err
 	}

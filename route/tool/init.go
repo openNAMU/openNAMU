@@ -79,7 +79,7 @@ func DB_column_exists(db *sql.DB, table_name string, column_name string) bool {
 		table_name,
 	)
 
-	rows, err := db.Query(query)
+	rows, err := db.Query(DB_change(query))
 	if err != nil {
 		return false
 	}
@@ -104,7 +104,7 @@ func DB_warn_null_column(db *sql.DB, table_name string, column_name string) {
 	)
 
 	var count int
-	err := db.QueryRow(query).Scan(&count)
+	err := db.QueryRow(DB_change(query)).Scan(&count)
 	if err != nil {
 		log.Printf("[DB WARNING] null check failed: %s.%s: %v", table_name, column_name, err)
 		return

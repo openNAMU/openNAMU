@@ -199,7 +199,7 @@ func Emergency_db_convert_copy(source_set map[string]string, target_set map[stri
 	sort.Strings(table_names)
 
 	for _, table_name := range table_names {
-		count, copy_err := Emergency_db_convert_table(source_db, target_db, table_name, table_list[table_name])
+		count, copy_err := Emergency_db_convert_table(source_db, target_db, source_set["db_type"], target_set["db_type"], table_name, table_list[table_name])
 		if copy_err != nil {
 			return fmt.Errorf("table %s: %w", table_name, copy_err)
 		}
@@ -211,9 +211,9 @@ func Emergency_db_convert_copy(source_set map[string]string, target_set map[stri
 
 // Emergency_db_convert_table replaces the target table content with the source
 // rows using one transaction, so a failed table copy leaves no partial data.
-func Emergency_db_convert_table(source_db *sql.DB, target_db *sql.DB, table_name string, columns []string) (int, error) {
+func Emergency_db_convert_table(source_db *sql.DB, target_db *sql.DB, source_type string, target_type string, table_name string, columns []string) (int, error) {
 	column_list := strings.Join(columns, ", ")
-	rows, err := source_db.Query("select " + column_list + " from " + table_name)
+	rows, err := source_db.Query(tool.DB_change_for(source_type, "select "+column_list+" from "+table_name))
 	if err != nil {
 		return 0, err
 	}
@@ -227,11 +227,11 @@ func Emergency_db_convert_table(source_db *sql.DB, target_db *sql.DB, table_name
 	}
 	defer tx.Rollback()
 
-	if _, err := tx.Exec("delete from " + table_name); err != nil {
+	if _, err := tx.Exec(tool.DB_change_for(target_type, "delete from "+table_name)); err != nil {
 		return 0, err
 	}
 
-	stmt, err := tx.Prepare("insert into " + table_name + " (" + column_list + ") values (" + placeholders + ")")
+	stmt, err := tx.Prepare(tool.DB_change_for(target_type, "insert into "+table_name+" ("+column_list+") values ("+placeholders+")"))
 	if err != nil {
 		return 0, err
 	}

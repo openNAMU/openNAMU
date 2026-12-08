@@ -92,7 +92,7 @@ func Bbs_last_board_write(runner DB_runner, actor, board string) (string, error)
 				and ` + actorEq + `
 				and c.set_id like ?
 			) as w`
-		stmt, err := runner.Prepare(q)
+		stmt, err := runner.Prepare(DB_change(q))
 		if err != nil {
 			return "", err
 		}
@@ -124,7 +124,7 @@ func Bbs_last_board_write(runner DB_runner, actor, board string) (string, error)
 			and ` + actorEq + `
 			and c.set_id like ?
 		) as w`
-	stmt, err := runner.Prepare(q)
+	stmt, err := runner.Prepare(DB_change(q))
 	if err != nil {
 		return "", err
 	}
@@ -164,7 +164,7 @@ func Bbs_last_post_write(runner DB_runner, actor, board, post string) (string, e
 			and ` + actor_eq + `
 			and c.set_id like ?
 		) as w`
-	stmt, err := runner.Prepare(q)
+	stmt, err := runner.Prepare(DB_change(q))
 	if err != nil {
 		return "", err
 	}

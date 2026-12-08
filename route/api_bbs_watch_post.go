@@ -62,13 +62,13 @@ func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) *too
 
 	err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		var bbs_count, thread_raw_count, thread_key_count int
-		if err := tx.QueryRow("select count(*) from user_set where name = 'bbs_watchlist' and id = ? and data = ?", config.IP, key).Scan(&bbs_count); err != nil {
+		if err := tx.QueryRow(tool.DB_change("select count(*) from user_set where name = 'bbs_watchlist' and id = ? and data = ?"), config.IP, key).Scan(&bbs_count); err != nil {
 			return err
 		}
-		if err := tx.QueryRow("select count(*) from user_set where name = 'thread_watchlist' and id = ? and data = ?", config.IP, set_code).Scan(&thread_raw_count); err != nil {
+		if err := tx.QueryRow(tool.DB_change("select count(*) from user_set where name = 'thread_watchlist' and id = ? and data = ?"), config.IP, set_code).Scan(&thread_raw_count); err != nil {
 			return err
 		}
-		if err := tx.QueryRow("select count(*) from user_set where name = 'thread_watchlist' and id = ? and data = ?", config.IP, key).Scan(&thread_key_count); err != nil {
+		if err := tx.QueryRow(tool.DB_change("select count(*) from user_set where name = 'thread_watchlist' and id = ? and data = ?"), config.IP, key).Scan(&thread_key_count); err != nil {
 			return err
 		}
 
