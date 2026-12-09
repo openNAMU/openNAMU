@@ -49,6 +49,11 @@ func Emergency_db_convert_same_db(source_set map[string]string, target_set map[s
 		return false
 	}
 
+	if source_set["db_type"] == "postgres" {
+		return source_set["db_pg_host"] == target_set["db_pg_host"] &&
+			source_set["db_pg_port"] == target_set["db_pg_port"] &&
+			source_set["db_name"] == target_set["db_name"]
+	}
 	if source_set["db_type"] == "mysql" {
 		return source_set["db_mysql_host"] == target_set["db_mysql_host"] &&
 			source_set["db_mysql_port"] == target_set["db_mysql_port"] &&
@@ -70,6 +75,64 @@ func Emergency_db_convert_prompt(reader *bufio.Reader, from_type string, to_type
 
 func Emergency_db_convert_prompt_set(reader *bufio.Reader, db_type string, label string, active_set map[string]string, other_set map[string]string) map[string]string {
 	new_set := map[string]string{"db_type": db_type}
+
+	if db_type == "postgres" {
+		default_set := map[string]string{
+			"db_pg_host":    "127.0.0.1",
+			"db_pg_port":    "5432",
+			"db_pg_user":    "opennamu",
+			"db_pg_pw":      "",
+			"db_pg_sslmode": "disable",
+		}
+		if tool.File_exist_check(filepath.Join("data", "postgres.json")) {
+			for key, value := range tool.Get_DB_set_Postgres(map[string]string{}) {
+				if strings.HasPrefix(key, "db_pg_") && value != "" {
+					default_set[key] = value
+				}
+			}
+		}
+		if active_set["db_type"] == "postgres" {
+			for key, value := range active_set {
+				if strings.HasPrefix(key, "db_pg_") {
+					default_set[key] = value
+				}
+			}
+		}
+
+		host := Emergency_input(reader, fmt.Sprintf("%s PostgreSQL host (%s) : ", label, default_set["db_pg_host"]))
+		if host == "" {
+			host = default_set["db_pg_host"]
+		}
+		port := Emergency_input(reader, fmt.Sprintf("%s PostgreSQL port (%s) : ", label, default_set["db_pg_port"]))
+		if port == "" {
+			port = default_set["db_pg_port"]
+		}
+		user := Emergency_input(reader, fmt.Sprintf("%s PostgreSQL user (%s) : ", label, default_set["db_pg_user"]))
+		if user == "" {
+			user = default_set["db_pg_user"]
+		}
+		password := Emergency_input(reader, fmt.Sprintf("%s PostgreSQL password (keep) : ", label))
+		if password == "" || password == "keep" {
+			password = default_set["db_pg_pw"]
+		}
+		default_db_name := "opennamu"
+		if active_set["db_type"] == "postgres" && active_set["db_name"] != "" {
+			default_db_name = active_set["db_name"]
+		}
+		db_name := Emergency_input(reader, fmt.Sprintf("%s PostgreSQL database name (%s) : ", label, default_db_name))
+		if db_name == "" {
+			db_name = default_db_name
+		}
+
+		new_set["db_pg_host"] = host
+		new_set["db_pg_port"] = port
+		new_set["db_pg_user"] = user
+		new_set["db_pg_pw"] = password
+		new_set["db_pg_sslmode"] = default_set["db_pg_sslmode"]
+		new_set["db_name"] = db_name
+
+		return new_set
+	}
 
 	if db_type != "mysql" {
 		default_name := "data"
@@ -158,7 +221,9 @@ func Emergency_db_convert_copy(source_set map[string]string, target_set map[stri
 	}
 	// An older wiki may miss tables or columns that DB_table_list expects, so
 	// bring the source schema up to date the same way the server start does.
+	restore_source := tool.DB_use_dialect(source_set["db_type"])
 	source_err := tool.DB_make(source_init_db, source_set)
+	restore_source()
 	source_init_db.Close()
 	if source_err != nil {
 		return fmt.Errorf("source schema: %w", source_err)
@@ -179,7 +244,9 @@ func Emergency_db_convert_copy(source_set map[string]string, target_set map[stri
 		return fmt.Errorf("target database: %w", err)
 	}
 
+	restore_target := tool.DB_use_dialect(target_set["db_type"])
 	make_err := tool.DB_make(target_init_db, target_set)
+	restore_target()
 	target_init_db.Close()
 	if make_err != nil {
 		return fmt.Errorf("target schema: %w", make_err)
@@ -284,6 +351,25 @@ func Emergency_db_convert_config_write(target_set map[string]string) error {
 	}
 	if err := Emergency_db_convert_config_set("db_type", target_set["db_type"]); err != nil {
 		return err
+	}
+
+	if target_set["db_type"] == "postgres" {
+		pg_set := map[string]string{
+			"host":     target_set["db_pg_host"],
+			"port":     target_set["db_pg_port"],
+			"user":     target_set["db_pg_user"],
+			"password": target_set["db_pg_pw"],
+			"sslmode":  target_set["db_pg_sslmode"],
+		}
+		raw, err := stdjson.Marshal(pg_set)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll("data", 0o755); err != nil {
+			return err
+		}
+
+		return os.WriteFile(filepath.Join("data", "postgres.json"), raw, 0o644)
 	}
 
 	if target_set["db_type"] != "mysql" {

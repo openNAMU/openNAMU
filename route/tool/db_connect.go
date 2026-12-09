@@ -631,3 +631,19 @@ func Exact_binary_eq(column string) string {
 	}
 	return column + " = ?"
 }
+
+// DB_use_dialect temporarily makes DB_change use the given database type.
+// Only local tools (emergency conversion) that talk to a database other than
+// the active one need it; the server process itself keeps one dialect.
+func DB_use_dialect(db_type string) (restore func()) {
+	previous, existed := db_set["db_type"]
+	db_set["db_type"] = db_type
+
+	return func() {
+		if existed {
+			db_set["db_type"] = previous
+			return
+		}
+		delete(db_set, "db_type")
+	}
+}

@@ -158,6 +158,18 @@ MySQL을 사용하려면 `data/set.json`을 다음처럼 작성하고 `data/mysq
 {"user":"username","password":"password","host":"127.0.0.1","port":"3306"}
 ```
 
+PostgreSQL을 사용하려면 `db_type`을 `postgres`로 지정하고 `data/postgres.json`에 접속 정보를 넣습니다. 데이터베이스가 없으면 서버가 시작할 때 생성하므로 계정에 `CREATEDB` 권한이 필요합니다.
+
+```json
+{"db_type":"postgres","db":"openNAMU"}
+```
+
+```json
+{"host":"127.0.0.1","port":"5432","user":"opennamu","password":"password","sslmode":"disable"}
+```
+
+PostgreSQL은 `?` 플레이스홀더, `limit ?, ?`, `collate nocase`, `id + 0` 같은 SQLite/MySQL 문법을 서버가 자동으로 변환해 실행합니다. 대소문자 무시 비교에는 비결정적 ICU 콜레이션(`opennamu_ci`)을 사용하므로 PostgreSQL 12 이상이 필요합니다. 자동 백업(`back_up`)은 로컬 파일 DB에서만 동작합니다.
+
 Turso 엔진(로컬 파일)을 사용하려면 `db_type`을 `turso`로 지정합니다. 파일 이름은 SQLite와 같은 방식으로 해석되며, 서버나 네트워크 접속 없이 `data.db`를 Turso 임베디드 드라이버로 엽니다.
 
 ```json

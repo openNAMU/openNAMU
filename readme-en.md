@@ -49,7 +49,19 @@ For SQLite:
 apk add --no-cache gcompat
 ```
 
-For Turso:
+For To use PostgreSQL, set `db_type` to `postgres` and put the connection details in `data/postgres.json`. When the database does not exist the server creates it on startup, so the role needs `CREATEDB`.
+
+```json
+{"db_type":"postgres","db":"openNAMU"}
+```
+
+```json
+{"host":"127.0.0.1","port":"5432","user":"opennamu","password":"password","sslmode":"disable"}
+```
+
+SQLite/MySQL syntax such as `?` placeholders, `limit ?, ?`, `collate nocase` and `id + 0` is translated automatically for PostgreSQL. Case-insensitive comparisons use a non-deterministic ICU collation (`opennamu_ci`), so PostgreSQL 12 or newer is required. Automatic backup (`back_up`) only works for local file databases.
+
+Turso:
 
 ```sh
 apk add --no-cache gcompat libgcc

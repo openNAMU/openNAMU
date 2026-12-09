@@ -47,6 +47,8 @@ func Emergency_print_menu() {
 	fmt.Println("30. Import MoniWiki pages")
 	fmt.Println("31. MySQL to SQLite")
 	fmt.Println("32. SQLite to Turso")
+	fmt.Println("35. SQLite to PostgreSQL")
+	fmt.Println("36. PostgreSQL to SQLite")
 
 }
 
@@ -515,6 +517,10 @@ func Run_emergency_tool(arguments []string) int {
 		err = Emergency_db_convert(reader, "sqlite", "turso")
 	case "33":
 		err = Emergency_db_convert(reader, "turso", "sqlite")
+	case "35":
+		err = Emergency_db_convert(reader, "sqlite", "postgres")
+	case "36":
+		err = Emergency_db_convert(reader, "postgres", "sqlite")
 	case "34":
 		user_id := Emergency_input(reader, "User id (empty = every key) : ")
 		removed := tool.Bot_key_revoke(db, user_id, "")
