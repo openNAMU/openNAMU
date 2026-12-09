@@ -112,3 +112,11 @@ func Test_db_change_postgres_text_increment(t *testing.T) {
 		t.Fatalf("bbs increment rewrite = %q", got)
 	}
 }
+
+func Test_db_change_postgres_char_function(t *testing.T) {
+	in := "update bbs_set set set_data = set_data || char(1) where set_name = 'bbs_name' and set_id = ?"
+	want := "update bbs_set set set_data = set_data || chr(1) where set_name = 'bbs_name' and set_id = $1"
+	if got := tool.DB_change_for("postgres", in); got != want {
+		t.Fatalf("char rewrite:\n got %q\nwant %q", got, want)
+	}
+}

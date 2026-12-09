@@ -30,6 +30,10 @@ func DB_change_postgres(data string) string {
 	data = strings.ReplaceAll(data, "collate nocase LIKE", "ILIKE")
 	data = strings.ReplaceAll(data, "collate nocase", "collate opennamu_ci")
 
+	// char(1)은 MySQL/SQLite 함수지만 PostgreSQL에서는 타입 표기로 해석돼
+	// 문법 오류가 난다. chr()가 같은 역할을 한다.
+	data = strings.ReplaceAll(data, "char(1)", "chr(1)")
+
 	// MySQL 전용 어드바이저리 락
 	data = strings.ReplaceAll(data,
 		"select get_lock(?, ?)",
