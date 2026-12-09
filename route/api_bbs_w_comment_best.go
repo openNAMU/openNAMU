@@ -67,6 +67,9 @@ func Bbs_best_comment_candidate_path_sql(alias string) string {
 	if tool.Get_DB_type() == "mysql" {
 		return alias + ".set_id regexp '^-?[0-9]+(-[0-9]+)*$' and " + alias + ".set_code regexp '^[1-9][0-9]{0,17}$'"
 	}
+	if tool.Get_DB_type() == "postgres" {
+		return alias + ".set_id ~ '^-?[0-9]+(-[0-9]+)*$' and " + alias + ".set_code ~ '^[1-9][0-9]{0,17}$'"
+	}
 
 	return alias + ".set_id not glob '*[^0-9-]*' and " +
 		alias + ".set_id not like '%--%' and " +
@@ -80,6 +83,9 @@ func Bbs_comment_vote_counter_sql(column string) string {
 	trimmed := "trim(" + column + ")"
 	if tool.Get_DB_type() == "mysql" {
 		return "case when " + trimmed + " regexp '^[0-9]{1,18}$' then cast(" + trimmed + " as signed) else 0 end"
+	}
+	if tool.Get_DB_type() == "postgres" {
+		return "case when " + trimmed + " ~ '^[0-9]{1,18}$' then cast(" + trimmed + " as bigint) else 0 end"
 	}
 	return "case when " + trimmed + " <> '' and " + trimmed + " not glob '*[^0-9]*' and length(" + trimmed + ") <= 18 then cast(" + trimmed + " as integer) else 0 end"
 }
