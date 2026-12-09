@@ -73,7 +73,8 @@ func Convert_db_rows(t *testing.T, db_set map[string]string) map[string][]string
 
 	result := map[string][]string{}
 	for table_name, columns := range tool.DB_table_list() {
-		rows, err := db.Query("select " + strings.Join(columns, ", ") + " from " + table_name)
+		// 방언 계층을 거쳐 예약어 컬럼(end 등)과 플레이스홀더를 변환한다.
+		rows, err := db.Query(tool.DB_change_for(db_set["db_type"], "select "+strings.Join(columns, ", ")+" from "+table_name))
 		if err != nil {
 			t.Fatalf("select %q: %v", table_name, err)
 		}
@@ -232,6 +233,51 @@ func Test_emergency_db_convert_mysql(t *testing.T) {
 	}
 	defer drop_db.Close()
 	if _, err := drop_db.Exec("drop database if exists " + mysql_set["db_name"]); err != nil {
+		t.Fatalf("drop database: %v", err)
+	}
+}
+
+// Test_emergency_db_convert_postgres runs SQLite -> PostgreSQL -> SQLite.
+// Set NAMU_TEST_POSTGRES_PORT (and optionally host/user/password) to run it.
+func Test_emergency_db_convert_postgres(t *testing.T) {
+	port := os.Getenv("NAMU_TEST_POSTGRES_PORT")
+	if port == "" {
+		t.Skip("set NAMU_TEST_POSTGRES_PORT (and optionally host/user/password) to run")
+	}
+
+	postgres_set := map[string]string{
+		"db_type":       "postgres",
+		"db_name":       "opennamu_test_convert",
+		"db_pg_host":    tool.Choose(os.Getenv("NAMU_TEST_POSTGRES_HOST"), "127.0.0.1"),
+		"db_pg_port":    port,
+		"db_pg_user":    tool.Choose(os.Getenv("NAMU_TEST_POSTGRES_USER"), "postgres"),
+		"db_pg_pw":      os.Getenv("NAMU_TEST_POSTGRES_PASSWORD"),
+		"db_pg_sslmode": "disable",
+	}
+
+	source_dir := t.TempDir()
+	source_set := map[string]string{"db_type": "sqlite", "db_name": filepath.Join(source_dir, "source")}
+	back_set := map[string]string{"db_type": "sqlite", "db_name": filepath.Join(source_dir, "back")}
+
+	Setup_convert_db(t, source_set)
+	Seed_convert_db(t, source_set)
+
+	if err := route.Emergency_db_convert_copy(source_set, postgres_set); err != nil {
+		t.Fatalf("sqlite to postgres: %v", err)
+	}
+	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, postgres_set))
+
+	if err := route.Emergency_db_convert_copy(postgres_set, back_set); err != nil {
+		t.Fatalf("postgres to sqlite: %v", err)
+	}
+	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, back_set))
+
+	drop_db, err := tool.DB_open_set_init(postgres_set)
+	if err != nil {
+		t.Fatalf("drop open: %v", err)
+	}
+	defer drop_db.Close()
+	if _, err := drop_db.Exec("drop database if exists " + postgres_set["db_name"]); err != nil {
 		t.Fatalf("drop database: %v", err)
 	}
 }
