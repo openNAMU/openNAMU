@@ -120,3 +120,11 @@ func Test_db_change_postgres_char_function(t *testing.T) {
 		t.Fatalf("char rewrite:\n got %q\nwant %q", got, want)
 	}
 }
+
+func Test_db_change_postgres_binary_collation(t *testing.T) {
+	in := "select distinct title collate binary from data where title collate binary > ? collate binary and title != '' order by title collate binary limit ?"
+	want := `select distinct title collate "C" from data where title collate "C" > $1 and title != '' order by title collate "C" limit $2`
+	if got := tool.DB_change_for("postgres", in); got != want {
+		t.Fatalf("binary collation:\n got %q\nwant %q", got, want)
+	}
+}

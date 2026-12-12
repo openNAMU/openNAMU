@@ -261,13 +261,26 @@ func Bbs_post_comment_count_sql(row_alias string) string {
 	return "coalesce((select set_data from bbs_data comment_count_data where comment_count_data.set_name = 'comment_count' and comment_count_data.set_id = " + row_alias + ".set_id and comment_count_data.set_code = " + row_alias + ".set_code limit 1), '0') + 0"
 }
 
+// Bbs_comment_count_update_sql keeps the counter arithmetic atomic. The
+// PostgreSQL form casts the TEXT counter because PostgreSQL has no implicit
+// text/integer arithmetic.
+func Bbs_comment_count_update_sql() string {
+	if tool.Get_DB_type() == "postgres" {
+		return "update bbs_data set set_data = (case when coalesce(cast(nullif(set_data, '') as bigint), 0) + cast(? as bigint) < 0 " +
+			"then 0 else coalesce(cast(nullif(set_data, '') as bigint), 0) + cast(? as bigint) end)::text " +
+			"where set_name = 'comment_count' and set_id = ? and set_code = ?"
+	}
+
+	return "update bbs_data set set_data = case when set_data + ? < 0 then 0 else set_data + ? end where set_name = 'comment_count' and set_id = ? and set_code = ?"
+}
+
 func Bbs_post_comment_count_update(tx *sql.Tx, set_id string, set_code string, change int) {
 	if change == 0 {
 		return
 	}
 
 	result, err := tx.Exec(
-		tool.DB_change("update bbs_data set set_data = case when set_data + ? < 0 then 0 else set_data + ? end where set_name = 'comment_count' and set_id = ? and set_code = ?"),
+		tool.DB_change(Bbs_comment_count_update_sql()),
 		change,
 		change,
 		set_id,

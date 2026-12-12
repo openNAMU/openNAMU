@@ -30,6 +30,11 @@ func DB_change_postgres(data string) string {
 	data = strings.ReplaceAll(data, "collate nocase LIKE", "ILIKE")
 	data = strings.ReplaceAll(data, "collate nocase", "collate opennamu_ci")
 
+	// SQLite의 collate binary는 PostgreSQL의 C 콜레이션과 같은 바이트 순서다.
+	// 파라미터 쪽 콜레이션은 타입 추론 문제가 있어 제거한다(컬럼 쪽이 결정).
+	data = strings.ReplaceAll(data, "? collate binary", "?")
+	data = strings.ReplaceAll(data, "collate binary", "collate __pg_c_collation__")
+
 	// char(1)은 MySQL/SQLite 함수지만 PostgreSQL에서는 타입 표기로 해석돼
 	// 문법 오류가 난다. chr()가 같은 역할을 한다.
 	data = strings.ReplaceAll(data, "char(1)", "chr(1)")
@@ -173,6 +178,8 @@ func DB_rebind_postgres(data string) string {
 				}
 			case "user":
 				out.WriteString(`"user"`)
+			case "__pg_c_collation__":
+				out.WriteString(`"C"`)
 			default:
 				out.WriteString(word)
 			}
