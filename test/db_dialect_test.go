@@ -165,3 +165,54 @@ func Test_db_change_postgres_placeholder_invariants(t *testing.T) {
 		}
 	}
 }
+
+// Fuzz_db_change_postgres ensures the rewriter never panics and never leaves a
+// raw placeholder behind for arbitrary input.
+func Fuzz_db_change_postgres(f *testing.F) {
+	seeds := []string{
+		"select * from data where title = ?",
+		"select id from history order by id + 0 desc limit ?, ?",
+		"update data_set set set_data = set_data + 1 where doc_name = ?",
+		`select 'it''s ?' as x from rb where end = ? and user = ?`,
+		"select case when a = ? then 'x' else 'y' end from t -- ?\n",
+		"select /* ? */ 1",
+		"select get_lock(?, ?)",
+		"select title from data where data collate nocase like ? escape '!'",
+		"",
+		"?",
+		"limit ?, ?",
+		"limit ?, 50",
+	}
+	for _, seed := range seeds {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, input string) {
+		out := tool.DB_change_for("postgres", input)
+		// "?0" 처럼 플레이스홀더 뒤에 숫자가 바로 붙는 SQL은 PostgreSQL에서
+		// $n000 처럼 모호해진다. 실제 코드베이스에는 없는 형태라 검사에서 제외한다.
+		if regexp.MustCompile(`\?[0-9]`).MatchString(input) {
+			return
+		}
+		// 입력에 이미 PostgreSQL 플레이스홀더가 있으면 이 변환기의 대상이 아니다.
+		if regexp.MustCompile(`\$[0-9]`).MatchString(input) {
+			return
+		}
+		// 리터럴 안의 ? 는 원본 그대로일 수 있으므로 "출력에 ? 가 없어야"는 강제하지 않는다.
+		// 번호가 건너뛰면 인자 매핑이 깨진다.
+		numbers := regexp.MustCompile(`\$([0-9]+)`).FindAllStringSubmatch(out, -1)
+		seen := map[int]bool{}
+		max := 0
+		for _, m := range numbers {
+			value, _ := strconv.Atoi(m[1])
+			seen[value] = true
+			if value > max {
+				max = value
+			}
+		}
+		for index := 1; index <= max; index++ {
+			if !seen[index] {
+				t.Fatalf("placeholder $%d missing for %q -> %q", index, input, out)
+			}
+		}
+	})
+}

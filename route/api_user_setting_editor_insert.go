@@ -17,6 +17,10 @@ func Api_user_setting_editor_post(config tool.Config, data string) Api_user_sett
 	ip := config.IP
 
 	if !tool.IP_or_user(ip) {
+		// 같은 사용자/항목의 이전 행을 지우고 하나만 유지한다(중복 누적 방지).
+		if _, err := db.Exec(tool.DB_change("delete from user_set where id = ? and name = 'user_editor_top'"), ip); err != nil {
+			panic(err)
+		}
 		tool.Exec_DB(
 			db,
 			"insert into user_set (id, name, data) values (?, 'user_editor_top', ?)",

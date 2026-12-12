@@ -166,6 +166,9 @@ func Bbs_bulk_preview_table(db *sql.DB, options Bbs_bulk_options, preview Bbs_bu
 	data := `<h3>` + lang("bbs_bulk_preview") + `</h3>`
 	data += `<p>` + lang("bbs_bulk_runnable") + ` ` + strconv.Itoa(preview.Runnable) + ` / ` +
 		lang("bbs_bulk_skipped") + ` ` + strconv.Itoa(preview.Skipped) + `</p>`
+	if preview.Truncated {
+		data += `<p><strong>` + lang("bbs_bulk_truncated") + `</strong></p>`
+	}
 
 	if len(preview.Rows) == 0 {
 		return data + `<p>` + lang("bbs_bulk_empty") + `</p>`

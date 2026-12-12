@@ -25,10 +25,11 @@ type Bbs_bulk_row struct {
 
 // Bbs_bulk_preview_result is the read-only bulk preview.
 type Bbs_bulk_preview_result struct {
-	Rows     []Bbs_bulk_row
-	Runnable int
-	Skipped  int
-	Action   string
+	Rows      []Bbs_bulk_row
+	Runnable  int
+	Skipped   int
+	Action    string
+	Truncated bool
 }
 
 // Api_bbs_bulk_preview lists what the bulk action would change. It writes nothing.
@@ -48,6 +49,19 @@ func Api_bbs_bulk_preview(config tool.Config, options Bbs_bulk_options) (Bbs_bul
 	codes := Bbs_bulk_selected_codes(db, options)
 	if len(codes) > bbs_bulk_max_post {
 		codes = codes[:bbs_bulk_max_post]
+		return_data.Truncated = true
+	}
+	if options.SelectAll {
+		total := 0
+		tool.QueryRow_DB(
+			db,
+			"select count(*) from bbs_data where set_id = ? and set_name = 'title'",
+			[]any{&total},
+			options.Set_id,
+		)
+		if total > len(codes) {
+			return_data.Truncated = true
+		}
 	}
 	for _, code := range codes {
 		return_data.Rows = append(return_data.Rows, Bbs_bulk_row_make(db, config, options, code))

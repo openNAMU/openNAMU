@@ -1211,5 +1211,6 @@
     "bbs_post_bookmark_list": "ブックマークした投稿",
     "bbs_board_watch_list": "購読中の掲示板",
     "bbs_tag_watch_list": "購読中のタグ",
-    "bbs_subscription_unavailable": "アクセスできない投稿または掲示板"
+    "bbs_subscription_unavailable": "アクセスできない投稿または掲示板",
+    "bbs_bulk_truncated": "選択が処理上限(100件)を超えたため一部のみ処理します。残りは再度実行してください。"
 }

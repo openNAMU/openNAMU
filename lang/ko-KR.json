@@ -1210,5 +1210,6 @@
     "bbs_bulk_warn_prefix": "대상 게시판에 없는 접두라 제거됩니다",
     "bbs_bulk_warning_block": "경고가 있어 관리자 확인이 필요합니다",
     "bbs_bulk_target_error": "이동할 게시판이 올바르지 않습니다",
-    "bbs_bulk_warn_target_acl": "대상 게시판의 쓰기 권한이 없습니다"
+    "bbs_bulk_warn_target_acl": "대상 게시판의 쓰기 권한이 없습니다",
+    "bbs_bulk_truncated": "선택이 처리 상한(100건)을 넘어 일부만 처리합니다. 나머지는 다시 실행하세요."
 }

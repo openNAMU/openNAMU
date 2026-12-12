@@ -1295,5 +1295,6 @@
     "bbs_bulk_warn_prefix": "The prefix does not exist on the target board and will be removed",
     "bbs_bulk_warning_block": "Warnings need an administrator confirmation",
     "bbs_bulk_target_error": "The target board is not valid",
-    "bbs_bulk_warn_target_acl": "You cannot write on the target board"
+    "bbs_bulk_warn_target_acl": "You cannot write on the target board",
+    "bbs_bulk_truncated": "The selection exceeds the 100-post limit, so only part is processed. Run it again for the rest."
 }

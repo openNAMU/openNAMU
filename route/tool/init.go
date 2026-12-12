@@ -1226,6 +1226,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 	Init_rankup_conditions(db)
 	Init_bbs_comment_count(db)
+	Init_dedupe_duplicate_rows(db)
 	Init_bbs_last_activity(db)
 	Init_audio_extensions(db)
 	Init_video_extensions(db)
@@ -1439,4 +1440,105 @@ func DB_make_Postgres(db *sql.DB, new_db_set map[string]string) error {
 	}
 
 	return nil
+}
+
+// Init_dedupe_duplicate_rows removes duplicated setting rows that older builds
+// could leave behind (same name+coverage in "other", same name+id in
+// "user_set"). The last row read wins, so reads stop being arbitrary. It runs
+// once and is recorded with a marker like the other data repairs.
+func Init_dedupe_duplicate_rows(db *sql.DB) {
+	initialized := ""
+	if QueryRow_DB(
+		db,
+		"select data from other where name = 'duplicate_rows_dedupe_initialized' limit 1",
+		[]any{&initialized},
+	) {
+		return
+	}
+
+	type duplicate_key struct {
+		first_column  string
+		second_column string
+	}
+	targets := []duplicate_key{{"name", "coverage"}, {"name", "id"}}
+	removed := 0
+
+	for _, target := range targets {
+		table_name := "other"
+		if target.second_column == "id" {
+			table_name = "user_set"
+		}
+
+		keys := Query_DB(
+			db,
+			"select "+target.first_column+", "+target.second_column+" from "+table_name+
+				" group by "+target.first_column+", "+target.second_column+
+				" having count(*) > 1",
+		)
+		type key_pair struct{ first, second string }
+		duplicate_keys := []key_pair{}
+		for keys.Next() {
+			first := ""
+			second := ""
+			if err := keys.Scan(&first, &second); err == nil {
+				duplicate_keys = append(duplicate_keys, key_pair{first, second})
+			}
+		}
+		keys.Close()
+
+		for _, key := range duplicate_keys {
+			values := []string{}
+			rows := Query_DB(
+				db,
+				"select data from "+table_name+" where "+target.first_column+" = ? and "+target.second_column+" = ?",
+				key.first,
+				key.second,
+			)
+			for rows.Next() {
+				value := ""
+				if err := rows.Scan(&value); err == nil {
+					values = append(values, value)
+				}
+			}
+			rows.Close()
+			if len(values) < 2 {
+				continue
+			}
+			keep := values[len(values)-1]
+			if err := DB_transaction(db, func(tx *sql.Tx) error {
+				if _, err := tx.Exec(
+					DB_change("delete from "+table_name+" where "+target.first_column+" = ? and "+target.second_column+" = ?"),
+					key.first,
+					key.second,
+				); err != nil {
+					return err
+				}
+				if table_name == "other" {
+					_, err := tx.Exec(
+						DB_change("insert into other (name, coverage, data) values (?, ?, ?)"),
+						key.first,
+						key.second,
+						keep,
+					)
+					return err
+				}
+				_, err := tx.Exec(
+					DB_change("insert into user_set (name, id, data) values (?, ?, ?)"),
+					key.first,
+					key.second,
+					keep,
+				)
+				return err
+			}); err != nil {
+				log.Printf("[DB WARNING] duplicate row cleanup failed for %s=%q: %v", target.first_column, key.first, err)
+				continue
+			}
+			removed += len(values) - 1
+		}
+	}
+
+	if removed > 0 {
+		log.Printf("[DB] removed %d duplicated setting rows", removed)
+	}
+	Exec_DB(db, "insert into other (name, data, coverage) values ('duplicate_rows_dedupe_initialized', '1', '')")
 }

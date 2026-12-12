@@ -17,24 +17,14 @@ func Setting_save_value(db tool.DB_runner, name string, coverage string, data st
 		return
 	}
 
-	old_data := ""
-	exists := tool.QueryRow_DB(
+	// 이전 버전에서 같은 (name, coverage) 행이 중복으로 남은 경우가 있어
+	// 저장 시 하나만 남도록 정리한다.
+	tool.Exec_DB(
 		db,
-		"select data from other where name = ? and coverage = ?",
-		[]any{&old_data},
+		"delete from other where name = ? and coverage = ?",
 		name,
 		coverage,
 	)
-	if exists {
-		tool.Exec_DB(
-			db,
-			"update other set data = ? where name = ? and coverage = ?",
-			data,
-			name,
-			coverage,
-		)
-		return
-	}
 	tool.Exec_DB(
 		db,
 		"insert into other (name, data, coverage) values (?, ?, ?)",

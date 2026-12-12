@@ -292,3 +292,30 @@ func Test_bbs_bulk_delete_confirm_counts_runnable(t *testing.T) {
 		t.Fatalf("delete result = %+v", result)
 	}
 }
+
+// Test_bbs_bulk_select_all_truncation reports when a board has more posts than
+// one run can handle, instead of silently processing only the first 100.
+func Test_bbs_bulk_select_all_truncation(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Seed_bbs_identifier_board(t, db, "30", "Many", "comment", 0)
+	for index := 1; index <= 105; index++ {
+		if _, err := db.Exec(
+			"insert into bbs_data (set_name, set_code, set_id, set_data) values ('title', ?, '30', ?)",
+			strconv.Itoa(index), "post "+strconv.Itoa(index),
+		); err != nil {
+			t.Fatalf("seed post: %v", err)
+		}
+	}
+
+	config := Identifier_config("admin_ip")
+	preview, api_err := route.Api_bbs_bulk_preview(config, route.Bbs_bulk_options_parse("30", url.Values{
+		"action": {"close"}, "all": {"1"},
+	}))
+	if api_err != nil {
+		t.Fatalf("preview: %v", api_err)
+	}
+	if len(preview.Rows) != 100 || !preview.Truncated {
+		t.Fatalf("rows=%d truncated=%v, want 100/true", len(preview.Rows), preview.Truncated)
+	}
+}

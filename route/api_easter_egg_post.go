@@ -11,6 +11,7 @@ func Api_easter_egg_post(config tool.Config) *tool.Api_error {
 	}
 	found := ""
 	if !tool.QueryRow_DB(db, "select id from user_set where id = ? and name = 'get_🥚' limit 1", []any{&found}, config.IP) {
+		tool.Exec_DB(db, "delete from user_set where name = 'get_🥚' and id = ?", config.IP)
 		tool.Exec_DB(db, "insert into user_set (name, id, data) values ('get_🥚', ?, 'Y')", config.IP)
 	}
 	return nil
