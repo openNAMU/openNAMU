@@ -26,9 +26,31 @@ func Test_init_dedupe_duplicate_rows(t *testing.T) {
 		t.Fatalf("seed unique: %v", err)
 	}
 
+	// 게시판 카운터 중복도 정리되고 가장 큰 값이 남는다.
+	Seed_bbs_identifier_board(t, db, "50", "Counters", "comment", 0)
+	Seed_bbs_identifier_post(t, db, "50", "1", "other_ip")
+	for _, value := range []string{"1", "2", "2"} {
+		if _, err := db.Exec(
+			"insert into bbs_data (set_name, set_id, set_code, set_data) values ('comment_count', '50', '1', ?)",
+			value,
+		); err != nil {
+			t.Fatalf("seed counter: %v", err)
+		}
+	}
+	tool.Init_dedupe_duplicate_rows(db)
+	count := 0
+	tool.QueryRow_DB(db, "select count(*) from bbs_data where set_name = 'comment_count' and set_id = '50' and set_code = '1'", []any{&count})
+	if count != 1 {
+		t.Fatalf("counter rows = %d, want 1", count)
+	}
+	counter := ""
+	tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment_count' and set_id = '50' and set_code = '1'", []any{&counter})
+	if counter != "2" {
+		t.Fatalf("kept counter = %q, want 2", counter)
+	}
+
 	tool.Init_dedupe_duplicate_rows(db)
 
-	count := 0
 	tool.QueryRow_DB(db, "select count(*) from other where name = 'dup_key'", []any{&count})
 	if count != 1 {
 		t.Fatalf("other duplicates = %d, want 1", count)

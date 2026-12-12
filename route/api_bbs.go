@@ -261,28 +261,30 @@ func Bbs_post_comment_count_sql(row_alias string) string {
 	return "coalesce((select set_data from bbs_data comment_count_data where comment_count_data.set_name = 'comment_count' and comment_count_data.set_id = " + row_alias + ".set_id and comment_count_data.set_code = " + row_alias + ".set_code limit 1), '0') + 0"
 }
 
-// Bbs_comment_count_update_sql keeps the counter arithmetic atomic. The
-// PostgreSQL form casts the TEXT counter because PostgreSQL has no implicit
-// text/integer arithmetic.
-func Bbs_comment_count_update_sql() string {
-	if tool.Get_DB_type() == "postgres" {
-		return "update bbs_data set set_data = (case when coalesce(cast(nullif(set_data, '') as bigint), 0) + cast(? as bigint) < 0 " +
-			"then 0 else coalesce(cast(nullif(set_data, '') as bigint), 0) + cast(? as bigint) end)::text " +
-			"where set_name = 'comment_count' and set_id = ? and set_code = ?"
-	}
-
-	return "update bbs_data set set_data = case when set_data + ? < 0 then 0 else set_data + ? end where set_name = 'comment_count' and set_id = ? and set_code = ?"
-}
-
 func Bbs_post_comment_count_update(tx *sql.Tx, set_id string, set_code string, change int) {
 	if change == 0 {
 		return
 	}
 
+	// comment_count 행은 게시판/글 쓰기 잠금의 기준(anchor) 행이기도 하다.
+	// 삭제 후 삽입하면 잠금 기준이 사라져 동시 이동/댓글에서 중복이 생기므로
+	// 반드시 제자리 갱신한다.
+	current := "0"
+	tool.QueryRow_DB(
+		tx,
+		"select set_data from bbs_data where set_name = 'comment_count' and set_id = ? and set_code = ? limit 1",
+		[]any{&current},
+		set_id,
+		set_code,
+	)
+	next := tool.Str_to_int(current) + change
+	if next < 0 {
+		next = 0
+	}
+
 	result, err := tx.Exec(
-		tool.DB_change(Bbs_comment_count_update_sql()),
-		change,
-		change,
+		tool.DB_change("update bbs_data set set_data = ? where set_name = 'comment_count' and set_id = ? and set_code = ?"),
+		strconv.Itoa(next),
 		set_id,
 		set_code,
 	)
@@ -293,14 +295,24 @@ func Bbs_post_comment_count_update(tx *sql.Tx, set_id string, set_code string, c
 	if err != nil {
 		panic(err)
 	}
-	if rows == 0 && change > 0 {
-		if _, err := tx.Exec(
-			tool.DB_change("insert into bbs_data (set_name, set_id, set_code, set_data) values ('comment_count', ?, ?, ?)"),
+	// 기준 행이 없는 예전 데이터만 새로 만든다(중복 방지를 위해 존재 확인).
+	if rows == 0 {
+		exists := tool.QueryRow_DB(
+			tx,
+			"select set_data from bbs_data where set_name = 'comment_count' and set_id = ? and set_code = ? limit 1",
+			[]any{new(string)},
 			set_id,
 			set_code,
-			change,
-		); err != nil {
-			panic(err)
+		)
+		if !exists {
+			if _, err := tx.Exec(
+				tool.DB_change("insert into bbs_data (set_name, set_id, set_code, set_data) values ('comment_count', ?, ?, ?)"),
+				set_id,
+				set_code,
+				strconv.Itoa(next),
+			); err != nil {
+				panic(err)
+			}
 		}
 	}
 }

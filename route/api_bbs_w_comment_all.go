@@ -61,7 +61,7 @@ func Api_bbs_w_comment_page(config tool.Config, sub_code string, already_auth_ch
 	}
 
 	state := &bbs_comment_page_state{
-		offset: (page - 1) * bbs_comment_page_size,
+		offset: (tool.Bbs_page_normalize(page) - 1) * bbs_comment_page_size,
 		limit:  bbs_comment_page_size,
 		data:   []map[string]string{},
 	}

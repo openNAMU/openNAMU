@@ -24,7 +24,7 @@ func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, s
 	if page < 1 {
 		page = 1
 	}
-	offset := (page - 1) * limit_int
+	offset := (tool.Bbs_page_normalize(page) - 1) * limit_int
 
 	condition := ""
 	switch set_type {

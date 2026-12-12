@@ -175,7 +175,7 @@ func Bbs_search_comment_index_data(db *sql.DB, config tool.Config, keyword strin
 		}
 	}
 
-	start := (page - 1) * 50
+	start := (tool.Bbs_page_normalize(page) - 1) * 50
 	if start >= len(data_list) {
 		return []map[string]string{}, false, true
 	}
@@ -201,7 +201,7 @@ func Bbs_search_comment_sql_data(db *sql.DB, config tool.Config, keyword string,
 		where_data += " and not exists (select 1 from bbs_data blind_data where blind_data.set_name = 'blind' and blind_data.set_data = 'O' and blind_data.set_id = b.set_id and blind_data.set_code = b.set_code)"
 	}
 
-	offset := (page - 1) * 50
+	offset := (tool.Bbs_page_normalize(page) - 1) * 50
 	values = append(values, offset)
 	rows := tool.Query_DB(
 		db,

@@ -140,7 +140,7 @@ func Bbs_search_index_data(db *sql.DB, config tool.Config, keyword string, set_i
 		}
 	}
 
-	start := (page - 1) * 50
+	start := (tool.Bbs_page_normalize(page) - 1) * 50
 	if start >= len(data_list) {
 		return []map[string]string{}, false, true
 	}

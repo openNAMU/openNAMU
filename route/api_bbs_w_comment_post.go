@@ -171,6 +171,16 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 	date := tool.Get_time()
 	retry_after := 0
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
+		// 잠금을 얻은 뒤(그 사이 글이 다른 게시판으로 이동했을 수 있음) 다시 확인한다.
+		if !tool.QueryRow_DB(
+			tx,
+			"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ? limit 1",
+			[]any{new(string)},
+			set_id,
+			set_code,
+		) {
+			return err_bbs_post_moved
+		}
 		remaining, err := tool.Bbs_slow_enforce(db, tx, config.IP, set_id, set_code, board_interval, post_interval)
 		if err != nil {
 			return err
@@ -220,6 +230,12 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 		if errors.Is(err, bbs_board_missing_error) {
 			return_data.Response = tool.Api_status("not exist")
 			return_data.Data = "bbs"
+			return return_data
+		}
+		if errors.Is(err, err_bbs_post_moved) {
+			// 잠금 대기 사이 글이 다른 게시판으로 이동했다.
+			return_data.Response = tool.Api_status("not exist")
+			return_data.Data = "post"
 			return return_data
 		}
 		if errors.Is(err, tool.BbsSlowModeError) {

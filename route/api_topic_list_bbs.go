@@ -24,7 +24,7 @@ func Api_topic_list_bbs(config tool.Config, num string, doc_name string, do_type
 	if page < 1 {
 		page = 1
 	}
-	offset := (page - 1) * 50
+	offset := (tool.Bbs_page_normalize(page) - 1) * 50
 
 	condition := ""
 	switch do_type {

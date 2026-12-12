@@ -26,8 +26,14 @@ func Clean_view_path(data string) string {
 
 func Read_view_file(data string) ([]byte, error) {
 	data = Clean_view_path(data)
-	if data == "" || strings.HasSuffix(data, ".go") {
+	// 존재할 수 없는 긴 경로는 500(ENAMETOOLONG 등) 대신 "없는 파일"로 다룬다.
+	if data == "" || len(data) > 512 || strings.HasSuffix(data, ".go") {
 		return nil, fs.ErrNotExist
+	}
+	for _, part := range strings.Split(data, "/") {
+		if len(part) > 200 {
+			return nil, fs.ErrNotExist
+		}
 	}
 
 	raw, err := builtin_views.Read(data)

@@ -647,3 +647,20 @@ func DB_use_dialect(db_type string) (restore func()) {
 		delete(db_set, "db_type")
 	}
 }
+
+// DB_busy_error reports whether a recovered panic value is a transient
+// database contention error (SQLite busy/locked, MySQL deadlock/lock wait).
+// Long running maintenance calls use it to answer with a clean API error
+// instead of letting the panic surface as a 500.
+func DB_busy_error(recovered any) bool {
+	err, ok := recovered.(error)
+	if !ok {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+
+	return strings.Contains(message, "database is locked") ||
+		strings.Contains(message, "sqlite_busy") ||
+		strings.Contains(message, "deadlock") ||
+		strings.Contains(message, "lock wait timeout")
+}

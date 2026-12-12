@@ -828,3 +828,17 @@ func Get_slice(data string, start int, end int) string {
 
 	return data[start_byte:]
 }
+
+// Bbs_page_normalize keeps a pagination argument in a sane range. Numbers from
+// a URL can overflow Atoi and become negative; a negative offset then panics
+// when slicing a page of rows.
+func Bbs_page_normalize(page int) int {
+	if page < 1 {
+		return 1
+	}
+	if page > 1000000 {
+		return 1000000
+	}
+
+	return page
+}

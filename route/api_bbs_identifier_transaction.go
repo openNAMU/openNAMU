@@ -19,6 +19,7 @@ const bbs_board_id_allocation_lock_scope = "board-id-allocation"
 
 var bbs_identifier_lock_anchor_missing_error = errors.New("bbs identifier lock anchor is missing")
 var bbs_board_missing_error = errors.New("bbs board does not exist")
+var err_bbs_post_moved = errors.New("bbs post moved while commenting")
 
 const bbs_board_id_allocation_anchor_board_id = "0"
 

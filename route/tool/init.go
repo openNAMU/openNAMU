@@ -1537,8 +1537,68 @@ func Init_dedupe_duplicate_rows(db *sql.DB) {
 		}
 	}
 
+	// 게시판 카운터(댓글/추천/조회)도 이동·동시성 문제로 중복 행이 생길 수 있다.
+	// 글별로 하나만 남기고 가장 큰 숫자를 유지한다.
+	counter_names := []string{"comment_count", "tabom_count", "tabom_down_count", "view_count"}
+	counter_keys := Query_DB(
+		db,
+		"select set_id, set_code, set_name, count(*) from bbs_data where set_name in ('comment_count', 'tabom_count', 'tabom_down_count', 'view_count') group by set_id, set_code, set_name having count(*) > 1",
+	)
+	type counter_key struct{ set_id, set_code, set_name string }
+	duplicate_counters := []counter_key{}
+	for counter_keys.Next() {
+		key := counter_key{}
+		count := 0
+		if err := counter_keys.Scan(&key.set_id, &key.set_code, &key.set_name, &count); err == nil {
+			duplicate_counters = append(duplicate_counters, key)
+		}
+	}
+	counter_keys.Close()
+	for _, key := range duplicate_counters {
+		best := 0
+		rows := Query_DB(
+			db,
+			"select set_data from bbs_data where set_name = ? and set_id = ? and set_code = ?",
+			key.set_name,
+			key.set_id,
+			key.set_code,
+		)
+		for rows.Next() {
+			value := ""
+			if err := rows.Scan(&value); err == nil {
+				if numeric := Str_to_int(value); numeric > best {
+					best = numeric
+				}
+			}
+		}
+		rows.Close()
+		_ = counter_names
+		if err := DB_transaction(db, func(tx *sql.Tx) error {
+			if _, err := tx.Exec(
+				DB_change("delete from bbs_data where set_name = ? and set_id = ? and set_code = ?"),
+				key.set_name,
+				key.set_id,
+				key.set_code,
+			); err != nil {
+				return err
+			}
+			_, err := tx.Exec(
+				DB_change("insert into bbs_data (set_name, set_id, set_code, set_data) values (?, ?, ?, ?)"),
+				key.set_name,
+				key.set_id,
+				key.set_code,
+				strconv.Itoa(best),
+			)
+			return err
+		}); err != nil {
+			log.Printf("[DB WARNING] duplicate counter cleanup failed for %s/%s: %v", key.set_id, key.set_code, err)
+			continue
+		}
+		removed++
+	}
+
 	if removed > 0 {
-		log.Printf("[DB] removed %d duplicated setting rows", removed)
+		log.Printf("[DB] removed %d duplicated rows", removed)
 	}
 	Exec_DB(db, "insert into other (name, data, coverage) values ('duplicate_rows_dedupe_initialized', '1', '')")
 }

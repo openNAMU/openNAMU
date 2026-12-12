@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"opennamu/route/tool"
@@ -56,6 +57,10 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 
 	date := tool.Get_time()
 	apply_all := func(tx *sql.Tx) error {
+		// 이동 번호는 잠금을 얻은 뒤에 계산해야 두 이동이 같은 번호를 고르지 않는다.
+		if options.Action == "move" {
+			Bbs_bulk_assign_move_codes_tx(tx, options, rows)
+		}
 		for _, row := range rows {
 			if row.Reason != "" {
 				continue
@@ -66,7 +71,11 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 		}
 		return nil
 	}
-	if err := Bbs_bulk_run_transaction(db, options, apply_all); err != nil {
+	lock_codes := make([]string, 0, len(rows))
+	for _, row := range rows {
+		lock_codes = append(lock_codes, row.Code)
+	}
+	if err := Bbs_bulk_run_transaction(db, options, lock_codes, apply_all); err != nil {
 		if err == bbs_board_missing_error {
 			return return_data, tool.Api_error_not_exist("bbs")
 		}
@@ -200,11 +209,32 @@ func Bbs_bulk_set_value(tx *sql.Tx, set_id string, code string, name string, val
 	return nil
 }
 
+// Bbs_bulk_assign_move_codes_tx assigns fresh target post numbers inside the
+// transaction, so concurrent moves into the same board never reuse a number.
+func Bbs_bulk_assign_move_codes_tx(tx *sql.Tx, options Bbs_bulk_options, rows []Bbs_bulk_row) {
+	last_code := "0"
+	tool.QueryRow_DB(
+		tx,
+		"select set_code from bbs_data where set_id = ? and set_name = 'title' order by set_code + 0 desc limit 1",
+		[]any{&last_code},
+		options.Move_to,
+	)
+	next_code := tool.Str_to_int(last_code) + 1
+
+	for index := range rows {
+		if rows[index].Reason != "" {
+			continue
+		}
+		rows[index].Move_code = strconv.Itoa(next_code)
+		next_code++
+	}
+}
+
 // Bbs_bulk_run_transaction locks the affected boards in one transaction so a
 // move is atomic. Both boards are locked in ascending id order to keep two
 // opposite moves from deadlocking. SQLite cannot nest transactions, so the
 // locks are taken inside a single transaction instead of nesting helpers.
-func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, callback func(*sql.Tx) error) error {
+func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, codes []string, callback func(*sql.Tx) error) error {
 	boards := []string{options.Set_id}
 	if options.Action == "move" && options.Move_to != options.Set_id {
 		boards = append(boards, options.Move_to)
@@ -215,6 +245,16 @@ func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, callback fun
 	for _, board := range boards {
 		lock_scopes = append(lock_scopes, "board:"+board)
 	}
+	// 이동은 글 단위 잠금도 잡아야 같은 글에 대한 댓글 작성과 경합하지 않는다.
+	post_scopes := []string{}
+	if options.Action == "move" {
+		sorted_codes := append([]string{}, codes...)
+		sort.Strings(sorted_codes)
+		for _, code := range sorted_codes {
+			post_scopes = append(post_scopes, "post:"+options.Set_id+":"+code)
+		}
+	}
+	lock_scopes = append(lock_scopes, post_scopes...)
 
 	if tool.Get_DB_type() == "mysql" {
 		return Bbs_mysql_identifier_transaction(db, lock_scopes, func(tx *sql.Tx) error {
@@ -230,6 +270,10 @@ func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, callback fun
 			if err := Bbs_local_board_write_lock(tx, board); err != nil {
 				return err
 			}
+		}
+		for _, code := range codes {
+			// 이미 이동된 글은 기준 행이 없을 수 있으므로 무시하고 진행한다.
+			_ = Bbs_local_post_write_lock(tx, options.Set_id, code, true)
 		}
 		if err := Bbs_ensure_boards_exist(tx, boards); err != nil {
 			return err

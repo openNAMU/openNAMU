@@ -42,7 +42,7 @@ func View_alarm(config tool.Config, user_name string, values url.Values) string 
 			page = 1
 		}
 	}
-	offset := (page - 1) * 50
+	offset := (tool.Bbs_page_normalize(page) - 1) * 50
 	total_count := tool.Str_to_int(tool.Get_user_notice_count(db, user_name))
 	has_next := page*50 < total_count
 

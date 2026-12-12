@@ -161,11 +161,23 @@ func Api_setting_backlink_reset_post(config tool.Config) (Api_setting_backlink_r
 	return Api_setting_backlink_reset_post_internal(config, "")
 }
 
-func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (Api_setting_backlink_reset_result, *tool.Api_error) {
+func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (return_data Api_setting_backlink_reset_result, api_err *tool.Api_error) {
+	// 재구성 중 쓰기 잠금 경합으로 DB가 busy가 되면 panic 대신 명확한 오류를
+	// 돌려준다(인덱스는 백업 단계에서 보존된다).
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if tool.DB_busy_error(recovered) {
+				return_data = Api_setting_backlink_reset_result{Response: tool.Api_status_error}
+				api_err = tool.Api_error_general("busy")
+				return
+			}
+			panic(recovered)
+		}
+	}()
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	return_data := Api_setting_backlink_reset_result{}
+	return_data = Api_setting_backlink_reset_result{}
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {
 		return return_data, tool.Api_error_require_auth("")
 	}
