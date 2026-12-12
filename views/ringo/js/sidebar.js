@@ -48,7 +48,7 @@ function ringo_do_side_button_2() {
             let data = '';
             for(let for_a = 0; for_a < list.length; for_a++) {
                 data += '<a href="/bbs/w/-1/' + ringo_do_url_encode(list[for_a][3]) + '">' + ringo_do_xss_encode(list[for_a][1]) + '</a><br>';
-                data += list[for_a][2] + ' | ' + list[for_a][5] +'<br>';
+                data += list[for_a][2] + ' | ' + ringo_do_xss_encode(list[for_a][5]) +'<br>';
             }
 
             document.getElementById('side_content').innerHTML = data;
@@ -71,7 +71,7 @@ function ringo_do_side_button_3() {
             let text = data['data'];
             for(let for_a = 0; for_a < text.length; for_a++) {
                 end_data += '<a href="/bbs/w/' + text[for_a].set_id + '/' + text[for_a].set_code + '">' + ringo_do_xss_encode(text[for_a].title) + '</a><br>';
-                end_data += text[for_a].date + ' | ' + text[for_a].user_id +'<br>';
+                end_data += text[for_a].date + ' | ' + ringo_do_xss_encode(text[for_a].user_id) +'<br>';
             }
 
             document.getElementById('side_content').innerHTML = end_data;
