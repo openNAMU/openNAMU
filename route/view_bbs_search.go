@@ -87,7 +87,7 @@ func View_bbs_search_internal(config tool.Config, set_id string, keyword string,
 			return tool.Get_error_page(db, config, "error")
 		}
 		data_list := data_api.Data
-		data_html += Get_bbs_list_ui(db, config, data_list, bbs_id_to_name)
+		data_html += Get_bbs_list_ui(db, config, data_list, bbs_id_to_name, false)
 
 		page_url := "/bbs/search_page/{}/" + tool.Url_parser(keyword)
 		if search_type == "data" {

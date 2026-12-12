@@ -41,7 +41,7 @@ func View_bbs_excellent(config tool.Config, page string) string {
 	if len(posts) == 0 {
 		data_html += `<p>` + tool.Get_language(db, "no_excellent_posts", true) + `</p>`
 	} else {
-		data_html += Get_bbs_list_ui(db, config, posts, board_names)
+		data_html += Get_bbs_list_ui(db, config, posts, board_names, false)
 	}
 	data_html += tool.Get_page_control(db, page_num, len(posts), 50, page_path, has_next)
 

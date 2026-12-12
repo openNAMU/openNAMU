@@ -194,6 +194,17 @@ func Register_bbs_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
 	})
 
+	r.GET("/bbs/bulk/:set_id", func(c *gin.Context) {
+		route_data := route.View_bbs_bulk(Make_route_config(c), c.Param("set_id"), nil)
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
+	})
+
+	r.POST("/bbs/bulk/:set_id", func(c *gin.Context) {
+		_ = c.Request.ParseForm()
+		route_data := route.View_bbs_bulk(Make_route_config(c), c.Param("set_id"), c.Request.PostForm)
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))
+	})
+
 	r.GET("/bbs/delete/:set_id", func(c *gin.Context) {
 		route_data := route.View_bbs_delete(Make_route_config(c), c.Param("set_id"), "", "")
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route_data))

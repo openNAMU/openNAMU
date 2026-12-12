@@ -105,7 +105,7 @@ func Bbs_list_example_ui(db *sql.DB) string {
 	return tool.Get_list_ui(left, right, "", "")
 }
 
-func Get_bbs_list_ui(db *sql.DB, config tool.Config, bbs_all_data []map[string]string, bbs_id_to_name map[string]string) string {
+func Get_bbs_list_ui(db *sql.DB, config tool.Config, bbs_all_data []map[string]string, bbs_id_to_name map[string]string, selectable bool) string {
 	count := 0
 	data_html := ""
 	date_heading := ""
@@ -149,6 +149,9 @@ func Get_bbs_list_ui(db *sql.DB, config tool.Config, bbs_all_data []map[string]s
 		}
 
 		left := ""
+		if selectable {
+			left += `<label><input type="checkbox" name="code" value="` + tool.HTML_escape(bbs_code) + `"></label> `
+		}
 		if in_data["prefix"] != "" {
 			prefix_html := tool.HTML_escape(in_data["prefix"])
 			if in_data["prefix_html"] != "" {
@@ -249,7 +252,7 @@ func View_bbs_main(config tool.Config, page string) string {
 
 	bbs_api_data := Api_bbs(config, "", page, "")
 	bbs_data := bbs_api_data.Data
-	data_html += Get_bbs_list_ui(db, config, bbs_data, bbs_id_to_name)
+	data_html += Get_bbs_list_ui(db, config, bbs_data, bbs_id_to_name, false)
 
 	menu := [][]any{
 		{"other", tool.Get_language(db, "other_tool", false)},

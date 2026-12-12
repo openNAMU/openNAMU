@@ -152,7 +152,15 @@ func View_bbs_in_internal(config tool.Config, set_id string, page_num string, so
 	data_html += `(<a href="/bbs/in/` + tool.Url_parser(set_id) + `/filter/tabom_user/1">` + tool.Get_language(db, "my_tabom_bbs_post", false) + `</a>) `
 	data_html += `(<a href="/` + filter_menu_path + `">` + tool.Get_language(db, "filter", false) + `</a>)`
 	data_html += `<hr class="main_hr">`
-	data_html += Get_bbs_list_ui(db, config, data_api_in, map[string]string{})
+	// 관리 권한이 있으면 글 선택 체크박스와 일괄 관리 폼을 노출한다.
+	selectable := Bbs_bulk_any_permission(db, config, set_id)
+	if selectable {
+		data_html += `<form method="post" action="/bbs/bulk/` + tool.Url_parser(set_id) + `">`
+	}
+	data_html += Get_bbs_list_ui(db, config, data_api_in, map[string]string{}, selectable)
+	if selectable {
+		data_html += `<hr class="main_hr"><p><button type="submit">` + tool.Get_language(db, "bbs_bulk_select", true) + `</button></p></form>`
+	}
 	page_path := "/bbs/in/" + tool.Url_parser(set_id) + "/{}"
 	if show_filter {
 		page_path = "/bbs/in/" + tool.Url_parser(set_id) + "/filter/"
