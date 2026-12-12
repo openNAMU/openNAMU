@@ -20,6 +20,9 @@ func Test_update_version_source_supported(t *testing.T) {
 		"20260901",
 		"20260902",
 		"20260903",
+		// v4.19.0.1 ~ v4.20.0.0이 기록한 버전. 목록에 없으면 다음 릴리스로
+		// 업그레이드할 때 기존 설치가 시작하지 못한다.
+		"20261208",
 	} {
 		if !tool.Update_version_source_supported(version) {
 			t.Fatalf("released DB version %q is not supported", version)
