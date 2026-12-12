@@ -135,7 +135,9 @@ func Bbs_bulk_form(db *sql.DB, config tool.Config, options Bbs_bulk_options) str
 		radio("close", lang("bbs_bulk_close")) + radio("open", lang("bbs_bulk_open")) +
 		radio("rename", lang("bbs_bulk_rename")) + radio("pin", lang("bbs_bulk_pin")) +
 		radio("unpin", lang("bbs_bulk_unpin")) + radio("blind", lang("bbs_bulk_blind")) +
-		radio("unblind", lang("bbs_bulk_unblind")) + radio("delete", lang("bbs_bulk_delete")) + `</td></tr>`
+		radio("unblind", lang("bbs_bulk_unblind")) + radio("move", lang("bbs_bulk_move")) +
+		radio("delete", lang("bbs_bulk_delete")) + `</td></tr>`
+	data += `<tr><th>` + lang("bbs_bulk_move_to") + `</th><td>` + Bbs_bulk_board_select(db, options) + `</td></tr>`
 	data += `<tr><th>` + lang("bbs_bulk_rename") + `</th><td>` +
 		input("title_prefix", options.Prefix, "12") + ` + ` + input("title_suffix", options.Suffix, "12") +
 		` / ` + input("replace_from", options.From, "16") + ` &rarr; ` + input("replace_to", options.To, "16") + `</td></tr>`

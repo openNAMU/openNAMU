@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"opennamu/route"
@@ -223,5 +224,24 @@ func Test_bbs_bulk_move_permissions_and_target(t *testing.T) {
 	codes["code"] = list
 	if _, api_err := route.Api_bbs_bulk_post(admin, route.Bbs_bulk_options_parse("10", url.Values(codes))); api_err == nil {
 		t.Fatalf("over the limit must be rejected")
+	}
+}
+
+// Test_bbs_bulk_form_exposes_move locks the UI wiring: the screen must offer the
+// move action, the target board select and the warning acknowledgement.
+func Test_bbs_bulk_form_exposes_move(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Setup_bbs_move_boards(t, db)
+
+	page := route.View_bbs_bulk(Identifier_config("admin_ip"), "10", nil)
+	for _, want := range []string{`value="move"`, `name="move_to"`, `name="ack"`, `<option value="11"`} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("bulk form is missing %s", want)
+		}
+	}
+	// 원본 게시판은 이동 대상 목록에서 제외한다.
+	if strings.Contains(page, `<option value="10"`) {
+		t.Fatalf("source board must not be a move target")
 	}
 }
