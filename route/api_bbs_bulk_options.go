@@ -74,8 +74,19 @@ func Bbs_bulk_code_valid(code string) bool {
 func Bbs_bulk_options_validate(db tool.DB_runner, options Bbs_bulk_options) *tool.Api_error {
 	switch options.Action {
 	case "close", "open", "pin", "unpin", "blind", "unblind", "delete", "move":
-		if options.Action == "move" && !Bbs_bulk_code_valid(options.Move_to) {
-			return tool.Api_error_general("bbs bulk target")
+		if options.Action == "move" {
+			if !Bbs_bulk_code_valid(options.Move_to) || options.Move_to == options.Set_id {
+				return tool.Api_error_general("bbs bulk target")
+			}
+			name := ""
+			if !tool.QueryRow_DB(
+				db,
+				"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
+				[]any{&name},
+				options.Move_to,
+			) {
+				return tool.Api_error_general("bbs bulk target")
+			}
 		}
 	case "rename":
 		if options.Prefix == "" && options.Suffix == "" && (options.From == "" && options.To == "") {

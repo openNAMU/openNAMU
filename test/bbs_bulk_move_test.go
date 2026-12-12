@@ -245,3 +245,50 @@ func Test_bbs_bulk_form_exposes_move(t *testing.T) {
 		t.Fatalf("source board must not be a move target")
 	}
 }
+
+// Test_bbs_bulk_move_target_validation rejects self moves and missing boards.
+func Test_bbs_bulk_move_target_validation(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Setup_bbs_move_boards(t, db)
+	config := Identifier_config("admin_ip")
+
+	same := route.Bbs_bulk_options_parse("10", url.Values{"action": {"move"}, "move_to": {"10"}, "code": {"1"}, "ack": {"1"}})
+	if _, api_err := route.Api_bbs_bulk_preview(config, same); api_err == nil {
+		t.Fatalf("moving to the same board must be rejected")
+	}
+
+	missing := route.Bbs_bulk_options_parse("10", url.Values{"action": {"move"}, "move_to": {"99"}, "code": {"1"}, "ack": {"1"}})
+	if _, api_err := route.Api_bbs_bulk_post(config, missing); api_err == nil {
+		t.Fatalf("moving to a missing board must be rejected")
+	}
+	// 거부된 뒤에도 원본 글은 그대로다.
+	if !Bbs_move_post_exists(t, db, "10", "1") {
+		t.Fatalf("source post disappeared after rejected move")
+	}
+}
+
+// Test_bbs_bulk_delete_confirm_counts_runnable makes the delete confirmation
+// match the posts that are actually deleted, not every selected code.
+func Test_bbs_bulk_delete_confirm_counts_runnable(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+	Setup_bbs_bulk_board(t, db)
+	config := Identifier_config("admin_ip")
+
+	// 1번은 존재, 99번은 없는 글이므로 실제 삭제 대상은 1건이다.
+	if _, api_err := route.Api_bbs_bulk_post(config, route.Bbs_bulk_options_parse("7", url.Values{
+		"action": {"delete"}, "code": {"1", "99"}, "confirm": {"2"},
+	})); api_err == nil {
+		t.Fatalf("confirm must count runnable posts only")
+	}
+	result, api_err := route.Api_bbs_bulk_post(config, route.Bbs_bulk_options_parse("7", url.Values{
+		"action": {"delete"}, "code": {"1", "99"}, "confirm": {"1"},
+	}))
+	if api_err != nil {
+		t.Fatalf("delete: %v", api_err)
+	}
+	if len(result.Deleted) != 1 || Bbs_move_post_exists(t, db, "7", "1") {
+		t.Fatalf("delete result = %+v", result)
+	}
+}

@@ -1198,5 +1198,18 @@
     "bbs_bulk_warn_document_conflict": "移動先に同じ文書の投稿があるためリンクを解除します",
     "bbs_bulk_warn_prefix": "移動先にない接頭辞のため削除されます",
     "bbs_bulk_warning_block": "警告があるため管理者の確認が必要です",
-    "bbs_bulk_target_error": "移動先の掲示板が正しくありません"
+    "bbs_bulk_target_error": "移動先の掲示板が正しくありません",
+    "bbs_bulk_warn_target_acl": "移動先の掲示板に書き込み権限がありません",
+    "bbs_post_bookmark": "投稿のブックマーク",
+    "bbs_post_bookmark_remove": "投稿のブックマーク解除",
+    "bbs_comment_watch": "投稿のコメントを購読",
+    "bbs_comment_watch_remove": "投稿のコメント購読を解除",
+    "bbs_board_watch": "掲示板を購読",
+    "bbs_board_watch_remove": "掲示板の購読を解除",
+    "bbs_tag_watch": "タグを購読",
+    "bbs_tag_watch_remove": "タグの購読を解除",
+    "bbs_post_bookmark_list": "ブックマークした投稿",
+    "bbs_board_watch_list": "購読中の掲示板",
+    "bbs_tag_watch_list": "購読中のタグ",
+    "bbs_subscription_unavailable": "アクセスできない投稿または掲示板"
 }

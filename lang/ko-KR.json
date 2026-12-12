@@ -1209,5 +1209,6 @@
     "bbs_bulk_warn_document_conflict": "대상 게시판에 같은 문서 글이 있어 연결이 해제됩니다",
     "bbs_bulk_warn_prefix": "대상 게시판에 없는 접두라 제거됩니다",
     "bbs_bulk_warning_block": "경고가 있어 관리자 확인이 필요합니다",
-    "bbs_bulk_target_error": "이동할 게시판이 올바르지 않습니다"
+    "bbs_bulk_target_error": "이동할 게시판이 올바르지 않습니다",
+    "bbs_bulk_warn_target_acl": "대상 게시판의 쓰기 권한이 없습니다"
 }

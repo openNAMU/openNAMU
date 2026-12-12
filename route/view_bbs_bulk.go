@@ -298,6 +298,8 @@ func Bbs_bulk_warning_text(db *sql.DB, warning string) string {
 		return lang("bbs_bulk_warn_document_conflict")
 	case "bbs bulk warn prefix":
 		return lang("bbs_bulk_warn_prefix")
+	case "bbs bulk warn target acl":
+		return lang("bbs_bulk_warn_target_acl")
 	}
 
 	return warning

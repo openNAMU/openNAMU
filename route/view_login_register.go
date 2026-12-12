@@ -38,7 +38,7 @@ func View_login_register(config tool.Config) string {
             <input id="register_id" aria-label="`+tool.Get_language(db, "id", true)+`" class="__ON_INPUT__" placeholder="`+tool.Get_language(db, "id", true)+`" name="id" type="text">
             <hr class="main_hr">
 
-            <input id="register_password" aria-label="`+tool.Get_language(db, "password", true)+`" class="__ON_INPUT__" placeholder="`+tool.Get_language(db, "password", true)+`" name="password" type="password">
+            <input id="register_password" aria-label="`+tool.Get_language(db, "password", true)+`" class="__ON_INPUT__" placeholder="`+tool.Get_language(db, "password", true)+`" name="password" type="password">`+password_length_limit+`
             <hr class="main_hr">
 
             <input id="register_password_check" aria-label="`+tool.Get_language(db, "password_confirm", true)+`" class="__ON_INPUT__" placeholder="`+tool.Get_language(db, "password_confirm", true)+`" name="password_check" type="password">

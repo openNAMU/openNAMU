@@ -44,7 +44,13 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 	if options.Action == "move" {
 		rows = Bbs_bulk_assign_move(db, config, options, rows)
 	}
-	if options.Action == "delete" && options.Confirm != Bbs_bulk_confirm_text(len(rows)) {
+	runnable := 0
+	for _, row := range rows {
+		if row.Reason == "" {
+			runnable++
+		}
+	}
+	if options.Action == "delete" && options.Confirm != Bbs_bulk_confirm_text(runnable) {
 		return return_data, tool.Api_error_general("bbs bulk confirm")
 	}
 
@@ -323,7 +329,7 @@ func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row)
 			[]any{&allowed},
 			options.Move_to,
 		)
-		if !tool.Arr_in_str(strings.Split(strings.ReplaceAll(allowed, "\r", ""), "\n"), row.Prefix) {
+		if !Bbs_bulk_prefix_allowed(strings.Split(strings.ReplaceAll(allowed, "\r", ""), "\n"), row.Prefix) {
 			if _, err := tx.Exec(
 				tool.DB_change("delete from bbs_data where set_name = 'prefix' and set_id = ? and set_code = ? and set_data = ?"),
 				options.Move_to, row.Move_code, row.Prefix,

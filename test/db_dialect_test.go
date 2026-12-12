@@ -1,6 +1,8 @@
 package test
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -126,5 +128,40 @@ func Test_db_change_postgres_binary_collation(t *testing.T) {
 	want := `select distinct title collate "C" from data where title collate "C" > $1 and title != '' order by title collate "C" limit $2`
 	if got := tool.DB_change_for("postgres", in); got != want {
 		t.Fatalf("binary collation:\n got %q\nwant %q", got, want)
+	}
+}
+
+// Test_db_change_postgres_placeholder_invariants checks the rewriter keeps the
+// placeholder numbering consistent for every query in the codebase's shapes.
+func Test_db_change_postgres_placeholder_invariants(t *testing.T) {
+	queries := []string{
+		"select * from data where title = ? and type = ?",
+		"select id from history order by id + 0 desc limit ?, ?",
+		"select id from history order by id + 0 desc limit ?, 50",
+		"update data_set set set_data = set_data + 1 where doc_name = ? and set_name = ?",
+		"select ? as a, ? as b, ? as c",
+		"select * from t where a like ? escape '!' and b = ? and c in (?, ?)",
+	}
+
+	for _, query := range queries {
+		got := tool.DB_change_for("postgres", query)
+		placeholders := len(strings.Split(query, "?")) - 1
+		if placeholders != len(regexp.MustCompile(`\$[0-9]+`).FindAllString(got, -1)) {
+			t.Fatalf("placeholder count mismatch for %q -> %q", query, got)
+		}
+		// 번호는 1부터 연속이어야 한다.
+		numbers := regexp.MustCompile(`\$([0-9]+)`).FindAllStringSubmatch(got, -1)
+		seen := map[string]bool{}
+		for _, match := range numbers {
+			seen[match[1]] = true
+		}
+		for index := 1; index <= len(numbers); index++ {
+			if !seen[strconv.Itoa(index)] {
+				t.Fatalf("missing $%d in %q", index, got)
+			}
+		}
+		if strings.Contains(got, "?") {
+			t.Fatalf("raw placeholder left in %q", got)
+		}
 	}
 }

@@ -152,8 +152,11 @@ func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_optio
 		}
 
 		prefix := row.Prefix
-		if prefix != "" && prefix != bbs_bulk_closed_prefix && !tool.Arr_in_str(target_prefix_list, prefix) {
+		if prefix != "" && prefix != bbs_bulk_closed_prefix && !Bbs_bulk_prefix_allowed(target_prefix_list, prefix) {
 			row.Warnings = append(row.Warnings, "bbs bulk warn prefix")
+		}
+		if !tool.Check_acl(db, options.Move_to, "", "bbs_edit", config.IP) {
+			row.Warnings = append(row.Warnings, "bbs bulk warn target acl")
 		}
 
 		// 경고가 있으면 bbs_manage 권한 + 경고 확인 체크가 필요하다.
@@ -163,6 +166,17 @@ func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_optio
 	}
 
 	return rows
+}
+
+// Bbs_bulk_prefix_allowed reports whether prefix exists in a board prefix list.
+func Bbs_bulk_prefix_allowed(prefix_list []string, prefix string) bool {
+	for _, item := range prefix_list {
+		if strings.TrimSpace(item) == prefix {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Bbs_bulk_row_make evaluates one post without changing it.

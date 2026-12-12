@@ -2313,7 +2313,6 @@ func (class *macromark) Render_last() {
 	}
 
 	r := regexp.MustCompile(`\n?<front_br>`)
-	r = regexp.MustCompile(`\n?<front_br>`)
 	string_data = r.ReplaceAllString(string_data, "")
 
 	r = regexp.MustCompile(`<back_br>\n?`)
