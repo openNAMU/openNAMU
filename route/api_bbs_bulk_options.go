@@ -24,6 +24,8 @@ type Bbs_bulk_options struct {
 	From      string
 	To        string
 	Confirm   string
+	Move_to   string
+	Ack       bool
 }
 
 // Bbs_bulk_options_parse reads one request and normalizes the code list.
@@ -37,6 +39,8 @@ func Bbs_bulk_options_parse(set_id string, values url.Values) Bbs_bulk_options {
 		From:      values.Get("replace_from"),
 		To:        values.Get("replace_to"),
 		Confirm:   strings.TrimSpace(values.Get("confirm")),
+		Move_to:   strings.TrimSpace(values.Get("move_to")),
+		Ack:       values.Get("ack") != "",
 	}
 
 	seen := map[string]bool{}
@@ -69,7 +73,10 @@ func Bbs_bulk_code_valid(code string) bool {
 // Bbs_bulk_options_validate enforces the action specific inputs.
 func Bbs_bulk_options_validate(db tool.DB_runner, options Bbs_bulk_options) *tool.Api_error {
 	switch options.Action {
-	case "close", "open", "pin", "unpin", "blind", "unblind", "delete":
+	case "close", "open", "pin", "unpin", "blind", "unblind", "delete", "move":
+		if options.Action == "move" && !Bbs_bulk_code_valid(options.Move_to) {
+			return tool.Api_error_general("bbs bulk target")
+		}
 	case "rename":
 		if options.Prefix == "" && options.Suffix == "" && (options.From == "" && options.To == "") {
 			return tool.Api_error_general("bbs bulk rename empty")

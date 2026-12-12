@@ -1198,5 +1198,16 @@
     "bbs_bulk_empty": "선택한 글이 없습니다.",
     "bbs_bulk_too_many": "한 번에 처리할 수 있는 글 수를 넘었습니다.",
     "bbs_bulk_confirm_error": "확인 값이 글 수와 다릅니다.",
-    "bbs_bulk_rename_empty": "변경할 제목이 비어 있습니다."
+    "bbs_bulk_rename_empty": "변경할 제목이 비어 있습니다.",
+    "bbs_bulk_move": "게시판 이동",
+    "bbs_bulk_move_to": "이동할 게시판",
+    "bbs_bulk_ack": "경고를 확인했습니다",
+    "bbs_bulk_warning": "경고",
+    "bbs_bulk_warn_type": "게시판 유형이 다릅니다",
+    "bbs_bulk_warn_special": "특수 게시판(신고/토론)입니다",
+    "bbs_bulk_warn_document": "문서와 연결된 글입니다",
+    "bbs_bulk_warn_document_conflict": "대상 게시판에 같은 문서 글이 있어 연결이 해제됩니다",
+    "bbs_bulk_warn_prefix": "대상 게시판에 없는 접두라 제거됩니다",
+    "bbs_bulk_warning_block": "경고가 있어 관리자 확인이 필요합니다",
+    "bbs_bulk_target_error": "이동할 게시판이 올바르지 않습니다"
 }

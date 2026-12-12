@@ -102,6 +102,8 @@ func Bbs_bulk_error_text(db *sql.DB, error_code string) string {
 		return lang("bbs_bulk_confirm_error")
 	case "bbs bulk rename empty":
 		return lang("bbs_bulk_rename_empty")
+	case "bbs bulk target":
+		return lang("bbs_bulk_target_error")
 	}
 
 	return error_code
@@ -138,7 +140,8 @@ func Bbs_bulk_form(db *sql.DB, config tool.Config, options Bbs_bulk_options) str
 		input("title_prefix", options.Prefix, "12") + ` + ` + input("title_suffix", options.Suffix, "12") +
 		` / ` + input("replace_from", options.From, "16") + ` &rarr; ` + input("replace_to", options.To, "16") + `</td></tr>`
 	data += `<tr><th>` + lang("bbs_bulk_confirm") + `</th><td>` + input("confirm", options.Confirm, "6") +
-		` <label><input type="checkbox" name="all" value="1"` + Bbs_bulk_checked(options.SelectAll) + `> ` + lang("bbs_bulk_all") + `</label></td></tr>`
+		` <label><input type="checkbox" name="all" value="1"` + Bbs_bulk_checked(options.SelectAll) + `> ` + lang("bbs_bulk_all") + `</label>
+		<label><input type="checkbox" name="ack" value="1"` + Bbs_bulk_checked(options.Ack) + `> ` + lang("bbs_bulk_ack") + `</label></td></tr>`
 	data += `<tr><th>` + lang("bbs_bulk_codes") + `</th><td>` + lang("bbs_bulk_codes_help") + `</td></tr>`
 	data += `</table><p><button type="submit">` + lang("bbs_bulk_preview") + `</button></p></form>`
 
@@ -166,7 +169,7 @@ func Bbs_bulk_preview_table(db *sql.DB, options Bbs_bulk_options, preview Bbs_bu
 		return data + `<p>` + lang("bbs_bulk_empty") + `</p>`
 	}
 
-	data += `<table class="table"><tr><th>` + lang("date") + `</th><th>` + lang("title") + `</th><th>` + lang("bbs_bulk_status") + `</th></tr>`
+	data += `<table class="table"><tr><th>` + lang("date") + `</th><th>` + lang("title") + `</th><th>` + lang("bbs_bulk_status") + `</th><th>` + lang("bbs_bulk_warning") + `</th></tr>`
 	for _, row := range preview.Rows {
 		title := tool.HTML_escape(row.Title)
 		if options.Action == "rename" && row.Reason == "" {
@@ -176,7 +179,11 @@ func Bbs_bulk_preview_table(db *sql.DB, options Bbs_bulk_options, preview Bbs_bu
 		if row.Reason != "" {
 			status = Bbs_bulk_reason_text(db, row.Reason)
 		}
-		data += `<tr><td>` + tool.HTML_escape(row.Code) + `</td><td>` + title + `</td><td>` + status + `</td></tr>`
+		warnings := ""
+		for _, warning := range row.Warnings {
+			warnings += `<div>` + tool.HTML_escape(Bbs_bulk_warning_text(db, warning)) + `</div>`
+		}
+		data += `<tr><td>` + tool.HTML_escape(row.Code) + `</td><td>` + title + `</td><td>` + status + `</td><td>` + warnings + `</td></tr>`
 	}
 	data += `</table>`
 
@@ -188,6 +195,7 @@ func Bbs_bulk_preview_table(db *sql.DB, options Bbs_bulk_options, preview Bbs_bu
 	for _, field := range [][2]string{
 		{"title_prefix", options.Prefix}, {"title_suffix", options.Suffix},
 		{"replace_from", options.From}, {"replace_to", options.To}, {"confirm", options.Confirm},
+		{"move_to", options.Move_to},
 	} {
 		if field[1] != "" {
 			form += `<input type="hidden" name="` + field[0] + `" value="` + tool.HTML_escape(field[1]) + `">`
@@ -195,6 +203,9 @@ func Bbs_bulk_preview_table(db *sql.DB, options Bbs_bulk_options, preview Bbs_bu
 	}
 	if options.SelectAll {
 		form += `<input type="hidden" name="all" value="1">`
+	}
+	if options.Ack {
+		form += `<input type="hidden" name="ack" value="1">`
 	}
 	form += `<p><button type="submit">` + lang("bbs_bulk_run") + `</button></p></form>`
 
@@ -215,6 +226,8 @@ func Bbs_bulk_reason_text(db *sql.DB, reason string) string {
 		return lang("edit_filter_error")
 	case "empty title":
 		return lang("bbs_bulk_rename_empty")
+	case "warning":
+		return lang("bbs_bulk_warning_block")
 	}
 
 	return reason
@@ -239,4 +252,51 @@ func Bbs_bulk_result_box(db *sql.DB, result Api_bbs_bulk_post_result) string {
 	}
 
 	return data
+}
+
+// Bbs_bulk_board_select renders the target board list for the move action.
+func Bbs_bulk_board_select(db *sql.DB, options Bbs_bulk_options) string {
+	rows := tool.Query_DB(db, "select set_id, set_data from bbs_set where set_name = 'bbs_name' and set_id not in ('0', '-1', '-2') order by set_id + 0 asc")
+	defer rows.Close()
+
+	data := `<select name="move_to">`
+	for rows.Next() {
+		set_id := ""
+		name := ""
+		if err := rows.Scan(&set_id, &name); err != nil {
+			continue
+		}
+		if set_id == options.Set_id {
+			continue
+		}
+		selected := ""
+		if set_id == options.Move_to {
+			selected = ` selected`
+		}
+		data += `<option value="` + tool.HTML_escape(set_id) + `"` + selected + `>` + tool.HTML_escape(name) + ` (` + tool.HTML_escape(set_id) + `)</option>`
+	}
+
+	return data + `</select>`
+}
+
+// Bbs_bulk_warning_text localizes one move warning code.
+func Bbs_bulk_warning_text(db *sql.DB, warning string) string {
+	lang := func(name string) string {
+		return tool.Get_language(db, name, true)
+	}
+
+	switch warning {
+	case "bbs bulk warn type":
+		return lang("bbs_bulk_warn_type")
+	case "bbs bulk warn special":
+		return lang("bbs_bulk_warn_special")
+	case "bbs bulk warn document":
+		return lang("bbs_bulk_warn_document")
+	case "bbs bulk warn document conflict":
+		return lang("bbs_bulk_warn_document_conflict")
+	case "bbs bulk warn prefix":
+		return lang("bbs_bulk_warn_prefix")
+	}
+
+	return warning
 }

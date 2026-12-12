@@ -1187,5 +1187,16 @@
     "bbs_bulk_empty": "選択した投稿がありません。",
     "bbs_bulk_too_many": "一度に処理できる投稿数を超えました。",
     "bbs_bulk_confirm_error": "確認値が投稿数と一致しません。",
-    "bbs_bulk_rename_empty": "変更後のタイトルが空です。"
+    "bbs_bulk_rename_empty": "変更後のタイトルが空です。",
+    "bbs_bulk_move": "掲示板へ移動",
+    "bbs_bulk_move_to": "移動先の掲示板",
+    "bbs_bulk_ack": "警告を確認しました",
+    "bbs_bulk_warning": "警告",
+    "bbs_bulk_warn_type": "掲示板の種類が異なります",
+    "bbs_bulk_warn_special": "特殊な掲示板(通報/討論)です",
+    "bbs_bulk_warn_document": "文書にリンクされた投稿です",
+    "bbs_bulk_warn_document_conflict": "移動先に同じ文書の投稿があるためリンクを解除します",
+    "bbs_bulk_warn_prefix": "移動先にない接頭辞のため削除されます",
+    "bbs_bulk_warning_block": "警告があるため管理者の確認が必要です",
+    "bbs_bulk_target_error": "移動先の掲示板が正しくありません"
 }

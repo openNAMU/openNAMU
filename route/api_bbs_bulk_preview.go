@@ -2,6 +2,7 @@ package route
 
 import (
 	"database/sql"
+	"strconv"
 	"strings"
 
 	"opennamu/route/tool"
@@ -17,6 +18,9 @@ type Bbs_bulk_row struct {
 	Blind     bool
 	Exists    bool
 	Reason    string
+	Move_code string
+	Warnings  []string
+	Document  string
 }
 
 // Bbs_bulk_preview_result is the read-only bulk preview.
@@ -46,13 +50,17 @@ func Api_bbs_bulk_preview(config tool.Config, options Bbs_bulk_options) (Bbs_bul
 		codes = codes[:bbs_bulk_max_post]
 	}
 	for _, code := range codes {
-		row := Bbs_bulk_row_make(db, config, options, code)
+		return_data.Rows = append(return_data.Rows, Bbs_bulk_row_make(db, config, options, code))
+	}
+	if options.Action == "move" {
+		return_data.Rows = Bbs_bulk_assign_move(db, config, options, return_data.Rows)
+	}
+	for _, row := range return_data.Rows {
 		if row.Reason == "" {
 			return_data.Runnable++
 		} else {
 			return_data.Skipped++
 		}
-		return_data.Rows = append(return_data.Rows, row)
 	}
 
 	return return_data, nil
@@ -61,7 +69,7 @@ func Api_bbs_bulk_preview(config tool.Config, options Bbs_bulk_options) (Bbs_bul
 // Bbs_bulk_permission_error checks the permission of one bulk action.
 func Bbs_bulk_permission_error(db *sql.DB, config tool.Config, action string, set_id string) *tool.Api_error {
 	switch action {
-	case "close", "open", "rename", "blind", "unblind":
+	case "move", "close", "open", "rename", "blind", "unblind":
 		if !tool.Check_permission(db, "bbs_post_manage", config.IP) {
 			return tool.Api_error_require_auth("")
 		}
@@ -82,6 +90,79 @@ func Bbs_bulk_permission_error(db *sql.DB, config tool.Config, action string, se
 	}
 
 	return nil
+}
+
+// Bbs_bulk_assign_move computes target post numbers and move warnings.
+func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_options, rows []Bbs_bulk_row) []Bbs_bulk_row {
+	next_code := 1
+	last_code := "0"
+	tool.QueryRow_DB(
+		db,
+		"select set_code from bbs_data where set_id = ? and set_name = 'title' order by set_code + 0 desc limit 1",
+		[]any{&last_code},
+		options.Move_to,
+	)
+	next_code = tool.Str_to_int(last_code) + 1
+
+	source_type := Bbs_set_value(db, options.Set_id, "bbs_type")
+	target_type := Bbs_set_value(db, options.Move_to, "bbs_type")
+	target_prefix_list := Bbs_prefix_list(db, options.Move_to)
+	target_documents := map[string]bool{}
+	document_rows := tool.Query_DB(db, "select set_data from bbs_data where set_id = ? and set_name = 'document'", options.Move_to)
+	if document_rows != nil {
+		for document_rows.Next() {
+			name := ""
+			if err := document_rows.Scan(&name); err == nil {
+				target_documents[name] = true
+			}
+		}
+		document_rows.Close()
+	}
+
+	for index := range rows {
+		row := &rows[index]
+		if row.Reason != "" {
+			continue
+		}
+		row.Move_code = strconv.Itoa(next_code)
+		next_code++
+
+		if source_type != target_type {
+			row.Warnings = append(row.Warnings, "bbs bulk warn type")
+		}
+		if options.Set_id == report_bbs_id || options.Move_to == report_bbs_id ||
+			options.Set_id == thread_bbs_id || options.Move_to == thread_bbs_id {
+			row.Warnings = append(row.Warnings, "bbs bulk warn special")
+		}
+
+		document := ""
+		tool.QueryRow_DB(
+			db,
+			"select set_data from bbs_data where set_name = 'document' and set_id = ? and set_code = ?",
+			[]any{&document},
+			options.Set_id,
+			row.Code,
+		)
+		row.Document = document
+		if document != "" {
+			row.Warnings = append(row.Warnings, "bbs bulk warn document")
+			if target_documents[document] {
+				row.Warnings = append(row.Warnings, "bbs bulk warn document conflict")
+			}
+		}
+
+		prefix := row.Prefix
+		if prefix != "" && prefix != bbs_bulk_closed_prefix && !tool.Arr_in_str(target_prefix_list, prefix) {
+			row.Warnings = append(row.Warnings, "bbs bulk warn prefix")
+		}
+
+		// 경고가 있으면 bbs_manage 권한 + 경고 확인 체크가 필요하다.
+		if len(row.Warnings) > 0 && (!tool.Check_permission(db, "bbs_manage", config.IP) || !options.Ack) {
+			row.Reason = "warning"
+		}
+	}
+
+	return rows
 }
 
 // Bbs_bulk_row_make evaluates one post without changing it.

@@ -3,6 +3,8 @@ package route
 import (
 	"database/sql"
 	"fmt"
+	"sort"
+	"strings"
 
 	"opennamu/route/tool"
 )
@@ -39,12 +41,15 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 	for _, code := range codes {
 		rows = append(rows, Bbs_bulk_row_make(db, config, options, code))
 	}
+	if options.Action == "move" {
+		rows = Bbs_bulk_assign_move(db, config, options, rows)
+	}
 	if options.Action == "delete" && options.Confirm != Bbs_bulk_confirm_text(len(rows)) {
 		return return_data, tool.Api_error_general("bbs bulk confirm")
 	}
 
 	date := tool.Get_time()
-	if err := Bbs_board_write_transaction(db, options.Set_id, "", func(tx *sql.Tx) error {
+	apply_all := func(tx *sql.Tx) error {
 		for _, row := range rows {
 			if row.Reason != "" {
 				continue
@@ -54,7 +59,8 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 			}
 		}
 		return nil
-	}); err != nil {
+	}
+	if err := Bbs_bulk_run_transaction(db, options, apply_all); err != nil {
 		if err == bbs_board_missing_error {
 			return return_data, tool.Api_error_not_exist("bbs")
 		}
@@ -70,6 +76,10 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 			return_data.Deleted = append(return_data.Deleted, row.Code)
 			tool.Search_bbs_index_update(db, options.Set_id, row.Code)
 			continue
+		}
+		if options.Action == "move" {
+			tool.Search_bbs_index_update(db, options.Set_id, row.Code)
+			tool.Search_bbs_index_update(db, options.Move_to, row.Move_code)
 		}
 		return_data.Changed = append(return_data.Changed, row.Code)
 	}
@@ -113,6 +123,10 @@ func Bbs_bulk_apply_row(tx *sql.Tx, config tool.Config, options Bbs_bulk_options
 			options.Set_id,
 			row.Code,
 		); err != nil {
+			return err
+		}
+	case "move":
+		if err := Bbs_bulk_move_apply(tx, options, row); err != nil {
 			return err
 		}
 	case "rename":
@@ -175,6 +189,148 @@ func Bbs_bulk_set_value(tx *sql.Tx, set_id string, code string, name string, val
 		value,
 	); err != nil {
 		return err
+	}
+
+	return nil
+}
+
+// Bbs_bulk_run_transaction locks the affected boards in one transaction so a
+// move is atomic. Both boards are locked in ascending id order to keep two
+// opposite moves from deadlocking. SQLite cannot nest transactions, so the
+// locks are taken inside a single transaction instead of nesting helpers.
+func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, callback func(*sql.Tx) error) error {
+	boards := []string{options.Set_id}
+	if options.Action == "move" && options.Move_to != options.Set_id {
+		boards = append(boards, options.Move_to)
+	}
+	sort.Strings(boards)
+
+	lock_scopes := []string{}
+	for _, board := range boards {
+		lock_scopes = append(lock_scopes, "board:"+board)
+	}
+
+	if tool.Get_DB_type() == "mysql" {
+		return Bbs_mysql_identifier_transaction(db, lock_scopes, func(tx *sql.Tx) error {
+			if err := Bbs_ensure_boards_exist(tx, boards); err != nil {
+				return err
+			}
+			return callback(tx)
+		})
+	}
+
+	return tool.DB_transaction_retry(db, func(tx *sql.Tx) error {
+		for _, board := range boards {
+			if err := Bbs_local_board_write_lock(tx, board); err != nil {
+				return err
+			}
+		}
+		if err := Bbs_ensure_boards_exist(tx, boards); err != nil {
+			return err
+		}
+		return callback(tx)
+	})
+}
+
+// Bbs_ensure_boards_exist verifies every affected board after locking.
+func Bbs_ensure_boards_exist(tx *sql.Tx, boards []string) error {
+	for _, board := range boards {
+		if Bbs_is_special_board(board) {
+			continue
+		}
+		var name string
+		if !tool.QueryRow_DB(
+			tx,
+			"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
+			[]any{&name},
+			board,
+		) {
+			return bbs_board_missing_error
+		}
+	}
+
+	return nil
+}
+
+// Bbs_bulk_move_apply moves one post (and its comments) to the target board and
+// rewrites every reference that stores board/post ids.
+func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row) error {
+	source_key := Bbs_watch_key(options.Set_id, row.Code)
+	target_key := Bbs_watch_key(options.Move_to, row.Move_code)
+
+	if _, err := tx.Exec(
+		tool.DB_change("update bbs_data set set_id = ?, set_code = ? where set_id = ? and set_code = ?"),
+		options.Move_to, row.Move_code, options.Set_id, row.Code,
+	); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		tool.DB_change("update bbs_data set set_id = ? where set_id = ?"),
+		Bbs_watch_key(options.Move_to, row.Move_code), source_key,
+	); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		tool.DB_change("update bbs_set set set_id = ?, set_code = ? where set_id = ? and set_code = ?"),
+		options.Move_to, row.Move_code, options.Set_id, row.Code,
+	); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		tool.DB_change("update user_set set data = ? where name in ('bbs_watchlist', 'bbs_bookmark') and data = ?"),
+		target_key, source_key,
+	); err != nil {
+		return err
+	}
+
+	// 신고 경로(/bbs/w/<board>/<code>...)를 새 경로로 치환한다.
+	old_path := "/bbs/w/" + tool.Url_parser(options.Set_id) + "/" + tool.Url_parser(row.Code)
+	new_path := "/bbs/w/" + tool.Url_parser(options.Move_to) + "/" + tool.Url_parser(row.Move_code)
+	if _, err := tx.Exec(
+		tool.DB_change("update bbs_data set set_data = replace(set_data, ?, ?) where set_name = 'report_target' and set_data like ?"),
+		old_path, new_path, old_path+"%",
+	); err != nil {
+		return err
+	}
+
+	// 문서 연결: 대상 게시판에 같은 문서 글이 있으면 연결을 해제한다.
+	if row.Document != "" {
+		conflict := false
+		value := ""
+		if tool.QueryRow_DB(
+			tx,
+			"select set_data from bbs_data where set_id = ? and set_name = 'document' and set_data = ? and set_code != ?",
+			[]any{&value}, options.Move_to, row.Document, row.Move_code,
+		) {
+			conflict = true
+		}
+		if conflict {
+			if _, err := tx.Exec(
+				tool.DB_change("delete from bbs_data where set_name = 'document' and set_id = ? and set_code = ?"),
+				options.Move_to, row.Move_code,
+			); err != nil {
+				return err
+			}
+		}
+	}
+
+	// 대상 접두 목록에 없는 접두는 제거한다(경고는 미리보기에서 안내).
+	if row.Prefix != "" && row.Prefix != bbs_bulk_closed_prefix {
+		allowed := ""
+		tool.QueryRow_DB(
+			tx,
+			"select set_data from bbs_set where set_id = ? and set_name = 'bbs_prefix'",
+			[]any{&allowed},
+			options.Move_to,
+		)
+		if !tool.Arr_in_str(strings.Split(strings.ReplaceAll(allowed, "\r", ""), "\n"), row.Prefix) {
+			if _, err := tx.Exec(
+				tool.DB_change("delete from bbs_data where set_name = 'prefix' and set_id = ? and set_code = ? and set_data = ?"),
+				options.Move_to, row.Move_code, row.Prefix,
+			); err != nil {
+				return err
+			}
+		}
 	}
 
 	return nil

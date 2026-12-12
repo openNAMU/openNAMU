@@ -1283,5 +1283,16 @@
     "bbs_bulk_empty": "No post is selected.",
     "bbs_bulk_too_many": "Too many posts for one run.",
     "bbs_bulk_confirm_error": "The confirm value does not match the post count.",
-    "bbs_bulk_rename_empty": "The new title is empty."
+    "bbs_bulk_rename_empty": "The new title is empty.",
+    "bbs_bulk_move": "Move to board",
+    "bbs_bulk_move_to": "Target board",
+    "bbs_bulk_ack": "I checked the warnings",
+    "bbs_bulk_warning": "Warning",
+    "bbs_bulk_warn_type": "The board type is different",
+    "bbs_bulk_warn_special": "This is a special board (report/discussion)",
+    "bbs_bulk_warn_document": "This post is linked to a document",
+    "bbs_bulk_warn_document_conflict": "The target board already has a post for that document, so the link will be cleared",
+    "bbs_bulk_warn_prefix": "The prefix does not exist on the target board and will be removed",
+    "bbs_bulk_warning_block": "Warnings need an administrator confirmation",
+    "bbs_bulk_target_error": "The target board is not valid"
 }
