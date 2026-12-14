@@ -850,7 +850,12 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			append_blocks([]namu_node{quote})
 			continue
 		}
-		if namu_ast_is_table_start(trimmed) {
+		caption_only_table := false
+		if caption, ok := namu_ast_table_caption_only(trimmed); ok && caption != "" && index+1 < len(lines) {
+			next_line := strings.TrimLeft(strings.TrimSuffix(lines[index+1], "\r"), " \t")
+			caption_only_table = strings.HasPrefix(next_line, "||")
+		}
+		if namu_ast_is_table_start(trimmed) || caption_only_table {
 			table := &namu_table{}
 			first_row := true
 			for index < len(lines) {
@@ -859,7 +864,15 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				if first_row {
 					if caption, rest, ok := namu_ast_table_caption(row_line); ok {
 						table.caption = caption
+						if strings.TrimSpace(rest) == "" {
+							index++
+							continue
+						}
 						row_line = rest
+					} else if caption, ok := namu_ast_table_caption_only(row_line); ok {
+						table.caption = caption
+						index++
+						continue
 					}
 				}
 				if !strings.HasPrefix(row_line, "||") {
@@ -1247,16 +1260,46 @@ func namu_ast_table_caption(line string) (string, string, bool) {
 	if !strings.HasPrefix(line, "|") || strings.HasPrefix(line, "||") {
 		return "", line, false
 	}
-	caption_end := strings.Index(line[1:], "|")
+	caption_end := namu_ast_table_caption_end(line)
 	if caption_end < 0 {
 		return "", line, false
 	}
-	caption_end++
 	rest := line[caption_end+1:]
 	if !strings.Contains(rest, "||") {
 		return "", line, false
 	}
 	return strings.TrimSpace(line[1:caption_end]), "||" + rest, true
+}
+
+// namu_ast_table_caption_end returns the index of the caption's closing "|".
+// An escaped pipe (\|) belongs to the caption text, so it is skipped.
+func namu_ast_table_caption_end(line string) int {
+	for index := 1; index < len(line); index++ {
+		if line[index] == '\\' && index+1 < len(line) {
+			index++
+			continue
+		}
+		if line[index] == '|' {
+			return index
+		}
+	}
+
+	return -1
+}
+
+// namu_ast_table_caption_only accepts a caption line without a row on the same
+// line ("|caption|" followed by || rows on the next lines).
+func namu_ast_table_caption_only(line string) (string, bool) {
+	if !strings.HasPrefix(line, "|") || strings.HasPrefix(line, "||") {
+		return "", false
+	}
+	caption_end := namu_ast_table_caption_end(line)
+	if caption_end < 0 || strings.TrimSpace(line[caption_end+1:]) != "" {
+		return "", false
+	}
+	caption := strings.TrimSpace(line[1:caption_end])
+
+	return caption, caption != ""
 }
 
 // namu_ast_unescape_backslashes resolves \X escapes the way the legacy
