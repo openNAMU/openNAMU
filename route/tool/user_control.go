@@ -417,7 +417,8 @@ func IP_parser(db *sql.DB, ip string, my_ip string) string {
 				ip = "<b>" + ip + "</b>"
 			}
 
-			ip = user_title + ip
+			// user_title은 DB에 저장된 값이므로 HTML로 해석되지 않게 이스케이프한다.
+			ip = HTML_escape(user_title) + ip
 		}
 
 		auth_name := Get_user_auth(db, raw_ip)
