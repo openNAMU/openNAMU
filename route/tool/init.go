@@ -343,6 +343,7 @@ func Update_version_source_supported(version string) bool {
 		"20260902",
 		"20260903",
 		"20261208",
+		"20261212",
 	} {
 		if version == supported {
 			return true
