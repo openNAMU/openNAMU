@@ -8,8 +8,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// View_bbs_bulk renders the board bulk management screen: options, a
-// read-only preview, and the result of one run.
 func View_bbs_bulk(config tool.Config, set_id string, values url.Values) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -17,13 +15,14 @@ func View_bbs_bulk(config tool.Config, set_id string, values url.Values) string 
 	if set_id == "" {
 		return tool.Get_error_page(db, config, "error")
 	}
-	if !Bbs_bulk_any_permission(db, config, set_id) {
-		return tool.Get_error_page(db, config, "auth")
-	}
-	board_name := ""
-	if !tool.QueryRow_DB(db, "select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'", []any{&board_name}, set_id) {
+	board_result, api_err := Api_bbs_bulk_board(config, set_id)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
 		return tool.Get_error_page(db, config, "bbs not exist")
 	}
+	board_name := board_result.Data
 
 	options := Bbs_bulk_options_parse(set_id, url.Values{})
 	var preview *Bbs_bulk_preview_result
@@ -50,18 +49,6 @@ func View_bbs_bulk(config tool.Config, set_id string, values url.Values) string 
 	}
 
 	return Bbs_bulk_page(db, config, options, board_name, preview, result, error_code)
-}
-
-// Bbs_bulk_any_permission reports whether the requester may use the tool.
-func Bbs_bulk_any_permission(db *sql.DB, config tool.Config, set_id string) bool {
-	if tool.Check_permission(db, "bbs_post_manage", config.IP) || tool.Check_permission(db, "bbs_pin", config.IP) {
-		return true
-	}
-	if tool.Check_permission(db, "bbs_delete", config.IP) {
-		return true
-	}
-
-	return set_id == report_bbs_id && tool.Check_permission(db, "bbs_manage", config.IP)
 }
 
 func Bbs_bulk_page(db *sql.DB, config tool.Config, options Bbs_bulk_options, board_name string, preview *Bbs_bulk_preview_result, result *Api_bbs_bulk_post_result, error_code string) string {
@@ -137,7 +124,7 @@ func Bbs_bulk_form(db *sql.DB, config tool.Config, options Bbs_bulk_options) str
 		radio("unpin", lang("bbs_bulk_unpin")) + radio("blind", lang("bbs_bulk_blind")) +
 		radio("unblind", lang("bbs_bulk_unblind")) + radio("move", lang("bbs_bulk_move")) +
 		radio("delete", lang("bbs_bulk_delete")) + `</td></tr>`
-	data += `<tr><th>` + lang("bbs_bulk_move_to") + `</th><td>` + Bbs_bulk_board_select(db, options) + `</td></tr>`
+	data += `<tr><th>` + lang("bbs_bulk_move_to") + `</th><td>` + Bbs_bulk_board_select(config, options) + `</td></tr>`
 	data += `<tr><th>` + lang("bbs_bulk_rename") + `</th><td>` +
 		input("title_prefix", options.Prefix, "12") + ` + ` + input("title_suffix", options.Suffix, "12") +
 		` / ` + input("replace_from", options.From, "16") + ` &rarr; ` + input("replace_to", options.To, "16") + `</td></tr>`
@@ -259,18 +246,16 @@ func Bbs_bulk_result_box(db *sql.DB, result Api_bbs_bulk_post_result) string {
 	return data
 }
 
-// Bbs_bulk_board_select renders the target board list for the move action.
-func Bbs_bulk_board_select(db *sql.DB, options Bbs_bulk_options) string {
-	rows := tool.Query_DB(db, "select set_id, set_data from bbs_set where set_name = 'bbs_name' and set_id not in ('0', '-1', '-2') order by set_id + 0 asc")
-	defer rows.Close()
+func Bbs_bulk_board_select(config tool.Config, options Bbs_bulk_options) string {
+	board_result, api_err := Api_bbs_bulk_boards(config, options.Set_id)
+	if api_err != nil {
+		return `<select name="move_to"></select>`
+	}
 
 	data := `<select name="move_to">`
-	for rows.Next() {
-		set_id := ""
-		name := ""
-		if err := rows.Scan(&set_id, &name); err != nil {
-			continue
-		}
+	for _, board := range board_result.Data {
+		set_id := board[0]
+		name := board[1]
 		if set_id == options.Set_id {
 			continue
 		}

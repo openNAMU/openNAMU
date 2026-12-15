@@ -2,15 +2,11 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_login_post_result는 로그인 결과다. Next가 비어 있지 않으면 로그인은
-// 성공했지만 2단계 인증 화면으로 이어져야 한다.
 type Api_login_post_result struct {
 	Response tool.Api_status `json:"response"`
 	Next     string          `json:"next,omitempty"`
 }
 
-// Api_login_post validates the credentials and opens the session. The caller
-// only decides how to render the result (redirect, error page or JSON).
 func Api_login_post(config tool.Config, id string, password string, captcha string) (Api_login_post_result, *tool.Api_error) {
 	return_data := Api_login_post_result{}
 

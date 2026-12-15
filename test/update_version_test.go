@@ -25,6 +25,7 @@ func Test_update_version_source_supported(t *testing.T) {
 		"20261208",
 		// v4.22.0.3이 기록한 버전. 다음 릴리스로 업그레이드하려면 반드시 포함해야 한다.
 		"20261212",
+		"20261214",
 	} {
 		if !tool.Update_version_source_supported(version) {
 			t.Fatalf("released DB version %q is not supported", version)

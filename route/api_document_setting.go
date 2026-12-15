@@ -2,14 +2,11 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_document_setting_result는 문서 설정 값 조회 결과다.
 type Api_document_setting_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`
 }
 
-// Api_document_setting_get returns one document setting, optionally at a
-// revision. The read list also covers last_edit; writes use Document_set_list.
 func Api_document_setting_get(config tool.Config, doc_name string, set_name string, rev string) (Api_document_setting_result, *tool.Api_error) {
 	return_data := Api_document_setting_result{}
 

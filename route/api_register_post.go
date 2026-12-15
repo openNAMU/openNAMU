@@ -2,14 +2,11 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_register_post_result는 회원가입 결과다. Next는 후속 화면이다.
 type Api_register_post_result struct {
 	Response tool.Api_status `json:"response"`
 	Next     string          `json:"next,omitempty"`
 }
 
-// Api_register_post runs the registration flow: captcha, validation, invite
-// check, then either the email/approval continuation or account creation.
 func Api_register_post(config tool.Config, id string, password string, password_check string, captcha string, invite string) (Api_register_post_result, *tool.Api_error) {
 	return_data := Api_register_post_result{}
 
@@ -67,14 +64,11 @@ func Api_register_post(config tool.Config, id string, password string, password_
 	return Api_register_post_result{Response: tool.Api_status_ok, Next: "login"}, nil
 }
 
-// Api_register_access_result는 회원가입 화면 접근 가능 여부다.
 type Api_register_access_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data,omitempty"`
 }
 
-// Api_register_access reports why registration is not available for the
-// requester. An empty Data means allowed.
 func Api_register_access(config tool.Config) Api_register_access_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

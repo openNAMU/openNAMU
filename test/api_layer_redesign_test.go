@@ -7,8 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_api_acl_check covers the read-only ACL API: it answers for the
-// requester's identity and rejects empty resource names.
 func Test_api_acl_check(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -41,8 +39,6 @@ func Test_api_acl_check(t *testing.T) {
 	}
 }
 
-// Test_api_document_setting_get reads document settings through the API and
-// enforces the render ACL of the document.
 func Test_api_document_setting_get(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -76,7 +72,6 @@ func Test_api_document_setting_get(t *testing.T) {
 	}
 }
 
-// Test_api_login_post covers the login API and its view wrapper.
 func Test_api_login_post(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -100,13 +95,11 @@ func Test_api_login_post(t *testing.T) {
 		t.Fatalf("wrong password error = %v, want password error", api_err)
 	}
 
-	// View is a thin wrapper over the API and maps the error code to the page.
 	if page := route.View_login_login_post_full(login_config, "login_user", "password123", ""); page == "" {
 		t.Fatalf("login view returned empty page")
 	}
 }
 
-// Test_api_register_post covers validation and creation through the API.
 func Test_api_register_post(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -127,7 +120,6 @@ func Test_api_register_post(t *testing.T) {
 		t.Fatalf("registered user has no password row")
 	}
 
-	// 이미 있는 사용자는 가입 검증에서 거부된다.
 	if _, api_err := route.Api_register_post(admin, "reg_user", "password123", "password123", "", ""); api_err == nil {
 		t.Fatalf("duplicate user must be rejected")
 	}
