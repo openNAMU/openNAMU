@@ -20,7 +20,7 @@ func Test_api_acl_check(t *testing.T) {
 	admin := Identifier_config("admin_ip")
 	regular := Identifier_config("regular_ip")
 
-	result, api_err := route.Api_acl_check(admin, "SecretDoc", "view", "")
+	result, api_err := route.Api_acl_check(admin, "SecretDoc", "view", "", "")
 	if api_err != nil || result.Response != tool.Api_status_ok {
 		t.Fatalf("admin acl check = %+v err %v", result, api_err)
 	}
@@ -28,15 +28,15 @@ func Test_api_acl_check(t *testing.T) {
 		t.Fatalf("owner should pass the secret document view acl")
 	}
 
-	result, api_err = route.Api_acl_check(regular, "SecretDoc", "view", "")
+	result, api_err = route.Api_acl_check(regular, "SecretDoc", "view", "", "")
 	if api_err != nil || result.Data {
 		t.Fatalf("regular acl check = %+v err %v, want denied", result, api_err)
 	}
 
-	if _, api_err := route.Api_acl_check(admin, "", "view", ""); api_err == nil {
+	if _, api_err := route.Api_acl_check(admin, "", "view", "", ""); api_err == nil {
 		t.Fatalf("empty document name must fail")
 	}
-	if _, api_err := route.Api_acl_check(admin, "SecretDoc", "", ""); api_err == nil {
+	if _, api_err := route.Api_acl_check(admin, "SecretDoc", "", "", ""); api_err == nil {
 		t.Fatalf("empty tool name must fail")
 	}
 }
@@ -53,22 +53,25 @@ func Test_api_document_setting_get(t *testing.T) {
 	if api_err := route.Api_w_set_put(admin, "SetDoc", "document_markup", "namumark"); api_err != nil {
 		t.Fatalf("seed document_markup: %v", api_err)
 	}
-	result, api_err := route.Api_document_setting_get(admin, "SetDoc", "document_markup")
+	result, api_err := route.Api_document_setting_get(admin, "SetDoc", "document_markup", "")
 	if api_err != nil || result.Data != "namumark" {
 		t.Fatalf("setting = %+v err %v", result, api_err)
 	}
 
-	if _, api_err := route.Api_document_setting_get(admin, "SetDoc", "last_edit"); api_err == nil {
-		t.Fatalf("internal setting key must be rejected")
+	if _, api_err := route.Api_document_setting_get(admin, "SetDoc", "acl_date", ""); api_err == nil {
+		t.Fatalf("unknown setting key must be rejected")
 	}
-	if _, api_err := route.Api_document_setting_get(admin, "", "document_markup"); api_err == nil {
+	if _, api_err := route.Api_document_setting_get(admin, "SetDoc", "last_edit", ""); api_err != nil {
+		t.Fatalf("last_edit must be readable through the read list: %v", api_err)
+	}
+	if _, api_err := route.Api_document_setting_get(admin, "", "document_markup", ""); api_err == nil {
 		t.Fatalf("empty document must be rejected")
 	}
 
 	if _, err := db.Exec("insert into acl (title, data, type) values ('HiddenSetDoc', 'owner', 'view')"); err != nil {
 		t.Fatalf("seed acl: %v", err)
 	}
-	if _, api_err := route.Api_document_setting_get(regular, "HiddenSetDoc", "document_markup"); api_err == nil || api_err.Status != tool.Api_status_require_auth {
+	if _, api_err := route.Api_document_setting_get(regular, "HiddenSetDoc", "document_markup", ""); api_err == nil || api_err.Status != tool.Api_status_require_auth {
 		t.Fatalf("restricted render acl error = %v, want require auth", api_err)
 	}
 }

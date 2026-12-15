@@ -18,6 +18,12 @@ func Document_set_list() map[string]string {
 	return set_list
 }
 
+func Document_set_read_list() map[string]string {
+	set_list := Document_set_list()
+	set_list["last_edit"] = ""
+	return set_list
+}
+
 func Api_w_set_put(config tool.Config, doc_name string, set_name string, data string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

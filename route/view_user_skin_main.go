@@ -54,6 +54,14 @@ func View_user_skin_main(config tool.Config, values url.Values) string {
 	}
 
 	cookies := tool.Get_cookie_header(config.Cookies)
+	skin_set_values := map[string]string{}
+	if !anonymous {
+		api_result := Api_user_setting_skin_set_main(config)
+		if api_result.Response != tool.Api_status_ok {
+			return tool.Get_error_page(db, config, "auth")
+		}
+		skin_set_values = api_result.Data
+	}
 	current_value := func(field string) string {
 		if field == "main_css_darkmode" {
 			return cookies[field]
@@ -65,7 +73,7 @@ func View_user_skin_main(config tool.Config, values url.Values) string {
 			value, _ := config.Session.Get(field).(string)
 			return value
 		}
-		return User_value(db, config.IP, field)
+		return skin_set_values[field]
 	}
 	field_data := func(field string, label string, heading string) string {
 		choices := set_list[field]

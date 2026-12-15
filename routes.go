@@ -10,6 +10,7 @@ func Register_routes(r *gin.Engine) {
 	Register_access_routes(r)
 	Register_captcha_routes(r)
 	Register_api_routes(r)
+	Register_api_extra_routes(r)
 	Register_api_compat_routes(r)
 	Register_api_block_compat_routes(r)
 	Register_watch_routes(r)

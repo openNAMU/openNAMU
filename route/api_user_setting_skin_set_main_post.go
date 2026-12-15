@@ -15,6 +15,14 @@ func Api_user_setting_skin_set_main_post(config tool.Config, user_set_list map[s
 	}
 
 	set_list := Get_main_skin_set_list(db)
+	for k, val := range user_set_list {
+		if _, ok := set_list[k]; !ok {
+			continue
+		}
+		if !User_skin_choice(set_list, k, val) {
+			return tool.Api_error_general("invalid data")
+		}
+	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		for k := range set_list {
 			if val, ok := user_set_list[k]; ok {

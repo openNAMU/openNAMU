@@ -12,7 +12,7 @@ import (
 
 func Register_api_routes(r *gin.Engine) {
 	r.GET("/api/v2/acl/:tool_name/*name", func(c *gin.Context) {
-		result, api_err := route.Api_acl_check(Make_route_config(c), strings.TrimPrefix(c.Param("name"), "/"), c.Param("tool_name"), c.Query("topic_number"))
+		result, api_err := route.Api_acl_check(Make_route_config(c), strings.TrimPrefix(c.Param("name"), "/"), c.Param("tool_name"), c.Query("topic_number"), c.Query("ip"))
 		if api_err != nil {
 			c.JSON(http.StatusOK, api_err.To_response())
 			return
@@ -21,12 +21,22 @@ func Register_api_routes(r *gin.Engine) {
 	})
 
 	r.GET("/api/v2/document/setting/:set_name/*doc_name", func(c *gin.Context) {
-		result, api_err := route.Api_document_setting_get(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), c.Param("set_name"))
+		result, api_err := route.Api_document_setting_get(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), c.Param("set_name"), c.Query("rev"))
 		if api_err != nil {
 			c.JSON(http.StatusOK, api_err.To_response())
 			return
 		}
 		c.JSON(http.StatusOK, result)
+	})
+
+	r.PUT("/api/v2/document/setting/:set_name/*doc_name", func(c *gin.Context) {
+		_ = c.Request.ParseForm()
+		api_err := route.Api_w_set_put(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), c.Param("set_name"), c.PostForm("data"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, api_err.To_response())
 	})
 
 	r.POST("/api/v2/file/upload", func(c *gin.Context) {
