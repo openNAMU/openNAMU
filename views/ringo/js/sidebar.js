@@ -1,6 +1,5 @@
 "use strict";
 
-// func
 function ringo_do_xss_encode(data) {
     data = data.replace(/'/g, '&#x27;');
     data = data.replace(/"/g, '&quot;');
@@ -14,7 +13,6 @@ function ringo_do_url_encode(data) {
     return encodeURIComponent(data);
 }
 
-// event
 function ringo_do_side_button_1() {
     if(temp_save[0] === '') {
         fetch("/api/recent_change/10").then(function(res) {
@@ -82,7 +80,6 @@ function ringo_do_side_button_3() {
     }
 }
 
-// init
 let temp_save = ['', '', ''];
 
 window.addEventListener('DOMContentLoaded', function() {

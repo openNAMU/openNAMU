@@ -1,4 +1,3 @@
-/* 기본 전체 옵션 */
 .opennamu_main video, 
 .opennamu_main table, 
 .opennamu_main iframe, 
@@ -19,7 +18,6 @@
     font-size: 14px;
 }
 
-/* 텍스트 필드 */
 .opennamu_main textarea,
 .opennamu_main input {
     width: 100%;
@@ -36,7 +34,6 @@
     width: auto;
 }
 
-/* 테이블 */
 .opennamu_main table {
     overflow-x: scroll;
 
@@ -57,7 +54,6 @@
     }
 }
 
-/* 폴딩 */
 .opennamu_main details summary {
     cursor: pointer;
     user-select: none;
@@ -81,7 +77,6 @@
     vertical-align: middle;
 }
 
-/* diff */
 .opennamu_main .opennamu_diff_green {
     background: #eaf2c2;
 }
@@ -90,7 +85,6 @@
     background: #fadad7;
 }
 
-/* list */
 .opennamu_main ul {
     padding-left: 20px;
 
@@ -104,7 +98,6 @@
     margin-bottom: 5px;
 }
 
-/* thread */
 .opennamu_main .opennamu_comment {
     display: inline-table;
     width: 100%;
@@ -153,8 +146,6 @@
     display: none;
 }
 
-/* render */
-/* - link */
 .opennamu_main .opennamu_not_exist_link {
     color: red;
 }
@@ -185,7 +176,6 @@
     background: transparent;
 }
 
-/* - toc */
 .opennamu_main .opennamu_TOC {
     border: 1px solid gainsboro;
     padding: 20px;
@@ -212,7 +202,6 @@
     content: "+ ";
 }
 
-/* - category */
 .opennamu_main .opennamu_category,
 .opennamu_main .opennamu_trace {
     border: 1px solid gainsboro;
@@ -237,7 +226,6 @@
     filter: none;
 }
 
-/* - footnote */
 .opennamu_main .opennamu_footnote {
     border-top: 1px solid gainsboro;
 
@@ -350,12 +338,10 @@
     border-left: 5px solid black;
 }
 
-/* math */
 .katex {
     line-height: 0;
 }
 
-/* 취소선 */
 .opennamu_main s,
 .opennamu_main strike,
 .opennamu_main del {
@@ -368,7 +354,6 @@
     text-decoration: none;
 }
 
-/* 최근 변경 관련 테이블 */
 .opennamu_main #main_table_set {
     width: 100%;
     
@@ -383,7 +368,6 @@
     width: 25%;
 }
 
-/* 기타 */
 .opennamu_main .main_hr {
     border: none;
     
@@ -462,12 +446,10 @@
     border-bottom: 2px solid gainsboro;
 }
 
-/* 이 부분 이하로는 레거시 */
 .opennamu_main #topic_color {
     background: #bbeabb;
 }
 
-/* 외부 확장 기능 연관 */
 .opennamu_main td.hljs-ln-line.hljs-ln-code,
 .opennamu_main td.hljs-ln-line.hljs-ln-numbers {
     padding: 0px !important;
@@ -482,7 +464,6 @@
     white-space: nowrap;
 }
 
-/* SVG */
 .opennamu_main .opennamu_svg {
     width: 14px;
     display: inline-block;

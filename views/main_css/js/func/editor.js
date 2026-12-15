@@ -1,4 +1,3 @@
-/* global editor, monaco, opennamu_monaco_custom, opennamu_xss_filter */
 
 "use strict";
 
@@ -78,7 +77,6 @@ function do_insert_data(data) {
     }
 }
 
-// 아직 개편이 더 필요함
 function do_paste_image() {
     const textarea = document.getElementById('opennamu_edit_textarea');
     textarea.addEventListener("paste", pasteListener);
@@ -252,7 +250,6 @@ function do_sync_monaco_and_textarea(select = '') {
     }
 }
 
-// https://github.com/microsoft/monaco-editor/issues/568
 class PlaceholderContentWidget {
     static ID = 'opennamu.editor.widget.placeholderHint';
 

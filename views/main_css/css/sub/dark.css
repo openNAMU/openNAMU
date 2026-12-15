@@ -72,12 +72,10 @@
     color: white;
 }
 
-/* 이 부분은 레거시 */
 .opennamu_main #topic_color {
     background: #325a56;
 }
 
-/* diff */
 .opennamu_main .opennamu_diff_green {
     background: #2e4a2e;
 }

@@ -1,4 +1,3 @@
-/* global hljs, katex */
 
 "use strict";
 
