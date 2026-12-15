@@ -27,6 +27,9 @@ func Api_func_llm(config tool.Config, prompt string) Api_func_llm_result {
 	if prompt == "" {
 		return Api_func_llm_result{Response: tool.Api_status_invalid}
 	}
+	if tool.Get_len(prompt) > 1000 {
+		prompt = tool.Get_slice(prompt, 0, 1000)
+	}
 
 	answer, err := Api_google("gemini-pro", prompt, api_key)
 	if err != nil {

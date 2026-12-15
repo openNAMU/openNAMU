@@ -1212,5 +1212,9 @@
     "bbs_board_watch_list": "購読中の掲示板",
     "bbs_tag_watch_list": "購読中のタグ",
     "bbs_subscription_unavailable": "アクセスできない投稿または掲示板",
-    "bbs_bulk_truncated": "選択が処理上限(100件)を超えたため一部のみ処理します。残りは再度実行してください。"
+    "bbs_bulk_truncated": "選択が処理上限(100件)を超えたため一部のみ処理します。残りは再度実行してください。",
+    "user_revert_default_send": "管理者一括取り消し",
+    "ai_search_prompt": "あなたはウィキ文書検索を支援するAIです。下の参考文書の内容だけを根拠に回答し、根拠がなければ分からないと答えてください。参考文書:",
+    "ai_search_question": "質問:",
+    "ai_search_document_prefix": "[文書: "
 }

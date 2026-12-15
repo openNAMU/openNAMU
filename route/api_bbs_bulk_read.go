@@ -50,6 +50,9 @@ type Api_bbs_bulk_boards_result struct {
 
 func Api_bbs_bulk_boards(config tool.Config, set_id string) (Api_bbs_bulk_boards_result, *tool.Api_error) {
 	return_data := Api_bbs_bulk_boards_result{}
+	if set_id == "" {
+		return return_data, tool.Api_error_general("invalid data")
+	}
 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

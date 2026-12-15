@@ -24,7 +24,7 @@ func Test_User_register_post_allows_owner_when_invite_required(t *testing.T) {
 		t.Fatal("fixture error: invite requirement is not active")
 	}
 
-	page := route.User_register_post(config, "owner_added_user", "password123", "password123", "", "")
+	page := route.View_user_register_post(config, "owner_added_user", "password123", "password123", "", "")
 	if strings.Contains(page, tool.Get_language(db, "invite_error", true)) {
 		t.Fatal("owner registration returned the invite error page")
 	}
@@ -85,7 +85,7 @@ func Test_User_register_post_keeps_invite_requirement_for_others(t *testing.T) {
 	if _, err := db.Exec("insert into alist (name, acl) values ('ip', 'admin_default_feature')"); err != nil {
 		t.Fatalf("grant captcha bypass: %v", err)
 	}
-	page := route.User_register_post(config, "no_invite_user", "password123", "password123", "", "")
+	page := route.View_user_register_post(config, "no_invite_user", "password123", "password123", "", "")
 	if !strings.Contains(page, invite_error_text) {
 		t.Fatal("registration without an invite did not return the invite error page")
 	}

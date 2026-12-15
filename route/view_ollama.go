@@ -35,8 +35,7 @@ func View_ollama(config tool.Config, question string, model string) string {
 		`<button type="submit">` + tool.Get_language(db, "go", true) + `</button></form>`
 
 	if question != "" {
-		context_data, source_list := Ollama_document_context(db, config, question)
-		prompt := "너는 위키 문서 검색을 돕는 AI다. 아래 참고 문서에 있는 내용만 근거로 답변하고, 근거가 없으면 모른다고 답변해라. 참고 문서:\n\n" + context_data + "\n질문: " + question
+		prompt, source_list := Ollama_search_prompt(db, config, question)
 		answer, err := Api_ai_stream(db, model, prompt)
 		if err != nil {
 			data_html += `<hr class="main_hr"><p>` + tool.Get_language(db, "ai_error", true) + `</p>`
@@ -86,7 +85,7 @@ func Ollama_document_context(db *sql.DB, config tool.Config, question string) (s
 		if tool.Get_len(raw_data) > 3000 {
 			raw_data = tool.Get_slice(raw_data, 0, 3000)
 		}
-		context_data.WriteString("[문서: ")
+		context_data.WriteString(tool.Get_language(db, "ai_search_document_prefix", false))
 		context_data.WriteString(title)
 		context_data.WriteString("]\n")
 		context_data.WriteString(raw_data)

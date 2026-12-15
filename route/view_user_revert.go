@@ -17,8 +17,16 @@ func View_user_revert(config tool.Config, values url.Values, prefill_user string
 		return tool.Get_error_page(db, config, "auth")
 	}
 
+	parse_options := func(values url.Values) User_revert_options {
+		options := User_revert_options_parse(values)
+		if options.Send == "" {
+			options.Send = tool.Get_language(db, "user_revert_default_send", false)
+		}
+		return options
+	}
+
 	if values == nil {
-		options := User_revert_options_parse(url.Values{})
+		options := parse_options(url.Values{})
 		if prefill_user != "" {
 			options.User = prefill_user
 			options.Confirm = prefill_user
@@ -26,7 +34,7 @@ func View_user_revert(config tool.Config, values url.Values, prefill_user string
 		return User_revert_page(db, config, options, nil, nil, "")
 	}
 
-	options := User_revert_options_parse(values)
+	options := parse_options(values)
 	if values.Get("step") == "run" {
 		result, api_err := Api_user_revert_post(config, options)
 		if api_err != nil {

@@ -1211,5 +1211,9 @@
     "bbs_bulk_warning_block": "경고가 있어 관리자 확인이 필요합니다",
     "bbs_bulk_target_error": "이동할 게시판이 올바르지 않습니다",
     "bbs_bulk_warn_target_acl": "대상 게시판의 쓰기 권한이 없습니다",
-    "bbs_bulk_truncated": "선택이 처리 상한(100건)을 넘어 일부만 처리합니다. 나머지는 다시 실행하세요."
+    "bbs_bulk_truncated": "선택이 처리 상한(100건)을 넘어 일부만 처리합니다. 나머지는 다시 실행하세요.",
+    "user_revert_default_send": "관리자 일괄 되돌리기",
+    "ai_search_prompt": "너는 위키 문서 검색을 돕는 AI다. 아래 참고 문서에 있는 내용만 근거로 답변하고, 근거가 없으면 모른다고 답변해라. 참고 문서:",
+    "ai_search_question": "질문:",
+    "ai_search_document_prefix": "[문서: "
 }

@@ -35,6 +35,9 @@ func Api_user_revert_post(config tool.Config, options User_revert_options) (Api_
 	if !tool.Check_permission(db, "history_manage", config.IP) {
 		return return_data, tool.Api_error_require_auth("")
 	}
+	if options.Send == "" {
+		options.Send = tool.Get_language(db, "user_revert_default_send", false)
+	}
 	if api_err := User_revert_options_validate(options, true); api_err != nil {
 		return return_data, api_err
 	}

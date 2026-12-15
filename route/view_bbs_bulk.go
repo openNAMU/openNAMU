@@ -23,6 +23,14 @@ func View_bbs_bulk(config tool.Config, set_id string, values url.Values) string 
 		return tool.Get_error_page(db, config, "bbs not exist")
 	}
 	board_name := board_result.Data
+	boards_result, api_err := Api_bbs_bulk_boards(config, set_id)
+	if api_err != nil {
+		if api_err.Status == tool.Api_status_require_auth {
+			return tool.Get_error_page(db, config, "auth")
+		}
+		return tool.Get_error_page(db, config, "error")
+	}
+	board_list := boards_result.Data
 
 	options := Bbs_bulk_options_parse(set_id, url.Values{})
 	var preview *Bbs_bulk_preview_result
@@ -48,10 +56,10 @@ func View_bbs_bulk(config tool.Config, set_id string, values url.Values) string 
 		}
 	}
 
-	return Bbs_bulk_page(db, config, options, board_name, preview, result, error_code)
+	return Bbs_bulk_page(db, options, board_name, board_list, preview, result, error_code)
 }
 
-func Bbs_bulk_page(db *sql.DB, config tool.Config, options Bbs_bulk_options, board_name string, preview *Bbs_bulk_preview_result, result *Api_bbs_bulk_post_result, error_code string) string {
+func Bbs_bulk_page(db *sql.DB, options Bbs_bulk_options, board_name string, board_list [][]string, preview *Bbs_bulk_preview_result, result *Api_bbs_bulk_post_result, error_code string) string {
 	lang := func(name string) string {
 		return tool.Get_language(db, name, true)
 	}
@@ -62,7 +70,7 @@ func Bbs_bulk_page(db *sql.DB, config tool.Config, options Bbs_bulk_options, boa
 		data += `<p><strong>` + tool.HTML_escape(Bbs_bulk_error_text(db, error_code)) + `</strong></p>`
 	}
 
-	data += Bbs_bulk_form(db, config, options)
+	data += Bbs_bulk_form(db, options, board_list)
 	if preview != nil {
 		data += `<hr class="main_hr">` + Bbs_bulk_preview_table(db, options, *preview)
 	}
@@ -96,7 +104,7 @@ func Bbs_bulk_error_text(db *sql.DB, error_code string) string {
 	return error_code
 }
 
-func Bbs_bulk_form(db *sql.DB, config tool.Config, options Bbs_bulk_options) string {
+func Bbs_bulk_form(db *sql.DB, options Bbs_bulk_options, board_list [][]string) string {
 	lang := func(name string) string {
 		return tool.Get_language(db, name, true)
 	}
@@ -124,7 +132,7 @@ func Bbs_bulk_form(db *sql.DB, config tool.Config, options Bbs_bulk_options) str
 		radio("unpin", lang("bbs_bulk_unpin")) + radio("blind", lang("bbs_bulk_blind")) +
 		radio("unblind", lang("bbs_bulk_unblind")) + radio("move", lang("bbs_bulk_move")) +
 		radio("delete", lang("bbs_bulk_delete")) + `</td></tr>`
-	data += `<tr><th>` + lang("bbs_bulk_move_to") + `</th><td>` + Bbs_bulk_board_select(config, options) + `</td></tr>`
+	data += `<tr><th>` + lang("bbs_bulk_move_to") + `</th><td>` + Bbs_bulk_board_select(board_list, options) + `</td></tr>`
 	data += `<tr><th>` + lang("bbs_bulk_rename") + `</th><td>` +
 		input("title_prefix", options.Prefix, "12") + ` + ` + input("title_suffix", options.Suffix, "12") +
 		` / ` + input("replace_from", options.From, "16") + ` &rarr; ` + input("replace_to", options.To, "16") + `</td></tr>`
@@ -246,14 +254,9 @@ func Bbs_bulk_result_box(db *sql.DB, result Api_bbs_bulk_post_result) string {
 	return data
 }
 
-func Bbs_bulk_board_select(config tool.Config, options Bbs_bulk_options) string {
-	board_result, api_err := Api_bbs_bulk_boards(config, options.Set_id)
-	if api_err != nil {
-		return `<select name="move_to"></select>`
-	}
-
+func Bbs_bulk_board_select(board_list [][]string, options Bbs_bulk_options) string {
 	data := `<select name="move_to">`
-	for _, board := range board_result.Data {
+	for _, board := range board_list {
 		set_id := board[0]
 		name := board[1]
 		if set_id == options.Set_id {

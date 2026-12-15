@@ -14,7 +14,6 @@ const (
 	user_revert_default_batch_size = 25
 	user_revert_batch_limit        = 200
 	user_revert_default_window     = 24 * time.Hour
-	user_revert_default_send       = "관리자 일괄 되돌리기"
 	user_revert_max_filter         = 20
 )
 
@@ -86,9 +85,6 @@ func User_revert_options_parse(values url.Values) User_revert_options {
 		options.MaxDocs = user_revert_default_max_docs
 	} else if options.MaxDocs < 0 || options.MaxDocs > user_revert_max_docs_limit {
 		options.MaxDocs = user_revert_default_max_docs
-	}
-	if options.Send == "" {
-		options.Send = user_revert_default_send
 	}
 
 	now := time.Now()

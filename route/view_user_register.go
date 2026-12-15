@@ -55,7 +55,7 @@ func User_register_invite(db *sql.DB, config tool.Config, invite string) (string
 	return "", invite_hash
 }
 
-func User_register_post(config tool.Config, id string, password string, password_check string, captcha string, invite string) string {
+func View_user_register_post(config tool.Config, id string, password string, password_check string, captcha string, invite string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 

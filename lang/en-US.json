@@ -1296,5 +1296,9 @@
     "bbs_bulk_warning_block": "Warnings need an administrator confirmation",
     "bbs_bulk_target_error": "The target board is not valid",
     "bbs_bulk_warn_target_acl": "You cannot write on the target board",
-    "bbs_bulk_truncated": "The selection exceeds the 100-post limit, so only part is processed. Run it again for the rest."
+    "bbs_bulk_truncated": "The selection exceeds the 100-post limit, so only part is processed. Run it again for the rest.",
+    "user_revert_default_send": "Administrator bulk revert",
+    "ai_search_prompt": "You are an AI that helps search wiki documents. Answer only based on the reference documents below, and say you do not know if there is no basis. Reference documents:",
+    "ai_search_question": "Question:",
+    "ai_search_document_prefix": "[Document: "
 }

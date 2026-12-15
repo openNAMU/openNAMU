@@ -170,6 +170,12 @@ func Api_openai(model string, prompt string, api_key string) (string, error) {
 	return answer.String(), nil
 }
 
+func Ollama_search_prompt(db *sql.DB, config tool.Config, question string) (string, []string) {
+	context_data, source_list := Ollama_document_context(db, config, question)
+	prompt := tool.Get_language(db, "ai_search_prompt", false) + "\n\n" + context_data + "\n" + tool.Get_language(db, "ai_search_question", false) + " " + question
+	return prompt, source_list
+}
+
 func Api_google(model string, prompt string, api_key string) (string, error) {
 	if strings.TrimSpace(api_key) == "" {
 		return "", fmt.Errorf("google api key is not configured")
@@ -432,8 +438,7 @@ func Api_ollama_stream_post(config tool.Config, question string, model string) A
 
 	model = Ai_model_value(db, model)
 
-	context_data, source_list := Ollama_document_context(db, config, question)
-	prompt := "너는 위키 문서 검색을 돕는 AI다. 아래 참고 문서에 있는 내용만 근거로 답변하고, 근거가 없으면 모른다고 답변해라. 참고 문서: " + context_data + " 질문: " + question
+	prompt, source_list := Ollama_search_prompt(db, config, question)
 	answer, err := Api_ai_stream(db, model, prompt)
 	if err != nil {
 		return Api_ollama_stream_result{Response: tool.Api_status_error, Data: "ai", Source: source_list}

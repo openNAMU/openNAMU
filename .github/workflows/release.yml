@@ -25,7 +25,6 @@ jobs:
           cache: true
 
       - name: Run tests
-        # The suite takes close to the default 10 minute limit on CI runners.
         run: go test ./... -timeout 25m
 
       - name: Build release binaries
@@ -63,11 +62,6 @@ jobs:
             release_args+=(--prerelease)
           fi
 
-          # A release may already exist (for example a release created right
-          # after tagging). Attach the freshly built binaries to it instead of
-          # failing, so the update endpoint never sees a release without assets.
-          # The GitHub release API occasionally answers a transient 500 while
-          # assets are uploaded, so both paths retry a few times.
           publish() {
             if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
               gh release upload "$GITHUB_REF_NAME" dist/* --clobber
