@@ -12,8 +12,6 @@ import (
 
 var namumark_list_regex = regexp.MustCompile(`^([ \t]*)(\*|(?:1|a|A|i|I)\.(?:#[0-9]+)?)[ \t]*(.*)$`)
 
-var namumark_if_regex = regexp.MustCompile(`^\s*([^\s]+)\s*(==|!=)\s*(.*?)\s*$`)
-
 func Namumark_middle_color_style(name string, body string, darkmode string) (string, string, bool) {
 	color_parts, background, style_body, ok := shared.Namumark_middle_color_parts(name, body)
 	if !ok {

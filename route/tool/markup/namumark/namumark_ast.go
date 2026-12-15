@@ -57,12 +57,11 @@ type namu_quote struct {
 }
 
 type namu_table struct {
-	caption    string
-	rows       []namu_table_row
-	class      string
-	style      string
-	wrapper    string
-	col_styles []string
+	caption string
+	rows    []namu_table_row
+	class   string
+	style   string
+	wrapper string
 }
 
 type namu_table_row struct {
@@ -79,7 +78,6 @@ type namu_table_cell struct {
 	col_style   string
 	blocks      []namu_node
 	raw         string
-	literal     bool
 	trailing_br int
 }
 
@@ -188,8 +186,6 @@ type namu_inline_style struct {
 	raw     string
 }
 
-type namu_line_break struct{}
-
 type namu_ast struct {
 	doc_name string
 	// page_name is the document the reader is viewing; included fragments keep
@@ -204,7 +200,6 @@ type namu_ast struct {
 	footnotes          []string
 	footnote_names     []string
 	footnote_index     map[string]int
-	footnote_titles    []string
 	footnote_refs      int
 	footnote_ref_map   map[int][]int
 	footnote_numbers   []int
@@ -298,10 +293,6 @@ func (node *namu_emphasis) namu_inline_source(class *namu_ast) string {
 		return "<sub>" + inner + "</sub>"
 	}
 	return inner
-}
-
-func (node *namu_line_break) namu_inline_source(*namu_ast) string {
-	return "<br>"
 }
 
 func (node *namu_inline_code) namu_inline_source(*namu_ast) string {
@@ -1198,44 +1189,6 @@ func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) st
 		}
 	}
 	return source
-}
-
-func namu_next_content_block(blocks []namu_node, index int) namu_node {
-	for ; index < len(blocks); index++ {
-		if _, blank := blocks[index].(*namu_raw_block); !blank {
-			return blocks[index]
-		}
-	}
-	return nil
-}
-
-func namu_inline_plain(inlines []namu_inline) string {
-	text := ""
-	for _, item := range inlines {
-		switch node := item.(type) {
-		case *namu_text:
-			text += node.value
-		case *namu_emphasis:
-			text += namu_inline_plain(node.inlines)
-		case *namu_inline_style:
-			text += namu_inline_plain(node.inlines)
-		case *namu_link:
-			if node.hasLabel {
-				text += namu_inline_plain(node.label)
-			} else {
-				text += node.target
-			}
-		case *namu_file:
-			if node.hasLab {
-				text += namu_inline_plain(node.label)
-			} else {
-				text += node.target
-			}
-		case *namu_inline_code:
-			text += node.value
-		}
-	}
-	return text
 }
 
 // namu_ast_hide_brackets replaces [ with the placeholder MacroMark restores at

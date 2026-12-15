@@ -75,7 +75,6 @@ func namu_ast_category_line(line string) ([]namu_category_name, string, bool) {
 
 var namu_ast_quote_regex = regexp.MustCompile(`^\s*(>+)\s?(.*)$`)
 var namu_ast_number_regex = regexp.MustCompile(`^[0-9]+$`)
-var namu_ast_footnote_marker_regex = regexp.MustCompile(`(?i)\[(?:각주|footnote)\]`)
 
 func (class *namu_ast) parse_inlines(data string) []namu_inline {
 	class.inlines.darkmode = class.get_render_setting("main_css_darkmode")
@@ -1317,15 +1316,6 @@ func namu_ast_unescape_backslashes(data string) string {
 		builder.WriteByte(data[index])
 	}
 	return builder.String()
-}
-
-// namu_ast_brace_run counts the leading "{" characters of data.
-func namu_ast_brace_run(data string) int {
-	run := 0
-	for run < len(data) && data[run] == '{' {
-		run++
-	}
-	return run
 }
 
 // namu_ast_raw_html_end returns the offset of the \x03 that closes the raw HTML

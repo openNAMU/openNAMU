@@ -450,11 +450,6 @@ func (state *Auto_link_state) allowed(title string) bool {
 	return tool.Check_acl_with_auth(state.db, title, "", "render", state.requester, state.auth_info)
 }
 
-// auto_link_escape matches the escaping of a plain text node.
-func auto_link_escape(data string) string {
-	return strings.ReplaceAll(Namumark_html_escape(data), "\\", Macromark_literal_backslash)
-}
-
 // Auto_link_html applies auto linking to the finished HTML of a render, so every
 // markup (NamuMark, MacroMark, Markdown, ...) shares one implementation.
 // Text inside links, code, preformatted blocks and attributes is never touched.

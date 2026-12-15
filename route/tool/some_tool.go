@@ -23,8 +23,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-var standalone_mode = true
-
 var load_ip_select = "default"
 
 func Sha224(data string) string {
@@ -653,10 +651,6 @@ func File_text_read(path string) string {
 	}
 
 	return string(raw)
-}
-
-func IN_mod_OUT_mod(data bool) {
-	standalone_mode = data
 }
 
 func Str_to_int(data string) int {

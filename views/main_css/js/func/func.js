@@ -19,17 +19,6 @@ function opennamu_xss_filter(str) {
     });
 }
 
-function opennamu_list_hidden_remove() {
-    const style = document.querySelector('#opennamu_list_hidden_style');
-    if(style !== null) {
-        if(style.innerHTML !== "") {
-            style.innerHTML = '';
-        } else {
-            style.innerHTML = '.opennamu_list_hidden { display: none; }';
-        }
-    }
-}
-
 function opennamu_do_footnote_popover(set_name, load_name, sub_obj = undefined, do_type = 'open') {
     if(document.getElementById(set_name + '_load')) {
         document.getElementById(set_name + '_load').onclick = function (event) {

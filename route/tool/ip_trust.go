@@ -19,10 +19,6 @@ import (
 // malformed connection is fail-closed rather than given the ::1 identity.
 const Invalid_remote_address = "invalid_remote_address"
 
-// trusted_proxies_raw holds the raw trusted_proxies setting as read from the
-// other table.
-var trusted_proxies_raw string
-
 // trusted_prefixes holds the parsed trusted proxy network list. It is empty
 // when no trusted proxy is configured (the default and the safe fallback).
 var trusted_prefixes []netip.Prefix
@@ -62,7 +58,6 @@ func Get_trusted_proxies(db *sql.DB) {
 	raw := ""
 	QueryRow_DB(db, `select data from other where name = "trusted_proxies"`, []any{&raw})
 	raw = strings.TrimSpace(raw)
-	trusted_proxies_raw = raw
 	prefixes, err := parse_trusted_proxies(raw)
 	if err != nil {
 		trusted_prefixes = nil

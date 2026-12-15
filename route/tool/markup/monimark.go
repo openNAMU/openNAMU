@@ -130,7 +130,6 @@ var (
 	monimark_rule_regex        = regexp.MustCompile(`^[ \t]*-{4,}\s*$`)
 	monimark_clear_regex       = regexp.MustCompile(`^={4,}$`)
 
-	monimark_code_regex    = regexp.MustCompile(`\{\{\{|\}\}\}`)
 	monimark_inline_url    = regexp.MustCompile(`\[([a-zA-Z][a-zA-Z0-9+.-]*://[^\s\]]+)(?:\s+([^\]]+))?\]`)
 	monimark_quoted_label  = regexp.MustCompile(`\[\[\s*"([^"]*)"\s*([^\]]*)\]\]`)
 	monimark_anchor_macro  = regexp.MustCompile(`\[#([^\]]+)\]`)
