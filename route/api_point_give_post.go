@@ -30,7 +30,7 @@ func Api_point_give_post(config tool.Config, user_name string, amount string) (A
 
 	user_name = strings.TrimSpace(user_name)
 	point_amount, err := strconv.Atoi(strings.TrimSpace(amount))
-	if user_name == "" || err != nil || point_amount <= 0 {
+	if user_name == "" || err != nil || point_amount == 0 {
 		return return_data, tool.Api_error_general("invalid data")
 	}
 
@@ -39,7 +39,10 @@ func Api_point_give_post(config tool.Config, user_name string, amount string) (A
 		return return_data, tool.Api_error_general("user not found")
 	}
 
-	new_point := tool.Change_user_point(db, user_name, point_amount)
+	tool.Change_user_point(db, user_name, point_amount)
+	// Set_user_point clamps negative balances to zero, so read the stored value
+	// instead of the raw sum returned by Change_user_point.
+	new_point := tool.Get_user_point(db, user_name)
 	return_data.Response = tool.Api_status_ok
 	return_data.Data = Api_point_give_data{User_name: user_name, Point: new_point}
 
