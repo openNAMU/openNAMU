@@ -136,23 +136,42 @@ func Test_Bbs_board_creation_permission_and_transaction_rollback(t *testing.T) {
 	}
 }
 
-func Test_Bbs_board_creation_concurrent_api_paths(t *testing.T) {
-	for _, backend := range []string{"sqlite", "turso", "mysql"} {
-		t.Run(backend, func(t *testing.T) {
-			db := Bbs_board_creation_audit_setup(t, backend, true)
-			for _, actor_mode := range []string{"distinct", "same"} {
-				for _, api_path := range []string{"make", "list_post", "mixed"} {
-					for _, actor_count := range []int{2, 8, 16, 32} {
-						for repetition := 0; repetition < 2; repetition++ {
-							group := fmt.Sprintf("board_%s_%s_%d_%d", backend, actor_mode, actor_count, repetition)
-							results := Bbs_run_concurrent_board_creation(db, api_path, actor_count, actor_mode == "same", group)
-							Bbs_assert_concurrent_board_creation(t, db, group, results)
-						}
-					}
-				}
+func bbs_board_creation_concurrent_api_paths_backend(t *testing.T, backend string, actor_mode string) {
+	t.Helper()
+	db := Bbs_board_creation_audit_setup(t, backend, true)
+	for _, api_path := range []string{"make", "list_post", "mixed"} {
+		for _, actor_count := range []int{2, 8, 16, 32} {
+			for repetition := 0; repetition < 2; repetition++ {
+				group := fmt.Sprintf("board_%s_%s_%d_%d", backend, actor_mode, actor_count, repetition)
+				results := Bbs_run_concurrent_board_creation(db, api_path, actor_count, actor_mode == "same", group)
+				Bbs_assert_concurrent_board_creation(t, db, group, results)
 			}
-		})
+		}
 	}
+}
+
+func Test_Bbs_board_creation_concurrent_api_paths_sqlite_distinct(t *testing.T) {
+	bbs_board_creation_concurrent_api_paths_backend(t, "sqlite", "distinct")
+}
+
+func Test_Bbs_board_creation_concurrent_api_paths_sqlite_same(t *testing.T) {
+	bbs_board_creation_concurrent_api_paths_backend(t, "sqlite", "same")
+}
+
+func Test_Bbs_board_creation_concurrent_api_paths_turso_distinct(t *testing.T) {
+	bbs_board_creation_concurrent_api_paths_backend(t, "turso", "distinct")
+}
+
+func Test_Bbs_board_creation_concurrent_api_paths_turso_same(t *testing.T) {
+	bbs_board_creation_concurrent_api_paths_backend(t, "turso", "same")
+}
+
+func Test_Bbs_board_creation_concurrent_api_paths_mysql_distinct(t *testing.T) {
+	bbs_board_creation_concurrent_api_paths_backend(t, "mysql", "distinct")
+}
+
+func Test_Bbs_board_creation_concurrent_api_paths_mysql_same(t *testing.T) {
+	bbs_board_creation_concurrent_api_paths_backend(t, "mysql", "same")
 }
 
 func Test_Bbs_board_id_allocation_mariadb_lock_lifecycle_and_scope(t *testing.T) {

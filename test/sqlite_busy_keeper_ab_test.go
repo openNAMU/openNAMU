@@ -76,16 +76,15 @@ func logAB(t *testing.T, label string, base, patch abCounts) {
 // Test_keeper_ab_read_churn: A/B read-only per-request churn. The patched (keeper)
 // run must not produce a busy@prepare or panic, because the keeper prevents the
 // last-connection-close WAL cleanup.
-func Test_keeper_ab_read_churn(t *testing.T) {
-	const iters, repeats = 300, 3
+func keeper_ab_read_churn_once(t *testing.T, rep int) {
+	t.Helper()
+	const iters = 300
 	var base, patch abCounts
 	start := time.Now()
-	for rep := 1; rep <= repeats; rep++ {
-		base.add(runABChurn(t, false, 0, false, iters))
-		patch.add(runABChurn(t, true, 0, false, iters))
-	}
+	base.add(runABChurn(t, false, 0, false, iters))
+	patch.add(runABChurn(t, true, 0, false, iters))
 	elapsed := time.Since(start)
-	t.Logf("read-churn A/B elapsed=%s iters=%d repeats=%d", elapsed, iters, repeats)
+	t.Logf("read-churn A/B rep=%d elapsed=%s iters=%d", rep, elapsed, iters)
 	t.Logf("  baseline: total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
 		base.total, base.busyPrep, base.busyScan, base.other, base.panic)
 	t.Logf("  patched : total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
@@ -102,18 +101,21 @@ func Test_keeper_ab_read_churn(t *testing.T) {
 	}
 }
 
+func Test_keeper_ab_read_churn_1(t *testing.T) { keeper_ab_read_churn_once(t, 1) }
+func Test_keeper_ab_read_churn_2(t *testing.T) { keeper_ab_read_churn_once(t, 2) }
+func Test_keeper_ab_read_churn_3(t *testing.T) { keeper_ab_read_churn_once(t, 3) }
+
 // Test_keeper_ab_auth_churn: A/B through the real Get_user_auth (QueryRow_DB)
 // middleware path — the exact path that produced the production panic.
-func Test_keeper_ab_auth_churn(t *testing.T) {
-	const iters, repeats = 200, 3
+func keeper_ab_auth_churn_once(t *testing.T, rep int) {
+	t.Helper()
+	const iters = 200
 	var base, patch abCounts
 	start := time.Now()
-	for rep := 1; rep <= repeats; rep++ {
-		base.add(runABChurn(t, false, 0, true, iters))
-		patch.add(runABChurn(t, true, 0, true, iters))
-	}
+	base.add(runABChurn(t, false, 0, true, iters))
+	patch.add(runABChurn(t, true, 0, true, iters))
 	elapsed := time.Since(start)
-	t.Logf("auth-churn A/B elapsed=%s iters=%d repeats=%d", elapsed, iters, repeats)
+	t.Logf("auth-churn A/B rep=%d elapsed=%s iters=%d", rep, elapsed, iters)
 	t.Logf("  baseline: total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
 		base.total, base.busyPrep, base.busyScan, base.other, base.panic)
 	t.Logf("  patched : total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
@@ -129,6 +131,10 @@ func Test_keeper_ab_auth_churn(t *testing.T) {
 		t.Errorf("patched keeper auth churn still had busy@scan=%d (want 0)", patch.busyScan)
 	}
 }
+
+func Test_keeper_ab_auth_churn_1(t *testing.T) { keeper_ab_auth_churn_once(t, 1) }
+func Test_keeper_ab_auth_churn_2(t *testing.T) { keeper_ab_auth_churn_once(t, 2) }
+func Test_keeper_ab_auth_churn_3(t *testing.T) { keeper_ab_auth_churn_once(t, 3) }
 
 // Test_keeper_pragmas: with the keeper active, the DB is still in WAL with
 // busy_timeout=5000 and the per-request connection path still works.

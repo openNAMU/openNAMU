@@ -38,9 +38,13 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 	)
 	var rebuildOut string
 	start := time.Now()
+	writer_lock_acquired := make(chan struct{})
+	release_writer := make(chan struct{})
+	rebuild_done := make(chan struct{})
 
-	// Hold a write transaction long enough that the rebuild's backup/delete
-	// (which needs the write lock) cannot complete; it must clean-fail.
+	// Hold a write transaction until the rebuild has returned. The rebuild's
+	// backup/delete (which needs the write lock) must clean-fail against the
+	// busy timeout instead of racing the writer's release under heavy load.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -54,13 +58,16 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 			writerMu.Lock()
 			writerErr = err
 			writerMu.Unlock()
+			close(writer_lock_acquired)
 			return
 		}
 		defer func() { _ = tx.Rollback() }()
 		_, _ = tx.Exec(`update data set data = data || 'lock' where title = 'Example'`)
-		// Longer than the DSN busy_timeout (5s) so the rebuild's write
-		// attempt cannot win the lock and must clean-fail.
-		time.Sleep(6 * time.Second)
+		close(writer_lock_acquired)
+		select {
+		case <-release_writer:
+		case <-time.After(15 * time.Second):
+		}
 	}()
 
 	// Run the rebuild while the write lock is held; it must clean-fail
@@ -73,14 +80,21 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
+		<-writer_lock_acquired
 		out, api_err := route.Api_setting_backlink_reset_post_internal(tool.Config{IP: "admin_ip"}, "normal")
 		if api_err != nil {
 			rebuildOut = string(api_err.Status)
 		} else {
 			rebuildOut = string(out.Response)
 		}
+		close(rebuild_done)
 	}()
 
+	select {
+	case <-rebuild_done:
+	case <-time.After(15 * time.Second):
+	}
+	close(release_writer)
 	wg.Wait()
 	elapsed := time.Since(start)
 	writerMu.Lock()

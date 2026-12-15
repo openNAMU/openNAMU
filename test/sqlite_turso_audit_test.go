@@ -433,7 +433,9 @@ func Test_audit_C_same_doc_db_level(t *testing.T) {
 // pooled-connection and per-request-connection modes, 3 repeats each. Readers
 // exercise the real Get_user_auth (middleware permission lookup) plus document
 // reads; writers insert history through their own connections.
-func Test_audit_D_mixed_load(t *testing.T) {
+func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
+	t.Helper()
+
 	type phase struct {
 		readers, writers int
 	}
@@ -441,145 +443,157 @@ func Test_audit_D_mixed_load(t *testing.T) {
 	seconds := 1200 * time.Millisecond
 	repeats := 3
 
-	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
-		audit_seed_docs(db, t, 50)
+	db := audit_setup(t, backend)
+	audit_seed_auth(db, t)
+	audit_seed_docs(db, t, 50)
 
-		for _, mode := range []string{"pooled", "perreq"} {
-			for _, ph := range phases {
-				for rep := 0; rep < repeats; rep++ {
-					// unique history id prefix per phase+rep so integrity counts
-					// cannot accumulate across scenarios sharing the test DB
-					sig := fmt.Sprintf("d_%s_%d_%d_%d", mode, ph.readers, ph.writers, rep)
-					stats := &audit_stats{}
-					var w_ops, w_errs atomic.Int64
-					var panic_cnt atomic.Int64
-					deadline := time.Now().Add(seconds)
+	for _, ph := range phases {
+		for rep := 0; rep < repeats; rep++ {
+			// unique history id prefix per phase+rep so integrity counts
+			// cannot accumulate across scenarios sharing the test DB
+			sig := fmt.Sprintf("d_%s_%d_%d_%d", mode, ph.readers, ph.writers, rep)
+			stats := &audit_stats{}
+			var w_ops, w_errs atomic.Int64
+			var panic_cnt atomic.Int64
+			deadline := time.Now().Add(seconds)
 
-					var wg sync.WaitGroup
-					for r := 0; r < ph.readers; r++ {
-						wg.Add(1)
-						go func(r int) {
-							defer wg.Done()
-							defer func() {
-								if rec := recover(); rec != nil {
-									panic_cnt.Add(1)
-								}
-							}()
-							var conn *sql.DB
-							if mode == "pooled" {
-								conn = tool.DB_connect()
-								defer conn.Close()
-							}
-							i := 0
-							for time.Now().Before(deadline) {
-								c := conn
-								if mode == "perreq" {
-									c = tool.DB_connect()
-								}
-								t0 := time.Now()
-								_ = tool.Get_user_auth(c, "admin_ip")
-								found := ""
-								err := c.QueryRow(
-									`select data from data where title = ?`,
-									fmt.Sprintf("audit_%03d", (r+i)%50),
-								).Scan(&found)
-								rows := tool.Query_DB(c,
-									`select title from data where title like 'audit_%' order by title limit 10`)
-								n := 0
-								for rows.Next() {
-									var s string
-									if rows.Scan(&s) == nil {
-										n++
-									}
-								}
-								rows.Close()
-								if err != nil || n == 0 {
-									err = fmt.Errorf("read failed: %v (n=%d)", err, n)
-									stats.record(time.Since(t0), err)
-								} else {
-									stats.record(time.Since(t0), nil)
-								}
-								if mode == "perreq" {
-									c.Close()
-								}
-								i++
-							}
-						}(r)
+			var wg sync.WaitGroup
+			for r := 0; r < ph.readers; r++ {
+				wg.Add(1)
+				go func(r int) {
+					defer wg.Done()
+					defer func() {
+						if rec := recover(); rec != nil {
+							panic_cnt.Add(1)
+						}
+					}()
+					var conn *sql.DB
+					if mode == "pooled" {
+						conn = tool.DB_connect()
+						defer conn.Close()
 					}
-					for w := 0; w < ph.writers; w++ {
-						wg.Add(1)
-						go func(w int) {
-							defer wg.Done()
-							defer func() {
-								if rec := recover(); rec != nil {
-									panic_cnt.Add(1)
-								}
-							}()
-							var conn *sql.DB
-							if mode == "pooled" {
-								conn = tool.DB_connect()
-								defer conn.Close()
+					i := 0
+					for time.Now().Before(deadline) {
+						c := conn
+						if mode == "perreq" {
+							c = tool.DB_connect()
+						}
+						t0 := time.Now()
+						_ = tool.Get_user_auth(c, "admin_ip")
+						found := ""
+						err := c.QueryRow(
+							`select data from data where title = ?`,
+							fmt.Sprintf("audit_%03d", (r+i)%50),
+						).Scan(&found)
+						rows := tool.Query_DB(c,
+							`select title from data where title like 'audit_%' order by title limit 10`)
+						n := 0
+						for rows.Next() {
+							var s string
+							if rows.Scan(&s) == nil {
+								n++
 							}
-							i := 0
-							for time.Now().Before(deadline) {
-								c := conn
-								if mode == "perreq" {
-									c = tool.DB_connect()
-								}
-								_, err := c.Exec(
-									`insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, '', '')`,
-									fmt.Sprintf("%s_%d_%d", sig, w, i), fmt.Sprintf("audit_%03d", w%50), "rev",
-									"2026-01-01 00:00:00", "admin_ip", "audit", "+1",
-								)
-								if mode == "perreq" {
-									c.Close()
-								}
-								if err != nil {
-									w_errs.Add(1)
-									if busy, label := audit_classify(err); busy {
-										stats.busy.Add(1)
-										_ = label
-									}
-									stats.errs.Add(1)
-								} else {
-									w_ops.Add(1)
-								}
-								i++
-							}
-						}(w)
+						}
+						rows.Close()
+						if err != nil || n == 0 {
+							err = fmt.Errorf("read failed: %v (n=%d)", err, n)
+							stats.record(time.Since(t0), err)
+						} else {
+							stats.record(time.Since(t0), nil)
+						}
+						if mode == "perreq" {
+							c.Close()
+						}
+						i++
 					}
-					wg.Wait()
-
-					got := 0
-					_ = tool.QueryRow_DB(db, fmt.Sprintf(`select count(*) from history where id like '%s_%%'`, sig), []any{&got})
-					want := int(w_ops.Load())
-					p50, p95, p99 := stats.summary()
-					audit_record(t, map[string]any{
-						"type": "D", "backend": backend, "mode": mode,
-						"readers": ph.readers, "writers": ph.writers, "rep": rep,
-						"reads_ok": stats.ops.Load(), "read_errs": stats.errs.Load(),
-						"write_ok": w_ops.Load(), "write_errs": w_errs.Load(),
-						"panics": panic_cnt.Load(), "integrity_match": got == want,
-						"p50": p50, "p95": p95, "p99": p99, "secs": seconds.Seconds(),
-					})
-					if got != want {
-						t.Errorf("D %s %s %dR+%dW rep%d: history rows=%d want=%d (lost writes)",
-							backend, mode, ph.readers, ph.writers, rep, got, want)
-					}
-					if stats.errs.Load() != 0 || w_errs.Load() != 0 || panic_cnt.Load() != 0 {
-						t.Errorf("D %s %s %dR+%dW rep%d: read_errs=%d write_errs=%d panics=%d",
-							backend, mode, ph.readers, ph.writers, rep,
-							stats.errs.Load(), w_errs.Load(), panic_cnt.Load())
-					}
-					t.Logf("D %s %s %dR+%dW rep%d reads=%d(w%d) writes=%d(e%d) p99=%.4f panics=%d",
-						backend, mode, ph.readers, ph.writers, rep,
-						stats.ops.Load(), stats.errs.Load(), w_ops.Load(), w_errs.Load(), p99, panic_cnt.Load())
-				}
+				}(r)
 			}
+			for w := 0; w < ph.writers; w++ {
+				wg.Add(1)
+				go func(w int) {
+					defer wg.Done()
+					defer func() {
+						if rec := recover(); rec != nil {
+							panic_cnt.Add(1)
+						}
+					}()
+					var conn *sql.DB
+					if mode == "pooled" {
+						conn = tool.DB_connect()
+						defer conn.Close()
+					}
+					i := 0
+					for time.Now().Before(deadline) {
+						c := conn
+						if mode == "perreq" {
+							c = tool.DB_connect()
+						}
+						_, err := c.Exec(
+							`insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, '', '')`,
+							fmt.Sprintf("%s_%d_%d", sig, w, i), fmt.Sprintf("audit_%03d", w%50), "rev",
+							"2026-01-01 00:00:00", "admin_ip", "audit", "+1",
+						)
+						if mode == "perreq" {
+							c.Close()
+						}
+						if err != nil {
+							w_errs.Add(1)
+							if busy, label := audit_classify(err); busy {
+								stats.busy.Add(1)
+								_ = label
+							}
+							stats.errs.Add(1)
+						} else {
+							w_ops.Add(1)
+						}
+						i++
+					}
+				}(w)
+			}
+			wg.Wait()
+
+			got := 0
+			_ = tool.QueryRow_DB(db, fmt.Sprintf(`select count(*) from history where id like '%s_%%'`, sig), []any{&got})
+			want := int(w_ops.Load())
+			p50, p95, p99 := stats.summary()
+			audit_record(t, map[string]any{
+				"type": "D", "backend": backend, "mode": mode,
+				"readers": ph.readers, "writers": ph.writers, "rep": rep,
+				"reads_ok": stats.ops.Load(), "read_errs": stats.errs.Load(),
+				"write_ok": w_ops.Load(), "write_errs": w_errs.Load(),
+				"panics": panic_cnt.Load(), "integrity_match": got == want,
+				"p50": p50, "p95": p95, "p99": p99, "secs": seconds.Seconds(),
+			})
+			if got != want {
+				t.Errorf("D %s %s %dR+%dW rep%d: history rows=%d want=%d (lost writes)",
+					backend, mode, ph.readers, ph.writers, rep, got, want)
+			}
+			if stats.errs.Load() != 0 || w_errs.Load() != 0 || panic_cnt.Load() != 0 {
+				t.Errorf("D %s %s %dR+%dW rep%d: read_errs=%d write_errs=%d panics=%d",
+					backend, mode, ph.readers, ph.writers, rep,
+					stats.errs.Load(), w_errs.Load(), panic_cnt.Load())
+			}
+			t.Logf("D %s %s %dR+%dW rep%d reads=%d(w%d) writes=%d(e%d) p99=%.4f panics=%d",
+				backend, mode, ph.readers, ph.writers, rep,
+				stats.ops.Load(), stats.errs.Load(), w_ops.Load(), w_errs.Load(), p99, panic_cnt.Load())
 		}
 	}
+}
+
+func Test_audit_D_mixed_load_sqlite_pooled(t *testing.T) {
+	audit_mixed_load_mode(t, "sqlite", "pooled")
+}
+
+func Test_audit_D_mixed_load_sqlite_perreq(t *testing.T) {
+	audit_mixed_load_mode(t, "sqlite", "perreq")
+}
+
+func Test_audit_D_mixed_load_turso_pooled(t *testing.T) {
+	audit_mixed_load_mode(t, "turso", "pooled")
+}
+
+func Test_audit_D_mixed_load_turso_perreq(t *testing.T) {
+	audit_mixed_load_mode(t, "turso", "perreq")
 }
 
 // ---------------------------------------------------------------- E
@@ -587,137 +601,144 @@ func Test_audit_D_mixed_load(t *testing.T) {
 // Test_audit_E_locks_and_transactions: long read snapshot vs writer, long write
 // tx vs second writer (finite busy timeout), explicit failure classification,
 // rollback atomicity, canceled context recovery.
-func Test_audit_E_locks_and_transactions(t *testing.T) {
-	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
-		audit_seed_docs(db, t, 10)
+func audit_locks_and_transactions_backend(t *testing.T, backend string) {
+	t.Helper()
+	db := audit_setup(t, backend)
+	audit_seed_auth(db, t)
+	audit_seed_docs(db, t, 10)
 
-		// E1: long read transaction while a writer inserts
-		rtx, err := db.Begin()
-		if err != nil {
-			t.Fatalf("E1 %s begin: %v", backend, err)
-		}
-		var one int
-		if err := rtx.QueryRow(`select count(*) from data`).Scan(&one); err != nil {
-			t.Fatalf("E1 %s read: %v", backend, err)
-		}
-		w_conn := tool.DB_connect()
-		t0 := time.Now()
-		_, w_err := w_conn.Exec(
-			`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e1','audit_e1','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
-		w_secs := time.Since(t0).Seconds()
-		_ = rtx.Rollback()
-		tool.DB_close(w_conn)
-		audit_record(t, map[string]any{
-			"type": "E1_read_tx_vs_writer", "backend": backend,
-			"writer_ok": w_err == nil, "writer_secs": w_secs, "err": err_str(w_err),
-		})
-		if w_err != nil {
-			t.Errorf("E1 %s: writer failed during read snapshot: %v", backend, w_err)
-		}
-		t.Logf("E1 %s writer_ok=%t writer_secs=%.3f", backend, w_err == nil, w_secs)
-
-		// E2: 2s write tx, second writer must succeed via busy timeout
-		hold_done := make(chan struct{})
-		go func() {
-			defer close(hold_done)
-			_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
-				if _, err := tx.Exec(`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e2h','audit_e2','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`); err != nil {
-					return err
-				}
-				time.Sleep(2 * time.Second)
-				return nil
-			})
-		}()
-		time.Sleep(200 * time.Millisecond)
-		c2 := tool.DB_connect()
-		t0 = time.Now()
-		_, e2_err := c2.Exec(
-			`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e2','audit_e2','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
-		e2_secs := time.Since(t0).Seconds()
-		tool.DB_close(c2)
-		<-hold_done
-		audit_record(t, map[string]any{
-			"type": "E2_write_hold_2s", "backend": backend,
-			"second_ok": e2_err == nil, "second_secs": e2_secs, "err": err_str(e2_err),
-		})
-		if e2_err != nil {
-			t.Errorf("E2 %s: second writer failed while hold=2s (< busy_timeout 5s): %v (%.2fs)", backend, e2_err, e2_secs)
-		}
-		t.Logf("E2 %s second_ok=%t second_secs=%.3f", backend, e2_err == nil, e2_secs)
-
-		// E3: 8s write tx, second writer must fail explicitly within a finite
-		// window (busy_timeout 5s) - never hang forever, never corrupt.
-		hold8_done := make(chan struct{})
-		go func() {
-			defer close(hold8_done)
-			_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
-				if _, err := tx.Exec(`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e3h','audit_e3','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`); err != nil {
-					return err
-				}
-				time.Sleep(8 * time.Second)
-				return nil
-			})
-		}()
-		time.Sleep(200 * time.Millisecond)
-		c3 := tool.DB_connect()
-		t0 = time.Now()
-		_, e3_err := c3.Exec(
-			`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e3','audit_e3','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
-		e3_secs := time.Since(t0).Seconds()
-		tool.DB_close(c3)
-		<-hold8_done
-		busy3, label3 := audit_classify(e3_err)
-		audit_record(t, map[string]any{
-			"type": "E3_write_hold_8s", "backend": backend,
-			"second_failed": e3_err != nil, "busy": busy3, "label": label3,
-			"second_secs": e3_secs, "err": err_str(e3_err),
-		})
-		if e3_secs > 10 {
-			t.Errorf("E3 %s: second writer blocked %.1fs (must fail within busy_timeout window)", backend, e3_secs)
-		}
-		if e3_err == nil {
-			t.Errorf("E3 %s: second writer succeeded while 8s hold expected explicit busy failure", backend)
-		}
-		t.Logf("E3 %s failed=%t busy=%t label=%s secs=%.2f", backend, e3_err != nil, busy3, label3, e3_secs)
-
-		// E4: rollback must leave no partial rows
-		_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
-			for i := 0; i < 3; i++ {
-				if _, err := tx.Exec(
-					`insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, 'audit_e4','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`,
-					fmt.Sprintf("e4_%d", i)); err != nil {
-					return err
-				}
-			}
-			return errors.New("intentional rollback")
-		})
-		n := 0
-		_ = tool.QueryRow_DB(db, `select count(*) from history where title = 'audit_e4'`, []any{&n})
-		audit_record(t, map[string]any{"type": "E4_rollback", "backend": backend, "partial_rows": n})
-		if n != 0 {
-			t.Errorf("E4 %s: rollback left %d partial rows", backend, n)
-		}
-
-		// E5: canceled context must not poison the connection
-		c5 := tool.DB_connect()
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		_, cancel_err := c5.ExecContext(ctx, `insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e5','audit_e5','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
-		_ = cancel_err
-		var ping int
-		ping_err := c5.QueryRow(`select 1`).Scan(&ping)
-		tool.DB_close(c5)
-		audit_record(t, map[string]any{
-			"type": "E5_cancel", "backend": backend,
-			"cancel_err": err_str(cancel_err), "conn_usable_after": ping_err == nil,
-		})
-		if ping_err != nil {
-			t.Errorf("E5 %s: connection unusable after canceled request: %v", backend, ping_err)
-		}
-		t.Logf("E5 %s cancel_err=%v usable_after=%t", backend, cancel_err, ping_err == nil)
+	// E1: long read transaction while a writer inserts
+	rtx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("E1 %s begin: %v", backend, err)
 	}
+	var one int
+	if err := rtx.QueryRow(`select count(*) from data`).Scan(&one); err != nil {
+		t.Fatalf("E1 %s read: %v", backend, err)
+	}
+	w_conn := tool.DB_connect()
+	t0 := time.Now()
+	_, w_err := w_conn.Exec(
+		`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e1','audit_e1','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
+	w_secs := time.Since(t0).Seconds()
+	_ = rtx.Rollback()
+	tool.DB_close(w_conn)
+	audit_record(t, map[string]any{
+		"type": "E1_read_tx_vs_writer", "backend": backend,
+		"writer_ok": w_err == nil, "writer_secs": w_secs, "err": err_str(w_err),
+	})
+	if w_err != nil {
+		t.Errorf("E1 %s: writer failed during read snapshot: %v", backend, w_err)
+	}
+	t.Logf("E1 %s writer_ok=%t writer_secs=%.3f", backend, w_err == nil, w_secs)
+
+	// E2: 2s write tx, second writer must succeed via busy timeout
+	hold_done := make(chan struct{})
+	go func() {
+		defer close(hold_done)
+		_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
+			if _, err := tx.Exec(`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e2h','audit_e2','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`); err != nil {
+				return err
+			}
+			time.Sleep(2 * time.Second)
+			return nil
+		})
+	}()
+	time.Sleep(200 * time.Millisecond)
+	c2 := tool.DB_connect()
+	t0 = time.Now()
+	_, e2_err := c2.Exec(
+		`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e2','audit_e2','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
+	e2_secs := time.Since(t0).Seconds()
+	tool.DB_close(c2)
+	<-hold_done
+	audit_record(t, map[string]any{
+		"type": "E2_write_hold_2s", "backend": backend,
+		"second_ok": e2_err == nil, "second_secs": e2_secs, "err": err_str(e2_err),
+	})
+	if e2_err != nil {
+		t.Errorf("E2 %s: second writer failed while hold=2s (< busy_timeout 5s): %v (%.2fs)", backend, e2_err, e2_secs)
+	}
+	t.Logf("E2 %s second_ok=%t second_secs=%.3f", backend, e2_err == nil, e2_secs)
+
+	// E3: 8s write tx, second writer must fail explicitly within a finite
+	// window (busy_timeout 5s) - never hang forever, never corrupt.
+	hold8_done := make(chan struct{})
+	go func() {
+		defer close(hold8_done)
+		_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
+			if _, err := tx.Exec(`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e3h','audit_e3','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`); err != nil {
+				return err
+			}
+			time.Sleep(8 * time.Second)
+			return nil
+		})
+	}()
+	time.Sleep(200 * time.Millisecond)
+	c3 := tool.DB_connect()
+	t0 = time.Now()
+	_, e3_err := c3.Exec(
+		`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e3','audit_e3','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
+	e3_secs := time.Since(t0).Seconds()
+	tool.DB_close(c3)
+	<-hold8_done
+	busy3, label3 := audit_classify(e3_err)
+	audit_record(t, map[string]any{
+		"type": "E3_write_hold_8s", "backend": backend,
+		"second_failed": e3_err != nil, "busy": busy3, "label": label3,
+		"second_secs": e3_secs, "err": err_str(e3_err),
+	})
+	if e3_secs > 10 {
+		t.Errorf("E3 %s: second writer blocked %.1fs (must fail within busy_timeout window)", backend, e3_secs)
+	}
+	if e3_err == nil {
+		t.Errorf("E3 %s: second writer succeeded while 8s hold expected explicit busy failure", backend)
+	}
+	t.Logf("E3 %s failed=%t busy=%t label=%s secs=%.2f", backend, e3_err != nil, busy3, label3, e3_secs)
+
+	// E4: rollback must leave no partial rows
+	_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
+		for i := 0; i < 3; i++ {
+			if _, err := tx.Exec(
+				`insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, 'audit_e4','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`,
+				fmt.Sprintf("e4_%d", i)); err != nil {
+				return err
+			}
+		}
+		return errors.New("intentional rollback")
+	})
+	n := 0
+	_ = tool.QueryRow_DB(db, `select count(*) from history where title = 'audit_e4'`, []any{&n})
+	audit_record(t, map[string]any{"type": "E4_rollback", "backend": backend, "partial_rows": n})
+	if n != 0 {
+		t.Errorf("E4 %s: rollback left %d partial rows", backend, n)
+	}
+
+	// E5: canceled context must not poison the connection
+	c5 := tool.DB_connect()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, cancel_err := c5.ExecContext(ctx, `insert into history (id, title, data, date, ip, send, leng, hide, type) values ('e5','audit_e5','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`)
+	_ = cancel_err
+	var ping int
+	ping_err := c5.QueryRow(`select 1`).Scan(&ping)
+	tool.DB_close(c5)
+	audit_record(t, map[string]any{
+		"type": "E5_cancel", "backend": backend,
+		"cancel_err": err_str(cancel_err), "conn_usable_after": ping_err == nil,
+	})
+	if ping_err != nil {
+		t.Errorf("E5 %s: connection unusable after canceled request: %v", backend, ping_err)
+	}
+	t.Logf("E5 %s cancel_err=%v usable_after=%t", backend, cancel_err, ping_err == nil)
+}
+
+func Test_audit_E_locks_and_transactions_sqlite(t *testing.T) {
+	audit_locks_and_transactions_backend(t, "sqlite")
+}
+
+func Test_audit_E_locks_and_transactions_turso(t *testing.T) {
+	audit_locks_and_transactions_backend(t, "turso")
 }
 
 func err_str(err error) string {
@@ -1191,136 +1212,143 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 // ---------------------------------------------------------------- I
 
 // Test_audit_I_integrity: counters, unique keys, and engine integrity checks.
-func Test_audit_I_integrity(t *testing.T) {
-	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
+func audit_integrity_backend(t *testing.T, backend string) {
+	t.Helper()
+	db := audit_setup(t, backend)
+	audit_seed_auth(db, t)
 
-		if _, err := db.Exec(`create table audit_counter (k text primary key, v integer)`); err != nil {
-			t.Fatalf("I %s create counter: %v", backend, err)
-		}
-		if _, err := db.Exec(`insert into audit_counter values ('c', 0)`); err != nil {
-			t.Fatalf("I %s seed counter: %v", backend, err)
-		}
-		if _, err := db.Exec(`create table audit_unique (k text primary key)`); err != nil {
-			t.Fatalf("I %s create unique: %v", backend, err)
-		}
-
-		// I1: single-statement atomic increments from 8 workers
-		var i1_errs atomic.Int64
-		var wg sync.WaitGroup
-		for w := 0; w < 8; w++ {
-			wg.Add(1)
-			go func(w int) {
-				defer wg.Done()
-				conn := tool.DB_connect()
-				defer conn.Close()
-				for i := 0; i < 50; i++ {
-					if _, err := conn.Exec(`update audit_counter set v = v + 1 where k = 'c'`); err != nil {
-						i1_errs.Add(1)
-					}
-				}
-			}(w)
-		}
-		wg.Wait()
-		v1 := 0
-		_ = tool.QueryRow_DB(db, `select v from audit_counter where k = 'c'`, []any{&v1})
-		audit_record(t, map[string]any{
-			"type": "I1_counter_atomic", "backend": backend,
-			"want": 400, "got": v1, "errs": i1_errs.Load(),
-		})
-		if v1 != 400 || i1_errs.Load() != 0 {
-			t.Errorf("I1 %s: counter=%d want 400, errs=%d (lost updates)", backend, v1, i1_errs.Load())
-		}
-		t.Logf("I1 %s counter=%d/400 errs=%d", backend, v1, i1_errs.Load())
-
-		// I2: read-modify-write across a transaction (snapshot isolation probe).
-		// No retries: each lost race must surface as an explicit error.
-		if _, err := db.Exec(`update audit_counter set v = 0 where k = 'c'`); err != nil {
-			t.Fatalf("I2 reset: %v", err)
-		}
-		var i2_ok, i2_conflict atomic.Int64
-		for w := 0; w < 8; w++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				conn := tool.DB_connect()
-				defer conn.Close()
-				for i := 0; i < 10; i++ {
-					err := tool.DB_transaction(conn, func(tx *sql.Tx) error {
-						cur := 0
-						if err := tx.QueryRow(`select v from audit_counter where k = 'c'`).Scan(&cur); err != nil {
-							return err
-						}
-						time.Sleep(2 * time.Millisecond)
-						_, err := tx.Exec(`update audit_counter set v = ? where k = 'c'`, cur+1)
-						return err
-					})
-					if err != nil {
-						i2_conflict.Add(1)
-					} else {
-						i2_ok.Add(1)
-					}
-				}
-			}()
-		}
-		wg.Wait()
-		v2 := 0
-		_ = tool.QueryRow_DB(db, `select v from audit_counter where k = 'c'`, []any{&v2})
-		integrity := v2 == int(i2_ok.Load()) // no silent lost updates
-		audit_record(t, map[string]any{
-			"type": "I2_rmw_snapshot", "backend": backend,
-			"committed": i2_ok.Load(), "explicit_conflicts": i2_conflict.Load(),
-			"final_v": v2, "no_silent_lost_update": integrity,
-		})
-		if !integrity {
-			t.Errorf("I2 %s: silent lost update: committed=%d final_v=%d", backend, i2_ok.Load(), v2)
-		}
-		t.Logf("I2 %s committed=%d conflicts=%d final_v=%d integrity=%t",
-			backend, i2_ok.Load(), i2_conflict.Load(), v2, integrity)
-
-		// I3: unique key - concurrent identical inserts, exactly one winner
-		var i3_ok, i3_dup atomic.Int64
-		for w := 0; w < 8; w++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				conn := tool.DB_connect()
-				defer conn.Close()
-				_, err := conn.Exec(`insert into audit_unique values ('same')`)
-				if err != nil {
-					if busy, label := audit_classify(err); !busy && strings.Contains(label, "CONSTRAINT") {
-						i3_dup.Add(1)
-					} else {
-						t.Logf("I3 %s unexpected insert error: %v (%s)", backend, err, label)
-					}
-				} else {
-					i3_ok.Add(1)
-				}
-			}()
-		}
-		wg.Wait()
-		audit_record(t, map[string]any{
-			"type": "I3_unique", "backend": backend,
-			"winners": i3_ok.Load(), "constraint_rejects": i3_dup.Load(),
-		})
-		if i3_ok.Load() != 1 || i3_dup.Load() != 7 {
-			t.Errorf("I3 %s: winners=%d rejects=%d, want 1/7", backend, i3_ok.Load(), i3_dup.Load())
-		}
-		t.Logf("I3 %s winners=%d rejects=%d", backend, i3_ok.Load(), i3_dup.Load())
-
-		// I4: engine integrity check (where supported)
-		var ic string
-		ic_err := db.QueryRow(`pragma integrity_check`).Scan(&ic)
-		audit_record(t, map[string]any{
-			"type": "I4_integrity_check", "backend": backend,
-			"supported": ic_err == nil, "result": ic, "err": err_str(ic_err),
-		})
-		if ic_err == nil && ic != "ok" {
-			t.Errorf("I4 %s: integrity_check = %q", backend, ic)
-		}
-		t.Logf("I4 %s integrity_check=%q err=%v", backend, ic, ic_err)
+	if _, err := db.Exec(`create table audit_counter (k text primary key, v integer)`); err != nil {
+		t.Fatalf("I %s create counter: %v", backend, err)
 	}
+	if _, err := db.Exec(`insert into audit_counter values ('c', 0)`); err != nil {
+		t.Fatalf("I %s seed counter: %v", backend, err)
+	}
+	if _, err := db.Exec(`create table audit_unique (k text primary key)`); err != nil {
+		t.Fatalf("I %s create unique: %v", backend, err)
+	}
+
+	// I1: single-statement atomic increments from 8 workers
+	var i1_errs atomic.Int64
+	var wg sync.WaitGroup
+	for w := 0; w < 8; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			conn := tool.DB_connect()
+			defer conn.Close()
+			for i := 0; i < 50; i++ {
+				if _, err := conn.Exec(`update audit_counter set v = v + 1 where k = 'c'`); err != nil {
+					i1_errs.Add(1)
+				}
+			}
+		}(w)
+	}
+	wg.Wait()
+	v1 := 0
+	_ = tool.QueryRow_DB(db, `select v from audit_counter where k = 'c'`, []any{&v1})
+	audit_record(t, map[string]any{
+		"type": "I1_counter_atomic", "backend": backend,
+		"want": 400, "got": v1, "errs": i1_errs.Load(),
+	})
+	if v1 != 400 || i1_errs.Load() != 0 {
+		t.Errorf("I1 %s: counter=%d want 400, errs=%d (lost updates)", backend, v1, i1_errs.Load())
+	}
+	t.Logf("I1 %s counter=%d/400 errs=%d", backend, v1, i1_errs.Load())
+
+	// I2: read-modify-write across a transaction (snapshot isolation probe).
+	// No retries: each lost race must surface as an explicit error.
+	if _, err := db.Exec(`update audit_counter set v = 0 where k = 'c'`); err != nil {
+		t.Fatalf("I2 reset: %v", err)
+	}
+	var i2_ok, i2_conflict atomic.Int64
+	for w := 0; w < 8; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			conn := tool.DB_connect()
+			defer conn.Close()
+			for i := 0; i < 10; i++ {
+				err := tool.DB_transaction(conn, func(tx *sql.Tx) error {
+					cur := 0
+					if err := tx.QueryRow(`select v from audit_counter where k = 'c'`).Scan(&cur); err != nil {
+						return err
+					}
+					time.Sleep(2 * time.Millisecond)
+					_, err := tx.Exec(`update audit_counter set v = ? where k = 'c'`, cur+1)
+					return err
+				})
+				if err != nil {
+					i2_conflict.Add(1)
+				} else {
+					i2_ok.Add(1)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	v2 := 0
+	_ = tool.QueryRow_DB(db, `select v from audit_counter where k = 'c'`, []any{&v2})
+	integrity := v2 == int(i2_ok.Load()) // no silent lost updates
+	audit_record(t, map[string]any{
+		"type": "I2_rmw_snapshot", "backend": backend,
+		"committed": i2_ok.Load(), "explicit_conflicts": i2_conflict.Load(),
+		"final_v": v2, "no_silent_lost_update": integrity,
+	})
+	if !integrity {
+		t.Errorf("I2 %s: silent lost update: committed=%d final_v=%d", backend, i2_ok.Load(), v2)
+	}
+	t.Logf("I2 %s committed=%d conflicts=%d final_v=%d integrity=%t",
+		backend, i2_ok.Load(), i2_conflict.Load(), v2, integrity)
+
+	// I3: unique key - concurrent identical inserts, exactly one winner
+	var i3_ok, i3_dup atomic.Int64
+	for w := 0; w < 8; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			conn := tool.DB_connect()
+			defer conn.Close()
+			_, err := conn.Exec(`insert into audit_unique values ('same')`)
+			if err != nil {
+				if busy, label := audit_classify(err); !busy && strings.Contains(label, "CONSTRAINT") {
+					i3_dup.Add(1)
+				} else {
+					t.Logf("I3 %s unexpected insert error: %v (%s)", backend, err, label)
+				}
+			} else {
+				i3_ok.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	audit_record(t, map[string]any{
+		"type": "I3_unique", "backend": backend,
+		"winners": i3_ok.Load(), "constraint_rejects": i3_dup.Load(),
+	})
+	if i3_ok.Load() != 1 || i3_dup.Load() != 7 {
+		t.Errorf("I3 %s: winners=%d rejects=%d, want 1/7", backend, i3_ok.Load(), i3_dup.Load())
+	}
+	t.Logf("I3 %s winners=%d rejects=%d", backend, i3_ok.Load(), i3_dup.Load())
+
+	// I4: engine integrity check (where supported)
+	var ic string
+	ic_err := db.QueryRow(`pragma integrity_check`).Scan(&ic)
+	audit_record(t, map[string]any{
+		"type": "I4_integrity_check", "backend": backend,
+		"supported": ic_err == nil, "result": ic, "err": err_str(ic_err),
+	})
+	if ic_err == nil && ic != "ok" {
+		t.Errorf("I4 %s: integrity_check = %q", backend, ic)
+	}
+	t.Logf("I4 %s integrity_check=%q err=%v", backend, ic, ic_err)
+}
+
+func Test_audit_I_integrity_sqlite(t *testing.T) {
+	audit_integrity_backend(t, "sqlite")
+}
+
+func Test_audit_I_integrity_turso(t *testing.T) {
+	audit_integrity_backend(t, "turso")
 }
 
 // ---------------------------------------------------------------- stress (opt-in)

@@ -47,21 +47,50 @@ var search_index_recovery_scenarios = []string{
 	"content_divergence",
 }
 
-func Test_Search_index_recovery_scenarios(t *testing.T) {
+func search_index_recovery_run_part(t *testing.T, part int, parts int) {
+	t.Helper()
+	cases := []struct {
+		backend  string
+		scenario string
+	}{}
 	for _, backend := range []string{"sqlite", "turso"} {
 		for _, scenario := range search_index_recovery_scenarios {
-			t.Run(backend+"/"+scenario, func(t *testing.T) {
-				search_index_recovery_run_child(t, backend, scenario, "")
-			})
+			cases = append(cases, struct {
+				backend  string
+				scenario string
+			}{backend: backend, scenario: scenario})
 		}
 	}
-
-	if os.Getenv("MYSQL_AUDIT_DSN") != "" {
+	for index, test_case := range cases {
+		if index%parts != part {
+			continue
+		}
+		t.Run(test_case.backend+"/"+test_case.scenario, func(t *testing.T) {
+			search_index_recovery_run_child(t, test_case.backend, test_case.scenario, "")
+		})
+	}
+	if part == 0 && os.Getenv("MYSQL_AUDIT_DSN") != "" {
 		t.Run("mysql/startup_and_corrupt_metadata", func(t *testing.T) {
 			mysql_config, _ := search_index_recovery_mysql_setup(t)
 			search_index_recovery_run_child(t, "mysql", "metadata_corruption", mysql_config)
 		})
 	}
+}
+
+func Test_Search_index_recovery_scenarios_0(t *testing.T) {
+	search_index_recovery_run_part(t, 0, 4)
+}
+
+func Test_Search_index_recovery_scenarios_1(t *testing.T) {
+	search_index_recovery_run_part(t, 1, 4)
+}
+
+func Test_Search_index_recovery_scenarios_2(t *testing.T) {
+	search_index_recovery_run_part(t, 2, 4)
+}
+
+func Test_Search_index_recovery_scenarios_3(t *testing.T) {
+	search_index_recovery_run_part(t, 3, 4)
 }
 
 func search_index_recovery_run_child(t *testing.T, backend string, scenario string, mysql_config string) {
@@ -389,12 +418,8 @@ func Test_Search_index_recovery_child(t *testing.T) {
 		}
 	case "runtime_directory_loss":
 		search_index_recovery_wait_for_indexes(t, 10*time.Second)
-		if err := os.RemoveAll(document_index_directory); err != nil {
-			t.Fatalf("remove active document index: %v", err)
-		}
-		if err := os.RemoveAll(bbs_index_directory); err != nil {
-			t.Fatalf("remove active BBS index: %v", err)
-		}
+		Search_index_recovery_remove_directory(t, document_index_directory)
+		Search_index_recovery_remove_directory(t, bbs_index_directory)
 		time.Sleep(search_index_runtime_wait)
 		_ = tool.Search_index_ready()
 		_ = tool.Search_bbs_index_ready()
@@ -745,6 +770,25 @@ func search_index_recovery_wait_for_indexes(t *testing.T, timeout time.Duration)
 	t.Helper()
 	if !search_index_recovery_wait_for_indexes_result(timeout) {
 		t.Fatal("document/BBS indexes did not recover")
+	}
+}
+
+// Search_index_recovery_remove_directory removes an active index directory
+// while Bleve may still be flushing files into it. RemoveAll can return
+// ENOTEMPTY when a background write lands during the recursive deletion, so
+// retry briefly until the directory is gone.
+func Search_index_recovery_remove_directory(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		err := os.RemoveAll(path)
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("remove active index %s: %v", path, err)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

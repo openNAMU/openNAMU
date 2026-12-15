@@ -151,264 +151,271 @@ func io_copy_discard(resp *http.Response) {
 }
 
 // Test_audit_http_routes: real-route scenarios for both backends.
-func Test_audit_http_routes(t *testing.T) {
-	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
-		audit_seed_docs(db, t, 10)
+func audit_http_routes_backend(t *testing.T, backend string) {
+	t.Helper()
+	db := audit_setup(t, backend)
+	audit_seed_auth(db, t)
+	audit_seed_docs(db, t, 10)
 
-		var panic_cnt atomic.Int64
-		ts := audit_http_server(t, &panic_cnt)
+	var panic_cnt atomic.Int64
+	ts := audit_http_server(t, &panic_cnt)
 
-		// B-http: 16 concurrent edits to 16 distinct documents
-		{
-			var wg sync.WaitGroup
-			var ok_cnt, bad_cnt atomic.Int64
-			var first_bad atomic.Value
-			start := time.Now()
-			for w := 0; w < 16; w++ {
-				wg.Add(1)
-				go func(w int) {
-					defer wg.Done()
-					doc := fmt.Sprintf("audit_http_b%02d", w)
-					status, kind, detail := audit_post_edit(t, ts, doc, "content "+doc, "audit b", "")
-					if kind == "ok" {
-						ok_cnt.Add(1)
-					} else {
-						bad_cnt.Add(1)
-						first_bad.CompareAndSwap(nil, fmt.Sprintf("%s %d %s", kind, status, detail))
-					}
-				}(w)
-			}
-			wg.Wait()
-			elapsed := time.Since(start)
-
-			got_hist := 0
-			if !tool.QueryRow_DB(db, `select count(*) from history where title like 'audit_http_b%'`, []any{&got_hist}) {
-				t.Fatalf("B-http %s: count failed", backend)
-			}
-			got_data := 0
-			_ = tool.QueryRow_DB(db, `select count(*) from data where title like 'audit_http_b%'`, []any{&got_data})
-
-			// backlink integrity: edits contained no [[links]], so back rows for
-			// these titles must be absent; history/data must be exact.
-			audit_record(t, map[string]any{
-				"type": "B_http", "backend": backend,
-				"ok": ok_cnt.Load(), "bad": bad_cnt.Load(),
-				"hist": got_hist, "data": got_data,
-				"panics": panic_cnt.Load(), "secs": elapsed.Seconds(),
-				"first_bad": first_bad.Load(),
-			})
-			if ok_cnt.Load() != 16 || got_hist != 16 || got_data != 16 {
-				t.Errorf("B-http %s: ok=%d hist=%d data=%d (want 16 each), first_bad=%v",
-					backend, ok_cnt.Load(), got_hist, got_data, first_bad.Load())
-			}
-			t.Logf("B-http %s ok=%d bad=%d panics=%d %.2fs", backend, ok_cnt.Load(), bad_cnt.Load(), panic_cnt.Load(), elapsed.Seconds())
-		}
-
-		// C-http-1: 8 concurrent same-doc edits with a stale expected revision.
-		// Exactly one must win; the other 7 must get an explicit edit conflict.
-		// Classification uses the real Api_edit_post return map (the view layer
-		// only wraps it in localized HTML, which is not greppable reliably).
-		{
-			var ok_cnt, conflict_cnt, other_cnt atomic.Int64
-			var wg sync.WaitGroup
-			for w := 0; w < 8; w++ {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					api_err := route.Api_edit_post(
-						tool.Config{IP: "admin_ip", Session: &emptySession{}},
-						"audit_http_c", "content", "audit c", "yes", "0",
-					)
-					if api_err == nil {
-						ok_cnt.Add(1)
-					} else if api_err.Code == "edit conflict" {
-						conflict_cnt.Add(1)
-					} else {
-						other_cnt.Add(1)
-						t.Logf("C-http %s unexpected: %v", backend, api_err)
-					}
-				}()
-			}
-			wg.Wait()
-
-			got_hist := 0
-			_ = tool.QueryRow_DB(db, `select count(*) from history where title = 'audit_http_c'`, []any{&got_hist})
-			audit_record(t, map[string]any{
-				"type": "C_http_stale_rev", "backend": backend,
-				"ok": ok_cnt.Load(), "explicit_conflicts": conflict_cnt.Load(), "other": other_cnt.Load(),
-				"hist_rows": got_hist, "panics": panic_cnt.Load(),
-			})
-			if ok_cnt.Load() != 1 || conflict_cnt.Load() != 7 {
-				t.Errorf("C-http %s: ok=%d conflicts=%d other=%d, want 1 ok + 7 explicit conflicts",
-					backend, ok_cnt.Load(), conflict_cnt.Load(), other_cnt.Load())
-			}
-			if got_hist != 1 {
-				t.Errorf("C-http %s: history rows=%d, want 1 (no duplicate revisions)", backend, got_hist)
-			}
-			t.Logf("C-http %s ok=%d conflict=%d other=%d hist=%d", backend, ok_cnt.Load(), conflict_cnt.Load(), other_cnt.Load(), got_hist)
-		}
-
-		// C-http-2: 8 concurrent same-doc edits without expected_revision via the
-		// real HTTP route. All must succeed (serialized by the app-level save
-		// section); revision ids must be strictly increasing with no duplicates.
-		// The document already has 1 revision from C-http-1, so ids end at 9.
-		{
-			var ok_cnt, bad_cnt atomic.Int64
-			var wg sync.WaitGroup
-			for w := 0; w < 8; w++ {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					api_err := route.Api_edit_post(
-						tool.Config{IP: "admin_ip", Session: &emptySession{}},
-						"audit_http_c", "content", "audit c", "yes", "",
-					)
-					if api_err == nil {
-						ok_cnt.Add(1)
-					} else {
-						bad_cnt.Add(1)
-						t.Logf("C-http2 %s unexpected: %v", backend, api_err)
-					}
-				}()
-			}
-			wg.Wait()
-
-			rows := tool.Query_DB(db,
-				`select id from history where title = 'audit_http_c' order by cast(id as integer)`)
-			ids := []string{}
-			for rows.Next() {
-				var id string
-				if rows.Scan(&id) == nil {
-					ids = append(ids, id)
+	// B-http: 16 concurrent edits to 16 distinct documents
+	{
+		var wg sync.WaitGroup
+		var ok_cnt, bad_cnt atomic.Int64
+		var first_bad atomic.Value
+		start := time.Now()
+		for w := 0; w < 16; w++ {
+			wg.Add(1)
+			go func(w int) {
+				defer wg.Done()
+				doc := fmt.Sprintf("audit_http_b%02d", w)
+				status, kind, detail := audit_post_edit(t, ts, doc, "content "+doc, "audit b", "")
+				if kind == "ok" {
+					ok_cnt.Add(1)
+				} else {
+					bad_cnt.Add(1)
+					first_bad.CompareAndSwap(nil, fmt.Sprintf("%s %d %s", kind, status, detail))
 				}
-			}
-			rows.Close()
-			continuous := len(ids) == 9
-			if continuous {
-				for i, id := range ids {
-					if id != fmt.Sprintf("%d", i+1) {
-						continuous = false
-					}
-				}
-			}
-			audit_record(t, map[string]any{
-				"type": "C_http_no_rev", "backend": backend,
-				"ok": ok_cnt.Load(), "bad": bad_cnt.Load(),
-				"history_ids": strings.Join(ids, ","), "continuous": continuous,
-				"panics": panic_cnt.Load(),
-			})
-			if ok_cnt.Load() != 8 || !continuous {
-				t.Errorf("C-http2 %s: ok=%d ids=%v continuous=%t (want 8 ok, revisions 1..9 continuous)",
-					backend, ok_cnt.Load(), ids, continuous)
-			}
-			t.Logf("C-http2 %s ok=%d bad=%d ids=%s", backend, ok_cnt.Load(), bad_cnt.Load(), strings.Join(ids, ","))
+			}(w)
 		}
+		wg.Wait()
+		elapsed := time.Since(start)
 
-		// D-http: mixed real-route load - 8 readers (View_w + View_list_history)
-		// and 2 writers (distinct-doc edits) for ~2 seconds.
-		{
-			var read_ok, read_err, write_ok, write_bad atomic.Int64
-			var wg sync.WaitGroup
-			deadline := time.Now().Add(2 * time.Second)
-			for r := 0; r < 8; r++ {
-				wg.Add(1)
-				go func(r int) {
-					defer wg.Done()
-					client := &http.Client{Timeout: 10 * time.Second}
-					i := 0
-					for time.Now().Before(deadline) {
-						doc := fmt.Sprintf("audit_%03d", (r+i)%10)
-						resp, err := client.Get(ts.URL + "/w/" + doc_label(doc))
-						if err != nil {
-							read_err.Add(1)
-							continue
-						}
-						io_copy_discard(resp)
-						if resp.StatusCode == 200 {
-							read_ok.Add(1)
-						} else {
-							read_err.Add(1)
-						}
-						i++
-					}
-				}(r)
-			}
-			for w := 0; w < 2; w++ {
-				wg.Add(1)
-				go func(w int) {
-					defer wg.Done()
-					for i := 0; time.Now().Before(deadline); i++ {
-						doc := fmt.Sprintf("audit_http_d%02d_%03d", w, i)
-						status, kind, _ := audit_post_edit(t, ts, doc, "content", "audit d", "")
-						_ = status
-						if kind == "ok" {
-							write_ok.Add(1)
-						} else {
-							write_bad.Add(1)
-						}
-					}
-				}(w)
-			}
-			wg.Wait()
-
-			got_hist := 0
-			_ = tool.QueryRow_DB(db, `select count(*) from history where title like 'audit_http_d%'`, []any{&got_hist})
-			audit_record(t, map[string]any{
-				"type": "D_http_8R2W", "backend": backend,
-				"read_ok": read_ok.Load(), "read_err": read_err.Load(),
-				"write_ok": write_ok.Load(), "write_bad": write_bad.Load(),
-				"hist": got_hist, "panics": panic_cnt.Load(),
-			})
-			if read_err.Load() != 0 || write_bad.Load() != 0 || panic_cnt.Load() != 0 || got_hist != int(write_ok.Load()) {
-				t.Errorf("D-http %s: read_err=%d write_bad=%d panics=%d hist=%d write_ok=%d",
-					backend, read_err.Load(), write_bad.Load(), panic_cnt.Load(), got_hist, write_ok.Load())
-			}
-			t.Logf("D-http %s reads=%d(err%d) writes=%d(bad%d) panics=%d",
-				backend, read_ok.Load(), read_err.Load(), write_ok.Load(), write_bad.Load(), panic_cnt.Load())
+		got_hist := 0
+		if !tool.QueryRow_DB(db, `select count(*) from history where title like 'audit_http_b%'`, []any{&got_hist}) {
+			t.Fatalf("B-http %s: count failed", backend)
 		}
+		got_data := 0
+		_ = tool.QueryRow_DB(db, `select count(*) from data where title like 'audit_http_b%'`, []any{&got_data})
 
-		// E-http: real backlink reset under a held write transaction must
-		// complete within a bounded window (no hang), mirroring the keeper tests.
-		{
-			hold_done := make(chan struct{})
-			go func() {
-				defer close(hold_done)
-				_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
-					if _, err := tx.Exec(`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('eh','audit_http_e','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`); err != nil {
-						return err
-					}
-					time.Sleep(2 * time.Second)
-					return nil
-				})
-			}()
-			time.Sleep(200 * time.Millisecond)
-
-			client := &http.Client{Timeout: 30 * time.Second}
-			start := time.Now()
-			resp, err := client.Post(ts.URL+"/setting/backlink_reset", "application/x-www-form-urlencoded", strings.NewReader("backlink_reset_load=normal"))
-			secs := time.Since(start).Seconds()
-			status := 0
-			if err == nil {
-				io_copy_discard(resp)
-				status = resp.StatusCode
-			}
-			<-hold_done
-			audit_record(t, map[string]any{
-				"type": "E_http_backlink_reset", "backend": backend,
-				"status": status, "transport_err": err_str(err), "secs": secs,
-				"panics": panic_cnt.Load(),
-			})
-			if err != nil || status != 200 || secs > 25 {
-				t.Errorf("E-http %s: backlink reset under write hold: status=%d err=%v secs=%.1f",
-					backend, status, err, secs)
-			}
-			t.Logf("E-http %s status=%d secs=%.2f", backend, status, secs)
+		// backlink integrity: edits contained no [[links]], so back rows for
+		// these titles must be absent; history/data must be exact.
+		audit_record(t, map[string]any{
+			"type": "B_http", "backend": backend,
+			"ok": ok_cnt.Load(), "bad": bad_cnt.Load(),
+			"hist": got_hist, "data": got_data,
+			"panics": panic_cnt.Load(), "secs": elapsed.Seconds(),
+			"first_bad": first_bad.Load(),
+		})
+		if ok_cnt.Load() != 16 || got_hist != 16 || got_data != 16 {
+			t.Errorf("B-http %s: ok=%d hist=%d data=%d (want 16 each), first_bad=%v",
+				backend, ok_cnt.Load(), got_hist, got_data, first_bad.Load())
 		}
-
-		if panic_cnt.Load() != 0 {
-			t.Errorf("http %s: total handler panics=%d", backend, panic_cnt.Load())
-		}
+		t.Logf("B-http %s ok=%d bad=%d panics=%d %.2fs", backend, ok_cnt.Load(), bad_cnt.Load(), panic_cnt.Load(), elapsed.Seconds())
 	}
+
+	// C-http-1: 8 concurrent same-doc edits with a stale expected revision.
+	// Exactly one must win; the other 7 must get an explicit edit conflict.
+	// Classification uses the real Api_edit_post return map (the view layer
+	// only wraps it in localized HTML, which is not greppable reliably).
+	{
+		var ok_cnt, conflict_cnt, other_cnt atomic.Int64
+		var wg sync.WaitGroup
+		for w := 0; w < 8; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				api_err := route.Api_edit_post(
+					tool.Config{IP: "admin_ip", Session: &emptySession{}},
+					"audit_http_c", "content", "audit c", "yes", "0",
+				)
+				if api_err == nil {
+					ok_cnt.Add(1)
+				} else if api_err.Code == "edit conflict" {
+					conflict_cnt.Add(1)
+				} else {
+					other_cnt.Add(1)
+					t.Logf("C-http %s unexpected: %v", backend, api_err)
+				}
+			}()
+		}
+		wg.Wait()
+
+		got_hist := 0
+		_ = tool.QueryRow_DB(db, `select count(*) from history where title = 'audit_http_c'`, []any{&got_hist})
+		audit_record(t, map[string]any{
+			"type": "C_http_stale_rev", "backend": backend,
+			"ok": ok_cnt.Load(), "explicit_conflicts": conflict_cnt.Load(), "other": other_cnt.Load(),
+			"hist_rows": got_hist, "panics": panic_cnt.Load(),
+		})
+		if ok_cnt.Load() != 1 || conflict_cnt.Load() != 7 {
+			t.Errorf("C-http %s: ok=%d conflicts=%d other=%d, want 1 ok + 7 explicit conflicts",
+				backend, ok_cnt.Load(), conflict_cnt.Load(), other_cnt.Load())
+		}
+		if got_hist != 1 {
+			t.Errorf("C-http %s: history rows=%d, want 1 (no duplicate revisions)", backend, got_hist)
+		}
+		t.Logf("C-http %s ok=%d conflict=%d other=%d hist=%d", backend, ok_cnt.Load(), conflict_cnt.Load(), other_cnt.Load(), got_hist)
+	}
+
+	// C-http-2: 8 concurrent same-doc edits without expected_revision via the
+	// real HTTP route. All must succeed (serialized by the app-level save
+	// section); revision ids must be strictly increasing with no duplicates.
+	// The document already has 1 revision from C-http-1, so ids end at 9.
+	{
+		var ok_cnt, bad_cnt atomic.Int64
+		var wg sync.WaitGroup
+		for w := 0; w < 8; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				api_err := route.Api_edit_post(
+					tool.Config{IP: "admin_ip", Session: &emptySession{}},
+					"audit_http_c", "content", "audit c", "yes", "",
+				)
+				if api_err == nil {
+					ok_cnt.Add(1)
+				} else {
+					bad_cnt.Add(1)
+					t.Logf("C-http2 %s unexpected: %v", backend, api_err)
+				}
+			}()
+		}
+		wg.Wait()
+
+		rows := tool.Query_DB(db,
+			`select id from history where title = 'audit_http_c' order by cast(id as integer)`)
+		ids := []string{}
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) == nil {
+				ids = append(ids, id)
+			}
+		}
+		rows.Close()
+		continuous := len(ids) == 9
+		if continuous {
+			for i, id := range ids {
+				if id != fmt.Sprintf("%d", i+1) {
+					continuous = false
+				}
+			}
+		}
+		audit_record(t, map[string]any{
+			"type": "C_http_no_rev", "backend": backend,
+			"ok": ok_cnt.Load(), "bad": bad_cnt.Load(),
+			"history_ids": strings.Join(ids, ","), "continuous": continuous,
+			"panics": panic_cnt.Load(),
+		})
+		if ok_cnt.Load() != 8 || !continuous {
+			t.Errorf("C-http2 %s: ok=%d ids=%v continuous=%t (want 8 ok, revisions 1..9 continuous)",
+				backend, ok_cnt.Load(), ids, continuous)
+		}
+		t.Logf("C-http2 %s ok=%d bad=%d ids=%s", backend, ok_cnt.Load(), bad_cnt.Load(), strings.Join(ids, ","))
+	}
+
+	// D-http: mixed real-route load - 8 readers (View_w + View_list_history)
+	// and 2 writers (distinct-doc edits) for ~2 seconds.
+	{
+		var read_ok, read_err, write_ok, write_bad atomic.Int64
+		var wg sync.WaitGroup
+		deadline := time.Now().Add(2 * time.Second)
+		for r := 0; r < 8; r++ {
+			wg.Add(1)
+			go func(r int) {
+				defer wg.Done()
+				client := &http.Client{Timeout: 10 * time.Second}
+				i := 0
+				for time.Now().Before(deadline) {
+					doc := fmt.Sprintf("audit_%03d", (r+i)%10)
+					resp, err := client.Get(ts.URL + "/w/" + doc_label(doc))
+					if err != nil {
+						read_err.Add(1)
+						continue
+					}
+					io_copy_discard(resp)
+					if resp.StatusCode == 200 {
+						read_ok.Add(1)
+					} else {
+						read_err.Add(1)
+					}
+					i++
+				}
+			}(r)
+		}
+		for w := 0; w < 2; w++ {
+			wg.Add(1)
+			go func(w int) {
+				defer wg.Done()
+				for i := 0; time.Now().Before(deadline); i++ {
+					doc := fmt.Sprintf("audit_http_d%02d_%03d", w, i)
+					status, kind, _ := audit_post_edit(t, ts, doc, "content", "audit d", "")
+					_ = status
+					if kind == "ok" {
+						write_ok.Add(1)
+					} else {
+						write_bad.Add(1)
+					}
+				}
+			}(w)
+		}
+		wg.Wait()
+
+		got_hist := 0
+		_ = tool.QueryRow_DB(db, `select count(*) from history where title like 'audit_http_d%'`, []any{&got_hist})
+		audit_record(t, map[string]any{
+			"type": "D_http_8R2W", "backend": backend,
+			"read_ok": read_ok.Load(), "read_err": read_err.Load(),
+			"write_ok": write_ok.Load(), "write_bad": write_bad.Load(),
+			"hist": got_hist, "panics": panic_cnt.Load(),
+		})
+		if read_err.Load() != 0 || write_bad.Load() != 0 || panic_cnt.Load() != 0 || got_hist != int(write_ok.Load()) {
+			t.Errorf("D-http %s: read_err=%d write_bad=%d panics=%d hist=%d write_ok=%d",
+				backend, read_err.Load(), write_bad.Load(), panic_cnt.Load(), got_hist, write_ok.Load())
+		}
+		t.Logf("D-http %s reads=%d(err%d) writes=%d(bad%d) panics=%d",
+			backend, read_ok.Load(), read_err.Load(), write_ok.Load(), write_bad.Load(), panic_cnt.Load())
+	}
+
+	// E-http: real backlink reset under a held write transaction must
+	// complete within a bounded window (no hang), mirroring the keeper tests.
+	{
+		hold_done := make(chan struct{})
+		go func() {
+			defer close(hold_done)
+			_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
+				if _, err := tx.Exec(`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('eh','audit_http_e','v','2026-01-01 00:00:00','admin_ip','audit','+1','','')`); err != nil {
+					return err
+				}
+				time.Sleep(2 * time.Second)
+				return nil
+			})
+		}()
+		time.Sleep(200 * time.Millisecond)
+
+		client := &http.Client{Timeout: 30 * time.Second}
+		start := time.Now()
+		resp, err := client.Post(ts.URL+"/setting/backlink_reset", "application/x-www-form-urlencoded", strings.NewReader("backlink_reset_load=normal"))
+		secs := time.Since(start).Seconds()
+		status := 0
+		if err == nil {
+			io_copy_discard(resp)
+			status = resp.StatusCode
+		}
+		<-hold_done
+		audit_record(t, map[string]any{
+			"type": "E_http_backlink_reset", "backend": backend,
+			"status": status, "transport_err": err_str(err), "secs": secs,
+			"panics": panic_cnt.Load(),
+		})
+		if err != nil || status != 200 || secs > 25 {
+			t.Errorf("E-http %s: backlink reset under write hold: status=%d err=%v secs=%.1f",
+				backend, status, err, secs)
+		}
+		t.Logf("E-http %s status=%d secs=%.2f", backend, status, secs)
+	}
+
+	if panic_cnt.Load() != 0 {
+		t.Errorf("http %s: total handler panics=%d", backend, panic_cnt.Load())
+	}
+}
+
+func Test_audit_http_routes_sqlite(t *testing.T) {
+	audit_http_routes_backend(t, "sqlite")
+}
+
+func Test_audit_http_routes_turso(t *testing.T) {
+	audit_http_routes_backend(t, "turso")
 }
