@@ -123,7 +123,6 @@ func Bbs_tabom_counter_reconcile(tx *sql.Tx, counter_name string, set_id string,
 	return err
 }
 
-// Api_bbs_tabom_vote는 투표 결과 값이다.
 type Api_bbs_tabom_vote struct {
 	Vote       string `json:"vote"`
 	Up_count   int    `json:"up_count"`
@@ -131,7 +130,6 @@ type Api_bbs_tabom_vote struct {
 	Page       string `json:"page,omitempty"`
 }
 
-// Api_bbs_tabom_post_result는 투표 처리 결과다.
 type Api_bbs_tabom_post_result struct {
 	Response tool.Api_status     `json:"response"`
 	Data     *Api_bbs_tabom_vote `json:"data,omitempty"`
@@ -152,7 +150,7 @@ func Api_bbs_tabom_post(tx *sql.Tx, user string, set_id string, set_code string,
 	case vote_type:
 		next_vote = "none"
 	case "both":
-		// Legacy dual votes are repaired to the requested single direction.
+
 	}
 
 	if _, err := tx.Exec(

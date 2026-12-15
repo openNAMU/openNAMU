@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_comment_result는 문서 댓글 코드 결과다.
 type Api_w_comment_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

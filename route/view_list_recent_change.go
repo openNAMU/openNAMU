@@ -52,7 +52,7 @@ func Get_ui_history(db *sql.DB, data_all [][]string) (string, string) {
 	data_html := ""
 	data_select := ""
 	tool_label := tool.HTML_escape(tool.Get_language(db, "tool", true))
-	// 같은 편집 유형이 행마다 반복되므로 번역 결과를 한 번만 조회한다.
+
 	edit_type_text := map[string]string{}
 
 	for _, in_data := range data_all {

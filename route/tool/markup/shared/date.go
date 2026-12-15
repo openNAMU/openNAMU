@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// Date helpers used by the age/dday/dmonth/dyear macros.
-
 func Namumark_date_now() time.Time {
 	now := time.Now()
 	return time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), now.Minute(), now.Second(), now.Nanosecond(), time.UTC)
@@ -82,7 +80,3 @@ func Namumark_macro_date(data string, macro_name string) string {
 	}
 	return "invalid date"
 }
-
-// Render_namumark_backlink persists NamuMark backlinks through the
-// generic backlink path. Collection rules live in the backlink package so the
-// renderer and the collector stay independent.

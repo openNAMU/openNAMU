@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_auth_invite_result는 초대 토큰 발급/폐기 결과다.
 type Api_auth_invite_result struct {
 	Response tool.Api_status `json:"response"`
 	Token    string          `json:"token,omitempty"`

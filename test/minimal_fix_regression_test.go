@@ -13,11 +13,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_setting_backlink_reset_clean_fail_preserves_stale_index verifies the fix
-// that the rebuild's destructive backup/delete never runs on a failed run. The
-// doc-list enumeration (which runs before the backup) must succeed first; a
-// concurrent long-held write lock makes the atomic backup/delete fail, so the
-// pre-existing (stale) backlink + link_count rows must be left intact.
 func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
@@ -26,7 +21,7 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 			t.Fatalf("seed exec %v: %v", q, err)
 		}
 	}
-	// Stale auto backlink + link_count that a successful rebuild would wipe.
+
 	exec("insert into back (link, title, type, data) values ('Example', 'stale.example.com', 'external', '')")
 	exec("insert into data_set (doc_name, doc_rev, set_name, set_data) values ('Example', '', 'link_count', '9')")
 
@@ -42,9 +37,6 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 	release_writer := make(chan struct{})
 	rebuild_done := make(chan struct{})
 
-	// Hold a write transaction until the rebuild has returned. The rebuild's
-	// backup/delete (which needs the write lock) must clean-fail against the
-	// busy timeout instead of racing the writer's release under heavy load.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -70,8 +62,6 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 		}
 	}()
 
-	// Run the rebuild while the write lock is held; it must clean-fail
-	// within the bounded retry window without wiping the index.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -114,7 +104,6 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 		t.Errorf("rebuild hung: elapsed=%s (want bounded)", elapsed)
 	}
 
-	// The stale index rows must survive a clean-failed rebuild.
 	var stale int
 	if err := db.QueryRow("select count(*) from back where link = 'Example' and title = 'stale.example.com' and type = 'external'").Scan(&stale); err != nil {
 		t.Fatalf("count stale: %v", err)
@@ -131,12 +120,6 @@ func Test_setting_backlink_reset_clean_fail_preserves_stale_index(t *testing.T) 
 	}
 }
 
-// Test_api_w_render_backlink_serialized_with_edit races a backlink render
-// (Api_w_render, which under backlink_mutex rebuilds the index from the saved
-// source) against a concurrent edit on the same doc. After both finish the index
-// must reflect the final committed content, and the render's unsaved input must
-// never be recorded — i.e. the render path cannot bypass the lock or write
-// unsaved data.
 func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
@@ -154,7 +137,6 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 	var wg sync.WaitGroup
 	var panicCount int64
 
-	// Concurrent edit (final committed content is gamma).
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -172,7 +154,6 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 		}
 	}()
 
-	// Concurrent backlink render carrying an UNSAVED external link (beta).
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -192,7 +173,6 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 		t.Fatalf("panic under render-vs-edit: %d", panicCount)
 	}
 
-	// The final committed content must be gamma (the edit).
 	var data string
 	if err := db.QueryRow("select data from data where title = 'RenderRace'").Scan(&data); err != nil {
 		t.Fatalf("read content: %v", err)
@@ -200,7 +180,7 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 	if !strings.Contains(data, "gamma.example.com") {
 		t.Errorf("final content lacks gamma (edit lost): %q", data)
 	}
-	// The unsaved render input (beta) must never have been recorded in the index.
+
 	if n := countBacklinks(db, "RenderRace", "beta.example.com", "external"); n != 0 {
 		t.Errorf("unsaved render backlink recorded: beta.example.com count=%d, want 0", n)
 	}

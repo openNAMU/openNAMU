@@ -2,13 +2,11 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_record_list_result는 기록 목록 조회 결과다.
 type Api_record_list_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`
 }
 
-// Api_record_list_flat_result는 한 줄짜리 기록 목록 결과다.
 type Api_record_list_flat_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`

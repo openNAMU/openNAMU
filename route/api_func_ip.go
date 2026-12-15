@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_func_ip_result는 IP 표시 결과다.
 type Api_func_ip_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

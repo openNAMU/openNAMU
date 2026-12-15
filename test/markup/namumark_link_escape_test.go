@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_namumark_link_escape_edges locks the documented link escapes: \# belongs
-// to the document name, \] does not end the link, and # must be percent-encoded
-// inside the wiki path.
 func Test_namumark_link_escape_edges(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

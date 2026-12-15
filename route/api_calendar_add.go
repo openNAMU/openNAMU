@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_calendar_add_result는 캘린더 생성 결과다.
 type Api_calendar_add_result struct {
 	Response tool.Api_status `json:"response"`
 	Id       string          `json:"data,omitempty"`

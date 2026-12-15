@@ -7,10 +7,6 @@ import (
 	"opennamu/route"
 )
 
-// Test_Search_highlight verifies the search highlight never marks inside HTML
-// entities (e.g. the `amp` of `&amp;`), and that all non-matching and matching
-// regions are escaped while only matches are wrapped in <mark>. Covers the
-// title/body-snippet/tag search inputs which all call Search_highlight.
 func Test_Search_highlight(t *testing.T) {
 	tests := []struct {
 		name string
@@ -100,7 +96,6 @@ func Test_Search_highlight(t *testing.T) {
 		})
 	}
 
-	// HTML tag-like input must be escaped, not become a real <b> tag.
 	t.Run("html tags not interpreted", func(t *testing.T) {
 		want := "&lt;<mark>b</mark>&gt;<mark>b</mark>old&lt;/<mark>b</mark>&gt;"
 		got := route.Search_highlight("<b>bold</b>", "b")
@@ -118,7 +113,6 @@ func Test_Search_highlight(t *testing.T) {
 		}
 	})
 
-	// Title-search preview: raw title from DB, with an entity.
 	t.Run("title search preview", func(t *testing.T) {
 		got := route.Search_highlight("Amp & Co", "amp")
 		if !strings.Contains(got, `<mark>Amp</mark>`) {
@@ -129,7 +123,6 @@ func Test_Search_highlight(t *testing.T) {
 		}
 	})
 
-	// Body-snippet preview: raw body text with special chars.
 	t.Run("snippet body preview", func(t *testing.T) {
 		got := route.Search_highlight(`He said "hi" & <x>y</x>`, "y")
 		if !strings.Contains(got, `<mark>y</mark>`) {
@@ -143,7 +136,6 @@ func Test_Search_highlight(t *testing.T) {
 		}
 	})
 
-	// Tag highlight: short tags with special chars.
 	t.Run("tag highlight", func(t *testing.T) {
 		got := route.Search_highlight("a<b>", "a")
 		if got != `<mark>a</mark>&lt;b&gt;` {

@@ -212,9 +212,6 @@ func Bbs_create_post(db *sql.DB, config tool.Config, set_id string, title string
 		return Api_bbs_post_result{Response: tool.Api_status("error"), Data: "daily limit"}
 	}
 
-	// Board-level slow mode applies to every new top-level post, including
-	// new discussion topics in the thread board. No post-level cooldown is
-	// recorded here because no existing post is being commented on.
 	board_interval := tool.Bbs_board_slow_interval(db, set_id)
 	retry_after := 0
 	set_code := ""

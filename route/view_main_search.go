@@ -115,7 +115,6 @@ func View_main_search(config tool.Config, keyword string, num string, search_typ
 		)
 	}
 
-	// 검색 결과 첫 문서의 관련 문서를 문서 하단과 같은 파이프라인으로 보여준다.
 	if len(data_api_in) > 0 {
 		related_api, related_err := Api_func_search_related(config, data_api_in[0])
 		if related_err == nil {

@@ -9,14 +9,12 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
-// Namumark_entry is one collected backlink row for a NamuMark document.
 type Namumark_entry struct {
 	Target string
 	Type   string
 	Data   string
 }
 
-// Normalize_namumark_link canonicalizes NamuMark prefixed link targets.
 func Normalize_namumark_link(target string) string {
 	target = strings.TrimSpace(target)
 	prefix_list := []struct {
@@ -36,8 +34,6 @@ func Normalize_namumark_link(target string) string {
 	return target
 }
 
-// Normalize_namumark_target resolves document-relative targets the same way the
-// NamuMark renderer does before recording a backlink.
 func Normalize_namumark_target(doc_name string, target string) string {
 	target = strings.TrimSpace(target)
 
@@ -66,8 +62,6 @@ func Normalize_namumark_target(doc_name string, target string) string {
 	return Normalize_namumark_link(target)
 }
 
-// Find_namumark_document resolves a title honoring the case-insensitive link
-// setting. It returns the stored title when the document exists.
 func Find_namumark_document(db *sql.DB, name string) (string, bool) {
 	if db == nil {
 		return name, false
@@ -100,9 +94,6 @@ var namumark_collect_youtube_regex = regexp2.MustCompile(
 	regexp2.None,
 )
 
-// Collect_namumark scans NamuMark source and returns the backlink rows, the
-// internal link count, and whether the document redirects. It mirrors the
-// NamuMark translator so both collection paths stay interchangeable.
 func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_entry, int, bool) {
 	entries := []Namumark_entry{}
 	entry_index := map[string]int{}
@@ -207,8 +198,6 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 
 	data := namumark_strip_comments(strings.ReplaceAll(raw_data, "\r", ""))
 
-	// The first non-empty line may redirect. The renderer records the redirect
-	// and then treats the remaining lines as normal content.
 	if target, is_redirect := namumark_redirect_target(data); is_redirect {
 		redirect = true
 		main_target, _ := namumark_split_anchor(target)
@@ -216,14 +205,13 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 		case Is_external_target(main_target):
 			add_external_link(main_target)
 		case Is_interwiki_target(main_target):
-			// Interwiki redirects record no backlink row.
+
 		case main_target != "":
 			add_document_link(main_target, "redirect")
 		}
 		data = namumark_remove_redirect_line(data)
 	}
 
-	// Includes are collected before links are masked out of the body.
 	include_count := map[string]int{}
 	data = replace_regex2(data, namumark_collect_include_regex, func(match regexp2.Match) string {
 		name := ""
@@ -416,20 +404,16 @@ func replace_regex2(data string, regex *regexp2.Regexp, fn func(regexp2.Match) s
 	return result
 }
 
-// Is_external_target reports whether the target is an absolute external URL.
 func Is_external_target(target string) bool {
 	lower := strings.ToLower(strings.TrimSpace(target))
 	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")
 }
 
-// Is_interwiki_target reports whether the target uses the interwiki prefix.
 func Is_interwiki_target(target string) bool {
 	parts := strings.SplitN(target, ":", 3)
 	return len(parts) == 3 && (strings.EqualFold(parts[0], "inter") || strings.EqualFold(parts[0], "인터"))
 }
 
-// Split_macro_args splits NamuMark macro arguments on commas, keeping escaped
-// double commas literal.
 func Split_macro_args(data string) []string {
 	data = strings.ReplaceAll(data, ",,", "\x00")
 	parts := strings.Split(data, ",")
@@ -440,10 +424,6 @@ func Split_macro_args(data string) []string {
 	return parts
 }
 
-// namumark_middle_block_hidden reports whether the NamuMark translator drops
-// a middle block's content during backlink collection. Collection runs with an
-// empty parameter map and the default dark-mode setting, so #!if and the
-// dark/white blocks resolve deterministically.
 func namumark_middle_block_hidden(body string) bool {
 	trimmed := strings.TrimSpace(body)
 	lower := strings.ToLower(trimmed)
@@ -471,7 +451,7 @@ func namumark_if_matches(data string) bool {
 		return false
 	}
 	expected := strings.Trim(strings.TrimSpace(match.GroupByNumber(3).String()), "\"'")
-	// The backlink pass has no renderer parameters, so only "null" can match.
+
 	matches := strings.EqualFold(expected, "null")
 	if match.GroupByNumber(2).String() == "!=" {
 		matches = !matches

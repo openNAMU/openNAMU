@@ -6,8 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bot_key_post creates or revokes a bot key of the logged in user.
-// Api_bot_key_result는 봇 키 생성/폐기 결과다.
 type Api_bot_key_result struct {
 	Response tool.Api_status `json:"response"`
 	Key      string          `json:"key,omitempty"`

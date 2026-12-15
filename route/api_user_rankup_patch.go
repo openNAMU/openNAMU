@@ -8,7 +8,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_user_rankup_patch_result는 조건 처리 결과다.
 type Api_user_rankup_patch_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data,omitempty"`

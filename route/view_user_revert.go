@@ -9,8 +9,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// View_user_revert renders the bulk user revert tool. The preview step writes
-// nothing; the run step requires the target to be typed again.
 func View_user_revert(config tool.Config, values url.Values, prefill_user string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -66,7 +64,6 @@ func User_revert_page(db *sql.DB, config tool.Config, options User_revert_option
 	return data
 }
 
-// User_revert_error_text maps an API error code to a user facing message.
 func User_revert_error_text(db *sql.DB, error_code string) string {
 	lang := func(name string) string {
 		return tool.Get_language(db, name, true)
@@ -141,7 +138,6 @@ func User_revert_form(db *sql.DB, options User_revert_options) string {
 </form>`
 }
 
-// User_revert_hidden_fields echoes the parsed options into a follow-up request.
 func User_revert_hidden_fields(options User_revert_options) string {
 	hidden := func(name string, value string) string {
 		return `<input type="hidden" name="` + name + `" value="` + tool.HTML_escape(value) + `">`
@@ -201,7 +197,6 @@ func User_revert_preview_table(db *sql.DB, config tool.Config, options User_reve
 	return data
 }
 
-// User_revert_status_text renders one preview status label.
 func User_revert_status_text(db *sql.DB, reason string) string {
 	lang := func(name string) string {
 		return tool.Get_language(db, name, true)

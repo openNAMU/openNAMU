@@ -8,10 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_inline_shebang_with_trailing_text locks the rule that a shebang literal
-// which opens and closes on the same line with text after it stays inline, so
-// the groups that follow are still parsed (the seed templates place
-// "{{{#!html …}}}" right before "{{{#!wiki …}}}" in one table cell).
 func Test_inline_shebang_with_trailing_text(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

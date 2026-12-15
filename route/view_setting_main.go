@@ -218,7 +218,6 @@ func View_setting_main_data(db *sql.DB, config tool.Config, values map[string]st
 	ip_values := []string{"default", "HTTP_X_REAL_IP", "HTTP_CF_CONNECTING_IP", "REMOTE_ADDR"}
 	ip_labels := map[string]string{"default": lang("default")}
 
-	// 자동 백업은 로컬 파일 DB(SQLite/Turso)에서만 동작한다.
 	sqlite_only := ""
 	if db_type := tool.Get_DB_set()["db_type"]; db_type != "sqlite" && db_type != "turso" {
 		sqlite_only = ` style="display:none;"`

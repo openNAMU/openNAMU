@@ -76,7 +76,6 @@ func View_image_thumbnail(c *gin.Context) {
 
 	image_dir := tool.Get_file_main_dir(db)
 
-	// 원본 바이트의 위치는 저장 방식에 따라 다르지만, 썬네일 생성 경로는 하나로 유지한다.
 	var source_file io.ReadSeeker
 	var source_close func()
 	cache_dir := filepath.Join(image_dir, ".thumbnail")
@@ -90,7 +89,7 @@ func View_image_thumbnail(c *gin.Context) {
 			cache_dir = filepath.Join("data", "cache", "thumbnail")
 			cache_key = blob_reader.Etag()
 		} else if errors.Is(open_err, sql.ErrNoRows) {
-			// DB 저장 모드로 바꾸기 전에 저장된 로컬 파일은 그대로 제공한다.
+
 			local_path, found := File_local_path(db, document_name)
 			if !found {
 				c.String(http.StatusNotFound, "")
@@ -115,7 +114,7 @@ func View_image_thumbnail(c *gin.Context) {
 		file_path := filepath.Join(image_dir, file_name)
 		file_info, stat_err := os.Stat(file_path)
 		if stat_err != nil || file_info.IsDir() {
-			// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 계속 제공한다.
+
 			blob_reader, open_err := tool.File_blob_open(db, document_name)
 			if open_err != nil {
 				c.String(http.StatusNotFound, "")

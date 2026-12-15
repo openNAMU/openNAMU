@@ -21,13 +21,12 @@ func BBS_w_set_list() map[string]string {
 	setting_acl["bbs_excellent_min"] = ""
 	setting_acl[bbs_best_comment_enabled_setting] = ""
 	setting_acl[bbs_best_comment_min_score_setting] = ""
-	// bbs_slow_mode_seconds: public read value, write is checked separately.
+
 	setting_acl["bbs_slow_mode_seconds"] = ""
 
 	return setting_acl
 }
 
-// Api_bbs_w_set_result는 게시판 설정 값 결과다.
 type Api_bbs_w_set_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`

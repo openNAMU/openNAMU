@@ -10,11 +10,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_keeper_panic_diag: focused diagnostic that reproduces the concurrent write+read
-// load of the lifecycle test with the keeper up, using the real production paths
-// (DB_transaction for writes, Get_user_auth for reads), and captures the actual
-// panic/error messages. A goroutine-level recover() also catches panics from
-// DB_connect()/DB_close() which sit outside the per-iteration IIFE.
 func Test_keeper_panic_diag(t *testing.T) {
 	_, _ = setup_busy_env(t)
 	if err := tool.Start_keeper(); err != nil {
@@ -37,7 +32,7 @@ func Test_keeper_panic_diag(t *testing.T) {
 		msgs = append(msgs, m)
 		mu.Unlock()
 	}
-	// record a panic and remember the iteration that triggered it.
+
 	panik := func(wid, j int, rec any) {
 		atomic.AddInt64(&panicC, 1)
 		addMsg(fmt.Sprintf("w%d-%d PANIC: %v", wid, j, rec))
@@ -47,7 +42,7 @@ func Test_keeper_panic_diag(t *testing.T) {
 		wg.Add(1)
 		go func(wid int) {
 			defer wg.Done()
-			// Goroutine-level recover: catches panics in DB_connect()/DB_close() too.
+
 			defer func() {
 				if rec := recover(); rec != nil {
 					addMsg(fmt.Sprintf("w%d GO RUNTIME PANIC (loop exit): %v", wid, rec))

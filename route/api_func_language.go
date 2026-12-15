@@ -6,13 +6,11 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_func_language_result는 언어 문자열 결과다.
 type Api_func_language_result struct {
 	Response tool.Api_status   `json:"response"`
 	Data     map[string]string `json:"data"`
 }
 
-// Api_func_language_legacy_result는 레거시(목록형) 언어 문자열 결과다.
 type Api_func_language_legacy_result struct {
 	Data []string `json:"data"`
 }

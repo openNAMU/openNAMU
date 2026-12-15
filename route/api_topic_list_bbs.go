@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_topic_list_result는 토픽 목록 결과다.
 type Api_topic_list_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`

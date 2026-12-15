@@ -18,7 +18,6 @@ const (
 	user_revert_max_filter         = 20
 )
 
-// User_revert_options is the parsed request of the bulk user revert tool.
 type User_revert_options struct {
 	User          string
 	Confirm       string
@@ -43,8 +42,6 @@ type User_revert_options struct {
 	Send          string
 }
 
-// User_revert_options_parse reads one request. It only normalizes values; the
-// permission, time window and confirm fields are validated separately.
 func User_revert_options_parse(values url.Values) User_revert_options {
 	options := User_revert_options{
 		User:          strings.TrimSpace(values.Get("user")),
@@ -117,7 +114,6 @@ func User_revert_options_parse(values url.Values) User_revert_options {
 	return options
 }
 
-// User_revert_time_parse accepts a date or a date and time.
 func User_revert_time_parse(value string) (time.Time, bool) {
 	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04", "2006-01-02"} {
 		if parsed, err := time.ParseInLocation(layout, value, time.Local); err == nil {
@@ -128,8 +124,6 @@ func User_revert_time_parse(value string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// User_revert_option_values reads every submitted value of a repeatable
-// option, so preview and run keep the same filters.
 func User_revert_option_values(values url.Values, name string) []string {
 	list := []string{}
 	for _, value := range values[name] {
@@ -148,7 +142,6 @@ func User_revert_option_values(values url.Values, name string) []string {
 	return list
 }
 
-// User_revert_option_lines splits a newline list option and keeps it bounded.
 func User_revert_option_lines(value string) []string {
 	list := []string{}
 	for _, line := range strings.Split(strings.ReplaceAll(value, "\r", ""), "\n") {
@@ -165,7 +158,6 @@ func User_revert_option_lines(value string) []string {
 	return list
 }
 
-// User_revert_option_choice reports whether value is one of the allowed ones.
 func User_revert_option_choice(value string, allowed ...string) bool {
 	for _, item := range allowed {
 		if value == item {
@@ -176,7 +168,6 @@ func User_revert_option_choice(value string, allowed ...string) bool {
 	return false
 }
 
-// User_revert_options_validate enforces the required confirmation fields.
 func User_revert_options_validate(options User_revert_options, for_run bool) *tool.Api_error {
 	if options.User == "" {
 		return tool.Api_error_general("user")
@@ -206,7 +197,6 @@ func User_revert_options_validate(options User_revert_options, for_run bool) *to
 		return nil
 	}
 
-	// 실행 전 확인: 대상 문자열을 그대로 다시 입력해야 한다.
 	if options.Confirm != options.User {
 		return tool.Api_error_general("confirm")
 	}

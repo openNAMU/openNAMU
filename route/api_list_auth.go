@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_list_auth_result는 권한 그룹 목록 결과다.
 type Api_list_auth_result struct {
 	Response tool.Api_status   `json:"response"`
 	Language map[string]string `json:"language"`

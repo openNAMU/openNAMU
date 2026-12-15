@@ -44,7 +44,6 @@ func Test_Edit_auto_merge_flow(t *testing.T) {
 		t.Fatalf("revisions = %q/%q, want %q/%q", result.Base_rev, result.Current_rev, base_rev, current_rev)
 	}
 
-	// Approval saves the merged text with the merge note.
 	approved, api_err := route.Api_edit_post_with_merge(config, "MergeDoc", result.Merged_data, "", "", current_rev, "자동 병합: r"+base_rev+" → r"+current_rev)
 	if api_err != nil || !approved.Saved {
 		t.Fatalf("approval = %+v, err %v", approved, api_err)
@@ -61,7 +60,6 @@ func Test_Edit_auto_merge_flow(t *testing.T) {
 		t.Fatalf("latest send = %q, want merge note", send)
 	}
 
-	// Overlapping changes produce a conflict without merged data.
 	conflict_result, api_err := route.Api_edit_post_with_merge(config, "MergeDoc", "a\nX\nc\nd", "", "", base_rev, "")
 	if api_err != nil {
 		t.Fatalf("conflict attempt: %v", api_err)
@@ -73,7 +71,6 @@ func Test_Edit_auto_merge_flow(t *testing.T) {
 		t.Fatalf("conflict mine = %q", conflict_result.Mine)
 	}
 
-	// Redirect documents are not auto-merged.
 	if api_err := route.Api_edit_post(config, "RedirectDoc", "#redirect [[MergeDoc]]", "", "", ""); api_err != nil {
 		t.Fatalf("create redirect: %v", api_err)
 	}

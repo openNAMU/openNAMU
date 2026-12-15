@@ -1,25 +1,5 @@
 package test
 
-// trusted_proxy_ip_security_test.go
-//
-// 25-item regression matrix for the trusted-proxy IP identity hardening.
-//
-// Proves that the *identity used for authorization* (ban, permission, document
-// ACL) is the resolved TCP peer when the peer is not in trusted_proxies, not a
-// forged X-Real-IP / CF-Connecting-IP header. Covers:
-//
-//   - untrusted peer -> header ignored (default / X-Real-IP / CF-Connecting-IP)
-//   - trusted peer -> header honored
-//   - REMOTE_ADDR mode always ignores headers
-//   - comma-separated / CIDR (IPv4, IPv6, IPv4-mapped-IPv6) trust
-//   - empty & catch-all (0.0.0.0/0, ::/0) fail-safe (peer only)
-//   - invalid RemoteAddr -> fail-closed (no ::1 fallback)
-//   - settings API rejects invalid values, persists valid ones
-//   - Is_https honors X-Forwarded-Proto only from trusted peers
-//   - authenticated session identity is preserved
-//
-// All tests run sequentially against isolated SQLite DBs (no t.Parallel).
-
 import (
 	"database/sql"
 	"net/http"
@@ -38,9 +18,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// ---------- gin / session helpers ----------
-
-// fakeSession implements sessions.Session for the id field read by Get_IP.
 type fakeSession struct {
 	id   string
 	data map[string]interface{}
@@ -79,8 +56,6 @@ func (f *fakeSession) Flashes(vars ...string) []interface{}   { return nil }
 func (f *fakeSession) Options(o sessions.Options)             {}
 func (f *fakeSession) Save() error                            { return nil }
 
-// ipContext builds a gin.Context with the given RemoteAddr and headers.
-// authID is the session id ("" means no authenticated identity).
 func ipContext(remote string, headers map[string]string, authID string) *gin.Context {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = &http.Request{
@@ -89,13 +64,11 @@ func ipContext(remote string, headers map[string]string, authID string) *gin.Con
 		RemoteAddr: remote,
 		Header:     headerFromMap(headers),
 	}
-	// Get_IP -> Get_session -> sessions.Default(c) panics if this key is unset,
-	// so every context carries a (possibly empty) session.
+
 	c.Set(sessions.DefaultKey, &fakeSession{id: authID})
 	return c
 }
 
-// headerFromMap converts a map[string]string into an http.Header.
 func headerFromMap(m map[string]string) http.Header {
 	h := http.Header{}
 	for k, v := range m {
@@ -104,13 +77,10 @@ func headerFromMap(m map[string]string) http.Header {
 	return h
 }
 
-// ---------- isolated DB helpers ----------
-
 func new_ip_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db := new_test_db(t, filepath.Join(t.TempDir(), "ipsecurity.db"))
-	// Check_acl -> Check_document_filter_acl reads this table; keep it present
-	// with the columns the SELECT expects (kind, plus, plus_t).
+
 	if _, err := db.Exec(`create table if not exists html_filter (kind, plus, plus_t, coverage)`); err != nil {
 		t.Fatalf("create html_filter: %v", err)
 	}
@@ -127,8 +97,6 @@ func loadSetting(t *testing.T, db *sql.DB, name, value string) {
 	}
 }
 
-// seedGroups inserts the base auth groups referenced by Get_auth_group_info /
-// Check_auth, plus any extra groups the test needs.
 func seedGroups(t *testing.T, db *sql.DB, groups ...string) {
 	t.Helper()
 	for _, g := range []string{"owner", "admin", "user", "ip", "ban", "ban_without_site", "ban_without_login"} {
@@ -154,7 +122,6 @@ func seedGroups(t *testing.T, db *sql.DB, groups ...string) {
 	}
 }
 
-// grant assigns an auth group to an identity via the acl user_set row.
 func grant(t *testing.T, db *sql.DB, id, group string) {
 	t.Helper()
 	if _, err := db.Exec(`delete from user_set where id = ? and name = 'acl'`, id); err != nil {
@@ -165,8 +132,6 @@ func grant(t *testing.T, db *sql.DB, id, group string) {
 	}
 }
 
-// ---------- matrix constants ----------
-
 const (
 	forgedIP = "198.51.100.10"
 	actualIP = "203.0.113.20"
@@ -174,16 +139,12 @@ const (
 	trustV6  = "2001:db8:85a3:0:0:0:0:0/48"
 )
 
-// resolveIP refreshes the global trust state from db and returns the identity
-// Get_IP resolves for a request with the given peer + headers.
 func resolveIP(t *testing.T, db *sql.DB, mode, trusted string, remote string, headers map[string]string, authID string) string {
 	t.Helper()
 	tool.Get_ip_select(db)
 	tool.Get_trusted_proxies(db)
 	return tool.Get_IP(ipContext(remote, headers, authID))
 }
-
-// ---------- 1-11: basic header trust ----------
 
 func Test_TRP_01_default_untrusted_header_ignored(t *testing.T) {
 	db := new_ip_db(t)
@@ -295,8 +256,6 @@ func Test_TRP_11_default_trusted_no_header(t *testing.T) {
 	}
 }
 
-// ---------- 12-13: lists and fail-closed ----------
-
 func Test_TRP_12_comma_separated(t *testing.T) {
 	db := new_ip_db(t)
 	loadSetting(t, db, "load_ip_select", "default")
@@ -320,8 +279,6 @@ func Test_TRP_13_invalid_remote_addr_fail_closed(t *testing.T) {
 		t.Fatalf("invalid remote addr: got %q, want invalid_remote_address", ip)
 	}
 }
-
-// ---------- 14-17: CIDR / catch-all ----------
 
 func Test_TRP_14_ipv4_cidr_trust(t *testing.T) {
 	db := new_ip_db(t)
@@ -401,8 +358,6 @@ func Test_TRP_20_reject_mixed_values(t *testing.T) {
 	}
 }
 
-// ---------- 21: authenticated session ----------
-
 func Test_TRP_21_authenticated_session_bypasses(t *testing.T) {
 	db := new_ip_db(t)
 	loadSetting(t, db, "load_ip_select", "default")
@@ -413,9 +368,6 @@ func Test_TRP_21_authenticated_session_bypasses(t *testing.T) {
 	}
 }
 
-// ---------- 22-24: authorization decisions ----------
-
-// 22. ban: actual peer banned via 'ban_without_site'; forges an unbanned IP.
 func Test_TRP_22_ban_identity_decision(t *testing.T) {
 	db := new_ip_db(t)
 	seedGroups(t, db)
@@ -436,7 +388,6 @@ func Test_TRP_22_ban_identity_decision(t *testing.T) {
 	}
 }
 
-// 23. permission: forged IP granted admin; actual peer must not inherit it.
 func Test_TRP_23_permission_identity_decision(t *testing.T) {
 	db := new_ip_db(t)
 	seedGroups(t, db)
@@ -457,14 +408,11 @@ func Test_TRP_23_permission_identity_decision(t *testing.T) {
 	}
 }
 
-// 24. document ACL: document restricted to 'restricted_group'; actual peer denied,
-// forged (in-group) IP would be allowed.
 func Test_TRP_24_document_acl_identity_decision(t *testing.T) {
 	doc := "secret_doc"
 	db := new_ip_db(t)
 	seedGroups(t, db, "restricted_group")
-	// restricted_group must also grant site_view (the ip base) so an
-	// in-group identity is even considered for the document ACL.
+
 	if _, err := db.Exec(`delete from alist where name = 'restricted_group'`); err != nil {
 		t.Fatalf("delete restricted_group: %v", err)
 	}
@@ -494,10 +442,6 @@ func Test_TRP_24_document_acl_identity_decision(t *testing.T) {
 	}
 }
 
-// ---------- 25: settings API ----------
-
-// routeDB points the global db_set at an isolated temp DB via the production
-// DB_boot/DB_init path. Not parallel.
 func routeDB(t *testing.T) (dir string) {
 	t.Helper()
 	dir = filepath.Join(t.TempDir(), "db")
@@ -512,7 +456,6 @@ func routeDB(t *testing.T) (dir string) {
 	return
 }
 
-// firstSetting reads a setting row from a route DB.
 func firstSetting(db *sql.DB, name string) string {
 	var v string
 	row := db.QueryRow(`select data from other where name = ?`, name)
@@ -527,7 +470,6 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	// Seed the owner group so the test identity can edit main settings.
 	if _, err := db.Exec(`insert into alist (name,acl) values ('owner','owner')`); err != nil {
 		t.Fatalf("insert owner: %v", err)
 	}
@@ -537,7 +479,6 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 
 	cfg := tool.Config{IP: "admin-9"}
 
-	// 25a. valid value persists.
 	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "203.0.113.0/24"}); r != nil {
 		t.Fatalf("valid trusted_proxies rejected: %v", r)
 	}
@@ -545,7 +486,6 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 		t.Fatalf("valid value not persisted: %q", got)
 	}
 
-	// 25b. catch-all rejected; previous value preserved.
 	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "0.0.0.0/0"}); r == nil || r.Status != tool.Api_status_error {
 		t.Fatalf("catch-all accepted: %v", r)
 	}
@@ -553,7 +493,6 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 		t.Fatalf("previous value not preserved after catch-all: %q", got)
 	}
 
-	// 25c. malformed rejected; previous value preserved.
 	if r := route.Api_setting_main_post(cfg, map[string]string{"trusted_proxies": "not-an-ip"}); r == nil || r.Status != tool.Api_status_error {
 		t.Fatalf("malformed accepted: %v", r)
 	}
@@ -562,21 +501,17 @@ func Test_TRP_25_settings_api_validation(t *testing.T) {
 	}
 }
 
-// ---------- Is_https trust boundary ----------
-
 func Test_TRP_Is_https_trusted_proxy(t *testing.T) {
 	db := new_ip_db(t)
 	seedGroups(t, db)
 	loadSetting(t, db, "trusted_proxies", actualIP)
 	tool.Get_trusted_proxies(db)
 
-	// trusted peer + https header -> true.
 	c := ipContext(actualIP+":443", map[string]string{"X-Forwarded-Proto": "https"}, "")
 	if !tool.Is_https(c) {
 		t.Fatalf("trusted peer + https header: expected true")
 	}
 
-	// untrusted peer + https header -> false (no forge of Secure).
 	loadSetting(t, db, "trusted_proxies", "10.0.0.1")
 	tool.Get_trusted_proxies(db)
 	c2 := ipContext(actualIP+":443", map[string]string{"X-Forwarded-Proto": "https"}, "")
@@ -584,7 +519,6 @@ func Test_TRP_Is_https_trusted_proxy(t *testing.T) {
 		t.Fatalf("untrusted peer + https header: expected false")
 	}
 
-	// trusted peer, no https header -> false.
 	loadSetting(t, db, "trusted_proxies", actualIP)
 	tool.Get_trusted_proxies(db)
 	c3 := ipContext(actualIP+":8080", nil, "")
@@ -592,8 +526,6 @@ func Test_TRP_Is_https_trusted_proxy(t *testing.T) {
 		t.Fatalf("trusted peer without https header: expected false")
 	}
 }
-
-// ---------- Validate_trusted_proxies ----------
 
 func Test_TRP_validate_trusted_proxies(t *testing.T) {
 	cases := []struct {
@@ -620,8 +552,6 @@ func Test_TRP_validate_trusted_proxies(t *testing.T) {
 	}
 }
 
-// ---------- Trusted_prefix_count ----------
-
 func Test_TRP_trusted_prefix_count(t *testing.T) {
 	db := new_ip_db(t)
 	loadSetting(t, db, "trusted_proxies", "")
@@ -641,11 +571,8 @@ func Test_TRP_trusted_prefix_count(t *testing.T) {
 	}
 }
 
-// ---------- netip parsing contract ----------
-
 func Test_TRP_netip_parse_contract(t *testing.T) {
-	// v4-mapped v6: ParseAddr succeeds and the address is unmappable to a plain
-	// v4 address for prefix matching.
+
 	a, err := netip.ParseAddr("::ffff:203.0.113.20")
 	if err != nil || !a.Is4In6() {
 		t.Fatalf("ParseAddr(::ffff:203.0.113.20): err=%v is4in6=%v", err, a.Is4In6())
@@ -657,45 +584,35 @@ func Test_TRP_netip_parse_contract(t *testing.T) {
 	if !px.Contains(a.Unmap()) {
 		t.Fatalf("v4 prefix must contain 203.0.113.20 after Unmap")
 	}
-	// catch-all prefixes are detectable (Bits == 0) so Validate can reject them.
+
 	if ca, cerr := netip.ParsePrefix("0.0.0.0/0"); cerr != nil || ca.Bits() != 0 {
 		t.Fatalf("catch-all v4: err=%v bits=%d", cerr, ca.Bits())
 	}
 	if ca6, cerr := netip.ParsePrefix("::/0"); cerr != nil || ca6.Bits() != 0 {
 		t.Fatalf("catch-all v6: err=%v bits=%d", cerr, ca6.Bits())
 	}
-	// ParseAddr rejects host:port forms (that form is handled by SplitHostPort).
+
 	if _, err := netip.ParseAddr("203.0.113.20:80"); err == nil {
 		t.Fatalf("ParseAddr should reject 203.0.113.20:80")
 	}
 }
 
-// ---------- fail-closed invalid-remote-address regression (post-fix) ----------
-//
-// These tests assert the CORRECTED behavior: the Invalid_remote_address
-// sentinel is denied by the shared authorization boundary and never gains
-// user-level privileges, while valid anonymous, authenticated, and
-// trusted-proxy identities are unchanged from before. They replace the
-// removed Test_TRP_invalid_remote_address_pre_fix_repro reproduction test.
-
-// test_invalid_peer_db builds an isolated DB with production-style groups,
-// a public document, a few users, and an explicitly banned IP.
 func test_invalid_peer_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db := new_ip_db(t)
 	seedGroups(t, db)
-	// A public document (no per-document view ACL).
+
 	if _, err := db.Exec(`insert into data (title,data,type) values (?,?,?)`,
 		"sentinel_doc", "", "normal"); err != nil {
 		t.Fatalf("insert document: %v", err)
 	}
-	// users for the "behaves as before" cases
+
 	grant(t, db, "alice", "user")
 	grant(t, db, "bob", "admin")
 	grant(t, db, "carol", "owner")
-	// an explicitly banned IP
+
 	grant(t, db, "198.51.100.50", "ban")
-	// default load mode, no trusted proxy: the TCP peer is the identity
+
 	loadSetting(t, db, "load_ip_select", "REMOTE_ADDR")
 	loadSetting(t, db, "trusted_proxies", "")
 	tool.Get_ip_select(db)
@@ -703,15 +620,6 @@ func test_invalid_peer_db(t *testing.T) *sql.DB {
 	return db
 }
 
-// Test_TRP_26_malformed_remote_addr_denied_by_site_view_middleware
-//
-// Builds a real gin request with an unparseable RemoteAddr and runs the EXACT
-// decision of Site_view_middleware (routes_access.go):
-//
-//	user_id := tool.Get_IP(c)
-//	if !tool.Get_auth_info(db, user_id)["site_view"] { abort 403 }
-//
-// and asserts the sentinel takes the 403 path.
 func Test_TRP_26_malformed_remote_addr_denied_by_site_view_middleware(t *testing.T) {
 	db := test_invalid_peer_db(t)
 	c := ipContext("garbage:8080", nil, "")
@@ -725,11 +633,6 @@ func Test_TRP_26_malformed_remote_addr_denied_by_site_view_middleware(t *testing
 	}
 }
 
-// Test_TRP_27_invalid_identity_has_no_effective_user_permissions
-//
-// The sentinel must not grant any user-level privilege at the permission
-// boundary, whether checked through Get_auth_info, Check_permission, or
-// Check_permission.
 func Test_TRP_27_invalid_identity_has_no_effective_user_permissions(t *testing.T) {
 	db := test_invalid_peer_db(t)
 	info := tool.Get_auth_info(db, tool.Invalid_remote_address)
@@ -740,23 +643,18 @@ func Test_TRP_27_invalid_identity_has_no_effective_user_permissions(t *testing.T
 			t.Fatalf("invalid identity must not grant %q, got %v", perm, info[perm])
 		}
 	}
-	// The permission boundary (Check_permission) must also deny every listed
-	// privilege for the sentinel.
+
 	for _, perm := range []string{"site_view", "view", "edit"} {
 		if tool.Check_permission(db, perm, tool.Invalid_remote_address) {
 			t.Fatalf("Check_permission(%q, sentinel) must be false, got true", perm)
 		}
 	}
-	// The site-view gate (used by Site_view_middleware) must be false too.
+
 	if info["site_view"] {
 		t.Fatalf("site_view must be false for the sentinel")
 	}
 }
 
-// Test_TRP_28_invalid_identity_denied_from_document_and_protected_api
-//
-// The sentinel must be denied at document access (render and edit ACL) and at
-// any permission-gated API. An explicitly banned IP is denied the same way.
 func Test_TRP_28_invalid_identity_denied_from_document_and_protected_api(t *testing.T) {
 	db := test_invalid_peer_db(t)
 	sentinel := tool.Invalid_remote_address
@@ -766,16 +664,12 @@ func Test_TRP_28_invalid_identity_denied_from_document_and_protected_api(t *test
 	if tool.Check_acl(db, "sentinel_doc", "", "document_edit", sentinel) {
 		t.Fatalf("invalid identity must not edit a document (Check_acl document_edit=true)")
 	}
-	// the explicitly banned IP is also denied site access
+
 	if tool.Check_permission(db, "site_view", "198.51.100.50") {
 		t.Fatalf("banned IP 198.51.100.50 must not have site_view")
 	}
 }
 
-// Test_TRP_29_valid_anonymous_ipv4_ipv6_unchanged
-//
-// Valid anonymous IPv4 and IPv6 peers still resolve to themselves and keep
-// the existing ip-level permissions.
 func Test_TRP_29_valid_anonymous_ipv4_ipv6_unchanged(t *testing.T) {
 	db := test_invalid_peer_db(t)
 
@@ -802,10 +696,6 @@ func Test_TRP_29_valid_anonymous_ipv4_ipv6_unchanged(t *testing.T) {
 	}
 }
 
-// Test_TRP_30_valid_authenticated_session_unchanged
-//
-// A logged-in session still resolves to the username (not the peer) and keeps
-// the user-group privileges.
 func Test_TRP_30_valid_authenticated_session_unchanged(t *testing.T) {
 	db := test_invalid_peer_db(t)
 	c := ipContext("203.0.113.20:8080", nil, "alice")
@@ -820,11 +710,6 @@ func Test_TRP_30_valid_authenticated_session_unchanged(t *testing.T) {
 	}
 }
 
-// Test_TRP_31_trusted_proxy_header_handling_unaffected
-//
-// A configured trusted peer still honors the forwarded header, and a malformed
-// peer still fails closed to the sentinel. The fix did not change trusted-proxy
-// resolution.
 func Test_TRP_31_trusted_proxy_header_handling_unaffected(t *testing.T) {
 	db := test_invalid_peer_db(t)
 	loadSetting(t, db, "load_ip_select", "X-Real-IP")
@@ -832,13 +717,12 @@ func Test_TRP_31_trusted_proxy_header_handling_unaffected(t *testing.T) {
 	tool.Get_ip_select(db)
 	tool.Get_trusted_proxies(db)
 
-	// trusted peer: the header is honored (existing behavior)
 	c := ipContext("203.0.113.20:8080", map[string]string{"X-Real-IP": "198.51.100.10"}, "")
 	id := tool.Get_IP(c)
 	if id != "198.51.100.10" {
 		t.Fatalf("trusted peer must honor the header, got %q", id)
 	}
-	// malformed peer still fails closed, independent of the trust config
+
 	c2 := ipContext("garbage:8080", nil, "")
 	id2 := tool.Get_IP(c2)
 	if id2 != tool.Invalid_remote_address {
@@ -846,11 +730,6 @@ func Test_TRP_31_trusted_proxy_header_handling_unaffected(t *testing.T) {
 	}
 }
 
-// Test_TRP_32_untrusted_forwarding_headers_remain_ignored
-//
-// In a forwarding mode with no matching trusted proxy, forwarded headers are
-// ignored and the TCP peer is used. This covers both X-Real-IP and
-// CF-Connecting-IP.
 func Test_TRP_32_untrusted_forwarding_headers_remain_ignored(t *testing.T) {
 	db := test_invalid_peer_db(t)
 	loadSetting(t, db, "load_ip_select", "X-Real-IP")
@@ -858,13 +737,12 @@ func Test_TRP_32_untrusted_forwarding_headers_remain_ignored(t *testing.T) {
 	tool.Get_ip_select(db)
 	tool.Get_trusted_proxies(db)
 
-	// no trusted proxy: X-Real-IP is ignored, peer is used
 	c := ipContext("203.0.113.20:8080", map[string]string{"X-Real-IP": "198.51.100.10"}, "")
 	id := tool.Get_IP(c)
 	if id != "203.0.113.20" {
 		t.Fatalf("untrusted X-Real-IP must be ignored, got %q", id)
 	}
-	// CF-Connecting-IP ignored on an untrusted v6 peer
+
 	c2 := ipContext("2001:db8:85a3::8a2e:370:7334",
 		map[string]string{"CF-Connecting-IP": "198.51.100.10"}, "")
 	id2 := tool.Get_IP(c2)

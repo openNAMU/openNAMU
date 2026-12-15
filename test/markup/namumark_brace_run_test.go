@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_code_span_brace_runs locks the plan rule that a run of four or five
-// braces keeps the extra braces as text and opens the literal with the last
-// three ("{{{{{x}}}}}" -> "{{" + code + "}}").
 func Test_code_span_brace_runs(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

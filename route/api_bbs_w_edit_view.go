@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// Api_bbs_w_edit_view_result는 수정 화면 데이터 결과다.
 type Api_bbs_w_edit_view_result struct {
 	Response tool.Api_status   `json:"response"`
 	Data     map[string]string `json:"data,omitempty"`

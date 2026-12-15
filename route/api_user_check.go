@@ -11,10 +11,6 @@ import (
 const ua_page_size = 50
 const ua_batch_size = 256
 
-// Page_offset returns the raw row offset for a 1-based page number. It clamps
-// the page so that (page_num-1)*ua_page_size never overflows; when it would,
-// it returns math.MaxInt so the caller treats the page as past-the-end and
-// yields an empty page instead of panicking.
 func Page_offset(page_num int) int {
 	if page_num < 1 {
 		page_num = 1
@@ -25,11 +21,6 @@ func Page_offset(page_num int) int {
 	return (page_num - 1) * ua_page_size
 }
 
-// Api_user_check_rows returns the user-check rows for the inspector, subject,
-// mode and page. It enforces the check permission and:
-//   - a name lookup masks a hideip subject's ip/ua (existing behavior);
-//   - an IP reverse lookup excludes hideip accounts that were not explicitly
-//     named on either side of the compare.
 func Api_user_check_rows(
 	db *sql.DB,
 	inspector_ip string,
@@ -57,9 +48,6 @@ func Api_user_check_rows(
 	return Normal_rows(db, name, plus_name, name_is_ip, plus_is_ip, offset)
 }
 
-// Hideip_names returns the set of user names that hold the hideip authority.
-// It uses Check_permission so that group, rule, regex, cidr and reserved-name
-// rules are honored. IP-like strings and empty names are skipped.
 func Hideip_names(db *sql.DB, names []string) map[string]bool {
 	hideip := make(map[string]bool)
 	for _, n := range names {
@@ -71,16 +59,9 @@ func Hideip_names(db *sql.DB, names []string) map[string]bool {
 	return hideip
 }
 
-// Simple_rows returns the "check" rows for one subject. When the subject is an
-// IP it reverse-lookups names and excludes hideip accounts; when the subject
-// is a name it returns the subject's distinct IPs, masked when the subject
-// holds hideip.
 func Simple_rows(db *sql.DB, name string, name_is_ip bool, offset int) Api_user_check_rows_result {
 	maps := []map[string]string{}
 
-	// A page past the end (offset == math.MaxInt as returned by Page_offset)
-	// yields an empty page without querying the DB, so an out-of-range page
-	// number cannot trigger a batch walk over the table.
 	if offset == math.MaxInt {
 		return Simple_response(nil)
 	}
@@ -122,23 +103,15 @@ func Simple_rows(db *sql.DB, name string, name_is_ip bool, offset int) Api_user_
 	return Simple_response(maps)
 }
 
-// Normal_rows returns the compare rows for two subjects. A row is excluded when
-// it belongs to a hideip account and was reached only through an IP lookup (not
-// an explicitly named side); hideip rows explicitly named on either side are
-// shown with ip/ua masked.
 func Normal_rows(db *sql.DB, name string, plus_name string, name_is_ip bool, plus_is_ip bool, offset int) Api_user_check_rows_result {
 	maps := []map[string]string{}
 
-	// A page past the end (offset == math.MaxInt as returned by Page_offset)
-	// yields an empty page without querying the DB, so an out-of-range page
-	// number cannot trigger a batch walk over the table.
 	if offset == math.MaxInt {
 		return Normal_response(db, nil, name, plus_name, name_is_ip, plus_is_ip, offset)
 	}
 
 	if !name_is_ip && !plus_is_ip {
-		// No IP involved: every returned row is an explicit name match, so no
-		// row is excluded. One bounded SQL batch suffices.
+
 		raw := tool.Get_ua_rows(db, name, plus_name, false, false, offset, ua_page_size)
 		hideip := Hideip_names(db, Row_names(raw))
 		for _, row := range raw {
@@ -174,7 +147,6 @@ func Normal_rows(db *sql.DB, name string, plus_name string, name_is_ip bool, plu
 	return Normal_response(db, maps, name, plus_name, name_is_ip, plus_is_ip, offset)
 }
 
-// Row_names collects the subject names of a compare-row batch.
 func Row_names(rows []map[string]string) []string {
 	names := make([]string, 0, len(rows))
 	for _, row := range rows {
@@ -183,8 +155,6 @@ func Row_names(rows []map[string]string) []string {
 	return names
 }
 
-// Normal_row_map builds the output map for one compare row, masking ip/ua when
-// the subject holds hideip.
 func Normal_row_map(row map[string]string, protect bool) map[string]string {
 	m := map[string]string{
 		"name":   row["name"],
@@ -201,7 +171,6 @@ func Normal_row_map(row map[string]string, protect bool) map[string]string {
 	return m
 }
 
-// Api_user_check_rows_result는 사용자 검사 결과다.
 type Api_user_check_rows_result struct {
 	Response      tool.Api_status     `json:"response"`
 	Simple        bool                `json:"simple"`

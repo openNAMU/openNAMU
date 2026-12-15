@@ -383,7 +383,6 @@ func Register_api_routes(r *gin.Engine) {
 		c.JSON(http.StatusOK, route_data)
 	})
 
-	// Draft adapter: legacy thread data with the BBS comment response shape.
 	r.GET("/api/v2/bbs/thread/:topic_num", func(c *gin.Context) {
 		route_data, api_err := route.Api_thread_bbs(
 			Make_route_config(c),

@@ -269,7 +269,6 @@ func Bbs_bulk_board_select(config tool.Config, options Bbs_bulk_options) string 
 	return data + `</select>`
 }
 
-// Bbs_bulk_warning_text localizes one move warning code.
 func Bbs_bulk_warning_text(db *sql.DB, warning string) string {
 	lang := func(name string) string {
 		return tool.Get_language(db, name, true)

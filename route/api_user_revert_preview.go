@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_user_revert_counts summarizes why documents would be skipped.
 type Api_user_revert_counts struct {
 	Conflict int
 	Deleted  int
@@ -12,7 +11,6 @@ type Api_user_revert_counts struct {
 	Same     int
 }
 
-// Api_user_revert_preview_result is a read-only list of bulk revert targets.
 type Api_user_revert_preview_result struct {
 	Rows    []User_revert_row
 	Total   int
@@ -24,8 +22,6 @@ type Api_user_revert_preview_result struct {
 	Counts  Api_user_revert_counts
 }
 
-// Api_user_revert_preview lists the documents a bulk revert would touch. It
-// writes nothing, and callers must confirm the target before running.
 func Api_user_revert_preview(config tool.Config, options User_revert_options) (Api_user_revert_preview_result, *tool.Api_error) {
 	return_data := Api_user_revert_preview_result{Since: options.Since, Until: options.Until}
 

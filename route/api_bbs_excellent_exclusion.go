@@ -10,7 +10,6 @@ import (
 
 var bbs_excellent_post_missing_error = errors.New("bbs excellent post does not exist")
 
-// Api_bbs_excellent_exclusion_result는 우수글 제외 상태 결과다.
 type Api_bbs_excellent_exclusion_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

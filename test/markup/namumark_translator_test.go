@@ -12,7 +12,6 @@ import (
 	"opennamu/route/tool/markup/namumark"
 )
 
-// Setup_namumark_db builds a full schema and returns a connected sqlite DB.
 func Setup_namumark_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -37,9 +36,6 @@ func Count_rows(db *sql.DB, t *testing.T, query string, args ...any) int {
 	return c
 }
 
-// Test_Namumark_external_backlink_collect verifies that a namumark document
-// containing an inline external link produces an external backlink row with the
-// normalized host title, and that link_count is NOT incremented for it.
 func Test_Namumark_external_backlink_collect(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -66,9 +62,6 @@ func Test_Namumark_external_backlink_collect(t *testing.T) {
 	}
 }
 
-// Test_Namumark_external_link_with_anchor_collect verifies that a namumark
-// external link with query and fragment normalizes to just the host (the
-// host is the only thing stored in V5).
 func Test_Namumark_external_link_with_anchor_collect(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -87,10 +80,6 @@ func Test_Namumark_external_link_with_anchor_collect(t *testing.T) {
 	}
 }
 
-// Test_Namumark_external_redirect_collect verifies that a namumark document
-// whose first line redirects to an external URL produces an external backlink
-// row (the redirect branch calls Add_backlink before the collect_only
-// early-return). The host is normalized (case lowercased) and stored.
 func Test_namumark_redirect_first_line_differential_corpus(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -142,9 +131,6 @@ func Test_Namumark_external_redirect_collect(t *testing.T) {
 	}
 }
 
-// Test_Namumark_external_and_internal_counts verifies that a document with both
-// internal and external links has both backlinks collected, and link_count
-// reflects only the internal link.
 func Test_Namumark_external_and_internal_counts(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -176,8 +162,6 @@ func Test_Namumark_external_and_internal_counts(t *testing.T) {
 	}
 }
 
-// Test_Namumark_middle_conditional_block verifies that a conditional middle
-// block renders its body only when the parameter matches.
 func Test_Namumark_middle_conditional_block(t *testing.T) {
 	for _, test_case := range []struct {
 		name      string
@@ -199,9 +183,6 @@ func Test_Namumark_middle_conditional_block(t *testing.T) {
 	}
 }
 
-// Test_Namumark_middle_size_and_color_share_rendering_contract verifies that
-// size and colour middle literals render as spans and that a collect-only
-// render still walks their body for links.
 func Test_Namumark_middle_size_and_color_share_rendering_contract(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -233,8 +214,6 @@ func Test_Namumark_middle_size_and_color_share_rendering_contract(t *testing.T) 
 	}
 }
 
-// Test_namumark_middle_differential_corpus covers nested and malformed middle
-// literals through the public renderer.
 func Test_namumark_middle_differential_corpus(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -309,9 +288,6 @@ func Test_Namumark_table_parameter_prefix_rendering(t *testing.T) {
 	}
 }
 
-// Test_namumark_include_backlink_scope verifies that an included document is
-// recorded as an include backlink for the including page and that the included
-// document's own external links do not leak into the parent page.
 func Test_namumark_include_backlink_scope(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

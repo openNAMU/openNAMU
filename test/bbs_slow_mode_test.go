@@ -1,20 +1,3 @@
-// BBS board + post slow-mode regression tests (record-based implementation).
-//
-// Two suites:
-//   1. Core logic (explicit SQLite DBs): validates the enforcement helper,
-//      validation, cooldowns, exemption, state-on-deny, and concurrency.
-//   2. API integration (full schema via audit_setup): verifies the write paths
-//      return the slow_mode error contract and that a denied write creates no
-//      content.
-//
-// Cooldown state is derived from existing BBS write records in bbs_data:
-//   - top-level posts/topics contribute via set_name='date' and 'user_id';
-//   - comments/nested replies/discussion replies contribute via
-//     set_name='comment_date' and 'comment_user_id'.
-// No dedicated bss_slow_mode table is used or created.
-//
-// All tests run sequentially against isolated SQLite DBs (no t.Parallel).
-
 package test
 
 import (
@@ -33,14 +16,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// ---------------------------------------------------------------------------
-// Core-logic DB helpers
-// ---------------------------------------------------------------------------
-
-// Set_slow_test_db_config selects the SQL dialect for a manually opened test
-// database and restores the environment-derived configuration during cleanup.
-// DB_boot is required because DB helpers inspect the process-global backend,
-// not only the environment variables.
 func Set_slow_test_db_config(t *testing.T, db_name, db_type string) {
 	t.Helper()
 	old_db, had_db := os.LookupEnv("NAMU_DB")
@@ -67,10 +42,6 @@ func Set_slow_test_db_config(t *testing.T, db_name, db_type string) {
 	tool.DB_boot()
 }
 
-// new_slow_db opens an isolated SQLite DB with the tables the slow-mode code
-// paths need: bbs_set, bbs_data, plus the auth tables (alist, user_set) used
-// by permission resolution. The "ip" group is seeded so a valid IP with no
-// user_set row falls back to it. No dedicated slow-mode table is created.
 func new_slow_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db_name := filepath.Join(t.TempDir(), "bbs_slow")
@@ -88,14 +59,10 @@ func new_slow_db(t *testing.T) *sql.DB {
 	return db
 }
 
-// nowWall returns a current local wall-clock string, matching Get_time.
 func nowWall() string {
 	return tool.Get_time()
 }
 
-// seedPostWrite records a top-level post (or discussion topic) write for
-// `actor` in `board`, post code `postCode`, at the given wall time. This is
-// what a successful new-post/topic write inserts (date + user_id).
 func seedPostWrite(db *sql.DB, actor, board, postCode, walltime string) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
 		"date", postCode, board, walltime); err != nil {
@@ -107,10 +74,6 @@ func seedPostWrite(db *sql.DB, actor, board, postCode, walltime string) {
 	}
 }
 
-// seedCommentWrite records a comment/nested-reply/discussion-reply write for
-// `actor` inside post `postCode` of `board`, comment code `commentCode`, at
-// the given wall time. This is what a successful comment write inserts
-// (comment_date + comment_user_id, with set_id = board-post).
 func seedCommentWrite(db *sql.DB, actor, board, postCode, commentCode, walltime string) {
 	commentSetID := board + "-" + postCode
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
@@ -123,9 +86,6 @@ func seedCommentWrite(db *sql.DB, actor, board, postCode, commentCode, walltime 
 	}
 }
 
-// enforceOnce begins a transaction on db, runs Bbs_slow_enforce, and rolls back
-// (the check is read-only). It mirrors how the write paths call it inside
-// tool.DB_transaction. Returns the remaining cooldown (seconds); 0 means allowed.
 func enforceOnce(db *sql.DB, actor, board, post string, boardInt, postInt int) (int, error) {
 	tx, err := db.Begin()
 	if err != nil {
@@ -136,7 +96,6 @@ func enforceOnce(db *sql.DB, actor, board, post string, boardInt, postInt int) (
 	return remaining, err2
 }
 
-// setSlowBoard writes the board-level interval in bbs_set.
 func setSlowBoard(db *sql.DB, t *testing.T, setID string, seconds int) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
@@ -148,7 +107,6 @@ func setSlowBoard(db *sql.DB, t *testing.T, setID string, seconds int) {
 		"bbs_slow_mode_seconds", setID, strconv.Itoa(seconds))
 }
 
-// setSlowPost writes the post-level interval in bbs_data.
 func setSlowPost(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
@@ -160,7 +118,6 @@ func setSlowPost(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
 		"post_slow_mode_seconds", setCode, setID, strconv.Itoa(seconds))
 }
 
-// grantExemptUser seeds a group carrying only slow_edit_pass and a user in it.
 func grantExemptUser(db *sql.DB, t *testing.T, ip, group string) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
@@ -172,10 +129,6 @@ func grantExemptUser(db *sql.DB, t *testing.T, ip, group string) {
 	exec(`delete from user_set where id = ? and name = 'acl'`, ip)
 	exec(`insert into user_set (name, id, data) values ('acl', ?, ?)`, ip, group)
 }
-
-// ---------------------------------------------------------------------------
-// Core-logic tests
-// ---------------------------------------------------------------------------
 
 func Test_Bbs_slow_sqlite_fixture_after_mysql_backend(t *testing.T) {
 	old_db, had_db := os.LookupEnv("NAMU_DB")
@@ -194,8 +147,6 @@ func Test_Bbs_slow_sqlite_fixture_after_mysql_backend(t *testing.T) {
 		tool.DB_boot()
 	})
 
-	// Simulate a preceding MySQL audit fixture without opening a MySQL
-	// connection. The local slow-mode fixture must not inherit its SQL dialect.
 	t.Setenv("NAMU_DB", filepath.Join(t.TempDir(), "mysql_audit"))
 	t.Setenv("NAMU_DB_TYPE", "mysql")
 	tool.DB_boot()
@@ -230,7 +181,7 @@ func Test_BbsSlowMode_valid_and_seconds(t *testing.T) {
 		{"1.0", false, 0},
 		{"-1", false, 0},
 		{"-86400", false, 0},
-		// Leading/trailing whitespace is input normalization and is accepted.
+
 		{" 12", true, 12},
 		{"12 ", true, 12},
 		{"1a", false, 0},
@@ -324,8 +275,7 @@ func Test_Bbs_slow_mode_post_setting_api_auth_and_validation(t *testing.T) {
 func Test_Bbs_slow_enforce_allow_no_cooldown(t *testing.T) {
 	db := new_slow_db(t)
 	defer tool.DB_close(db)
-	// No intervals configured (0 disables the scope) and no prior write; both
-	// scopes active but empty, so the write is allowed with no retry.
+
 	if remaining, err := enforceOnce(db, "198.51.100.7", "board", "", 0, 0); err != nil || remaining != 0 {
 		t.Fatalf("expect allow; got remaining=%d err=%v", remaining, err)
 	}
@@ -342,14 +292,12 @@ func Test_Bbs_slow_enforce_board_cooldown(t *testing.T) {
 	defer tool.DB_close(db)
 	setSlowBoard(db, t, "board", 300)
 
-	// First write: no prior board write for this actor -> allowed.
 	if remaining, err := enforceOnce(db, "192.0.2.10", "board", "", 300, 0); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
-	// Simulate a successful new post in the board.
+
 	seedPostWrite(db, "192.0.2.10", "board", "p1", nowWall())
 
-	// Second write: the board cooldown is now active.
 	remaining, err := enforceOnce(db, "192.0.2.10", "board", "", 300, 0)
 	if remaining <= 0 {
 		t.Fatalf("expected active cooldown; remaining=%d err=%v", remaining, err)
@@ -358,7 +306,6 @@ func Test_Bbs_slow_enforce_board_cooldown(t *testing.T) {
 		t.Fatalf("retry_after = %d, want in (0,300]", remaining)
 	}
 
-	// A different actor is not bound by this actor's cooldown.
 	remaining2, err2 := enforceOnce(db, "203.0.113.5", "board", "", 300, 0)
 	if !errors.Is(err2, nil) || remaining2 != 0 {
 		t.Fatalf("actor 203.0.113.5 should be allowed; got remaining=%d err=%v", remaining2, err2)
@@ -370,14 +317,12 @@ func Test_Bbs_slow_enforce_post_cooldown(t *testing.T) {
 	defer tool.DB_close(db)
 	setSlowPost(db, t, "board", "p1", 300)
 
-	// First write in post p1 -> allowed.
 	if remaining, err := enforceOnce(db, "192.0.2.20", "board", "p1", 0, 300); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
-	// Simulate a successful comment in post p1.
+
 	seedCommentWrite(db, "192.0.2.20", "board", "p1", "c1", nowWall())
 
-	// Second write in post p1 -> post cooldown active.
 	remaining, err := enforceOnce(db, "192.0.2.20", "board", "p1", 0, 300)
 	if remaining <= 0 {
 		t.Fatalf("expected active cooldown; remaining=%d err=%v", remaining, err)
@@ -386,12 +331,11 @@ func Test_Bbs_slow_enforce_post_cooldown(t *testing.T) {
 		t.Fatalf("retry_after = %d, want in (0,300]", remaining)
 	}
 
-	// A different post must not be affected.
 	remaining2, err2 := enforceOnce(db, "192.0.2.20", "board", "p2", 0, 300)
 	if !errors.Is(err2, nil) || remaining2 != 0 {
 		t.Fatalf("post p2 should be allowed; got remaining=%d err=%v", remaining2, err2)
 	}
-	// A different actor must not be affected.
+
 	remaining3, err3 := enforceOnce(db, "203.0.113.5", "board", "p1", 0, 300)
 	if !errors.Is(err3, nil) || remaining3 != 0 {
 		t.Fatalf("actor 203.0.113.5 should be allowed; got remaining=%d err=%v", remaining3, err3)
@@ -404,14 +348,11 @@ func Test_Bbs_slow_enforce_combined_max(t *testing.T) {
 	setSlowBoard(db, t, "board", 120)
 	setSlowPost(db, t, "board", "p1", 300)
 
-	// First write (board+post) -> allowed.
 	if remaining, err := enforceOnce(db, "192.0.2.30", "board", "p1", 120, 300); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
 	seedPostWrite(db, "192.0.2.30", "board", "p1", nowWall())
 
-	// Combined write: the binding constraint is the 300s post interval, so the
-	// remaining should reflect ~300, not the smaller 120s board interval.
 	remaining, err := enforceOnce(db, "192.0.2.30", "board", "p1", 120, 300)
 	if remaining <= 0 {
 		t.Fatalf("expected active cooldown; remaining=%d err=%v", remaining, err)
@@ -422,7 +363,7 @@ func Test_Bbs_slow_enforce_combined_max(t *testing.T) {
 }
 
 func Test_Bbs_slow_enforce_zero_no_bypass(t *testing.T) {
-	// Zero post interval must NOT bypass an active board interval.
+
 	db := new_slow_db(t)
 	defer tool.DB_close(db)
 	setSlowBoard(db, t, "board", 300)
@@ -440,7 +381,6 @@ func Test_Bbs_slow_enforce_zero_no_bypass(t *testing.T) {
 		t.Fatalf("zero post should not bypass board; retry_after = %d", remaining)
 	}
 
-	// Zero board interval must NOT bypass an active post interval.
 	db2 := new_slow_db(t)
 	defer tool.DB_close(db2)
 	setSlowPost(db2, t, "board", "p1", 300)
@@ -464,7 +404,6 @@ func Test_Bbs_slow_enforce_exemption(t *testing.T) {
 	setSlowBoard(db, t, "board", 30)
 	grantExemptUser(db, t, "192.0.2.60", "pass_group")
 
-	// Exempt user may write repeatedly without cooldown (even with prior writes).
 	seedPostWrite(db, "192.0.2.60", "board", "p1", nowWall())
 	for i := 0; i < 3; i++ {
 		remaining, err := enforceOnce(db, "192.0.2.60", "board", "", 30, 0)
@@ -475,7 +414,7 @@ func Test_Bbs_slow_enforce_exemption(t *testing.T) {
 			t.Fatalf("exempt write %d should be allowed; got remaining=%d", i, remaining)
 		}
 	}
-	// Non-exempt user is bound by the cooldown.
+
 	if remaining, err := enforceOnce(db, "192.0.2.61", "board", "p1", 30, 0); err != nil || remaining != 0 {
 		t.Fatalf("plain first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
@@ -493,7 +432,7 @@ func Test_Bbs_slow_expired(t *testing.T) {
 	db := new_slow_db(t)
 	defer tool.DB_close(db)
 	setSlowBoard(db, t, "board", 60)
-	// A write far in the past is already expired.
+
 	seedPostWrite(db, "192.0.2.70", "board", "p1", "2020-01-01 00:00:00")
 	remaining, err := enforceOnce(db, "192.0.2.70", "board", "", 60, 0)
 	if !errors.Is(err, nil) || remaining != 0 {
@@ -502,19 +441,17 @@ func Test_Bbs_slow_expired(t *testing.T) {
 }
 
 func Test_Bbs_slow_comment_edit_no_reset(t *testing.T) {
-	// A comment edit (updating the comment text but NOT comment_date) must not
-	// reset the comment's post-level cooldown.
+
 	db := new_slow_db(t)
 	defer tool.DB_close(db)
 	setSlowPost(db, t, "board", "p1", 60)
-	// Seed a comment with a known (now) timestamp.
+
 	seedCommentWrite(db, "192.0.2.80", "board", "p1", "c1", nowWall())
 	remaining, err := enforceOnce(db, "192.0.2.80", "board", "p1", 0, 60)
 	if remaining <= 0 {
 		t.Fatalf("expected post cooldown after a fresh comment; remaining=%d err=%v", remaining, err)
 	}
-	// Simulate a comment edit: update the comment text only, leave comment_date
-	// unchanged. The post-level cooldown must still be active.
+
 	if _, err := db.Exec(`update bbs_data set set_data = 'edited comment' where set_name = 'comment' and set_id = ? and set_code = ?`,
 		"board-p1", "c1"); err != nil {
 		_ = err
@@ -525,10 +462,6 @@ func Test_Bbs_slow_comment_edit_no_reset(t *testing.T) {
 	}
 }
 
-// new_wal_slow_db opens an isolated SQLite DB in WAL mode with a 5s busy
-// timeout, matching the runtime connection settings used by openNAMU. WAL plus
-// busy timeout let multiple concurrent writer transactions serialize on the
-// write lock instead of failing with SQLITE_BUSY.
 func new_wal_slow_db(t *testing.T) *sql.DB {
 	db_name := filepath.Join(t.TempDir(), "wal_slow")
 	Set_slow_test_db_config(t, db_name, "sqlite")
@@ -557,34 +490,23 @@ func Test_Bbs_slow_concurrent(t *testing.T) {
 	defer tool.DB_close(db)
 	setSlowBoard(db, t, "board", 300)
 
-	// Simulate: one writer "wins" by doing the first write (seedPostWrite),
-	// the rest see the active cooldown. Because enforce is read-only, exactly
-	// one simulated successful write precedes the others in this deterministic
-	// single-threaded sequence.
 	seedPostWrite(db, "192.0.2.95", "board", "p1", nowWall())
 	if remaining, err := enforceOnce(db, "192.0.2.95", "board", "", 300, 0); err != nil || remaining <= 0 {
 		t.Fatalf("post-write should be denied; got remaining=%d err=%v", remaining, err)
 	}
-	// A brand-new actor is still allowed (independent identity).
+
 	remaining, err := enforceOnce(db, "192.0.2.96", "board", "", 300, 0)
 	if !errors.Is(err, nil) || remaining != 0 {
 		t.Fatalf("new actor should be allowed; got remaining=%d err=%v", remaining, err)
 	}
 }
 
-// ---------------------------------------------------------------------------
-// API integration tests (full schema)
-// ---------------------------------------------------------------------------
-
-// seedBbsNonExempt seeds a user in the "ip" group (BBS-capable but not
-// slow_edit_pass-exempt). The group is already present via audit_seed_auth.
 func seedBbsNonExempt(db *sql.DB, t *testing.T, user string) {
 	if _, err := db.Exec(`insert into user_set (name, id, data) values ('acl', ?, 'ip')`, user); err != nil {
 		t.Fatalf("seed user %s: %v", user, err)
 	}
 }
 
-// apiSlowDB returns a fully-initialized DB (schema + keeper + base auth).
 func apiSlowDB(t *testing.T) *sql.DB {
 	db := audit_setup(t, "sqlite")
 	audit_seed_auth(db, t)
@@ -665,7 +587,7 @@ func Test_BbsSlow_api_comment_post_contract(t *testing.T) {
 	if ra := r2.Retry_after_seconds; ra <= 0 {
 		t.Fatalf("second comment retry_after_seconds missing or <=0: %v", r2.Retry_after_seconds)
 	}
-	// A denied comment must not add a comment row.
+
 	if n := bbsCommentPostCount(db, t, setID, setCode); n != 1 {
 		t.Fatalf("denied comment created content; comment count = %d, want 1", n)
 	}
@@ -703,10 +625,7 @@ func Test_Bbs_slow_single_comment_deletion_erases_derived_cooldown_evidence(t *t
 }
 
 func Test_Bbs_slow_post_deletion_erases_derived_cooldown_evidence(t *testing.T) {
-	// Hard deletion removes the content rows that currently serve as cooldown
-	// history. With the no-ledger/no-new-schema constraint, this evasion cannot
-	// be prevented without changing deletion semantics or storing persistent
-	// history; this test records the existing, unavoidable behavior.
+
 	db := apiSlowDB(t)
 	defer tool.DB_close(db)
 	const board, user = "24", "delete_post_user"
@@ -823,12 +742,12 @@ func Test_BbsSlow_api_thread_post_contract(t *testing.T) {
 	defer tool.DB_close(db)
 	const user = "test_user"
 	seedBbsNonExempt(db, t, user)
-	bbsSlowBoardSeed(db, t, "-1", 30) // thread board
+	bbsSlowBoardSeed(db, t, "-1", 30)
 
 	cfg := func() tool.Config {
 		return tool.Config{IP: user, Session: &emptySession{}}
 	}
-	// New topic: board-level slow mode only.
+
 	r1 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "New Topic", "")
 	if r1.Response != "ok" {
 		t.Fatalf("first thread post response = %v, want ok", r1)
@@ -842,8 +761,6 @@ func Test_BbsSlow_api_thread_post_contract(t *testing.T) {
 	}
 }
 
-// countThreadPosts counts existing thread topics so we can assert a denied
-// write created no content.
 func countThreadPosts(db *sql.DB, t *testing.T) int {
 	var n int64
 	if err := db.QueryRow(`select count(*) from bbs_data where set_name = 'title' and set_id = '-1'`).Scan(&n); err != nil {
@@ -874,12 +791,8 @@ func Test_BbsSlow_api_thread_post_no_content_on_deny(t *testing.T) {
 	if after != before+1 {
 		t.Fatalf("denied thread write created content; before=%d after=%d want +1", before, after)
 	}
-} // Test_Bbs_slow_timezone_roundtrip verifies that the wall-clock generated by
-// tool.Get_time() round-trips through the same parse used by
-// bbs_parse_last_write (time.ParseInLocation(layout, s, time.Local)) to an
-// absolute Unix time equal to time.Now().Unix() within 2 seconds. This is the
-// invariant that makes bbs_remaining an accurate elapsed time. It must hold
-// under UTC and under DST timezones (run the suite with TZ= to exercise them).
+}
+
 func Test_Bbs_slow_timezone_roundtrip(t *testing.T) {
 	const layout = "2006-01-02 15:04:05"
 	nowUnix := time.Now().Unix()
@@ -897,15 +810,11 @@ func Test_Bbs_slow_timezone_roundtrip(t *testing.T) {
 	}
 }
 
-// Test_Bbs_slow_timezone_past_elapsed verifies that a wall clock N seconds in
-// the past, parsed with the same rules, yields a remaining value equal to
-// interval - N (i.e. elapsed time is computed in absolute Unix time, not in a
-// way that depends on the current local offset).
 func Test_Bbs_slow_timezone_past_elapsed(t *testing.T) {
 	db := new_slow_db(t)
 	defer tool.DB_close(db)
 	seedBbsNonExempt(db, t, "userA")
-	setSlowBoard(db, t, "board", 60*60) // one hour
+	setSlowBoard(db, t, "board", 60*60)
 
 	elapsed := 10 * time.Minute
 	seedPostWrite(db, "userA", "board", "1",
@@ -963,7 +872,7 @@ func Test_Bbs_slow_remaining_at_new_york_spring_dst(t *testing.T) {
 	if time.Local.String() != "America/New_York" {
 		t.Skip("run with TZ=America/New_York to test local DST transition")
 	}
-	// 01:30 EST to 03:30 EDT is one elapsed hour on the 2026 spring-forward day.
+
 	now := time.Date(2026, time.March, 8, 3, 30, 0, 0, time.Local)
 	last := "2026-03-08 01:30:00"
 	if got, want := tool.Bbs_slow_remaining_at(last, 2*60*60, now), 60*60; got != want {

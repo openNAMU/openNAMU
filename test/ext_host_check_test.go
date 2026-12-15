@@ -302,7 +302,6 @@ func Test_Ext_host_check_batch_saves_alive_and_dead(t *testing.T) {
 		t.Fatalf("row = (%q, %q), want alive with last_checked", status, last_checked)
 	}
 
-	// A host that keeps failing is promoted to dead only after the threshold.
 	ext_host_check_seed_host(t, db, "dead.test", "DeadDoc")
 	fail_since := time.Now().AddDate(0, 0, -8).Format("2006-01-02 15:04:05")
 	if _, err := db.Exec(

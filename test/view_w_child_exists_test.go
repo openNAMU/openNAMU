@@ -10,9 +10,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_child_exists_db builds a schema and seeds docs to cover:
-//   - real children, orphaned children (no parent), and wildcard
-//     (%, _, !) false-positive cases.
 func Setup_child_exists_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -32,20 +29,15 @@ func Setup_child_exists_db(t *testing.T) *sql.DB {
 		}
 	}
 
-	// Basic: parent and child exist.
 	exec("insert into data (title, data) values ('Basic', '')")
 	exec("insert into data (title, data) values ('Basic/Child', '')")
 
-	// Orphan: no parent doc, only a child.
 	exec("insert into data (title, data) values ('Orphan/Child', '')")
 
-	// Underscore: no A_st child, only a similar-name (AXt) child.
 	exec("insert into data (title, data) values ('AXt/Child', '')")
 
-	// Percent: no B%st child, only a similar-name (BAst) child.
 	exec("insert into data (title, data) values ('BAst/Child', '')")
 
-	// Real children whose names contain %, _, !.
 	exec("insert into data (title, data) values ('C_st/RealChild', '')")
 	exec("insert into data (title, data) values ('D%st/RealChild', '')")
 	exec("insert into data (title, data) values ('E!st/RealChild', '')")
@@ -64,19 +56,14 @@ func Test_view_w_child_exists(t *testing.T) {
 		}
 	}
 
-	// 1. Child exists -> menu shown.
 	check("basic child exists", "Basic", true)
 
-	// 2. Parent doc absent, only child -> menu still shown.
 	check("no parent only child", "Orphan", true)
 
-	// 3. No A_st child; only similar-name AXt/Child -> no menu (underscore escape).
 	check("underscore no false positive", "A_st", false)
 
-	// 4. No B%st child; only similar-name BAst/Child -> no menu (percent escape).
 	check("percent no false positive", "B%st", false)
 
-	// 5. Real children with %, _, ! in the name -> menu shown.
 	check("underscore real child", "C_st", true)
 	check("percent real child", "D%st", true)
 	check("bang real child", "E!st", true)

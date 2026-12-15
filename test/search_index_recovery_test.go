@@ -636,7 +636,7 @@ func Search_index_recovery_assert_content_divergence(t *testing.T, db *sql.DB) {
 		t.Fatalf("count SQL BBS comments: %v", err)
 	}
 
-	document_index_count := uint64(2) // The isolated divergent index contains one stale key and one orphan key.
+	document_index_count := uint64(2)
 	if document_index_count != source_document_count {
 		t.Fatalf("document divergence probe requires equal counts, SQL=%d Bleve=%d", source_document_count, document_index_count)
 	}
@@ -645,7 +645,7 @@ func Search_index_recovery_assert_content_divergence(t *testing.T, db *sql.DB) {
 		t.Fatalf("document query did not expose silent stale/missing content: results=%v ready=%v", document_results, document_ready)
 	}
 
-	bbs_index_count := uint64(4) // The isolated BBS index contains two stale keys and two orphan keys.
+	bbs_index_count := uint64(4)
 	expected_bbs_count := source_bbs_posts + source_bbs_comments
 	if bbs_index_count != expected_bbs_count {
 		t.Fatalf("BBS divergence probe requires equal counts, SQL=%d Bleve=%d", expected_bbs_count, bbs_index_count)
@@ -773,10 +773,6 @@ func search_index_recovery_wait_for_indexes(t *testing.T, timeout time.Duration)
 	}
 }
 
-// Search_index_recovery_remove_directory removes an active index directory
-// while Bleve may still be flushing files into it. RemoveAll can return
-// ENOTEMPTY when a background write lands during the recursive deletion, so
-// retry briefly until the directory is gone.
 func Search_index_recovery_remove_directory(t *testing.T, path string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

@@ -123,7 +123,7 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 			); err != nil {
 				t.Fatalf("unicode-whitespace-only comment 11: %v", err)
 			}
-			// A duplicate legacy body row must not create a second preview.
+
 			if _, err := db.Exec(
 				`insert into bbs_data (set_name, set_code, set_id, set_data) values ('comment', '1', ?, 'duplicate legacy body')`,
 				board_id+"-1",

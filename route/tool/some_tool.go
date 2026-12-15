@@ -58,7 +58,6 @@ func HTML_unescape(data string) string {
 	return html.UnescapeString(data)
 }
 
-// return true if data is in arr
 func Arr_in_str(arr []string, data string) bool {
 	for _, v := range arr {
 		if v == data {
@@ -98,16 +97,13 @@ func Get_ip_select(db *sql.DB) {
 }
 
 func Get_IP(c *gin.Context) string {
-	// A verified bot key (API paths only) establishes the key owner as the
-	// requester, so every permission check runs as that user.
+
 	if bot_user, exists := c.Get(Bot_identity_context_key); exists {
 		if bot_user_data, ok := bot_user.(string); ok && bot_user_data != "" {
 			return bot_user_data
 		}
 	}
 
-	// An authenticated session always keeps its own identity; the connection
-	// peer is irrelevant. This preserves the existing behaviour exactly.
 	user_id, ok := Get_session(c).Get("id").(string)
 	if ok && user_id != "" {
 		return user_id
@@ -115,24 +111,20 @@ func Get_IP(c *gin.Context) string {
 
 	mode := strings.TrimSpace(load_ip_select)
 
-	// Parse the immediate TCP peer ("host:port") into a canonical address.
 	peer, peer_ok := parse_remote_addr(c.Request.RemoteAddr)
 
 	if !peer_ok {
-		// Fail closed: a malformed connection must not become ::1/127.0.0.1 or
-		// any registered identity.
+
 		log.Printf("[IP TRUST] Get_IP: unparseable peer %q; failing closed to %q",
 			c.Request.RemoteAddr, Invalid_remote_address)
 		return Invalid_remote_address
 	}
 
 	if strings.EqualFold(mode, "REMOTE_ADDR") {
-		// Always the connection peer. Forwarding headers are ignored.
+
 		return peer.String()
 	}
 
-	// Header modes (default / X-Real-IP / CF-Connecting-IP / ...): a forwarded
-	// header is only honoured when the peer is a configured trusted proxy.
 	if is_trusted_peer(peer) {
 		for _, header_name := range selected_header_names(mode) {
 			if addr, ok := read_single_ip_header(c, header_name); ok {
@@ -141,7 +133,6 @@ func Get_IP(c *gin.Context) string {
 		}
 	}
 
-	// Not trusted, header missing, or malformed -> the connection peer.
 	return peer.String()
 }
 
@@ -303,8 +294,6 @@ func Get_domain(db *sql.DB, full_string bool) string {
 func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies string) []any {
 	skin_name := "_" + Get_use_skin_name_session(db, ip, session)
 
-	// 이름 사용자는 권한 정보와 인증 그룹 이름을 한 번에 구해 아래 검사에 함께 쓰고,
-	// IP 사용자는 기존처럼 그룹 이름만 조회한다.
 	auth_info := map[string]bool{}
 	user_auth := ""
 	if !IP_or_user(ip) {
@@ -418,9 +407,6 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 	}
 }
 
-// Get_other_rows reads several other rows with one query. The key is
-// name + NUL + coverage, and the first row of a duplicated key wins, matching
-// the single row reads this replaces.
 func Get_other_rows(db *sql.DB, name_list []string, coverage_list []string) map[string]string {
 	if len(name_list) == 0 || len(coverage_list) == 0 {
 		return map[string]string{}
@@ -460,8 +446,6 @@ func Get_other_rows(db *sql.DB, name_list []string, coverage_list []string) map[
 	return data_map
 }
 
-// Get_other_first_rows reads the first other row per name without a coverage
-// condition, matching the single row reads it replaces.
 func Get_other_first_rows(db *sql.DB, name_list []string) map[string]string {
 	if len(name_list) == 0 {
 		return map[string]string{}
@@ -503,8 +487,6 @@ func Get_wiki_set(db *sql.DB, ip string, session sessions.Session, cookies strin
 		cookie_map["main_css_darkmode"], _ = session.Get("main_css_darkmode").(string)
 	}
 
-	// 설정 11건을 한 번에 읽는다(기존에는 이름별로 각각 조회).
-	// coverage 조건이 없는 설정과 있는 설정을 나눠 기존 조회 의미를 그대로 유지한다.
 	other_data := Get_other_first_rows(
 		db,
 		[]string{"name", "license", "top_menu", "template_var_1", "template_var_2", "template_var_3"},
@@ -814,9 +796,6 @@ func Get_slice(data string, start int, end int) string {
 	return data[start_byte:]
 }
 
-// Bbs_page_normalize keeps a pagination argument in a sane range. Numbers from
-// a URL can overflow Atoi and become negative; a negative offset then panics
-// when slicing a page of rows.
 func Bbs_page_normalize(page int) int {
 	if page < 1 {
 		return 1

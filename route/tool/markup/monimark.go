@@ -6,16 +6,10 @@ import (
 	"strings"
 )
 
-// Monimark converts MoniWiki's MoniMark into NamuMark so one renderer serves
-// both markups. The converter only rewrites syntax MoniMark and NamuMark spell
-// differently; everything else passes through and is parsed by the NamuMark
-// renderer.
 func Monimark(data string) string {
 	data = strings.ReplaceAll(data, "\r\n", "\n")
 	data = strings.ReplaceAll(data, "\r", "\n")
 
-	// Code regions are extracted first: their bodies are literal and must not be
-	// touched by the line or inline rules below.
 	data, code_list := monimark_take_code(data)
 
 	lines := strings.Split(data, "\n")
@@ -26,7 +20,6 @@ func Monimark(data string) string {
 	for index := 0; index < len(lines); index++ {
 		line := lines[index]
 
-		// A trailing "&" joins the next line (MoniMark line continuation).
 		for strings.HasSuffix(line, "&") && index+1 < len(lines) {
 			line = strings.TrimSuffix(line, "&") + " " + lines[index+1]
 			index++
@@ -39,7 +32,6 @@ func Monimark(data string) string {
 			continue
 		}
 
-		// Table caption: "| caption |" on the line before the table rows.
 		if caption_match := monimark_caption_regex.FindStringSubmatch(line); caption_match != nil {
 			caption = caption_match[1]
 			continue
@@ -56,8 +48,7 @@ func Monimark(data string) string {
 		}
 
 		if monimark_column_list_regex.MatchString(line) {
-			// MoniMark needs a leading space for lists, so a marker in column 0
-			// is plain text there and is escaped for NamuMark.
+
 			out = append(out, monimark_inline("\\"+line))
 			continue
 		}
@@ -67,8 +58,7 @@ func Monimark(data string) string {
 			if marker[2] == "" {
 				item = "*"
 			} else if marker[3] != "" {
-				// MoniMark repeats the number on every item; NamuMark wants "1."
-				// for each item and keeps a start value only on the first one.
+
 				if number, err := strconv.Atoi(marker[3]); err == nil && number > 1 && pending_list_start == "" {
 					item = "1.#" + strconv.Itoa(number)
 					pending_list_start = item
@@ -80,8 +70,7 @@ func Monimark(data string) string {
 
 		if quote_match := monimark_quote_regex.FindStringSubmatch(line); quote_match != nil {
 			if quote_match[3] != "" {
-				// MoniMark allows a class on the quote marker; NamuMark quotes
-				// have no class, so only the marker depth is kept.
+
 				text := strings.TrimLeft(quote_match[4], " \t")
 				line = quote_match[1] + quote_match[2]
 				if text != "" {
@@ -99,19 +88,16 @@ func Monimark(data string) string {
 		}
 
 		if strings.HasPrefix(strings.TrimSpace(line), "=") && strings.HasSuffix(strings.TrimSpace(line), "=") {
-			// "====" alone is MoniMark's clear-break directive, not a heading.
+
 			if monimark_clear_regex.MatchString(strings.TrimSpace(line)) {
 				out = append(out, `{{{#!html <br clear="all">}}}`)
 				continue
 			}
 		}
 
-		// Indented text is a paragraph in MoniMark; NamuMark keeps no indent.
 		line = strings.TrimLeft(line, " \t")
 		line = monimark_inline(line)
 
-		// Consecutive text lines join into one paragraph (MoniMark treats a single
-		// newline as a space; NamuMark would turn it into <br>).
 		if len(out) > 0 && out[len(out)-1] != "" && !monimark_block_line(out[len(out)-1]) {
 			out[len(out)-1] += " " + line
 			continue
@@ -142,8 +128,6 @@ var (
 	monimark_bracket_macro = regexp.MustCompile(`\[\[([A-Za-z0-9_]+)\(([^\]]*)\)\]\]`)
 )
 
-// monimark_take_code replaces code regions with placeholders so the line rules
-// never touch their bodies.
 func monimark_take_code(data string) (string, []string) {
 	code_list := []string{}
 	var builder strings.Builder
@@ -167,11 +151,9 @@ func monimark_take_code(data string) (string, []string) {
 		index = start + 3 + end + 3
 	}
 
-	// "{{| ... |}}" is MoniMark's alternative code block delimiter.
 	return builder.String(), code_list
 }
 
-// monimark_code_end finds the closing }}} of a code region, honouring nesting.
 func monimark_code_end(data string) int {
 	depth := 0
 	for index := 0; index+2 < len(data)+1; index++ {
@@ -191,7 +173,6 @@ func monimark_code_end(data string) int {
 	return -1
 }
 
-// monimark_code_body rewrites the processor header of a code region.
 func monimark_code_body(body string) string {
 	first_line := body
 	rest := ""
@@ -203,20 +184,18 @@ func monimark_code_body(body string) string {
 	trimmed := strings.TrimSpace(first_line)
 	switch {
 	case strings.HasPrefix(trimmed, "#!monimarkup"):
-		// MoniWiki's own markup inside a block behaves like our #!wiki block.
+
 		options := monimark_wiki_options(strings.TrimSpace(strings.TrimPrefix(trimmed, "#!monimarkup")))
 		return "#!wiki " + options + rest
 	case strings.HasPrefix(trimmed, "#!html"), strings.HasPrefix(trimmed, "#!syntax"), trimmed == "":
 		return body
 	case strings.HasPrefix(trimmed, "#!"):
-		// Plugins without a NamuMark counterpart stay visible as plain code.
+
 		return "#!syntax text" + rest
 	case strings.HasPrefix(trimmed, ":"):
 		return "#!wiki " + monimark_wiki_options(strings.TrimPrefix(trimmed, ":")) + rest
 	}
 
-	// Textile-like inline styling: "{{{ {color:red} text }}}" carries no
-	// NamuMark equivalent, so only the text is kept.
 	if match := regexp.MustCompile(`^\s*\{[^{}]*\}\s*`).FindStringIndex(body); match != nil && strings.Contains(body, "}") {
 		return body[match[1]:]
 	}
@@ -224,8 +203,6 @@ func monimark_code_body(body string) string {
 	return body
 }
 
-// monimark_wiki_options converts MoniMark block options (".class", "id=..") into
-// NamuMark #!wiki options.
 func monimark_wiki_options(options string) string {
 	result := ""
 	for _, part := range strings.Fields(options) {
@@ -241,7 +218,6 @@ func monimark_wiki_options(options string) string {
 	return strings.TrimSpace(result)
 }
 
-// monimark_table_line rewrites MoniMark table markup: cell spans, header cells.
 func monimark_table_line(line string) string {
 	line = monimark_header_cell.ReplaceAllString(line, "")
 	line = monimark_cell_pipe.ReplaceAllStringFunc(line, func(run string) string {
@@ -254,8 +230,6 @@ func monimark_table_line(line string) string {
 	return monimark_inline(line)
 }
 
-// caption_prefix puts a MoniMark table caption on the first table row, the form
-// the NamuMark renderer reads.
 func caption_prefix(caption string) string {
 	if strings.TrimSpace(caption) == "" {
 		return ""
@@ -263,8 +237,6 @@ func caption_prefix(caption string) string {
 	return "| " + strings.TrimSpace(caption) + " |"
 }
 
-// monimark_block_line reports whether a produced line is a block that must not be
-// joined with the next text line.
 func monimark_block_line(line string) bool {
 	trimmed := strings.TrimSpace(line)
 	if trimmed == "" {
@@ -280,8 +252,6 @@ func monimark_block_line(line string) bool {
 		strings.HasPrefix(line, "1.") || monimark_list_regex.MatchString(line)
 }
 
-// monimark_inline converts the inline syntax that differs between the two
-// markups.
 func monimark_inline(data string) string {
 	data = monimark_inline_url.ReplaceAllStringFunc(data, func(match string) string {
 		parts := monimark_inline_url.FindStringSubmatch(match)
@@ -330,7 +300,6 @@ func monimark_inline(data string) string {
 	return data
 }
 
-// monimark_macro maps MoniMark macro calls to their NamuMark spelling.
 func monimark_macro(name string, args string, original string) string {
 	lower := strings.ToLower(name)
 	switch lower {
@@ -352,12 +321,10 @@ func monimark_macro(name string, args string, original string) string {
 		}
 		return "[" + lower + "(" + args + ")]"
 	}
-	// MoniMark treats an unknown macro call as a page link, which is what the
-	// bracket form already means, so the original text is kept.
+
 	return original
 }
 
-// monimark_escape turns MoniMark's "!" escape prefix into the NamuMark "\\".
 func monimark_escape(data string) string {
 	var builder strings.Builder
 	for index := 0; index < len(data); index++ {
@@ -365,8 +332,7 @@ func monimark_escape(data string) string {
 		if char == '!' && index+1 < len(data) {
 			next := data[index+1]
 			if next >= 'A' && next <= 'Z' {
-				// MoniMark uses "!" to cancel CamelCase links; NamuMark has no
-				// CamelCase rule, so the marker is dropped.
+
 				builder.WriteByte(next)
 				index++
 				continue
@@ -383,7 +349,6 @@ func monimark_escape(data string) string {
 	return builder.String()
 }
 
-// monimark_restore_code puts the rewritten code regions back.
 func monimark_restore_code(data string, code_list []string) string {
 	for index, body := range code_list {
 		data = strings.Replace(data, "\x01"+strconv.Itoa(index)+"\x01", "{{{"+body+"}}}", 1)
@@ -391,8 +356,6 @@ func monimark_restore_code(data string, code_list []string) string {
 	return data
 }
 
-// monimark_is_heading reports whether the line is a MoniMark heading: symmetric
-// "=" runs around the title, separated by spaces.
 func monimark_is_heading(line string) bool {
 	trimmed := strings.TrimSpace(line)
 	level := 0
@@ -416,8 +379,6 @@ func monimark_is_heading(line string) bool {
 	return title != ""
 }
 
-// monimark_caret converts MoniMark's single-caret superscript ("^x^") to the
-// NamuMark double carets, leaving existing "^^x^^" untouched.
 func monimark_caret(data string) string {
 	var builder strings.Builder
 	for index := 0; index < len(data); index++ {

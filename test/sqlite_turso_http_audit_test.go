@@ -1,11 +1,5 @@
 package test
 
-// HTTP-level audit over the real production view handlers (View_w,
-// View_edit_post, View_list_history, View_setting_backlink_reset_post) for both
-// backends. Covers concurrent distinct-document edits, same-document optimistic
-// conflicts, read/write mixes, and backlink/history integrity. Directive:
-// tmp/openNAMU_SQLite_Turso_concurrency_audit_20261025.md.
-
 import (
 	"database/sql"
 	"fmt"
@@ -24,9 +18,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// audit_http_server builds an httptest server exposing the real handlers with
-// a panic-counting middleware. The IP "admin_ip" is bound to owner by
-// audit_seed_auth so permission and captcha ACL checks pass.
 func audit_http_server(t *testing.T, panic_cnt *atomic.Int64) *httptest.Server {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -55,9 +46,7 @@ func audit_http_server(t *testing.T, panic_cnt *atomic.Int64) *httptest.Server {
 		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(data))
 	})
 	r.POST("/edit/*doc_name", func(c *gin.Context) {
-		// The captcha form value is empty here: the seeded owner binding passes the
-		// recaptcha ACL check inside Captcha_check before any captcha response is
-		// evaluated, mirroring a logged-in admin session in production.
+
 		data := route.View_edit_post(
 			config_of(c),
 			strings.TrimPrefix(c.Param("doc_name"), "/"),
@@ -109,8 +98,6 @@ func audit_post_edit(t *testing.T, ts *httptest.Server, doc, content, send, expe
 	}
 }
 
-// doc_label percent-encodes a value for form encoding without importing net/url
-// in every helper; labels here are fixed ASCII audit tokens.
 func doc_label(s string) string {
 	var b strings.Builder
 	for _, ch := range s {
@@ -126,7 +113,7 @@ func doc_label(s string) string {
 }
 
 func cut_body(body string) string {
-	// extract a short plain-text hint of the error page
+
 	if i := strings.Index(body, "오류"); i >= 0 {
 		rest := body[i:]
 		rest = strings.ReplaceAll(rest, "\n", " ")
@@ -141,7 +128,6 @@ func cut_body(body string) string {
 	return body
 }
 
-// io_copy_discard drains and closes a response body.
 func io_copy_discard(resp *http.Response) {
 	if resp == nil || resp.Body == nil {
 		return
@@ -150,7 +136,6 @@ func io_copy_discard(resp *http.Response) {
 	_ = resp.Body.Close()
 }
 
-// Test_audit_http_routes: real-route scenarios for both backends.
 func audit_http_routes_backend(t *testing.T, backend string) {
 	t.Helper()
 	db := audit_setup(t, backend)
@@ -160,7 +145,6 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 	var panic_cnt atomic.Int64
 	ts := audit_http_server(t, &panic_cnt)
 
-	// B-http: 16 concurrent edits to 16 distinct documents
 	{
 		var wg sync.WaitGroup
 		var ok_cnt, bad_cnt atomic.Int64
@@ -190,8 +174,6 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		got_data := 0
 		_ = tool.QueryRow_DB(db, `select count(*) from data where title like 'audit_http_b%'`, []any{&got_data})
 
-		// backlink integrity: edits contained no [[links]], so back rows for
-		// these titles must be absent; history/data must be exact.
 		audit_record(t, map[string]any{
 			"type": "B_http", "backend": backend,
 			"ok": ok_cnt.Load(), "bad": bad_cnt.Load(),
@@ -206,10 +188,6 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		t.Logf("B-http %s ok=%d bad=%d panics=%d %.2fs", backend, ok_cnt.Load(), bad_cnt.Load(), panic_cnt.Load(), elapsed.Seconds())
 	}
 
-	// C-http-1: 8 concurrent same-doc edits with a stale expected revision.
-	// Exactly one must win; the other 7 must get an explicit edit conflict.
-	// Classification uses the real Api_edit_post return map (the view layer
-	// only wraps it in localized HTML, which is not greppable reliably).
 	{
 		var ok_cnt, conflict_cnt, other_cnt atomic.Int64
 		var wg sync.WaitGroup
@@ -250,10 +228,6 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		t.Logf("C-http %s ok=%d conflict=%d other=%d hist=%d", backend, ok_cnt.Load(), conflict_cnt.Load(), other_cnt.Load(), got_hist)
 	}
 
-	// C-http-2: 8 concurrent same-doc edits without expected_revision via the
-	// real HTTP route. All must succeed (serialized by the app-level save
-	// section); revision ids must be strictly increasing with no duplicates.
-	// The document already has 1 revision from C-http-1, so ids end at 9.
 	{
 		var ok_cnt, bad_cnt atomic.Int64
 		var wg sync.WaitGroup
@@ -306,8 +280,6 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		t.Logf("C-http2 %s ok=%d bad=%d ids=%s", backend, ok_cnt.Load(), bad_cnt.Load(), strings.Join(ids, ","))
 	}
 
-	// D-http: mixed real-route load - 8 readers (View_w + View_list_history)
-	// and 2 writers (distinct-doc edits) for ~2 seconds.
 	{
 		var read_ok, read_err, write_ok, write_bad atomic.Int64
 		var wg sync.WaitGroup
@@ -369,8 +341,6 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 			backend, read_ok.Load(), read_err.Load(), write_ok.Load(), write_bad.Load(), panic_cnt.Load())
 	}
 
-	// E-http: real backlink reset under a held write transaction must
-	// complete within a bounded window (no hang), mirroring the keeper tests.
 	{
 		hold_done := make(chan struct{})
 		go func() {

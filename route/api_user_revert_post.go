@@ -8,14 +8,12 @@ import (
 
 const user_revert_preview_limit = 200
 
-// Api_user_revert_run_row is one executed or skipped document.
 type Api_user_revert_run_row struct {
 	Title      string
 	Target_rev string
 	Reason     string
 }
 
-// Api_user_revert_result is the summary of one bulk revert batch.
 type Api_user_revert_result struct {
 	Reverted  []string
 	Skipped   []Api_user_revert_run_row
@@ -28,8 +26,6 @@ type Api_user_revert_result struct {
 	Stopped   bool
 }
 
-// Api_user_revert_post reverts the documents of one batch. Large targets are
-// executed batch by batch through Cursor instead of one long request.
 func Api_user_revert_post(config tool.Config, options User_revert_options) (Api_user_revert_result, *tool.Api_error) {
 	return_data := Api_user_revert_result{Reverted: []string{}, Skipped: []Api_user_revert_run_row{}, Failed: []Api_user_revert_run_row{}}
 

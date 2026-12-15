@@ -12,8 +12,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Create_user_check_db builds a minimal SQLite schema for testing user-check
-// masking. It only contains the tables touched by the code under test.
 func Create_user_check_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db_path := filepath.Join(t.TempDir(), "user_check.db")
@@ -37,7 +35,6 @@ func Create_user_check_db(t *testing.T) *sql.DB {
 		t.Fatalf("create other table: %v", err)
 	}
 
-	// auth groups: inspector can check, victim can hide its own records, open has none.
 	if _, err := db.Exec(`INSERT INTO alist (name, acl) VALUES ('inspector_group', 'check')`); err != nil {
 		t.Fatalf("insert inspector acl: %v", err)
 	}
@@ -48,7 +45,6 @@ func Create_user_check_db(t *testing.T) *sql.DB {
 		t.Fatalf("insert open acl: %v", err)
 	}
 
-	// per-user ACL assignments.
 	if _, err := db.Exec(`INSERT INTO user_set (name, id, data) VALUES ('acl', 'inspector', 'inspector_group')`); err != nil {
 		t.Fatalf("insert inspector acl entry: %v", err)
 	}
@@ -59,7 +55,6 @@ func Create_user_check_db(t *testing.T) *sql.DB {
 		t.Fatalf("insert open acl entry: %v", err)
 	}
 
-	// recorded ua data.
 	if _, err := db.Exec(`INSERT INTO ua_d (name, ip, ua, today, sub) VALUES ('victim', '192.168.0.10', 'Mozilla/5.0 (Victim UA)', '2026-01-01 00:00:00', '')`); err != nil {
 		t.Fatalf("insert victim ua: %v", err)
 	}
@@ -67,7 +62,6 @@ func Create_user_check_db(t *testing.T) *sql.DB {
 		t.Fatalf("insert open ua: %v", err)
 	}
 
-	// approval data for the victim, to verify QA suppression under hideip.
 	if _, err := db.Exec(`INSERT INTO user_set (name, id, data) VALUES ('approval_question', 'victim', 'What is your favorite color?')`); err != nil {
 		t.Fatalf("insert victim approval question: %v", err)
 	}
@@ -82,8 +76,6 @@ func Test_user_check_require_auth(t *testing.T) {
 	db := Create_user_check_db(t)
 	defer db.Close()
 
-	// "no_auth" has no acl entry and resolves to the default "user" group,
-	// which was never granted "check".
 	result := route.Api_user_check_rows(db, "no_auth", "victim", "normal", 1, "")
 	if result.Response != tool.Api_status_require_auth {
 		t.Fatalf("expected require auth, got result=%+v", result)
@@ -177,8 +169,6 @@ func Test_user_check_simple_ip_excludes_hideip(t *testing.T) {
 	db := Create_user_check_db(t)
 	defer db.Close()
 
-	// IP reverse-lookup excludes hideip accounts entirely. "victim" holds
-	// hideip, so no row may be returned for an IP used only by victim.
 	result := route.Api_user_check_rows(db, "inspector", "192.168.0.10", "simple", 1, "")
 	if result.Response != tool.Api_status("success") {
 		t.Fatalf("expected success, got result=%+v", result)
@@ -189,9 +179,6 @@ func Test_user_check_simple_ip_excludes_hideip(t *testing.T) {
 	}
 }
 
-// Create_user_check_db_shared seeds the base user-check db and adds an IP
-// (203.0.113.5) shared by the hideip user "victim" and the non-hideip user
-// "open_subject", for IP reverse-lookup exclusion tests.
 func Create_user_check_db_shared(t *testing.T) *sql.DB {
 	t.Helper()
 	db := Create_user_check_db(t)
@@ -212,8 +199,6 @@ func Test_user_check_simple_ip_keeps_non_hideip(t *testing.T) {
 	db := Create_user_check_db_shared(t)
 	defer db.Close()
 
-	// 203.0.113.5 is used by both a hideip user (victim) and a non-hideip
-	// user (open_subject). Only the non-hideip user may appear.
 	result := route.Api_user_check_rows(db, "inspector", "203.0.113.5", "simple", 1, "")
 	if result.Response != tool.Api_status("success") {
 		t.Fatalf("expected success, got result=%+v", result)
@@ -279,9 +264,6 @@ func Test_user_check_compare_per_row_mask(t *testing.T) {
 	}
 }
 
-// Create_compare_db extends the base user-check db with a mix of hideip and
-// non-hideip accounts on distinct IPs so the compare per-row policy can be
-// exercised for every name/plus_name combination.
 func Create_compare_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db := Create_user_check_db(t)
@@ -290,7 +272,7 @@ func Create_compare_db(t *testing.T) *sql.DB {
 			t.Fatalf("seed: %v", err)
 		}
 	}
-	// alice and eve hold hideip (via the existing victim_group); bob/dave hold none.
+
 	exec(`insert into user_set (name, id, data) values ('acl', 'alice', 'victim_group')`)
 	exec(`insert into user_set (name, id, data) values ('acl', 'eve', 'victim_group')`)
 	exec(`insert into ua_d (name, ip, ua, today, sub) values ('bob', '10.0.0.1', 'Mozilla/5.0 (Bob)', '2026-01-02', '')`)
@@ -300,8 +282,6 @@ func Create_compare_db(t *testing.T) *sql.DB {
 	return db
 }
 
-// Collect_normal runs a normal-mode compare and returns {name: masked} for each
-// returned row.
 func Collect_normal(db *sql.DB, inspector, name, plus_name string) map[string]string {
 	result := route.Api_user_check_rows(db, inspector, name, "normal", 1, plus_name)
 	got := map[string]string{}
@@ -311,7 +291,6 @@ func Collect_normal(db *sql.DB, inspector, name, plus_name string) map[string]st
 	return got
 }
 
-// Same_set reports whether two {name: masked} maps are equal.
 func Same_set(a, b map[string]string) bool {
 	if len(a) != len(b) {
 		return false
@@ -325,10 +304,6 @@ func Same_set(a, b map[string]string) bool {
 	return true
 }
 
-// Test_normal_compare_per_row_policy verifies the per-row policy for every
-// combination of name/plus_name type (account/account, account/IP, IP/account,
-// IP/IP): hideip rows reached only through an IP are excluded, while hideip
-// rows explicitly named on either side are kept but masked.
 func Test_normal_compare_per_row_policy(t *testing.T) {
 	db := Create_compare_db(t)
 	defer db.Close()
@@ -338,19 +313,17 @@ func Test_normal_compare_per_row_policy(t *testing.T) {
 		plus_name string
 		want      map[string]string
 	}{
-		// A: both accounts, no hideip discovered -> both shown unmasked.
+
 		{"bob", "dave", map[string]string{"bob": "false", "dave": "false"}},
-		// B: subject account is hideip -> masked; other account unmasked.
+
 		{"victim", "dave", map[string]string{"victim": "true", "dave": "false"}},
-		// D (bug fix): account + IP must exclude hideip rows found via the IP;
-		// only bob (the explicitly named account) is returned.
+
 		{"bob", "20.0.0.10", map[string]string{"bob": "false"}},
-		// E: IP + explicitly-named hideip account -> that account is masked;
-		// the other IP co-tenants are excluded.
+
 		{"20.0.0.10", "alice", map[string]string{"alice": "true"}},
-		// F: both IPs, all co-tenants hideip, none explicit -> empty.
+
 		{"20.0.0.10", "30.0.0.50", map[string]string{}},
-		// C: IP only, hideip co-tenant -> empty.
+
 		{"20.0.0.10", "", map[string]string{}},
 	}
 	for _, c := range cases {
@@ -361,8 +334,6 @@ func Test_normal_compare_per_row_policy(t *testing.T) {
 	}
 }
 
-// Test_effective_permission_drive_exclude verifies exclusion is driven by the
-// actual hideip permission (here a distinct group), not by a hardcoded group.
 func Test_effective_permission_drive_exclude(t *testing.T) {
 	db := Create_compare_db(t)
 	defer db.Close()
@@ -382,10 +353,6 @@ func Test_effective_permission_drive_exclude(t *testing.T) {
 	}
 }
 
-// Test_user_check_page_number_guard verifies route.Page_offset's clamping and the
-// early-exit guards: page numbers below 1 are clamped to page 1; past-the-end
-// and overflowed page numbers return an empty "success" page (no panic, no full
-// batch walk); valid pages return the expected rows.
 func Test_user_check_page_number_guard(t *testing.T) {
 	db := Create_user_check_db(t)
 	defer db.Close()
@@ -416,8 +383,6 @@ func Test_user_check_page_number_guard(t *testing.T) {
 		}
 	}
 
-	// Overflow boundary: route.Page_offset returns math.MaxInt for these pages; the
-	// guard must yield an empty page without panicking or walking.
 	for _, page := range []int{math.MaxInt/50 + 2, math.MaxInt} {
 		for _, mode := range []string{"normal", "simple"} {
 			result := route.Api_user_check_rows(db, "inspector", "open_subject", mode, page, "")
@@ -433,9 +398,6 @@ func Test_user_check_page_number_guard(t *testing.T) {
 	}
 }
 
-// Test_user_check_past_end_empty verifies that an explicit math.MaxInt offset
-// (the value route.Page_offset hands up for an overflowed page number) yields an
-// empty page in both modes without a batch walk.
 func Test_user_check_past_end_empty(t *testing.T) {
 	db := Create_user_check_db_shared(t)
 	defer db.Close()

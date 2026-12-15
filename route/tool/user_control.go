@@ -13,7 +13,6 @@ import (
 var online_user_map = map[string]time.Time{}
 var online_user_mutex sync.RWMutex
 
-// IP is TRUE
 func IP_or_user(ip string) bool {
 	match, _ := regexp.MatchString("(\\.|:)", ip)
 	if match {
@@ -23,9 +22,6 @@ func IP_or_user(ip string) bool {
 	}
 }
 
-// User_document_ip_owner : name이 user:<IP> 문서(하위 문서 포함)인지 판별하고,
-// ip가 그 문서의 IP와 같은 주소인지를 반환한다. IP 표기 차이는 정규화해서 비교한다.
-// IP 주소가 아닌 user: 문서는 (false, false)이므로 기존 사용자 문서 동작이 바뀌지 않는다.
 func User_document_ip_owner(name string, ip string) (is_ip_document bool, is_owner bool) {
 	if !strings.HasPrefix(name, "user:") {
 		return false, false
@@ -70,7 +66,6 @@ func Check_online_user(user_id string) bool {
 	return exists && time.Since(last_request) < 5*time.Minute
 }
 
-// PASS is TRUE
 func Get_user_name_check(db *sql.DB, user_name string) bool {
 	if user_name == "" {
 		return false
@@ -417,7 +412,6 @@ func IP_parser(db *sql.DB, ip string, my_ip string) string {
 				ip = "<b>" + ip + "</b>"
 			}
 
-			// user_title은 DB에 저장된 값이므로 HTML로 해석되지 않게 이스케이프한다.
 			ip = HTML_escape(user_title) + ip
 		}
 

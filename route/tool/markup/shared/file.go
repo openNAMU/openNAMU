@@ -10,8 +10,6 @@ import (
 	backlink_parser "opennamu/route/tool/markup/backlink"
 )
 
-// File (image/media) rendering options and HTML.
-
 func Namumark_file_option_value(value string) string {
 	value = tool.HTML_unescape(strings.TrimSpace(value))
 	value = strings.ReplaceAll(value, ";", "")
@@ -90,9 +88,6 @@ type Namumark_file_render_options struct {
 	Darkmode string
 }
 
-// Namumark_file_theme_visible reports whether a light/dark themed file is
-// visible under the current dark-mode setting.
-
 func Namumark_file_theme_visible(theme string, darkmode string) bool {
 	if theme == "" {
 		return true
@@ -102,9 +97,6 @@ func Namumark_file_theme_visible(theme string, darkmode string) bool {
 	}
 	return (theme == "dark" && darkmode == "1") || (theme == "light" && darkmode != "1")
 }
-
-// Namumark_external_image_allowed applies the external_image html_filter
-// allowlist. An empty allowlist permits every external image.
 
 func Namumark_external_image_allowed(db *sql.DB, target string) bool {
 	if db == nil {
@@ -124,9 +116,6 @@ func Namumark_external_image_allowed(db *sql.DB, target string) bool {
 	domain := ""
 	return tool.QueryRow_DB(db, "select html from html_filter where kind = 'external_image' and html = ? limit 1", []any{&domain}, strings.ToLower(parsed.Hostname()))
 }
-
-// Namumark_file_html renders a NamuMark file or external image reference. It
-// performs no backlink collection; callers own that responsibility.
 
 func Namumark_file_html(options Namumark_file_render_options) string {
 	target := options.Target
@@ -211,10 +200,6 @@ func Namumark_file_html(options Namumark_file_render_options) string {
 	return `<a title="` + Namumark_html_escape(alt) + `" href="` + Namumark_html_escape(file_url) + `">` + image + `</a>`
 }
 
-// Namumark_file_options_parse splits the NamuMark file option string used in the
-// label position (& separated key=value pairs). It mirrors the translator option
-// parser so both rendering paths accept exactly the same options.
-
 func Namumark_file_options_parse(raw string, default_alt string) (string, string, string) {
 	raw = tool.HTML_unescape(raw)
 	alt := default_alt
@@ -265,5 +250,3 @@ func Namumark_file_options_parse(raw string, default_alt string) (string, string
 	}
 	return alt, style, theme
 }
-
-// Find_namumark_document_db resolves a document title to the stored title.

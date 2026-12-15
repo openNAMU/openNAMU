@@ -7,11 +7,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_namumark_ast_reference_behaviours locks the behaviours that the
-// reference suite and the three independent audits asked to be verified:
-// table captions, lists inside quotes, the documented #!if expression
-// language, <rowif>, macro argument precedence, category #blur, cell alignment
-// by surrounding spaces, and case-insensitive macro names.
 func Test_namumark_ast_reference_behaviours(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -230,7 +225,7 @@ func Test_namumark_ast_reference_behaviours(t *testing.T) {
 			name:  "column colour applies from its own row down",
 			input: "|| x || y ||\n||<colbgcolor=#abc> a || b ||",
 			want:  []string{`>x</td>`, `>a</td>`, `background:#abc`},
-			// The first row must not inherit the colour declared in the second.
+
 			notWant: []string{`background:#abc;text-align: left;">x`},
 		},
 		{
@@ -299,8 +294,6 @@ func Test_namumark_ast_reference_behaviours(t *testing.T) {
 	}
 }
 
-// Test_namumark_ast_reference_no_panic feeds delimiter runs and malformed input
-// to the renderer; the parser must never panic or loop forever.
 func Test_namumark_ast_reference_no_panic(t *testing.T) {
 	inputs := []string{
 		"", "{{{", "}}}", "||", "|", "[", "]", "[[", "]]",

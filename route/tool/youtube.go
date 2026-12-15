@@ -19,8 +19,6 @@ var youtube_video_hosts = map[string]bool{
 	"www.youtu.be":             true,
 }
 
-// Youtube_video_id extracts the 11-character video ID from a YouTube URL or a
-// bare video ID. It accepts watch, youtu.be, shorts, live, embed and v URLs.
 func Youtube_video_id(raw string) (string, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -69,7 +67,6 @@ func Youtube_video_id(raw string) (string, bool) {
 	return "", false
 }
 
-// Youtube_video_url returns the canonical watch URL for a video ID.
 func Youtube_video_url(video_id string) string {
 	return "https://www.youtube.com/watch?v=" + video_id
 }

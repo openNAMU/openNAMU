@@ -11,7 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_convert_db creates an empty database for the emergency conversion test.
 func Setup_convert_db(t *testing.T, db_set map[string]string) {
 	t.Helper()
 
@@ -26,7 +25,6 @@ func Setup_convert_db(t *testing.T, db_set map[string]string) {
 	}
 }
 
-// Seed_convert_db fills a source database with a few rows in several tables.
 func Seed_convert_db(t *testing.T, db_set map[string]string) {
 	t.Helper()
 
@@ -60,8 +58,6 @@ func Seed_convert_db(t *testing.T, db_set map[string]string) {
 	}
 }
 
-// Convert_db_rows reads every table as sorted row strings so two databases can
-// be compared without relying on row order.
 func Convert_db_rows(t *testing.T, db_set map[string]string) map[string][]string {
 	t.Helper()
 
@@ -73,7 +69,7 @@ func Convert_db_rows(t *testing.T, db_set map[string]string) map[string][]string
 
 	result := map[string][]string{}
 	for table_name, columns := range tool.DB_table_list() {
-		// 방언 계층을 거쳐 예약어 컬럼(end 등)과 플레이스홀더를 변환한다.
+
 		rows, err := db.Query(tool.DB_change_for(db_set["db_type"], "select "+strings.Join(columns, ", ")+" from "+table_name))
 		if err != nil {
 			t.Fatalf("select %q: %v", table_name, err)
@@ -159,16 +155,12 @@ func Test_emergency_db_convert_sqlite(t *testing.T) {
 	}
 	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, target_set))
 
-	// Running the conversion again replaces the target rows instead of
-	// appending duplicates.
 	if err := route.Emergency_db_convert_copy(source_set, target_set); err != nil {
 		t.Fatalf("second convert: %v", err)
 	}
 	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, target_set))
 }
 
-// Test_emergency_db_convert_turso runs the SQLite -> Turso -> SQLite round
-// trip using the embedded libsql (tursogo) driver.
 func Test_emergency_db_convert_turso(t *testing.T) {
 	if !tool.Turso_platform_supported() {
 		t.Skip("turso is not supported on this platform")
@@ -193,8 +185,6 @@ func Test_emergency_db_convert_turso(t *testing.T) {
 	Compare_convert_db(t, Convert_db_rows(t, source_set), Convert_db_rows(t, back_set))
 }
 
-// Test_emergency_db_convert_mysql runs the real SQLite -> MySQL -> SQLite
-// round trip. It is skipped unless NAMU_TEST_MYSQL_PORT is set.
 func Test_emergency_db_convert_mysql(t *testing.T) {
 	port := os.Getenv("NAMU_TEST_MYSQL_PORT")
 	if port == "" {
@@ -237,8 +227,6 @@ func Test_emergency_db_convert_mysql(t *testing.T) {
 	}
 }
 
-// Test_emergency_db_convert_postgres runs SQLite -> PostgreSQL -> SQLite.
-// Set NAMU_TEST_POSTGRES_PORT (and optionally host/user/password) to run it.
 func Test_emergency_db_convert_postgres(t *testing.T) {
 	port := os.Getenv("NAMU_TEST_POSTGRES_PORT")
 	if port == "" {

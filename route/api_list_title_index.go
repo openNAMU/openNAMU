@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_list_title_index_result는 문서 제목 목록 결과다.
 type Api_list_title_index_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`

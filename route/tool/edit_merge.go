@@ -6,17 +6,12 @@ import (
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
-// edit_merge_hunk is one changed region in the base document. base_start and
-// base_end are line indexes in the base, and lines are the replacement lines.
 type edit_merge_hunk struct {
 	base_start int
 	base_end   int
 	lines      []string
 }
 
-// Edit_merge_lines performs a conservative line-based 3-way merge. It only
-// merges changes whose base regions are separated by at least one unchanged
-// line; touching or overlapping changes are reported as a conflict.
 func Edit_merge_lines(base string, current string, mine string) (string, bool) {
 	base = strings.ReplaceAll(base, "\r", "")
 	current = strings.ReplaceAll(current, "\r", "")
@@ -76,7 +71,6 @@ func Edit_merge_lines(base string, current string, mine string) (string, bool) {
 	return strings.Join(merged_lines, "\n"), true
 }
 
-// edit_merge_diff_hunks converts a one-rune-per-line diff into base hunks.
 func edit_merge_diff_hunks(encoded_base string, encoded_target string, target_lines []string) []edit_merge_hunk {
 	dmp := diffmatchpatch.New()
 	diffs := dmp.DiffMain(encoded_base, encoded_target, false)
@@ -127,8 +121,6 @@ func edit_merge_diff_hunks(encoded_base string, encoded_target string, target_li
 	return hunks
 }
 
-// edit_merge_apply combines two hunk lists. It returns false when the changes
-// overlap, touch, or would produce an ambiguous order.
 func edit_merge_apply(base_lines []string, current_hunks []edit_merge_hunk, mine_hunks []edit_merge_hunk) ([]string, bool) {
 	applied := make([]edit_merge_hunk, 0, len(current_hunks)+len(mine_hunks))
 	current_index := 0
@@ -185,8 +177,6 @@ func edit_merge_hunks_equal(a edit_merge_hunk, b edit_merge_hunk) bool {
 	return true
 }
 
-// edit_merge_hunks_conflict reports whether two hunks overlap or touch. A gap
-// of at least one unchanged base line is required to merge both changes.
 func edit_merge_hunks_conflict(a edit_merge_hunk, b edit_merge_hunk) bool {
 	if a.base_end < b.base_start || b.base_end < a.base_start {
 		return false

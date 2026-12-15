@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_xref_result는 역링크 목록 결과다.
 type Api_w_xref_result struct {
 	Response   tool.Api_status `json:"response"`
 	Data       [][]string      `json:"data"`

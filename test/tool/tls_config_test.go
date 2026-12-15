@@ -10,7 +10,7 @@ import (
 )
 
 func Test_TLS_setting_priority(t *testing.T) {
-	t.Setenv("NAMU_TLS_FOO", "") // empty env => fall through to default
+	t.Setenv("NAMU_TLS_FOO", "")
 	if got := tool.TLS_setting("foo", "def"); got != "def" {
 		t.Fatalf("empty env should use default, got %q", got)
 	}
@@ -23,9 +23,9 @@ func Test_TLS_setting_priority(t *testing.T) {
 
 func Test_TLS_mode_normalization(t *testing.T) {
 	cases := map[string]string{
-		"":      "off",  // unset -> default off
-		"AUTO":  "auto", // case-insensitive
-		" Off ": "off",  // whitespace trimmed
+		"":      "off",
+		"AUTO":  "auto",
+		" Off ": "off",
 	}
 
 	for input, want := range cases {
@@ -50,19 +50,17 @@ func Test_IsValid_tls_mode(t *testing.T) {
 	}
 }
 
-// Test_TLS_bind_addr covers off/file default ports and CLI positional override.
-// Auto uses fixed ports 80/443 (run_auto_tls); TLS_bind_addr is not used for auto (#4).
 func Test_TLS_bind_addr(t *testing.T) {
 	cases := []struct {
 		mode   string
 		cli    []string
 		expect string
 	}{
-		{"off", nil, "0.0.0.0:3000"},                     // default port
-		{"file", nil, "0.0.0.0:443"},                     // default port
-		{"off", []string{"8080"}, "0.0.0.0:8080"},        // CLI override allowed
-		{"file", []string{"8443"}, "0.0.0.0:8443"},       // CLI override allowed
-		{"off", []string{"--localhost"}, "0.0.0.0:3000"}, // flag skipped, default kept
+		{"off", nil, "0.0.0.0:3000"},
+		{"file", nil, "0.0.0.0:443"},
+		{"off", []string{"8080"}, "0.0.0.0:8080"},
+		{"file", []string{"8443"}, "0.0.0.0:8443"},
+		{"off", []string{"--localhost"}, "0.0.0.0:3000"},
 	}
 
 	for _, c := range cases {
@@ -74,10 +72,10 @@ func Test_TLS_bind_addr(t *testing.T) {
 
 func Test_TLS_has_positional_override(t *testing.T) {
 	cases := map[string]bool{
-		"--localhost": false, // host flag => not an override (skipped in TLS_bind_addr / auto warn)
-		"dev":         false, // dev mode flag => not an override
-		"":            true,  // empty positional => counts as override (off/file would use it)
-		"8080":        true,  // explicit port => override
+		"--localhost": false,
+		"dev":         false,
+		"":            true,
+		"8080":        true,
 	}
 
 	for arg, want := range cases {
@@ -104,8 +102,6 @@ func Test_Split_tls_domain(t *testing.T) {
 		t.Fatalf("empty domain list should be empty, got %v", got)
 	}
 
-	// Explicit subdomain entries are kept as-is; allow-list enforcement (exact match)
-	// is delegated to autocert.HostWhitelist(domains...) in run_auto_tls.
 	got = tool.Split_tls_domain("example.com,www.example.com")
 	want = []string{"example.com", "www.example.com"}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
@@ -113,19 +109,13 @@ func Test_Split_tls_domain(t *testing.T) {
 	}
 }
 
-// #6 empty env / set.json fallback semantics. data/set.json has no tls_mode key, so unset/empty env
-// falls back to the default ("off"); a non-empty env always wins over the default (#6). The env is the
-// explicit value; only an empty env triggers the set.json/default path (TLS_setting: env non-empty →
-// returned directly; empty → Tls_read_set_value then default). This test uses t.Setenv only, so it does
-// not touch the user's data/set.json. Actual set.json-present behavior is documented as runtime note (#6).
 func Test_TLS_mode_env_priority_and_default(t *testing.T) {
-	// unset/empty env → no tls_mode in data/set.json → default "off" (#6 row 1 & 2)
+
 	t.Setenv("NAMU_TLS_MODE", "")
 	if got := tool.TLS_mode(); got != "off" {
 		t.Fatalf("unset/empty NAMU_TLS_MODE should fall back to set.json/default (off), got %q", got)
 	}
 
-	// non-empty env always wins over the default, regardless of case (#6: explicit env value)
 	for _, v := range []string{"file", "auto", "OFF"} {
 		t.Setenv("NAMU_TLS_MODE", v)
 		if got := tool.TLS_mode(); strings.ToLower(got) != strings.ToLower(v) {
@@ -133,7 +123,6 @@ func Test_TLS_mode_env_priority_and_default(t *testing.T) {
 		}
 	}
 
-	// IsValid_tls_mode gate used by Start_servers to decide whether to open a listener (#3/#6):
 	if !tool.IsValid_tls_mode("") || !tool.IsValid_tls_mode("off") || !tool.IsValid_tls_mode("file") || !tool.IsValid_tls_mode("auto") {
 		t.Fatalf("empty/off/file/auto must be valid modes")
 	}
@@ -142,9 +131,6 @@ func Test_TLS_mode_env_priority_and_default(t *testing.T) {
 	}
 }
 
-// set.json fallback + empty-env semantics, verified against the REAL data-set.json read path (TLS_setting -> Tls_read_set_value reads "data/set.json" relative to CWD).
-// Uses os.Chdir into t.TempDir() so the user's real data/set.json is never touched or overwritten. Go runs tests sequentially (no Parallel), so restoring CWD via defer is safe.
-// Locks every row of the openNAMU env > set.json > default convention for TLS_MODE, including the key empty-env case (row 4) that differs from a naive "presence-wins" LookupEnv loader like Get_DB_set. See TLS_IMPLEMENTATION_PROGRESS.md #2.
 func Test_TLS_setting_fallback_semantics(t *testing.T) {
 	origWd, err := os.Getwd()
 	if err != nil {
@@ -157,8 +143,6 @@ func Test_TLS_setting_fallback_semantics(t *testing.T) {
 	}
 	setPath := filepath.Join(dataDir, "set.json")
 
-	// chdir into the temp dir so TLS_setting reads its data/set.json via the relative path ("data/set.json");
-	// the user's real data/set.json is never touched. Go runs tests sequentially (no Parallel), so restoring CWD at end is safe.
 	if err := os.Chdir(dir); err != nil {
 		t.Fatalf("os.Chdir: %v", err)
 	}
@@ -179,21 +163,21 @@ func Test_TLS_setting_fallback_semantics(t *testing.T) {
 		} else {
 			os.Unsetenv("NAMU_TLS_MODE")
 		}
-		return tool.TLS_setting("mode", "off") // default_value is off, matching the real convention (TLS_mode fallback)
+		return tool.TLS_setting("mode", "off")
 	}
 
 	cases := []struct {
 		name string
-		set  string // set.json content ("" = no file at all)
-		env  string // "<unset>" => env not present; "" or other => explicit value
+		set  string
+		env  string
 		want string
 	}{
-		{"set.json no key + env unset -> off", `{}`, "<unset>", "off"},                                                           // default
-		{"set.json no key + env empty -> off (empty falls back to set.json/default)", ``, "", "off"},                             // empty env triggers fallback
-		{"set.json mode=auto + env unset -> auto", `{"mode":"auto"}`, "<unset>", "auto"},                                         // env absent => use set.json
-		{"set.json mode=auto + env empty -> auto (empty falls back to set.json)", `{"mode":"auto"}`, "", "auto"},                 // KEY row: empty env beats default, uses set.json value
-		{"set.json mode=auto + env off -> off (non-empty env beats both set.json and default)", `{"mode":"auto"}`, "off", "off"}, // explicit env
-		{"set.json mode=off + env unset -> off", `{"mode":"off"}`, "<unset>", "off"},                                             // set.json value used
+		{"set.json no key + env unset -> off", `{}`, "<unset>", "off"},
+		{"set.json no key + env empty -> off (empty falls back to set.json/default)", ``, "", "off"},
+		{"set.json mode=auto + env unset -> auto", `{"mode":"auto"}`, "<unset>", "auto"},
+		{"set.json mode=auto + env empty -> auto (empty falls back to set.json)", `{"mode":"auto"}`, "", "auto"},
+		{"set.json mode=auto + env off -> off (non-empty env beats both set.json and default)", `{"mode":"auto"}`, "off", "off"},
+		{"set.json mode=off + env unset -> off", `{"mode":"off"}`, "<unset>", "off"},
 	}
 
 	for _, c := range cases {
@@ -202,7 +186,6 @@ func Test_TLS_setting_fallback_semantics(t *testing.T) {
 		}
 	}
 
-	// sanity: a non-TLS key still falls through to its default when unset/empty and is overridden by an explicit value (#2/#6)
 	if got := run("", "<unset>"); got != "off" {
 		t.Fatalf("non-present mode should be default off, got %q", got)
 	}

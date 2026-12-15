@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_down_result는 하위 문서 목록 결과다.
 type Api_w_down_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`

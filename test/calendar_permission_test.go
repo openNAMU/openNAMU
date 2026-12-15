@@ -18,10 +18,6 @@ func Test_calendar_permission_groups(t *testing.T) {
 		}
 	}
 
-	// Custom groups: document grants site_view. The writer has only
-	// calendar_create; the manager has only calendar_manage (which implies
-	// calendar_create at runtime). The limited group has no calendar write
-	// permission at all.
 	exec(`insert into alist (name, acl) values ('calendar_writer', 'document')`)
 	exec(`insert into alist (name, acl) values ('calendar_writer', 'calendar_create')`)
 	exec(`insert into alist (name, acl) values ('calendar_manager', 'document')`)

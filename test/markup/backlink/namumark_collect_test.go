@@ -12,8 +12,6 @@ import (
 	"opennamu/route/tool/markup/backlink"
 )
 
-// setup_backlink_db creates a full schema plus the documents the collector uses
-// for existence checks.
 func setup_backlink_db(t *testing.T) *sql.DB {
 	t.Helper()
 

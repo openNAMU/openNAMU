@@ -6,10 +6,6 @@ import (
 	"opennamu/route/tool/markup/backlink"
 )
 
-// Test_Normalize_external_host_bare_hostname is a regression test for the V5
-// bug where host-based query inputs are bare host names (no http/https scheme)
-// but backlink.Normalize_external_host required a scheme, returning "" and making the
-// host->docs and host->count APIs report zero results.
 func Test_Normalize_external_host_bare_hostname(t *testing.T) {
 	cases := []struct {
 		name  string

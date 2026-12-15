@@ -1,6 +1,5 @@
 package tool
 
-// Api_error_response는 실패를 기존 JSON 형태로 직렬화하는 타입이다.
 type Api_error_response struct {
 	Response Api_status `json:"response"`
 	Data     string     `json:"data,omitempty"`

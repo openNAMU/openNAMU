@@ -9,7 +9,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_file_rename_result는 파일 이름 변경 성공 결과다. JSON에서는 data 키로 새 문서명이 나간다.
 type Api_file_rename_result struct {
 	Response tool.Api_status `json:"response"`
 	Doc_name string          `json:"data"`

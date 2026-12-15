@@ -18,8 +18,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Pongo_init_test registers the template filters that main.go::Pongo_init
-// registers, so route.View_user_check can render templates standalone.
 func init() {
 	pongo2.RegisterFilter("md5_replace", func(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
 		h := md5.Sum([]byte(in.String()))
@@ -35,9 +33,6 @@ func init() {
 	})
 }
 
-// emptySession implements sessions.Session so route.View_user_check can run without
-// a real request/session. It returns nil from Get, causing the template to
-// fall back to DB lookups only.
 type emptySession struct{}
 
 func (e *emptySession) ID() string { return "" }
@@ -89,8 +84,7 @@ func Setup_view_db(t *testing.T) *sql.DB {
 	exec(`delete from ua_d where name in ('victim','open')`)
 
 	exec(`insert into alist (name, acl) values ('inspector_group','check')`)
-	// victim only needs hideip (masks own data when inspected); check is the
-	// inspector's permission, not the subject's.
+
 	exec(`insert into alist (name, acl) values ('victim_group','hideip')`)
 	exec(`insert into alist (name, acl) values ('open_group','check')`)
 
@@ -177,15 +171,10 @@ func Test_View_user_check_requires_auth(t *testing.T) {
 	}
 }
 
-// Test_View_user_check_simple_ip_excludes_hideip verifies that an IP
-// reverse-lookup in simple mode does not leak a hideip account's name,
-// while still listing non-hideip accounts that share the IP.
 func Test_View_user_check_simple_ip_excludes_hideip(t *testing.T) {
 	db := Setup_view_db(t)
 	defer tool.DB_close(db)
 
-	// Make IP 192.168.0.10 shared by the hideip user "victim" and the
-	// non-hideip user "open".
 	if _, err := db.Exec(`insert into ua_d (name, ip, ua, today, sub) values ('open','192.168.0.10','Mozilla/5.3',?,'0')`, "20261008"); err != nil {
 		t.Fatalf("seed shared ip: %v", err)
 	}
@@ -201,8 +190,6 @@ func Test_View_user_check_simple_ip_excludes_hideip(t *testing.T) {
 	}
 }
 
-// Test_View_user_check_normal_ip_excludes_hideip verifies that an IP
-// reverse-lookup in normal mode excludes hideip accounts entirely.
 func Test_View_user_check_normal_ip_excludes_hideip(t *testing.T) {
 	db := Setup_view_db(t)
 	defer tool.DB_close(db)

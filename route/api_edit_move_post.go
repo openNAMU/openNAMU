@@ -360,7 +360,6 @@ func Move_captcha_normal(values url.Values) string {
 	return tool.Captcha_response(values.Get("g-recaptcha"), values.Get("g-recaptcha-response"), values.Get("h-captcha-response"), values.Get("cf.turnstile-response"), values.Get("altcha"))
 }
 
-// Api_edit_move_result는 문서 이동 결과다.
 type Api_edit_move_result struct {
 	Response tool.Api_status `json:"response"`
 	New_name string          `json:"data"`
@@ -410,9 +409,6 @@ func Api_edit_move_post(config tool.Config, doc_name string, values url.Values) 
 		}
 	}
 
-	// The move renames the document and its backlinks/history. The common mutex
-	// serializes it against concurrent edits so the rename does not race a commit
-	// (the caller owns the section; nothing inside re-enters the lock).
 	backlink_mutex.Lock()
 	defer backlink_mutex.Unlock()
 

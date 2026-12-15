@@ -20,10 +20,6 @@ type category_ai_response struct {
 	Categories []string `json:"categories"`
 }
 
-// Api_category_suggest_ai asks the local Ollama model to choose categories
-// from the wiki's existing category vocabulary. It only returns validated
-// category names and never writes to the database.
-// Api_category_suggest_ai_result는 AI 분류 추천 결과다.
 type Api_category_suggest_ai_result struct {
 	Response tool.Api_status       `json:"response"`
 	Data     []Category_suggestion `json:"data"`
@@ -33,8 +29,6 @@ func Api_category_suggest_ai(config tool.Config, doc_name string) (Api_category_
 	return Api_category_suggest_ai_at(config, doc_name, ollama_default_url)
 }
 
-// Api_category_suggest_ai_at is the testable form of Api_category_suggest_ai.
-// The URL must point at an Ollama-compatible server.
 func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url string) (return_data Api_category_suggest_ai_result, api_err *tool.Api_error) {
 	return_data = Api_category_suggest_ai_result{Response: tool.Api_status_error, Data: []Category_suggestion{}}
 	defer func() {
@@ -91,9 +85,6 @@ func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url 
 	return return_data, nil
 }
 
-// Category_ai_classify runs the model call and validates every returned name
-// against the candidate list. It performs no permission or write operations so
-// both the interactive API and the background scheduler can reuse it.
 func Category_ai_classify(db *sql.DB, doc_name string, raw_data string, candidates []Category_suggestion, ollama_url string) ([]Category_suggestion, string) {
 	suggestions := []Category_suggestion{}
 	if db == nil || len(candidates) == 0 {
@@ -140,8 +131,6 @@ func Category_ai_classify(db *sql.DB, doc_name string, raw_data string, candidat
 	return suggestions, ""
 }
 
-// Category_ai_candidates returns existing categories that can be offered to
-// the model, ordered by usage. Categories already on the document are removed.
 func Category_ai_candidates(db *sql.DB, doc_name string) []Category_suggestion {
 	candidates := []Category_suggestion{}
 	if db == nil {

@@ -1,15 +1,3 @@
-// Issue A — thread comment must NOT reset the topic author's board cooldown.
-//
-// Root cause: in a thread the topic's set_name='date' row is overwritten on
-// every comment (see route/api_bbs_w_comment_post.go and
-// route/api_thread_bbs_post.go: "update bbs_data set set_data = ? where
-// set_name = 'date' ..."). The record-based board query attributes that
-// (mutable) date to the topic author via user_id, so any commenter's write
-// falsely extends the author's board cooldown.
-//
-// walltimeAt is provided by bbs_slow_mode_mariadb_test.go in this package
-// (it takes a time.Time). All timestamps use the same local wall clock as
-// tool.Get_time, so bss_parse_last_write interprets them consistently.
 package test
 
 import (
@@ -20,35 +8,26 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_Bbs_slow_issue_a_thread_comment_does_not_reset_author reproduces the
-// P0 attribution defect: userB's thread comment updates the topic's date and
-// must NOT reset author userA's board cooldown.
 func Test_Bbs_slow_issue_a_thread_comment_does_not_reset_author(t *testing.T) {
 	db := new_slow_db(t)
 	defer tool.DB_close(db)
 	seedBbsNonExempt(db, t, "userA")
 	seedBbsNonExempt(db, t, "userB")
-	setSlowBoard(db, t, "-1", 60) // 60 s board-level cooldown on the thread
+	setSlowBoard(db, t, "-1", 60)
 
-	// 1) User A created topic 1 two hours ago (date + user_id + an immutable
-	//    initial comment authored by A).
 	seedPostWrite(db, "userA", "-1", "1", walltimeAt(time.Now().Add(-2*time.Hour)))
 	seedCommentWrite(db, "userA", "-1", "1", "1", walltimeAt(time.Now().Add(-2*time.Hour)))
 
-	// A's real last write is 2h ago -> the 60 s cooldown is long expired.
 	if rem, err := enforceOnce(db, "userA", "-1", "", 60, 0); rem != 0 {
 		t.Fatalf("baseline: author cooldown should be expired before anyone comments; rem=%d err=%v", rem, err)
 	}
 
-	// 2) User B comments on A's topic. The thread write path inserts a comment
-	//    record for B and ALSO updates the topic's date to now (side effect).
 	seedCommentWrite(db, "userB", "-1", "1", "2", nowWall())
 	if _, err := db.Exec(`update bbs_data set set_data = ? where set_name = 'date' and set_id = ? and set_code = ?`,
 		nowWall(), "-1", "1"); err != nil {
 		t.Fatalf("update topic date: %v", err)
 	}
 
-	// 3) User A tries another write. B's comment must NOT reset A's cooldown.
 	rem, err := enforceOnce(db, "userA", "-1", "", 60, 0)
 	if err != nil {
 		t.Fatalf("enforceOnce error: %v", err)
@@ -58,9 +37,6 @@ func Test_Bbs_slow_issue_a_thread_comment_does_not_reset_author(t *testing.T) {
 	}
 }
 
-// Test_Bbs_slow_issue_a_author_post_edit_does_not_refresh_creation_time verifies
-// that mutating a post's display/sort date cannot replace its immutable creation
-// timestamp in board cooldown attribution.
 func Test_Bbs_slow_issue_a_author_post_edit_does_not_refresh_creation_time(t *testing.T) {
 	db := new_slow_db(t)
 	defer tool.DB_close(db)
@@ -72,7 +48,7 @@ func Test_Bbs_slow_issue_a_author_post_edit_does_not_refresh_creation_time(t *te
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, tool.Bbs_post_creation_time_name, "1", "board", created_at); err != nil {
 		t.Fatalf("insert creation timestamp: %v", err)
 	}
-	// An edit updates the mutable date but must not replace the creation time.
+
 	if _, err := db.Exec(`update bbs_data set set_data = ? where set_name = 'date' and set_id = ? and set_code = ?`,
 		nowWall(), "board", "1"); err != nil {
 		t.Fatalf("update post date: %v", err)
@@ -87,9 +63,6 @@ func Test_Bbs_slow_issue_a_author_post_edit_does_not_refresh_creation_time(t *te
 	}
 }
 
-// Test_Bbs_slow_issue_a_thread_comment_api_does_not_reset_author exercises the
-// real thread write API: user B's comment updates the topic's mutable date but
-// must not reset user A's board cooldown.
 func Test_Bbs_slow_issue_a_moderator_post_edit_does_not_refresh_owner(t *testing.T) {
 	db := apiSlowDB(t)
 	defer tool.DB_close(db)

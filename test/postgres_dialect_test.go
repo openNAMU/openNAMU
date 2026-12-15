@@ -10,12 +10,6 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// Test_postgres_dialect_queries runs the dialect rewrites against a real
-// PostgreSQL server. It is skipped unless POSTGRES_AUDIT_URL is set, e.g.
-//
-//	POSTGRES_AUDIT_URL="postgres://user:pw@127.0.0.1:5432/postgres?sslmode=disable"
-//
-// The test creates and drops its own schema, so it never touches wiki data.
 func Test_postgres_dialect_queries(t *testing.T) {
 	dsn := os.Getenv("POSTGRES_AUDIT_URL")
 	if dsn == "" {
@@ -65,7 +59,6 @@ func Test_postgres_dialect_queries(t *testing.T) {
 	exec(`create table other_test (name text default '', data text default '')`)
 	exec(`insert into other_test (name, data) values (?, ?)`, "ver", "20261208")
 
-	// 예약어 컬럼(end, user)과 이중 따옴표 리터럴
 	exec(`insert into rb (block, end, today, band, ongoing) values (?, ?, ?, ?, ?)`, "1.2.3.4", "2026-01-01", "2026-01-01", "", "1")
 	if got := query_value(`select block from rb where end = ? and ongoing = ?`, "2026-01-01", "1"); got != "1.2.3.4" {
 		t.Fatalf("reserved column lookup = %q", got)
@@ -74,12 +67,11 @@ func Test_postgres_dialect_queries(t *testing.T) {
 	if got := query_value(`select name from vote where user = ? and type = ?`, "", "open"); got != "t" {
 		t.Fatalf("user column lookup = %q", got)
 	}
-	// MySQL/SQLite식 이중 따옴표 리터럴이 PostgreSQL에서 문자열로 해석되는지 확인한다.
+
 	if got := query_value(`select data from other_test where name = "ver"`); got != "20261208" {
 		t.Fatalf("double quoted literal = %q", got)
 	}
 
-	// text + 0 정렬/비교와 limit 두 형태
 	exec(`insert into history (id, title, data, ip) values (?, ?, ?, ?)`, "10", "A", "x", "ip")
 	exec(`insert into history (id, title, data, ip) values (?, ?, ?, ?)`, "9", "B", "y", "ip")
 	if got := query_value(`select title from history order by id + 0 desc limit ?, ?`, 0, 1); got != "A" {
@@ -92,7 +84,6 @@ func Test_postgres_dialect_queries(t *testing.T) {
 		t.Fatalf("numeric compare = %q", got)
 	}
 
-	// 대소문자 무시 검색과 CASE ... END
 	exec(`insert into data (title, data, type) values (?, ?, '')`, "Hello", "본문")
 	if got := query_value(`select title from data where data collate nocase like ? escape '!'`, "본%"); got != "Hello" {
 		t.Fatalf("case insensitive like = %q", got)
@@ -101,14 +92,12 @@ func Test_postgres_dialect_queries(t *testing.T) {
 		t.Fatalf("case expression = %q", got)
 	}
 
-	// char(1) 잠금 갱신
 	exec(`insert into bbs_set (set_name, set_code, set_id, set_data) values (?, '', ?, ?)`, "bbs_name", "1", "board")
 	exec(`update bbs_set set set_data = set_data || char(1) where set_name = ? and set_id = ?`, "bbs_name", "1")
 	if got := query_value(`select set_data from bbs_set where set_id = ?`, "1"); got != "board\x01" {
 		t.Fatalf("char lock update = %q", got)
 	}
 
-	// 조회수 증가 (TEXT + 숫자)
 	exec(`create table data_set (doc_name text default '', set_name text default '', set_data text default '')`)
 	exec(`insert into data_set (doc_name, set_name, set_data) values (?, ?, ?)`, "doc", "view_count", "1")
 	exec(`update data_set set set_data = set_data + 1 where doc_name = ? and set_name = ?`, "doc", "view_count")

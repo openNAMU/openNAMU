@@ -12,9 +12,6 @@ import (
 const ip_user_document_ip = "203.0.113.7"
 const ip_user_document_other_ip = "198.51.100.9"
 
-// Setup_ip_user_document_db seeds the default-like permissions an anonymous IP
-// has on a normal openNAMU install (site_view/view/new_make/edit) plus an admin
-// identity, so the IP user document rules can be checked through Check_acl.
 func Setup_ip_user_document_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -133,7 +130,6 @@ func Test_User_document_ip_make_guard(t *testing.T) {
 		t.Fatal("owner cannot move a document onto own user document")
 	}
 
-	// 일반 문서 생성은 기존과 동일하게 IP 권한을 따른다.
 	if !tool.Check_acl(db, "NormalNewDoc", "", "document_make_acl", other.IP) {
 		t.Fatal("normal document creation for an IP was blocked")
 	}
@@ -147,12 +143,10 @@ func Test_User_document_non_ip_behavior_unchanged(t *testing.T) {
 		t.Fatalf("seed user document: %v", err)
 	}
 
-	// 기존 사용자 문서는 기본 설정에서 공개 열람된다.
 	if !tool.Check_acl(db, "user:regularuser", "", "render", ip_user_document_other_ip) {
 		t.Fatal("regular user document render is no longer public by default")
 	}
 
-	// DECU ACL이 없으면 기존과 같이 소유자도 편집할 수 없다.
 	if tool.Check_acl(db, "user:regularuser", "", "", "regularuser") {
 		t.Fatal("regular user document edit became allowed without DECU ACL")
 	}

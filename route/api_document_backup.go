@@ -42,7 +42,6 @@ func Document_backup_string(value sql.NullString) string {
 	return ""
 }
 
-// Api_document_backup_export_result는 문서 백업 내보내기 결과다.
 type Api_document_backup_export_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []byte          `json:"-"`
@@ -123,7 +122,6 @@ func Api_document_backup_export(config tool.Config) (Api_document_backup_export_
 	return return_data, nil
 }
 
-// Api_document_backup_import_result는 문서 백업 가져오기 결과다.
 type Api_document_backup_import_result struct {
 	Response tool.Api_status `json:"response"`
 	Imported int             `json:"imported,omitempty"`
@@ -147,10 +145,6 @@ func Api_document_backup_import(config tool.Config, raw_data []byte) (Api_docume
 	return Document_backup_apply(db, backup)
 }
 
-// Document_backup_apply imports parsed backup data. The caller owns the
-// permission check, so the emergency tool can reuse the same import path.
-// Document_backup_write_json stores the backup data as the JSON file the
-// document backup import page accepts.
 func Document_backup_write_json(path string, backup document_backup_file) error {
 	raw, err := stdjson.Marshal(backup)
 	if err != nil {

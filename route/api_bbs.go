@@ -266,9 +266,6 @@ func Bbs_post_comment_count_update(tx *sql.Tx, set_id string, set_code string, c
 		return
 	}
 
-	// comment_count 행은 게시판/글 쓰기 잠금의 기준(anchor) 행이기도 하다.
-	// 삭제 후 삽입하면 잠금 기준이 사라져 동시 이동/댓글에서 중복이 생기므로
-	// 반드시 제자리 갱신한다.
 	current := "0"
 	tool.QueryRow_DB(
 		tx,
@@ -295,7 +292,7 @@ func Bbs_post_comment_count_update(tx *sql.Tx, set_id string, set_code string, c
 	if err != nil {
 		panic(err)
 	}
-	// 기준 행이 없는 예전 데이터만 새로 만든다(중복 방지를 위해 존재 확인).
+
 	if rows == 0 {
 		exists := tool.QueryRow_DB(
 			tx,
@@ -619,7 +616,6 @@ func Bbs_filter_sql(filter bbs_filter, row_alias string, user_id string) (string
 	return filter_sql, filter_values
 }
 
-// Api_bbs_rows_result는 게시판 글/검색 목록 결과다.
 type Api_bbs_rows_result struct {
 	Response tool.Api_status     `json:"response"`
 	Data     []map[string]string `json:"data"`
@@ -910,7 +906,6 @@ func Api_bbs_internal(config tool.Config, bbs_num string, page string, sort_type
 	return Api_bbs_rows_result{Response: tool.Api_status_ok, Data: data_list, Has_next: has_next}
 }
 
-// Bbs_thread_document returns the document a board -1 discussion is attached to.
 func Bbs_thread_document(db *sql.DB, set_id string, set_code string) (string, bool) {
 	if set_id != thread_bbs_id {
 		return "", false
@@ -928,9 +923,6 @@ func Bbs_thread_document(db *sql.DB, set_id string, set_code string) (string, bo
 	return document_name, exists && document_name != ""
 }
 
-// Bbs_thread_document_viewable reports whether the requester may view the
-// document a board -1 discussion belongs to. Threads of other boards are not
-// attached to a document, so they stay viewable.
 func Bbs_thread_document_viewable(db *sql.DB, set_id string, set_code string, ip string) bool {
 	if set_id != thread_bbs_id {
 		return true

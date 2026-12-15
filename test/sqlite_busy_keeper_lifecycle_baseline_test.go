@@ -10,14 +10,8 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_keeper_lifecycle_baseline: IDENTICAL concurrent write+read load to
-// Test_keeper_lifecycle_integrity (4 writers + 4 readers, each opening a fresh
-// connection per iteration), but WITHOUT the keeper. Used to compare the before/
-// after panic rate and confirm the remaining panics with the keeper are not
-// caused by the keeper itself.
 func Test_keeper_lifecycle_baseline(t *testing.T) {
 	_, _ = setup_busy_env(t)
-	// No keeper started (baseline).
 
 	const nWriters, nReaders, iters = 4, 4, 25
 	var wg sync.WaitGroup

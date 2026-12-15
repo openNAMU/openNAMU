@@ -13,16 +13,8 @@ import (
 	"github.com/gin-contrib/sessions"
 )
 
-// template_parse_mutex serializes pongo2.FromString calls only: creating a
-// template mutates shared pongo2.DefaultSet state (firstTemplateCreated)
-// without internal synchronization, so concurrent page renders race on it.
-// Template execution (Execute) stays parallel.
 var template_parse_mutex sync.Mutex
 
-// template_cache keeps parsed skin templates: parsing a 15KB skin takes about
-// 300µs, while hashing it for the key takes about 10µs. The key is the content
-// hash, so an edited skin is reparsed on the next render without any explicit
-// invalidation. Execution stays parallel, so the template value is shared.
 var template_cache_mutex sync.RWMutex
 var template_cache = map[[sha256.Size]byte]*pongo2.Template{}
 
@@ -38,7 +30,6 @@ func Get_parsed_template(template_data []byte) (*pongo2.Template, error) {
 		return cached, nil
 	}
 
-	// Creating a template mutates shared pongo2 state, so parsing is serialized.
 	template_parse_mutex.Lock()
 	defer template_parse_mutex.Unlock()
 
@@ -299,7 +290,6 @@ func Get_redirect(target string) string {
 	return redirect_marker + strconv.Quote(target) + "-->"
 }
 
-// Api_post_redirect_error는 타입이 있는 API 결과를 사용하는 View용 변환기다.
 func Api_post_redirect_error(db *sql.DB, config Config, api_err *Api_error, redirect string) string {
 	if api_err == nil {
 		return Get_redirect(redirect)
@@ -340,10 +330,8 @@ func Get_wiki_css(data []any, cookies string) []any {
 
 	data_css_ver := Cache_v()
 
-	// Cache Control
 	data_css += `<meta http-equiv="Cache-Control" content="max-age=31536000">`
 
-	// External JS
 	data_css += `<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.38/dist/katex.min.js" integrity="sha384-H6s1ZrH2CKpFpqR680poRdStIRJGXty7fSkxAcIfxwl9iu6A4BOPtTk7vQ58Ovio" crossorigin="anonymous"></script>`
 	data_css += `<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js" integrity="sha512-rdhY3cbXURo13l/WU9VlaRyaIYeJ/KBakckXIvJNAQde8DgpOmE+eZf7ha4vdqVjTtwQt69bD2wH2LXob/LB7Q==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
 	data_css += `<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/x86asm.min.js" integrity="sha512-HeAchnWb+wLjUb2njWKqEXNTDlcd1QcyOVxb+Mc9X0bWY0U5yNHiY5hTRUt/0twG8NEZn60P3jttqBvla/i2gA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
@@ -351,25 +339,21 @@ func Get_wiki_css(data []any, cookies string) []any {
 	data_css += `<script defer src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>`
 	data_css += `<script defer src="https://code.iconify.design/3/3.1.1/iconify.min.js"></script>`
 
-	// Func JS
 	data_css += `<script defer src="/views/main_css/js/func/func.js` + data_css_ver + `"></script>`
 	data_css += `<script defer src="/views/main_css/js/func/shortcut.js` + data_css_ver + `"></script>`
 	data_css += `<script defer src="/views/main_css/js/func/editor.js` + data_css_ver + `"></script>`
 
-	// Main CSS
 	data_css += `<link rel="stylesheet" href="/views/main_css/css/main.css` + data_css_ver + `">`
 
-	// External CSS
 	data_css += `<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.38/dist/katex.min.css" integrity="sha384-/L6i+LN3dyoaK2jYG5ZLh5u13cjdsPDcFOSNJeFBFa/KgVXR5kOfTdiN3ft1uMAq" crossorigin="anonymous">`
 	data_css += `<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/default.min.css" integrity="sha512-hasIneQUHlh06VNBe7f6ZcHmeRTLIaQWFd43YriJ0UND19bvYRauxthDg8E4eVNPm9bRUhr5JGeqH7FRFXQu5g==" crossorigin="anonymous" referrerpolicy="no-referrer" />`
 	data_css += `<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.56.0/min/vs/editor/editor.main.min.css" integrity="sha512-cVxx6lu+ezXIqsdxOJI9fgTfJ6BXNBrWb1nVGrVCEnq3TT8ldhLWOvfglyqDxAuB4bGnH/zeCsKBT7c9U1OrjQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />`
 
 	cookie_map := Get_cookie_header(cookies)
 	if cookie_map["main_css_darkmode"] == "1" {
-		// Main CSS
+
 		data_css_dark += `<link rel="stylesheet" href="/views/main_css/css/sub/dark.css` + data_css_ver + `">`
 
-		// External CSS
 		data_css_dark += `<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/dark.min.css" integrity="sha512-bfLTSZK4qMP/TWeS1XJAR/VDX0Uhe84nN5YmpKk5x8lMkV0D+LwbuxaJMYTPIV13FzEv4CUOhHoc+xZBDgG9QA==" crossorigin="anonymous" referrerpolicy="no-referrer" />`
 	}
 
@@ -438,7 +422,6 @@ func Get_date_list_ui(date string, previous_date string) (string, string, string
 	return date_heading, HTML_escape(date_text), date_value
 }
 
-// Get_error_page : auth, slow edit limit, edit filter (content), edit filter (send), send require, checkbox check require, overflow max length
 func Get_error_page(db *sql.DB, config Config, error_name string) string {
 	data := ""
 	switch error_name {

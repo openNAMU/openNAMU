@@ -11,8 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_api_w_down_db builds a schema and seeds groups, users, docs, and one
-// view-restricted doc used by Test_api_w_down.
 func Setup_api_w_down_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -32,8 +30,6 @@ func Setup_api_w_down_db(t *testing.T) *sql.DB {
 		}
 	}
 
-	// owner is admin (full access); regular has only the view permission
-	// (which implies site_view). anon_ip is intentionally unbound.
 	exec("insert into alist (name, acl) values ('owner','owner')")
 	exec("insert into alist (name, acl) values ('regular','view')")
 	exec("insert into user_set (name, id, data) values ('acl','admin_ip','owner')")
@@ -60,7 +56,6 @@ func Setup_api_w_down_db(t *testing.T) *sql.DB {
 		exec("insert into data (title, data) values (?, '')", d)
 	}
 
-	// Restrict AclTest/RestrictedChild to the owner group for view.
 	exec("insert into acl (title, data, type) values ('AclTest/RestrictedChild','owner','view')")
 
 	return db
@@ -83,23 +78,19 @@ func Test_api_w_down(t *testing.T) {
 		}
 	}
 
-	// 1. Only descendants returned; parent and similar-prefix docs excluded.
 	setEq("descendants", route.Api_w_down(admin, "Test"), []string{
 		"Test/Child",
 		"Test/Child/Deep",
 	})
 
-	// 2. Parent doc need not exist; children still returned.
 	setEq("no parent", route.Api_w_down(admin, "NoParent"), []string{
 		"NoParent/Child",
 	})
 
-	// 3. Nested descendants of a child are returned.
 	setEq("nested", route.Api_w_down(admin, "Test/Child"), []string{
 		"Test/Child/Deep",
 	})
 
-	// 4/5. Percent and underscore treated literally; similar names excluded.
 	setEq("escape underscore", route.Api_w_down(admin, "Te_st"), []string{
 		"Te_st/RealChild",
 	})
@@ -107,21 +98,17 @@ func Test_api_w_down(t *testing.T) {
 		"Te%st/RealChild",
 	})
 
-	// 6. No children -> empty list.
 	setEq("no children", route.Api_w_down(admin, "Empty"), []string{})
 
-	// 7a. Admin can view the restricted child.
 	setEq("admin restricted", route.Api_w_down(admin, "AclTest"), []string{
 		"AclTest/PublicChild",
 		"AclTest/RestrictedChild",
 	})
 
-	// 7b. Regular views the public child but not the restricted one.
 	setEq("regular restricted", route.Api_w_down(regular, "AclTest"), []string{
 		"AclTest/PublicChild",
 	})
 
-	// 7c. Unauthorized user -> require auth, empty data.
 	out := route.Api_w_down(anon, "Test")
 	if out.Response != tool.Api_status_require_auth {
 		t.Fatalf("anonymous: response = %v, want require auth", out.Response)

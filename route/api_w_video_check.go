@@ -4,10 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_video_check returns the YouTube video IDs linked from a document whose
-// availability check reached the dead threshold. Access follows the document
-// render ACL so a restricted document does not leak its links.
-// Api_w_video_check_result는 사용 불가 영상 목록 결과다.
 type Api_w_video_check_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`

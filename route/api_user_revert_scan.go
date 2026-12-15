@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// User_revert_row is one document targeted by the bulk revert tool.
 type User_revert_row struct {
 	Title       string
 	Current_rev string
@@ -23,7 +22,6 @@ type User_revert_row struct {
 	Same        bool
 }
 
-// User_revert_scan_result is the shared result of the preview and run scan.
 type User_revert_scan_result struct {
 	Rows   []User_revert_row
 	Total  int
@@ -31,8 +29,6 @@ type User_revert_scan_result struct {
 	Cursor string
 }
 
-// User_revert_scan builds the target list of the bulk revert for one batch.
-// It never writes to the database.
 func User_revert_scan(db *sql.DB, config tool.Config, options User_revert_options, want int) (User_revert_scan_result, *tool.Api_error) {
 	return_data := User_revert_scan_result{Rows: []User_revert_row{}}
 
@@ -96,7 +92,6 @@ func User_revert_scan(db *sql.DB, config tool.Config, options User_revert_option
 	return return_data, nil
 }
 
-// User_revert_title_match applies the document name filters of the options.
 func User_revert_title_match(title string, options User_revert_options) bool {
 	if options.OnlyDoc != "" && title != options.OnlyDoc {
 		return false
@@ -122,7 +117,6 @@ func User_revert_title_match(title string, options User_revert_options) bool {
 	return true
 }
 
-// User_revert_type_match applies the edit type filter of the options.
 func User_revert_type_match(kind string, options User_revert_options) bool {
 	if len(options.Types) == 0 {
 		return true
@@ -139,7 +133,6 @@ func User_revert_type_match(kind string, options User_revert_options) bool {
 	return false
 }
 
-// User_revert_row_make evaluates one document without changing it.
 func User_revert_row_make(db *sql.DB, config tool.Config, options User_revert_options, title string, first_rev string, last_rev string, edit_count int, hidel bool) (User_revert_row, string) {
 	row := User_revert_row{
 		Title:       title,
@@ -175,7 +168,6 @@ func User_revert_row_make(db *sql.DB, config tool.Config, options User_revert_op
 	return row, User_revert_skip_reason(row, options)
 }
 
-// User_revert_skip_reason returns the preview label and the execution decision.
 func User_revert_skip_reason(row User_revert_row, options User_revert_options) string {
 	if row.Hidden {
 		return "hidden"
@@ -202,7 +194,6 @@ func User_revert_skip_reason(row User_revert_row, options User_revert_options) s
 	return ""
 }
 
-// User_revert_revision_before finds the revision right before rev, "" if none.
 func User_revert_revision_before(db *sql.DB, title string, rev string) string {
 	revision := ""
 	tool.QueryRow_DB(
@@ -216,7 +207,6 @@ func User_revert_revision_before(db *sql.DB, title string, rev string) string {
 	return revision
 }
 
-// User_revert_last_editor returns the author of the latest revision.
 func User_revert_last_editor(db *sql.DB, title string) string {
 	editor := ""
 	tool.QueryRow_DB(
@@ -229,7 +219,6 @@ func User_revert_last_editor(db *sql.DB, title string) string {
 	return editor
 }
 
-// User_revert_conflict_check reports edits by other users after rev.
 func User_revert_conflict_check(db *sql.DB, title string, rev string, user string) bool {
 	count := 0
 	tool.QueryRow_DB(
@@ -244,7 +233,6 @@ func User_revert_conflict_check(db *sql.DB, title string, rev string, user strin
 	return count > 0
 }
 
-// User_revert_doc_exists reports whether the document has current content.
 func User_revert_doc_exists(db *sql.DB, title string) bool {
 	count := 0
 	tool.QueryRow_DB(
@@ -257,9 +245,6 @@ func User_revert_doc_exists(db *sql.DB, title string) bool {
 	return count > 0
 }
 
-// User_revert_hidden_check reports whether hidden revisions may be reverted.
-// Hidden user revisions are excluded unless the operator both asked to include
-// them and holds the hidel permission; a hidden target revision always needs it.
 func User_revert_hidden_check(db *sql.DB, title string, first_rev string, last_rev string, target_rev string, include_hidden bool, hidel bool) bool {
 	if target_rev != "" && tool.Get_history_hide(db, title, target_rev) != "" && !hidel {
 		return false
@@ -274,8 +259,6 @@ func User_revert_hidden_check(db *sql.DB, title string, first_rev string, last_r
 	return false
 }
 
-// User_revert_same_content reports whether the document already has the
-// content of the target revision, so the run can skip a no-op revert.
 func User_revert_same_content(db *sql.DB, title string, target_rev string) bool {
 	content, _, exists := tool.Get_history_content(db, title, target_rev)
 	if !exists {

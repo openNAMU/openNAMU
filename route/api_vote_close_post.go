@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_vote_close_result는 투표 상태 변경 결과다.
 type Api_vote_close_result struct {
 	Response tool.Api_status `json:"response"`
 	Next     string          `json:"data,omitempty"`

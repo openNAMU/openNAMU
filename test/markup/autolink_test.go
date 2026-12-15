@@ -10,8 +10,6 @@ import (
 	"opennamu/route/tool/markup/shared"
 )
 
-// markup_render_for_test renders a NamuMark document with a requester so the
-// auto link render permission checks run.
 func markup_render_for_test(t *testing.T, db *sql.DB, doc_name string, source string) string {
 	t.Helper()
 
@@ -20,7 +18,6 @@ func markup_render_for_test(t *testing.T, db *sql.DB, doc_name string, source st
 	)["data"]
 }
 
-// Set_auto_link_setting stores the auto link site settings.
 func Set_auto_link_setting(t *testing.T, db *sql.DB, values map[string]string) {
 	t.Helper()
 
@@ -35,7 +32,7 @@ func Set_auto_link_setting(t *testing.T, db *sql.DB, values map[string]string) {
 			t.Fatalf("seed %s: %v", name, err)
 		}
 	}
-	// The render requester needs the basic permissions every reader has.
+
 	for _, acl := range []string{"ip", "view", "site_view"} {
 		if _, err := db.Exec("insert into alist (name, acl) values ('ip', ?)", acl); err != nil {
 			t.Fatalf("seed ip permission: %v", err)
@@ -46,7 +43,6 @@ func Set_auto_link_setting(t *testing.T, db *sql.DB, values map[string]string) {
 	t.Cleanup(shared.Auto_link_cache_reset)
 }
 
-// Seed_auto_link_documents creates the target documents.
 func Seed_auto_link_documents(t *testing.T, db *sql.DB, titles ...string) {
 	t.Helper()
 
@@ -57,7 +53,6 @@ func Seed_auto_link_documents(t *testing.T, db *sql.DB, titles ...string) {
 	}
 }
 
-// Test_auto_link_render checks the rendering rules of the auto link feature.
 func Test_auto_link_render(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -71,7 +66,6 @@ func Test_auto_link_render(t *testing.T) {
 		return markup_render_for_test(t, db, "AutoLinkDoc", source)
 	}
 
-	// A plain mention becomes a link, once per target.
 	html := render("파이썬은 프로그래밍 언어다. 파이썬은 인기 있다.")
 	if got := strings.Count(html, "opennamu_auto_link"); got != 2 {
 		t.Fatalf("auto link count = %d, want 2 (파이썬, 프로그래밍 언어):\n%s", got, html)
@@ -80,7 +74,6 @@ func Test_auto_link_render(t *testing.T) {
 		t.Fatalf("파이썬 should be linked exactly once:\n%s", html)
 	}
 
-	// Code blocks and existing links keep their literal text.
 	for _, source := range []string{
 		"{{{파이썬}}}",
 		"[[파이썬|파이썬 라벨]]",
@@ -93,7 +86,6 @@ func Test_auto_link_render(t *testing.T) {
 		}
 	}
 
-	// Self link is not created.
 	if html := render(""); html != "" && strings.Contains(html, "opennamu_auto_link") {
 		t.Fatalf("empty document has links")
 	}
@@ -102,21 +94,18 @@ func Test_auto_link_render(t *testing.T) {
 		t.Fatalf("self link was created:\n%s", self_html)
 	}
 
-	// English titles match case insensitively but link the stored title.
 	html = render("python is a language")
 	if !strings.Contains(html, `href="/w/Python"`) {
 		t.Fatalf("case insensitive link missing:\n%s", html)
 	}
 	if strings.Contains(render("pythonista is not python"), `href="/w/Python"`) {
-		// "pythonista" must not match; the standalone "python" still may.
+
 		if !strings.Contains(render("a python thing"), `href="/w/Python"`) {
 			t.Fatalf("boundary rule is too strict:\n%s", html)
 		}
 	}
 }
 
-// Test_auto_link_html_contexts checks the HTML post pass keeps links, code and
-// attributes untouched.
 func Test_auto_link_html_contexts(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -158,13 +147,11 @@ func Test_auto_link_html_contexts(t *testing.T) {
 		}
 	}
 
-	// Without a requester nothing is linked.
 	if got := shared.Auto_link_html(db, "", "ContextDoc", html); strings.Contains(got, "opennamu_auto_link") {
 		t.Fatalf("auto link ran without a requester")
 	}
 }
 
-// Test_auto_link_markups checks that the final HTML pass covers every markup.
 func Test_auto_link_markups(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -193,7 +180,6 @@ func Test_auto_link_markups(t *testing.T) {
 	}
 }
 
-// Test_auto_link_limits checks the link budget and length settings.
 func Test_auto_link_limits(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -214,14 +200,12 @@ func Test_auto_link_limits(t *testing.T) {
 		t.Fatalf("auto link count = %d, want 3:\n%s", got, html)
 	}
 
-	// Minimum length keeps one character titles out.
 	Seed_auto_link_documents(t, db, "가")
 	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
 	if html := markup_render_for_test(t, db, "MinDoc", "가는 것이 좋다"); strings.Contains(html, "opennamu_auto_link") {
 		t.Fatalf("one character title was linked:\n%s", html)
 	}
 
-	// The document skip limit disables the feature for huge documents.
 	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on", "auto_link_skip_over": "10"})
 	long := strings.Repeat("가나다라마바사 ", 10) + "파이썬"
 	if html := markup_render_for_test(t, db, "SkipDoc", long); strings.Contains(html, "opennamu_auto_link") {
@@ -229,8 +213,6 @@ func Test_auto_link_limits(t *testing.T) {
 	}
 }
 
-// Test_auto_link_acl checks that a target the requester cannot render is not
-// linked, so the feature does not reveal restricted documents.
 func Test_auto_link_acl(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -250,7 +232,6 @@ func Test_auto_link_acl(t *testing.T) {
 	}
 }
 
-// Test_auto_link_disabled checks that the feature is off by default.
 func Test_auto_link_disabled(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -264,8 +245,6 @@ func Test_auto_link_disabled(t *testing.T) {
 	}
 }
 
-// Test_auto_link_html_edges checks that the HTML post pass never corrupts the
-// surrounding markup, only inserting or unwrapping anchors.
 func Test_auto_link_html_edges(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -339,7 +318,7 @@ func Test_auto_link_html_edges(t *testing.T) {
 			name:  "raw less than sign",
 			input: `<p>a < b 그리고 파이썬</p>`,
 			check: func(t *testing.T, got string) {
-				// Nothing may be lost even if the malformed tag hides the text.
+
 				if len(got) != len(`<p>a < b 그리고 파이썬</p>`) && !strings.Contains(got, "opennamu_auto_link") {
 					t.Fatalf("content lost: %s", got)
 				}
@@ -357,8 +336,6 @@ func Test_auto_link_html_edges(t *testing.T) {
 	}
 }
 
-// Test_auto_link_include checks that an included fragment does not spend its own
-// link budget: the enclosing page links each target once.
 func Test_auto_link_include(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

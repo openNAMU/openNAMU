@@ -16,15 +16,6 @@ type UA_multiple_data struct {
 const multiple_page_size = 50
 const multiple_batch_size = 256
 
-// Get_ua_multiple_rows returns multi-account groups that share an IP. A group is
-// excluded when any of its members holds hideip, and it walks the matching
-// groups in bounded batches (multiple_batch_size at a time) so the visible-row
-// offset can be applied after Go-side permission filtering without loading the
-// whole result set.
-//
-// A page past the end (offset == math.MaxInt as returned by Page_offset) yields
-// an empty page without querying, so an out-of-range page number cannot
-// trigger a full walk of the table.
 func Get_ua_multiple_rows(db *sql.DB, search string, sort string, offset int) []UA_multiple_data {
 	if offset == math.MaxInt {
 		return nil
@@ -55,8 +46,6 @@ func Get_ua_multiple_rows(db *sql.DB, search string, sort string, offset int) []
 		}
 		Attach_names(db, batch)
 
-		// Populate the effective hideip result for every member read in this
-		// batch.
 		for _, group := range batch {
 			for _, name := range group.Names {
 				if _, done := hideip_cache[name]; done {
@@ -70,11 +59,6 @@ func Get_ua_multiple_rows(db *sql.DB, search string, sort string, offset int) []
 			}
 		}
 
-		// Fail-closed: a group is shown only if its full member set was read
-		// (len(Names) == Count) AND none of its members holds hideip. A scan
-		// failure or genuine DB error that leaves a member unread yields
-		// len(Names) < Count, and the group is excluded rather than exposed
-		// as if it were safe.
 		for _, group := range batch {
 			excluded := len(group.Names) != group.Count
 			for _, name := range group.Names {
@@ -100,9 +84,6 @@ func Get_ua_multiple_rows(db *sql.DB, search string, sort string, offset int) []
 	return collected
 }
 
-// Get_group_batch returns one bounded batch of grouped IP rows. max(base.today)
-// is nullable, so Date is read with sql.NullString to avoid a scan failure
-// dropping a whole group.
 func Get_group_batch(db *sql.DB, base_query string, search_values []any, offset, limit int) []UA_multiple_data {
 	query := base_query + " limit ?, ?"
 	args := append([]any{}, search_values...)
@@ -116,26 +97,19 @@ func Get_group_batch(db *sql.DB, base_query string, search_values []any, offset,
 		var g UA_multiple_data
 		var date_s sql.NullString
 		if err := rows.Scan(&g.IP, &g.Count, &date_s); err != nil {
-			// Unexpected scan failure (NULLs are handled by NullString). Aborting
-			// (panic) is fail-closed: the request becomes a 500 via the central
-			// recover, so no partial group data is ever returned to a caller.
+
 			panic(err)
 		}
 		g.Date = date_s.String
 		data = append(data, g)
 	}
-	// A row-level error that was not surfaced by Scan (e.g. during iteration)
-	// must not be silently turned into "no more rows".
+
 	if err := rows.Err(); err != nil {
 		panic(err)
 	}
 	return data
 }
 
-// Attach_names fills each group's member names from the bounded IP batch. The
-// ip, name and max(today) columns are read with sql.NullString so an expected
-// NULL (notably today) does not drop a member; a dropped hideip member would
-// otherwise let its group be exposed as safe.
 func Attach_names(db *sql.DB, groups []UA_multiple_data) {
 	if len(groups) == 0 {
 		return
@@ -159,10 +133,7 @@ func Attach_names(db *sql.DB, groups []UA_multiple_data) {
 		var name_s sql.NullString
 		var today_s sql.NullString
 		if err := name_rows.Scan(&ip_s, &name_s, &today_s); err != nil {
-			// Unexpected scan failure (NULLs are handled by NullString). If a
-			// member row cannot be read, we must not treat the member as absent:
-			// a missing hideip member would wrongly let its IP group be exposed
-			// as safe. Aborting is fail-closed.
+
 			panic(err)
 		}
 		if !name_s.Valid || name_s.String == "" {
@@ -173,8 +144,7 @@ func Attach_names(db *sql.DB, groups []UA_multiple_data) {
 			groups[idx].Names = append(groups[idx].Names, name_s.String)
 		}
 	}
-	// A row-level error that was not surfaced by Scan (e.g. during iteration)
-	// must not be silently turned into "no more rows".
+
 	if err := name_rows.Err(); err != nil {
 		panic(err)
 	}

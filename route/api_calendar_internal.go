@@ -106,11 +106,6 @@ func Calendar_manage_allowed(db *sql.DB, config tool.Config, calendar_owner stri
 	return false
 }
 
-// Calendar_write_lock verifies the calendar still exists inside the write
-// transaction and serializes code allocation. MySQL locks the parent row with
-// FOR UPDATE. SQLite/Turso take the write lock first with the same temporary
-// append/restore update used by BBS identifier transactions, so two writers
-// cannot read the same last event code before either writes.
 func Calendar_write_lock(tx *sql.Tx, id string) (bool, error) {
 	if tool.Get_DB_type() == "mysql" {
 		name := ""

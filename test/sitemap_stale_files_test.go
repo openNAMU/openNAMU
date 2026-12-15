@@ -9,16 +9,11 @@ import (
 	"opennamu/route/tool"
 )
 
-// Make_sitemap used to leave sitemap_N.xml files from earlier runs in place when
-// the document count shrank, so the stale parts (and the deleted documents they
-// list) kept being served. Regenerating must remove parts the new index does not
-// reference.
 func Test_make_sitemap_removes_stale_files(t *testing.T) {
 	t.Chdir(t.TempDir())
 	db := Create_sitemap_db(t)
 	set_test_setting(db, t, "domain", "wiki.example.org")
 
-	// simulate a previous run that needed three parts
 	for _, name := range []string{"sitemap_1.xml", "sitemap_2.xml"} {
 		if err := os.WriteFile(name, []byte("<urlset><url><loc>stale</loc></url></urlset>"), 0644); err != nil {
 			t.Fatalf("create stale %s: %v", name, err)
@@ -46,7 +41,6 @@ func Test_make_sitemap_removes_stale_files(t *testing.T) {
 		t.Errorf("sitemap index still references a removed part: %s", index_data)
 	}
 
-	// unrelated files that only look similar must be left alone
 	if err := os.WriteFile("sitemap_abc.xml", []byte("keep"), 0644); err != nil {
 		t.Fatalf("create sitemap_abc.xml: %v", err)
 	}
@@ -58,14 +52,11 @@ func Test_make_sitemap_removes_stale_files(t *testing.T) {
 	}
 }
 
-// A failing removal must be reported with the typed error the API understands
-// instead of silently keeping stale parts.
 func Test_make_sitemap_reports_remove_error(t *testing.T) {
 	t.Chdir(t.TempDir())
 	db := Create_sitemap_db(t)
 	set_test_setting(db, t, "domain", "wiki.example.org")
 
-	// a non-empty directory cannot be removed, which forces the removal failure
 	if err := os.Mkdir("sitemap_1.xml", 0755); err != nil {
 		t.Fatalf("create sitemap_1.xml directory: %v", err)
 	}

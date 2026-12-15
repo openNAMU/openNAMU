@@ -83,9 +83,6 @@ func Test_namumark_include_acl_uses_server_requester_not_render_parameters(t *te
 		})
 	}
 
-	// 공식 문법상 include는 중첩되지 않으므로, 열람 권한이 있는 요청자라도
-	// 틀 속의 틀(BridgeDoc -> RestrictedDoc)은 확장되지 않는다. 중첩 확장이
-	// 다시 생기면 이 검사가 실패해 ACL 우회 경로가 되살아난 것을 알린다.
 	admin_result, admin_err := route.Api_w_render(admin_config, "PublicDoc", "before [include(BridgeDoc)] after", "api_view", "")
 	if admin_err != nil {
 		t.Fatalf("admin render failed: %v", admin_err)
@@ -522,8 +519,6 @@ func Test_namumark_include_acl_fails_closed_without_a_trusted_requester(t *testi
 		}
 	}
 
-	// The legacy renderer API has no server requester argument. Its ordinary
-	// parameter map must not be treated as an authorization identity.
 	legacy_rendered := markup.Get_render(
 		db,
 		"PublicDoc",

@@ -12,7 +12,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Seed_blame_history stores the document and its three revisions.
 func Seed_blame_history(t *testing.T, db *sql.DB, doc_name string, hidden_revision string) {
 	t.Helper()
 
@@ -43,8 +42,6 @@ func Seed_blame_history(t *testing.T, db *sql.DB, doc_name string, hidden_revisi
 	}
 }
 
-// Grant_blame_group makes the ip a member of the auth group, so the tests can
-// separate "no permission" from "blocked by the document ACL".
 func Grant_blame_group(t *testing.T, db *sql.DB, ip string, group string) {
 	t.Helper()
 
@@ -53,7 +50,6 @@ func Grant_blame_group(t *testing.T, db *sql.DB, ip string, group string) {
 	}
 }
 
-// Get_blame_data runs the API and returns its line data.
 func Get_blame_data(t *testing.T, doc_name string, rev string, ip string) (string, []map[string]string) {
 	t.Helper()
 
@@ -66,8 +62,6 @@ func Get_blame_data(t *testing.T, doc_name string, rev string, ip string) (strin
 	return response, api_data.Data
 }
 
-// Test_api_w_blame_lines checks that every line is credited to the revision
-// that changed it last.
 func Test_api_w_blame_lines(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -105,7 +99,6 @@ func Test_api_w_blame_lines(t *testing.T) {
 		}
 	}
 
-	// A revision number limits the attribution to that revision.
 	api_data, api_err := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "2")
 	if api_err != nil || api_data.Response != tool.Api_status_ok {
 		t.Fatalf("revision blame error = %v", api_err)
@@ -122,8 +115,6 @@ func Test_api_w_blame_lines(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_hidden checks that a hidden revision is not exposed without
-// the hidel permission.
 func Test_api_w_blame_hidden(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -132,7 +123,6 @@ func Test_api_w_blame_hidden(t *testing.T) {
 	Seed_blame_history(t, db, doc_name, "1")
 	Grant_blame_group(t, db, "public_ip", "regular_group")
 
-	// The group can read history, so only the hidden revision blocks the page.
 	visible_doc := "BlameVisibleDoc"
 	Seed_blame_history(t, db, visible_doc, "")
 	if response, _ := Get_blame_data(t, visible_doc, "", "public_ip"); response != "ok" {
@@ -144,7 +134,6 @@ func Test_api_w_blame_hidden(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_acl checks that the document render ACL is enforced.
 func Test_api_w_blame_acl(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -162,7 +151,6 @@ func Test_api_w_blame_acl(t *testing.T) {
 	}
 }
 
-// Test_view_w_blame renders the blame page with the author and revision links.
 func Test_view_w_blame(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -183,9 +171,6 @@ func Test_view_w_blame(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_edge_cases covers the line handling corner cases: a last
-// line without a newline, CRLF data, and a document whose last revision is
-// empty.
 func Test_api_w_blame_edge_cases(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -202,7 +187,6 @@ func Test_api_w_blame_edge_cases(t *testing.T) {
 		}
 	}
 
-	// The last line has no trailing newline.
 	doc_name := "BlameNoNewlineDoc"
 	insert_history(doc_name, "1", "첫 줄\n둘째 줄", "1.1.1.1")
 	response, line_list := Get_blame_data(t, doc_name, "", "owner_ip")
@@ -213,7 +197,6 @@ func Test_api_w_blame_edge_cases(t *testing.T) {
 		t.Fatalf("no newline last line = %q", line_list[1]["line"])
 	}
 
-	// CRLF data keeps the attribution and does not show the carriage return.
 	crlf_doc := "BlameCrlfDoc"
 	insert_history(crlf_doc, "1", "첫 줄\r\n둘째 줄\r\n", "1.1.1.1")
 	insert_history(crlf_doc, "2", "첫 줄\r\n둘째 줄 바뀜\r\n", "2.2.2.2")
@@ -230,7 +213,6 @@ func Test_api_w_blame_edge_cases(t *testing.T) {
 		}
 	}
 
-	// An empty last revision has no lines but is not an error.
 	empty_doc := "BlameEmptyDoc"
 	insert_history(empty_doc, "1", "첫 줄\n", "1.1.1.1")
 	insert_history(empty_doc, "2", "", "2.2.2.2")
@@ -240,9 +222,6 @@ func Test_api_w_blame_edge_cases(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_truncated checks that a document with more revisions than
-// the window is cut at the newest side and the dropped lines are marked as
-// "before revision" instead of being credited to the oldest kept revision.
 func Test_api_w_blame_truncated(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -274,8 +253,6 @@ func Test_api_w_blame_truncated(t *testing.T) {
 		t.Fatalf("lines = %d, want %d", len(line_list), revision_count)
 	}
 
-	// The dropped window covers the oldest lines; the newest line keeps its
-	// own revision.
 	if line_list[0]["rev"] != "" {
 		t.Fatalf("oldest line rev = %q, want empty (before revision)", line_list[0]["rev"])
 	}
@@ -285,9 +262,6 @@ func Test_api_w_blame_truncated(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_too_large checks the line cap: a huge document is refused
-// with a clear response instead of building a giant table or stressing the
-// line diff.
 func Test_api_w_blame_too_large(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -314,9 +288,6 @@ func Test_api_w_blame_too_large(t *testing.T) {
 	}
 }
 
-// Test_blame_invariants runs randomized histories through the real API and
-// checks the blame invariants instead of one exact alignment (duplicate lines
-// allow several valid attributions).
 func Test_blame_invariants(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -355,8 +326,6 @@ func Test_blame_invariants(t *testing.T) {
 			t.Fatalf("iteration %d: lines = %d, want %d", iteration, len(line_list), want_lines)
 		}
 
-		// Every attributed line must really exist in the revision it names, and
-		// joining the lines must give back the final text.
 		joined := strings.Builder{}
 		for index, line_data := range line_list {
 			joined.WriteString(line_data["line"])
@@ -393,8 +362,6 @@ func Test_blame_invariants(t *testing.T) {
 	}
 }
 
-// Random_blame_text returns text after a random edit, so the invariant test
-// exercises inserts, deletes, replacements, duplicates, and blank lines.
 func Random_blame_text(random *rand.Rand, text string) string {
 	line_list := []string{}
 	if text != "" {
@@ -428,8 +395,6 @@ func Random_blame_text(random *rand.Rand, text string) string {
 	return strings.Join(line_list, "\n") + "\n"
 }
 
-// Test_api_w_blame_turso runs the same attribution check on the embedded
-// libsql backend, which exercises limit/length/in on turso.
 func Test_api_w_blame_turso(t *testing.T) {
 	if !tool.Turso_platform_supported() {
 		t.Skip("turso is not supported on this platform")
@@ -454,8 +419,6 @@ func Test_api_w_blame_turso(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_mysql runs the attribution check on MariaDB (skipped unless
-// MYSQL_AUDIT_DSN is set, like the other MySQL audit tests).
 func Test_api_w_blame_mysql(t *testing.T) {
 	db, _ := mysql_audit_setup(t)
 
@@ -480,9 +443,6 @@ func Test_api_w_blame_mysql(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_oversized_intermediate checks that an intermediate revision
-// above the line cap does not break the attribution of a smaller current
-// revision (the diff is skipped for that revision instead of failing).
 func Test_api_w_blame_oversized_intermediate(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -518,9 +478,6 @@ func Test_api_w_blame_oversized_intermediate(t *testing.T) {
 	}
 }
 
-// Blame_reference_attribution computes the attribution with a plain line LCS,
-// independently of the renderer's diff library. The randomized histories below
-// use unique line texts, which keeps the alignment unambiguous.
 func Blame_reference_attribution(revision_texts []string) []int {
 	attribution := []int{}
 	previous_text := ""
@@ -529,7 +486,6 @@ func Blame_reference_attribution(revision_texts []string) []int {
 		previous_lines := Split_test_lines(previous_text)
 		current_lines := Split_test_lines(current_text)
 
-		// longest common subsequence table
 		table := make([][]int, len(previous_lines)+1)
 		for row := range table {
 			table[row] = make([]int, len(current_lines)+1)
@@ -570,8 +526,6 @@ func Blame_reference_attribution(revision_texts []string) []int {
 	return attribution
 }
 
-// Split_test_lines splits text into lines, counting a last line without a line
-// break.
 func Split_test_lines(text string) []string {
 	if text == "" {
 		return []string{}
@@ -581,9 +535,6 @@ func Split_test_lines(text string) []string {
 	return line_list
 }
 
-// Test_blame_matches_reference compares the blame attribution with an
-// independent LCS implementation on random histories that only insert, replace
-// or delete unique lines, so both implementations must agree exactly.
 func Test_blame_matches_reference(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -657,8 +608,6 @@ func Test_blame_matches_reference(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_revision_parameter checks that unexpected revision values
-// neither panic nor expose data.
 func Test_api_w_blame_revision_parameter(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -684,16 +633,12 @@ func Test_api_w_blame_revision_parameter(t *testing.T) {
 		}
 	}
 
-	// A revision number larger than the newest revision returns the whole
-	// document, and the reported revision is the newest one.
 	api_data, _ := route.Api_w_blame(Identifier_config("owner_ip"), doc_name, "999999")
 	if api_data.Revision != "3" {
 		t.Fatalf("revision = %q, want 3", api_data.Revision)
 	}
 }
 
-// Test_view_w_blame_escapes checks that document content, the edit summary and
-// the revision id cannot inject markup into the blame page.
 func Test_view_w_blame_escapes(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -710,8 +655,6 @@ func Test_view_w_blame_escapes(t *testing.T) {
 
 	html := route.View_w_blame(Identifier_config("owner_ip"), doc_name, "")
 
-	// The skin itself contains script tags, so only the injected payload must
-	// be absent in its original form.
 	for _, unsafe := range []string{payload, `onmouseover="alert(2)`} {
 		if strings.Contains(html, unsafe) {
 			t.Fatalf("blame view contains raw %q", unsafe)
@@ -725,8 +668,6 @@ func Test_view_w_blame_escapes(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_revision_content checks that blaming a specific revision
-// describes exactly that revision and never credits a newer one.
 func Test_api_w_blame_revision_content(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -757,8 +698,6 @@ func Test_api_w_blame_revision_content(t *testing.T) {
 	}
 }
 
-// Test_api_w_blame_user_document_acl checks the IP user document rule: only the
-// owner (or an acl permission holder) may read it, like the normal view.
 func Test_api_w_blame_user_document_acl(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)

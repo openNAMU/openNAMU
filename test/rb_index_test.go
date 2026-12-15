@@ -6,10 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_DB_create_index_rb_band_ongoing locks the rb (band, ongoing) index that
-// keeps ban/auth checks from scanning the whole rb history table. Existing
-// installs get the index on the next startup because DB_create_index ignores
-// duplicate-index errors.
 func Test_DB_create_index_rb_band_ongoing(t *testing.T) {
 	db := Setup_rss_db(t, false)
 	defer tool.DB_close(db)

@@ -37,31 +37,27 @@ func record_test_seed_post(db *sql.DB, t *testing.T, set_id, set_code, user, tit
 }
 
 func seed_record_access_posts(db *sql.DB, t *testing.T) {
-	// 60 normal boards for Api_record_bbs page 2.
+
 	for i := 1; i <= 60; i++ {
 		set_id := fmt.Sprintf("%d", i)
 		record_test_seed_post(db, t, set_id, "3", "alice", fmt.Sprintf("Post %d", i), "2026-01-01 00:00:00")
 	}
 
-	// Board 200 with 60 posts for Api_record_bbs_in page 2.
 	for i := 1; i <= 60; i++ {
 		set_code := fmt.Sprintf("%d", i)
 		record_test_seed_post(db, t, "200", set_code, "alice", fmt.Sprintf("Board 200 Post %d", i), "2026-01-02 00:00:00")
 	}
 
-	// 60 normal boards with comments for Api_record_bbs_comment page 2.
 	for i := 1; i <= 60; i++ {
 		set_id := fmt.Sprintf("%d-3", i)
 		record_test_seed_comment(db, t, set_id, "1", "2026-02-01 00:00:00", "alice")
 	}
 
-	// Board 200 with 60 comments for Api_record_bbs_comment_in page 2.
 	for i := 1; i <= 60; i++ {
 		set_code := fmt.Sprintf("%d", i)
 		record_test_seed_comment(db, t, "200-3", set_code, "2026-02-02 00:00:00", "alice")
 	}
 
-	// Unique post for View_record_bbs / View_record_bbs_in assertions.
 	record_test_seed_post(db, t, "999", "3", "alice", "Access Post", "2026-03-01 00:00:00")
 }
 

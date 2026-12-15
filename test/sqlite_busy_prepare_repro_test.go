@@ -14,16 +14,10 @@ import (
 	"opennamu/route/tool"
 )
 
-// stressEnabled gates the long per-request churn scenarios (A/B/E/timing) so the
-// default suite stays fast; the light A/B regression tests in
-// sqlite_busy_keeper_ab_test.go always run. Set SQLITE_BUSY_STRESS=1 to enable.
 func stressEnabled() bool {
 	return os.Getenv("SQLITE_BUSY_STRESS") == "1"
 }
 
-// setup_busy_env points the real DB path at an isolated temp dir and builds the schema
-// via the production DB_init. Returns the dir and the exact .db file path used by
-// tool.DB_connect (db_set["db_name"]+".db").
 func setup_busy_env(t *testing.T) (string, string) {
 	dir := filepath.Join(t.TempDir(), "db")
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -38,7 +32,6 @@ func setup_busy_env(t *testing.T) (string, string) {
 	return dir, dbFile
 }
 
-// seed minimal rows so the real acl join SELECT is valid and returns rows.
 func seed_auth(db *sql.DB, t *testing.T) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
@@ -50,15 +43,11 @@ func seed_auth(db *sql.DB, t *testing.T) {
 	exec("insert into user_set (name, data) values ('acl','ip')")
 }
 
-// is_busy reports whether the message is a busy/lock error (SQLITE_BUSY/SNAPSHOT).
 func is_busy(s string) bool {
 	le := strings.ToLower(s)
 	return strings.Contains(le, "busy") || strings.Contains(le, "database is locked") || strings.Contains(le, "snapshot")
 }
 
-// probe_stage mirrors QueryRow_DB (db_connect.go) at two granularities so a busy can be
-// attributed to the Prepare stage (lines 227-230, no retry) or the Scan stage (236-254,
-// retryed). Returns ("ok","") when the row is read.
 func probe_stage(db *sql.DB, query string) (stage string, err string) {
 	stmt, perr := db.Prepare(query)
 	if perr != nil {
@@ -72,8 +61,6 @@ func probe_stage(db *sql.DB, query string) (stage string, err string) {
 	return "ok", ""
 }
 
-// writerWork mirrors the production write path: a *sql.DB write goes through
-// DB_transaction -> tx.Prepare (panic on a busy, no retry) -> tx.Exec (retried).
 func writerWork(db *sql.DB) (stage string, err string) {
 	var recVal string
 	defer func() {
@@ -131,7 +118,7 @@ func (r *churnResult) record(stage string, err string) {
 	case "panic":
 		r.panic++
 		if busy {
-			r.busyPrep++ // QueryRow_DB / Exec_DB_internal panics on Prepare before reaching Scan/Exec.
+			r.busyPrep++
 		}
 		if len(r.msgs) < 24 {
 			r.msgs = append(r.msgs, err)
@@ -162,9 +149,6 @@ func (r *churnResult) report(t *testing.T) {
 	}
 }
 
-// runChurn drives N workers over I iterations of (open DB_connect / work / DB_close),
-// the per-request pattern. authMode uses the real Get_user_auth (middleware path);
-// writerShare/10 of workers do real writes; otherwise they read via probe_stage.
 func runChurn(t *testing.T, workers, iters, writerShare int, authMode bool) *churnResult {
 	r := new(churnResult)
 	start := time.Now()
@@ -204,9 +188,6 @@ func runChurn(t *testing.T, workers, iters, writerShare int, authMode bool) *chu
 	return r
 }
 
-// Test_verify_wal_and_busy_timeout confirms the production DSN actually puts the DB in
-// WAL and sets busy_timeout=5000 — determining whether a Prepare-stage SQLITE_BUSY should
-// have been rescued by busy_timeout (and therefore why it surfaced as a panic).
 func Test_verify_wal_and_busy_timeout(t *testing.T) {
 	_, _ = setup_busy_env(t)
 	db := tool.DB_connect()
@@ -227,8 +208,6 @@ func Test_verify_wal_and_busy_timeout(t *testing.T) {
 	}
 }
 
-// Test_A_read_churn: read-only per-request churn A/B (baseline no-keeper vs patched
-// keeper). 16 workers × 2000 iters × 3 repeats = 96000 cycles per side.
 func Test_A_read_churn(t *testing.T) {
 	if !stressEnabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")
@@ -243,8 +222,6 @@ func Test_A_read_churn(t *testing.T) {
 	}
 }
 
-// Test_B_read_write_mix: readers + a minority of real writers, A/B (baseline no-keeper
-// vs patched keeper). 16 workers × 2000 iters × 3 repeats, writerShare=2.
 func Test_B_read_write_mix(t *testing.T) {
 	if !stressEnabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")
@@ -259,8 +236,6 @@ func Test_B_read_write_mix(t *testing.T) {
 	}
 }
 
-// Test_C_long_lived_shared: a single shared long-lived pool (all workers share one DB)
-// as a control against the per-request churn.
 func Test_C_long_lived_shared(t *testing.T) {
 	_, _ = setup_busy_env(t)
 	seed_db := tool.DB_connect()
@@ -300,9 +275,6 @@ func Test_C_long_lived_shared(t *testing.T) {
 	t.Logf("C shared pool total=%d busy@prepare=%d busy@scan=%d other=%d elapsed=%v", total, busyPrep, busyScan, other, time.Since(start))
 }
 
-// Test_D_exclusive_lock_prepare: deterministically holds an exclusive lock (as the
-// close-cleanup briefly does) and shows a fresh connection's Prepare returns SQLITE_BUSY,
-// which QueryRow_DB then turns into a panic (no retry on Prepare).
 func Test_D_exclusive_lock_prepare(t *testing.T) {
 	_, dbFile := setup_busy_env(t)
 	exDB, err := sql.Open("sqlite", dbFile)
@@ -343,16 +315,10 @@ func Test_D_exclusive_lock_prepare(t *testing.T) {
 			}
 		}
 	}()
-	// Diagnostic: in WAL mode a separately-held EXCLUSIVE lock did NOT block a
-	// concurrent read Prepare (stage="ok"), so this is not a faithful model of the
-	// close-cleanup lock. The churn tests (A/E) and the timing test reproduce the
-	// real condition instead.
+
 	t.Logf("D exclusive-lock probe stage=%q err=%q", stage, pErr)
 }
 
-// Test_E_real_auth_path: the real Get_user_auth (QueryRow_DB) through per-request
-// churn A/B (baseline no-keeper vs patched keeper) — the exact middleware path that
-// produced the production panic. 16 workers × 2000 iters × 3 repeats.
 func Test_E_real_auth_path(t *testing.T) {
 	if !stressEnabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")
@@ -373,10 +339,6 @@ func Test_E_real_auth_path(t *testing.T) {
 	}
 }
 
-// Test_timing_prepare_busy measures how long a busy Prepare actually lasted during churn.
-// This disambiguates two hypotheses: (a) busy_timeout=5000 applied and a lock was held
-// for ~5s, vs (b) the busy happened before/without the busy_timeout pragma taking effect
-// (sub-millisecond).
 func Test_timing_prepare_busy(t *testing.T) {
 	if !stressEnabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")

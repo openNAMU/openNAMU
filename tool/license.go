@@ -21,19 +21,16 @@ type module struct {
 }
 
 func main() {
-	// 1) 모듈 루트 탐색
+
 	module_root, err := Find_module_root(".")
 	Must(err, "모듈 루트를 찾는 중 오류")
 	fmt.Println("[info] module root:", module_root)
 
-	// 2) 출력 폴더: 모듈 루트/THIRD_PARTY_LICENSES
 	license_dir := filepath.Join(module_root, "THIRD_PARTY_LICENSES")
 	Must(os.MkdirAll(license_dir, 0o755), "라이선스 폴더 생성 실패")
 
-	// 3) 모듈 캐시 준비 (다운로드)
 	Must(Run_cmd(module_root, "go", "mod", "download", "-json", "all"), "go mod download 실패")
 
-	// 4) 모듈 목록 가져오기
 	out, err := Run_cmd_out(module_root, "go", "list", "-m", "-json", "all")
 	Must(err, "go list 실패")
 
@@ -56,7 +53,6 @@ func main() {
 		mods = append(mods, m)
 	}
 
-	// 정렬(안정적 출력)
 	sort.Slice(mods, func(i, j int) bool {
 		if mods[i].Path == mods[j].Path {
 			return mods[i].Version < mods[j].Version
@@ -64,13 +60,12 @@ func main() {
 		return mods[i].Path < mods[j].Path
 	})
 
-	// 5) 라이선스 수집
 	var missing []string
 	generated_files := make(map[string]struct{}, len(mods)+1)
 	for _, m := range mods {
 		files := Find_license_files(m.Dir)
 		if len(files) == 0 {
-			// 부모에도 있는 경우가 있어 한 번 더 탐색
+
 			files = Find_license_files(filepath.Dir(m.Dir))
 		}
 		if len(files) == 0 {
@@ -84,7 +79,6 @@ func main() {
 		}
 	}
 
-	// 6) 누락 목록 남기기
 	if len(missing) > 0 {
 		const missing_file_name = "_missing_licenses.txt"
 		if err := os.WriteFile(filepath.Join(license_dir, missing_file_name),
@@ -168,7 +162,6 @@ func Find_license_files(dir string) []string {
 			}
 		}
 
-		// LICENSE-APACHE, NOTICE-MIT 등 접두 허용
 		if strings.HasPrefix(upper_name, "LICENSE") || strings.HasPrefix(upper_name, "NOTICE") || strings.HasPrefix(upper_name, "COPYING") {
 			license_file = true
 		}
@@ -193,7 +186,7 @@ func Save_module_licenses(license_dir string, m module, files []string) error {
 			continue
 		}
 		fmt.Fprintf(&b, "----- %s -----\n\n", filepath.Base(f))
-		// 개행 정규화
+
 		text := strings.ReplaceAll(string(data), "\r\n", "\n")
 		b.WriteString(text)
 		if !strings.HasSuffix(text, "\n") {

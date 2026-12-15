@@ -11,9 +11,6 @@ import (
 	"opennamu/route/tool/markup/shared"
 )
 
-// Namumark AST node types. The parser builds these once per document so the
-// renderer never has to re-parse or restore escaped text.
-
 type namu_node interface {
 	namu_source(class *namu_ast) string
 }
@@ -32,7 +29,7 @@ type namu_heading struct {
 	inline []namu_inline
 	raw    string
 	folded bool
-	// source keeps the written line so include fragments can show it literally.
+
 	source string
 }
 
@@ -90,15 +87,13 @@ type namu_literal struct {
 	source string
 	suffix string
 	blocks []namu_node
-	// inline_body keeps an inline group's body in inline context so trailing
-	// spaces join the text that follows the closing braces.
+
 	inline_body bool
 }
 
 type namu_category struct {
 	names []namu_category_name
-	// gap keeps the whitespace that sits between two category links on the same
-	// line; the legacy renderer only removes the link text itself.
+
 	gap string
 }
 
@@ -112,8 +107,6 @@ type namu_raw_block struct {
 	source string
 }
 
-// namu_joined marks a block that starts in the middle of a line because the
-// previous block ended there; no separator is written before it.
 type namu_joined struct {
 	block namu_node
 }
@@ -154,7 +147,7 @@ type namu_inline_code struct {
 type namu_footnote struct {
 	name string
 	body string
-	// source keeps the written marker so include fragments can show it literally.
+
 	source string
 }
 
@@ -172,8 +165,6 @@ type namu_inline_html struct {
 	source string
 }
 
-// namu_inline_literal is a {{{#!...}}} group that appears inside a text run and
-// spans multiple lines.
 type namu_inline_literal struct {
 	kind  string
 	attrs string
@@ -188,12 +179,10 @@ type namu_inline_style struct {
 
 type namu_ast struct {
 	doc_name string
-	// page_name is the document the reader is viewing; included fragments keep
-	// the root page so a link back to that page stays marked as the same link.
+
 	page_name   string
 	render_type string
-	// quote_depth counts the quote bodies being parsed. A heading inside a quote
-	// stays literal text, like the legacy renderer.
+
 	quote_depth        int
 	inlines            *namu_inline_parser
 	db                 *sql.DB
@@ -210,13 +199,10 @@ type namu_ast struct {
 	categories         []namu_category_name
 	data               string
 	parameter          map[string]any
-	// conditions holds variables assigned by an enclosing {{{#!if ...}}}
-	// expression so <rowif=...> in the body can read them.
+
 	conditions map[string]any
 }
 
-// get_render_setting reads a skin setting from the render parameters, matching
-// the legacy renderer lookup.
 func (class *namu_ast) get_render_setting(name string) string {
 	if class.parameter != nil {
 		if setting, ok := class.parameter["__opennamu_skin_set"].(map[string]string); ok {
@@ -234,12 +220,9 @@ func (class *namu_ast) get_render_setting(name string) string {
 }
 
 func (node *namu_text) namu_inline_source(class *namu_ast) string {
-	// A literal backslash survives macro argument unescaping via the sentinel
-	// MacroMark restores at the end of the presentation pass.
+
 	escaped := strings.ReplaceAll(shared.Namumark_html_escape(node.value), "\\", shared.Macromark_literal_backslash)
-	// Literal NamuMark text is not MacroMark syntax: an unknown macro such as
-	// [b(x)] has to stay visible text instead of being expanded by the next
-	// stage. Macromark drops these escapes again when it renders plain text.
+
 	return namu_ast_escape_macromark_text(escaped)
 }
 
@@ -252,9 +235,7 @@ func (node *namu_emphasis) namu_inline_source(class *namu_ast) string {
 		"bold": "b", "italic": "i", "strike": "s",
 		"underline": "u", "sup": "sup", "sub": "sub",
 	}[node.kind]
-	// The MacroMark macro is needed when a skin setting rewrites the tag or when
-	// the body contains bracketed macro text that must stay literal. Otherwise
-	// keep the plain tag so nested content is not escaped again.
+
 	use_macro := false
 	switch node.kind {
 	case "bold":
@@ -273,9 +254,7 @@ func (node *namu_emphasis) namu_inline_source(class *namu_ast) string {
 		}
 	}
 	if macro_name != "" && use_macro {
-		// The body is already MacroMark source: literal children escaped
-		// themselves and macro children must stay expandable, so escaping the
-		// whole argument here would turn every nested macro into plain text.
+
 		return "[" + macro_name + "(" + namu_ast_escape_argument_commas(inner) + ")]"
 	}
 	switch node.kind {
@@ -308,10 +287,7 @@ func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
 		return namu_ast_lastedit(class, node.source)
 	}
 	if strings.HasPrefix(lower_macro, "[include(") {
-		// Includes are expanded before parsing. One that survives (multi-line
-		// arguments, an example, a denied or over-budget target) stays literal,
-		// exactly like the previous renderer, and must not be expanded by the
-		// MacroMark stage which also knows the include macro.
+
 		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
 	}
 	if class.render_type == "include" {
@@ -336,15 +312,14 @@ func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
 	case "[toc]", "[목차]", "[tableofcontents]":
 		return "[toc()]"
 	case "[각주]", "[footnote]", "[fnblock()]":
-		// The marker takes a footnote number slot and flushes the footnotes
-		// collected so far at its own position, like the legacy renderer.
+
 		class.footnote_refs++
 		return class.footnote_block_html()
 	}
 	if strings.HasPrefix(lower_macro, "[anchor(") && strings.HasSuffix(lower_macro, ")]") {
 		anchor := namu_ast_unescape_backslashes(strings.TrimSpace(node.source[len("[anchor(") : len(node.source)-2]))
 		if anchor == "" {
-			// Keep the call literal; MacroMark restores the hidden bracket.
+
 			return "\x07" + node.source[1:]
 		}
 		return `<span id="` + shared.Namumark_html_escape(anchor) + `"></span>`
@@ -361,18 +336,13 @@ func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
 		for _, item := range class.parse_inlines(inner) {
 			inline += item.namu_inline_source(class)
 		}
-		// The body is MacroMark source already; escaping it would break nested
-		// markup such as [joke('''굵게''')].
+
 		return "[joke(" + namu_ast_escape_argument_commas(inline) + ")]"
 	}
-	// The translated source is not HTML-escaped by MacroMark, so escape the
-	// pass-through macro text like the previous renderer did. NamuMark macro
-	// names are case-insensitive while MacroMark matches them literally, so the
-	// name is lowercased here.
+
 	return shared.Namumark_html_escape(namu_ast_lower_macro_name(node.source))
 }
 
-// namu_ast_lower_macro_name lowercases the macro name of a bracket call.
 func namu_ast_lower_macro_name(source string) string {
 	if !strings.HasPrefix(source, "[") {
 		return source
@@ -385,8 +355,6 @@ func namu_ast_lower_macro_name(source string) string {
 	return "[" + strings.ToLower(source[1:end]) + source[end:]
 }
 
-// namu_ast_lastedit resolves [lastedit(...)] the same way the legacy
-// translator does, because MacroMark does not own that macro.
 func namu_ast_lastedit(class *namu_ast, source string) string {
 	lower_source := strings.ToLower(source)
 	open_index := strings.Index(lower_source, "[lastedit(")
@@ -394,7 +362,7 @@ func namu_ast_lastedit(class *namu_ast, source string) string {
 		return source
 	}
 	data := source[open_index+len("[lastedit(") : len(source)-2]
-	// Escaped commas stay part of the title while the arguments are split.
+
 	const comma_marker = "\x01"
 	data = strings.ReplaceAll(data, `\,`, comma_marker)
 	target := ""
@@ -435,7 +403,7 @@ func (node *namu_inline_literal) namu_inline_source(class *namu_ast) string {
 	literal := &namu_literal{kind: node.kind, attrs: node.attrs, raw: node.raw}
 	switch literal.kind {
 	case "if", "dark", "white":
-		// Inline groups keep their body inline so trailing spaces survive.
+
 		literal.inline_body = true
 	case "wiki", "folding":
 		class.folding_depth++
@@ -448,7 +416,7 @@ func (node *namu_inline_literal) namu_inline_source(class *namu_ast) string {
 func (node *namu_inline_style) namu_inline_source(class *namu_ast) string {
 	inner := ""
 	if node.raw != "" {
-		// Multi-line middle literals keep their body as inline syntax.
+
 		for _, item := range class.parse_inlines(node.raw) {
 			inner += item.namu_inline_source(class)
 		}
@@ -467,7 +435,7 @@ func (node *namu_inline_category) namu_inline_source(class *namu_ast) string {
 
 func (node *namu_footnote) namu_inline_source(class *namu_ast) string {
 	if class.render_type == "include" {
-		// Footnotes stay literal inside an include fragment.
+
 		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
 	}
 	parsed := class.parse_inlines(node.body)
@@ -481,8 +449,7 @@ func (node *namu_footnote) namu_inline_source(class *namu_ast) string {
 		class.footnote_ref_map = map[int][]int{}
 		class.footnote_title_map = map[int]string{}
 	}
-	// NamuMark dedupes a named note by its name and an unnamed note by its text,
-	// so a later `[*A]` reuses the body of the first `[*A body]`.
+
 	dedupe_key := body_html
 	if node.name != "" {
 		dedupe_key = "name\x00" + node.name
@@ -501,7 +468,6 @@ func (node *namu_footnote) namu_inline_source(class *namu_ast) string {
 	}
 	class.footnote_ref_map[existing] = append(class.footnote_ref_map[existing], ref_number)
 
-	// Reference labels follow the footnote settings, like the previous renderer.
 	label := itoa(existing)
 	if node.name != "" {
 		label = node.name
@@ -522,25 +488,19 @@ func (node *namu_footnote) namu_inline_source(class *namu_ast) string {
 	)
 }
 
-// namu_ast_footnote_title keeps the plain-text footnote title, escaping it the
-// same way the previous renderer did.
 func namu_ast_footnote_title(class *namu_ast, body_html string) string {
-	// The title is an HTML attribute, so macro calls must not survive into the
-	// presentation pass: they would expand inside the attribute value. Rendering
-	// the body first and stripping tags leaves readable text, like the legacy
-	// renderer.
+
 	plain := body_html
 	if strings.Contains(plain, "[") {
-		// Only a body that still holds a macro needs the extra render pass.
+
 		plain = class.resolve_macros(plain)
 	}
 	plain = namu_ast_strip_tags(plain)
-	// Brackets are hidden so no macro can form inside the attribute.
+
 	plain = strings.NewReplacer("[", "&#91;", "]", "&#93;").Replace(plain)
 	return shared.Namumark_escape_value(plain)
 }
 
-// namu_ast_flatten_anchors removes anchors from a nested label, keeping text.
 func namu_ast_flatten_anchors(data string) string {
 	lower_data := strings.ToLower(data)
 	result := strings.Builder{}
@@ -593,7 +553,7 @@ func (node *namu_link) namu_inline_source(class *namu_ast) string {
 	if label == "" {
 		label = shared.Namumark_html_escape(namu_ast_trim_label_colon(node.rawTarget))
 	}
-	// A link label sits inside this link, so inner anchors keep only their text.
+
 	label = namu_ast_flatten_anchors(label)
 	if node.anchorLink {
 		href := "#" + shared.Namumark_url_parser(strings.TrimPrefix(node.target, "#"))
@@ -693,8 +653,7 @@ func (node *namu_paragraph) namu_source(class *namu_ast) string {
 
 func (node *namu_heading) namu_source(class *namu_ast) string {
 	if class.render_type == "include" {
-		// An included document contributes its body, not its sections, like the
-		// previous renderer: the heading stays visible text.
+
 		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
 	}
 	source := ""
@@ -705,9 +664,7 @@ func (node *namu_heading) namu_source(class *namu_ast) string {
 	if node.folded {
 		option = ",folded=true"
 	}
-	// The body is MacroMark source already, so literal text escaped itself and a
-	// second pass would leak backslashes into the heading id and table of
-	// contents.
+
 	return "[h" + itoa(node.level) + "(" + namu_ast_escape_argument_commas(source) + option + ")]"
 }
 
@@ -725,8 +682,7 @@ func (node *namu_list) namu_source(class *namu_ast) string {
 		}
 		return Namumark_list_fragment_source("ul", false, items)
 	}
-	// Ordered lists number each marker kind separately and reset when the kind
-	// changes, matching the NamuMark renderer.
+
 	list_numbers := map[string][]int{}
 	view_change := class.get_render_setting("main_css_list_view_change") == "on"
 	for _, item := range node.items {
@@ -798,8 +754,7 @@ func (node *namu_quote) namu_source(class *namu_ast) string {
 	parts := []string{}
 	for _, block := range node.blocks {
 		part := block.namu_source(class)
-		// Macro calls inside the quote argument would be escaped by the macro
-		// argument encoding, so emit the plain rule markup directly.
+
 		if _, is_rule := block.(*namu_rule); is_rule {
 			part = "<hr>"
 		}
@@ -825,7 +780,7 @@ func (node *namu_table) namu_source(class *namu_ast) string {
 	rowspan_slots := map[int]int{}
 	for _, row := range node.rows {
 		if row.condition != "" {
-			// <rowif=...> rows only render when their expression is truthy.
+
 			value, evaluated := shared.Namumark_eval_expression(row.condition, class.conditions, class.parameter)
 			if !evaluated || !shared.Namumark_truthy(value) {
 				continue
@@ -838,11 +793,9 @@ func (node *namu_table) namu_source(class *namu_ast) string {
 				rowspan_slots[column_index]--
 				column_index++
 			}
-			// Cell newlines stay newlines: MacroMark turns them into <br> during
-			// the final pass and lets <back_br> consume the ones that belong to
-			// rule, list, and quote macros, exactly like the document body.
+
 			body := namu_blocks_source(class, cell.blocks, false)
-			// Trailing empty lines in a cell stay as explicit breaks.
+
 			body += strings.Repeat("<br>", cell.trailing_br)
 			column_styles[column_index] += cell.col_style
 			cell_style := column_styles[column_index] + cell.style
@@ -889,7 +842,7 @@ func (node *namu_literal) namu_source(class *namu_ast) string {
 
 func (node *namu_literal) literal_source(class *namu_ast) string {
 	if class.render_type == "thread" || class.render_type == "bbs" {
-		// Limited rendering keeps these blocks as literal text.
+
 		switch node.kind {
 		case "wiki", "html", "folding":
 			return strings.ReplaceAll(shared.Namumark_html_escape(node.source), "\n", shared.Macromark_literal_newline)
@@ -897,9 +850,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 	}
 	switch node.kind {
 	case "if":
-		// The grammar help defines truthiness, assignment, comparison, logical,
-		// arithmetic, and bitwise operators, so the condition is evaluated by the
-		// dedicated expression evaluator instead of the legacy two-operator match.
+
 		scope := map[string]any{}
 		value, ok := shared.Namumark_eval_expression(strings.TrimSpace(node.attrs), scope, class.parameter)
 		if !ok || !shared.Namumark_truthy(value) {
@@ -926,8 +877,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		}
 		return "[code(" + macro.Macromark_escape_argument(namu_ast_unescape_slash(node.raw)) + ",lang=" + macro.Macromark_escape_argument(language) + ",block=true)]"
 	case "latex":
-		// The grammar help recommends {{{#!latex ...}}} as the display TeX
-		// form; it renders through the same math pipeline as [math(...)].
+
 		expression := strings.TrimSpace(node.raw)
 		if expression == "" {
 			return ""
@@ -957,8 +907,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 			style_source = strings.TrimSpace(style_source[len("style="):])
 		}
 		style_source = strings.Trim(style_source, `"`)
-		// The grammar help allows class= and tag= on #!wiki. Only container tags
-		// are accepted so a user tag cannot replace the document structure.
+
 		tag := "div"
 		if node.tag != "" && shared.Namumark_wiki_tag_allowed(node.tag) {
 			tag = node.tag
@@ -972,7 +921,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		body := strings.Trim(node.raw, "\n")
 		body = strings.ReplaceAll(body, "&amp;nbsp;", "&nbsp;")
 		sanitized := shared.Namumark_sanitize_html(body, shared.Namumark_html_allowed_tags(class.db))
-		// MacroMark unescapes the html argument, so keep one escaping layer.
+
 		sanitized = strings.ReplaceAll(sanitized, "&", "&amp;")
 		return "[html(" + macro.Macromark_escape_argument(sanitized) + ")]"
 	case "folding":
@@ -995,8 +944,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		}
 		return `<details><summary>` + title_html + `</summary><div class="opennamu_folding">` + body + `</div></details>`
 	}
-	// A literal that contains nested braces is not a code span in NamuMark; the
-	// legacy renderer leaves the text with its own line breaks.
+
 	if strings.Contains(node.raw, "{{{") {
 		plain := node.raw
 		if strings.HasPrefix(plain, "\n") {
@@ -1004,7 +952,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		}
 		return strings.ReplaceAll(shared.Namumark_html_escape(plain), "\n", shared.Macromark_literal_newline)
 	}
-	// Only block literals reach this point, so the result is always a code span.
+
 	plain := strings.TrimSpace(node.raw)
 	return "<code>" + strings.ReplaceAll(namu_ast_hide_brackets(shared.Namumark_html_escape(plain)), "\n", shared.Macromark_literal_newline) + "</code>"
 }
@@ -1017,19 +965,10 @@ func (node *namu_document) namu_source(class *namu_ast) string {
 	return namu_blocks_source(class, node.blocks, false)
 }
 
-// namu_ast_wiki_tag_allowed reports whether a #!wiki tag= value is a safe
-// container element. Interactive or replaced elements (a, img, script, ...) are
-// rejected so a user tag cannot change the document structure or behaviour.
-// namu_ast_hidden_newline keeps literal newlines invisible to a nested render,
-// which restores shared.Macromark_literal_newline while finalising its own output.
 const namu_ast_hidden_newline = "<opennamu_ast_hidden_newline_4b1e>"
 
-// namu_ast_hidden_backslash keeps literal backslashes invisible to a nested
-// render, which restores shared.Macromark_literal_backslash while finalising.
 const namu_ast_hidden_backslash = "<opennamu_ast_hidden_backslash_7f2c>"
 
-// resolve_macros renders macro calls inside an assembled fragment so the
-// result can be embedded as a macro argument without losing them.
 func (class *namu_ast) resolve_macros(body string) string {
 	if !strings.Contains(body, "[") {
 		return body
@@ -1047,9 +986,6 @@ func (class *namu_ast) resolve_macros(body string) string {
 	return strings.ReplaceAll(resolved_data, namu_ast_hidden_backslash, shared.Macromark_literal_backslash)
 }
 
-// footnote_block_html renders the footnotes that have not been flushed yet and
-// marks them as flushed. A [각주] marker flushes at its own position; whatever
-// is left is flushed as a late block at the end of the document.
 func (class *namu_ast) footnote_block_html() string {
 	if class.footnote_flushed >= len(class.footnotes) {
 		return ""
@@ -1085,7 +1021,6 @@ func (class *namu_ast) footnote_block_html() string {
 	return block
 }
 
-// namu_unwrap_block returns the block behind a namu_joined marker.
 func namu_unwrap_block(block namu_node) namu_node {
 	if joined, ok := block.(*namu_joined); ok {
 		return joined.block
@@ -1118,8 +1053,7 @@ func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) st
 					no_break = true
 				}
 			case *namu_literal:
-				// A list, quote, or heading directly after a literal follows
-				// without a break; anything else keeps the newline.
+
 				switch block.(type) {
 				case *namu_list, *namu_quote, *namu_heading:
 					no_break = true
@@ -1127,14 +1061,12 @@ func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) st
 					no_break = false
 				}
 			case *namu_table, *namu_heading:
-				// The first blank line after a block element adds no separator.
+
 				if _, next_blank := block.(*namu_raw_block); next_blank {
 					no_break = true
 				}
 			}
-			// A blank line before a block element adds exactly one break; the
-			// separator already added for the blank line is replaced so the
-			// break is not doubled.
+
 			switch block.(type) {
 			case *namu_list:
 				if previous_blank {
@@ -1173,7 +1105,7 @@ func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) st
 						source += "<br>"
 					}
 				}
-				// A rule provides its own break; no separator is written before it.
+
 				no_break = true
 			}
 			if _, joined := blocks[index].(*namu_joined); joined {
@@ -1191,10 +1123,6 @@ func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) st
 	return source
 }
 
-// namu_ast_hide_brackets replaces [ with the placeholder MacroMark restores at
-// the end of the presentation pass, so literal text is never a macro call.
-// namu_ast_hide_brackets hides the characters a raw HTML span would otherwise
-// expose to MacroMark argument parsing. The presentation pass restores them.
 func namu_ast_hide_brackets(data string) string {
 	return strings.NewReplacer(
 		"[", "\x07",
@@ -1204,8 +1132,6 @@ func namu_ast_hide_brackets(data string) string {
 	).Replace(data)
 }
 
-// namu_ast_macromark_text_escapes lists the characters MacroMark reads as
-// syntax, so literal text has to escape them before that stage runs.
 var namu_ast_macromark_text_escapes = strings.NewReplacer(
 	"[", `\[`,
 	"]", `\]`,
@@ -1213,16 +1139,10 @@ var namu_ast_macromark_text_escapes = strings.NewReplacer(
 	")", `\)`,
 )
 
-// namu_ast_escape_macromark_text keeps literal text literal for the MacroMark
-// stage. Macromark unescapes these characters when it renders plain text.
 func namu_ast_escape_macromark_text(data string) string {
 	return namu_ast_macromark_text_escapes.Replace(data)
 }
 
-// namu_ast_escape_argument_commas escapes the commas that belong to the
-// argument itself, leaving commas inside nested macro calls alone. A rendered
-// fragment is already MacroMark source, so only the argument separator needs
-// protection before it is embedded in a macro call.
 func namu_ast_escape_argument_commas(data string) string {
 	depth := 0
 	var builder strings.Builder
@@ -1230,9 +1150,7 @@ func namu_ast_escape_argument_commas(data string) string {
 	for index := 0; index < len(data); index++ {
 		switch data[index] {
 		case '\\':
-			// An escaped bracket is literal text. Macro arguments are unescaped
-			// while they are parsed, which would turn "\[" back into a live macro
-			// start, so hide it with the sentinel MacroMark restores at the end.
+
 			if index+1 < len(data) && data[index+1] == '[' {
 				builder.WriteByte('\x07')
 				index++
@@ -1260,8 +1178,6 @@ func namu_ast_escape_argument_commas(data string) string {
 	return builder.String()
 }
 
-// namu_ast_unescape_slash drops one escape backslash the way the legacy
-// translator does before rendering literal text.
 func namu_ast_unescape_slash(data string) string {
 	var builder strings.Builder
 	builder.Grow(len(data))
@@ -1319,8 +1235,6 @@ func default_value(value string, fallback string) string {
 	return value
 }
 
-// namu_literal_body_source renders a literal body as blocks, or as inline text
-// when the literal appeared in the middle of a text line.
 func namu_literal_body_source(class *namu_ast, node *namu_literal) string {
 	if !node.inline_body {
 		return namu_blocks_source(class, node.blocks, false)

@@ -12,18 +12,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_long_write_lock_finish_or_clean_fail races a rebuild against a
-// long-held write transaction and verifies the safety property: the rebuild
-// must terminate (either complete or clean-fail) within a bounded time, with
-// no panic.
-//
-// BEGIN opens a deferred transaction (no write lock is taken), so the rebuild's
-// BEGIN can "succeed" while a concurrent writer still holds the write lock;
-// the rebuild's first write (DELETE) then fails on the lock upgrade, and the
-// (Stage 4) no-callback-retry policy makes it clean-fail. Conversely, if the
-// lock is released in time, the rebuild finishes. Both outcomes are correct
-// under the new policy; the invariant is bounded termination + no panic + no
-// corruption.
 func Test_long_write_lock_finish_or_clean_fail(t *testing.T) {
 	cases := []struct {
 		name string
@@ -44,7 +32,6 @@ func Test_long_write_lock_finish_or_clean_fail(t *testing.T) {
 			var rebuildPanic string
 			start := time.Now()
 
-			// Concurrent write: hold a write transaction for `hold`.
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -58,7 +45,6 @@ func Test_long_write_lock_finish_or_clean_fail(t *testing.T) {
 				time.Sleep(c.hold)
 			}()
 
-			// Rebuild races the writer.
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -85,9 +71,7 @@ func Test_long_write_lock_finish_or_clean_fail(t *testing.T) {
 			if rebuildResponse == "" || rebuildResponse == "require auth" {
 				t.Fatalf("rebuild did not reach a terminal response (elapsed=%s)", elapsed)
 			}
-			// Bounded termination: must not hang. The rebuild is bounded by the
-			// Begin retry + callback work (or by the writer hold); a generous
-			// cap catches any infinite-retry regression.
+
 			if elapsed > 8*time.Second {
 				t.Errorf("rebuild hung: elapsed=%s (want bounded)", elapsed)
 			}
@@ -95,12 +79,6 @@ func Test_long_write_lock_finish_or_clean_fail(t *testing.T) {
 	}
 }
 
-// Test_multi_write runs N concurrent rebuild workers against one DB and asserts
-// that none panic and the total completes within a bounded window. Because each
-// rebuild's first write cannot acquire the lock while a peer holds it, some
-// workers will clean-fail (response "error") under contention; that is a
-// correct terminal outcome. The invariants are: no panic, bounded completion,
-// and at least one worker reaching a terminal state.
 func Test_multi_write(t *testing.T) {
 	for _, workers := range []int{10, 30, 50, 100} {
 		t.Run("workers="+strconv.Itoa(workers), func(t *testing.T) {
@@ -141,9 +119,7 @@ func Test_multi_write(t *testing.T) {
 			if panicCount != 0 {
 				t.Fatalf("rebuild panicked under %d workers: %d", workers, panicCount)
 			}
-			// Bounded: must not hang. With a 500ms Begin retry and fast per-rebuild
-			// work, all workers terminate within ~ a few seconds even under 100
-			//-way contention.
+
 			if elapsed > 60*time.Second {
 				t.Fatalf("multi_write %d hung: elapsed=%s", workers, elapsed)
 			}

@@ -9,16 +9,11 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// rebuildStateLock protects rebuildRunning. rebuildRunning is true while a full
-// rebuild is running so a second concurrent rebuild (same process) is rejected
-// rather than double-wiping the index.
 var (
 	rebuildStateLock sync.Mutex
 	rebuildRunning   bool
 )
 
-// backlink_backup_row is one original backlink row captured before the rebuild
-// deletes all non-manual backlinks.
 type backlink_backup_row struct {
 	link     string
 	title    string
@@ -26,17 +21,11 @@ type backlink_backup_row struct {
 	data     string
 }
 
-// backlink_backup holds the original non-manual backlinks and link_count rows,
-// keyed by document (link / doc_name), so failed docs can be restored to their
-// pre-rebuild state.
 type backlink_backup struct {
 	rows        map[string][]backlink_backup_row
 	link_counts map[string]string
 }
 
-// Try_start_rebuild begins a full backlink rebuild if none is running (same
-// process). It returns false — without holding anything — when a rebuild is
-// already in progress, so the caller can reject the second request.
 func Try_start_rebuild() bool {
 	rebuildStateLock.Lock()
 	defer rebuildStateLock.Unlock()
@@ -47,17 +36,12 @@ func Try_start_rebuild() bool {
 	return true
 }
 
-// finish_rebuild clears the in-progress flag. Defer it immediately after
-// Try_start_rebuild returns true so the flag is cleared on error or panic.
 func finish_rebuild() {
 	rebuildStateLock.Lock()
 	defer rebuildStateLock.Unlock()
 	rebuildRunning = false
 }
 
-// Take_backlink_backup captures all non-manual backlinks and link_count rows and
-// deletes them inside a single transaction, so the snapshot and the wipe are
-// atomic. Returns the snapshot used to restore failed docs.
 func Take_backlink_backup(db *sql.DB) (*backlink_backup, error) {
 	backup := &backlink_backup{
 		rows:        make(map[string][]backlink_backup_row),
@@ -76,9 +60,7 @@ func Take_backlink_backup(db *sql.DB) (*backlink_backup, error) {
 			}
 			backup.rows[row.link] = append(backup.rows[row.link], row)
 		}
-		// A non-nil error after Next() stops means the snapshot capture failed;
-		// we must abort (rollback) before wiping, never delete on an incomplete
-		// snapshot.
+
 		if err := candidates.Err(); err != nil {
 			return err
 		}
@@ -96,8 +78,7 @@ func Take_backlink_backup(db *sql.DB) (*backlink_backup, error) {
 			}
 			backup.link_counts[doc_name] = set_data
 		}
-		// Same contract as the back snapshot: abort before the wipe on any
-		// error surfaced during the link_count iteration.
+
 		if err := lc_rows.Err(); err != nil {
 			return err
 		}
@@ -114,9 +95,6 @@ func Take_backlink_backup(db *sql.DB) (*backlink_backup, error) {
 	return backup, nil
 }
 
-// Restore_backlink_backup restores one failed doc to its original backlinks and
-// link_count (captured by Take_backlink_backup). Deletes are case-sensitive
-// (Exact_binary_eq) so case-sibling docs (Page / page) are never merged.
 func Restore_backlink_backup(db *sql.DB, doc_name string, backup *backlink_backup) error {
 	return tool.DB_transaction(db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(tool.DB_change("delete from back where "+tool.Exact_binary_eq("link")+" and type != 'cat_manual'"), doc_name); err != nil {
@@ -149,7 +127,6 @@ func Restore_backlink_backup(db *sql.DB, doc_name string, backup *backlink_backu
 	})
 }
 
-// Api_setting_backlink_reset_result는 backlink 재생성 결과다.
 type Api_setting_backlink_reset_result struct {
 	Response       tool.Api_status `json:"response"`
 	Document_total int             `json:"document_total"`
@@ -162,8 +139,7 @@ func Api_setting_backlink_reset_post(config tool.Config) (Api_setting_backlink_r
 }
 
 func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (return_data Api_setting_backlink_reset_result, api_err *tool.Api_error) {
-	// 재구성 중 쓰기 잠금 경합으로 DB가 busy가 되면 panic 대신 명확한 오류를
-	// 돌려준다(인덱스는 백업 단계에서 보존된다).
+
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			if tool.DB_busy_error(recovered) {
@@ -182,27 +158,17 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (
 		return return_data, tool.Api_error_require_auth("")
 	}
 
-	// Reject a concurrent full rebuild (same process). Two rebuilds wiping the
-	// index at once would double-delete and race; only one may run at a time.
 	if !Try_start_rebuild() {
 		return Api_setting_backlink_reset_result{Response: tool.Api_status_partial_failure}, nil
 	}
 	defer finish_rebuild()
 
-	// Hold the common backlink mutex for the whole rebuild. Edits (and other
-	// backlink re-indexes) acquire the same mutex, so general editing is blocked
-	// while the index is being rebuilt, eliminating the rebuild-vs-edit race. The
-	// flag above (released before the mutex is taken) is separate, so there is
-	// no nested locking.
 	backlink_mutex.Lock()
 	defer backlink_mutex.Unlock()
 
 	total_count := 0
 	tool.QueryRow_DB(db, "select count(*) from data", []any{&total_count})
 
-	// Enumerate every document BEFORE any destructive wipe. If enumeration fails
-	// the index is untouched; report failure without tearing it down. A genuine
-	// 0-doc database gets its stale auto backlinks wiped by the backup step.
 	all_titles := []string{}
 	page := 0
 	for {
@@ -260,9 +226,7 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (
 	}
 
 	backup_err := false
-	// Restore each failed doc. A doc deleted while the rebuild ran has no
-	// content; restoring it would re-create backlinks for a deleted doc, so it
-	// is skipped.
+
 	for _, doc_name := range failed_docs {
 		var exists int
 		tool.QueryRow_DB(db,
@@ -279,13 +243,12 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (
 	if backup_err {
 		return return_data, tool.Api_error_general("")
 	} else if total_count == 0 {
-		// Genuine 0-doc: the backup step wiped the stale auto backlinks and
-		// there is nothing left to rebuild; nothing was lost.
+
 		return_data.Response = tool.Api_status_ok
 	} else if error_count == 0 {
 		return_data.Response = tool.Api_status_ok
 	} else if document_count == 0 {
-		// Documents existed but every rebuild failed.
+
 		return_data.Response = tool.Api_status_failure
 	} else {
 		return_data.Response = tool.Api_status_partial_failure

@@ -16,8 +16,6 @@ var Err_sitemap_domain_require = errors.New("sitemap domain require")
 var Err_sitemap_file_write = errors.New("file write error")
 var Err_sitemap_file_remove = errors.New("file remove error")
 
-// Domain_setting_is_empty reports whether the full domain string is unusable
-// because the domain setting is missing (empty or scheme only).
 func Domain_setting_is_empty(domain string) bool {
 	return domain == "" || domain == "http://" || domain == "https://"
 }
@@ -121,8 +119,6 @@ func Make_sitemap(db *sql.DB) (int, int, error) {
 		}
 	}
 
-	// The index and every current part are written, so parts left over from a
-	// previous run with more documents can be removed safely now.
 	if err := Remove_sitemap_stale_files(count); err != nil {
 		return 0, 0, err
 	}
@@ -130,8 +126,6 @@ func Make_sitemap(db *sql.DB) (int, int, error) {
 	return count, len(titles), nil
 }
 
-// Remove_sitemap_stale_files removes sitemap_N.xml files whose index is not
-// referenced by the current sitemap index (index >= count).
 func Remove_sitemap_stale_files(count int) error {
 	files, err := filepath.Glob("sitemap_*.xml")
 	if err != nil {
@@ -182,10 +176,6 @@ func Write_file(path string, content string, mode os.FileMode) error {
 	return os.WriteFile(path, []byte(content), mode)
 }
 
-// Sitemap_xml_escape escapes a value used as an XML text node. Url_parser keeps
-// "&" because the character is allowed inside a URL path segment, so a document
-// title such as "A&B" would otherwise break the sitemap XML with
-// "EntityRef: expecting ';'".
 func Sitemap_xml_escape(value string) string {
 	var buffer bytes.Buffer
 

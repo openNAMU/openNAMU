@@ -9,9 +9,6 @@ import (
 	backlink_parser "opennamu/route/tool/markup/backlink"
 )
 
-// Test_namumark_link_target_closes_at_first_bracket locks the seed behaviour
-// reported in #2539: a nested [[ inside the target closes the link at the first
-// ]], while nested links in the label keep their depth-matched closing.
 func Test_namumark_link_target_closes_at_first_bracket(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -72,8 +69,6 @@ func Test_namumark_link_target_closes_at_first_bracket(t *testing.T) {
 	}
 }
 
-// Test_Collect_namumark_nested_target_matches_renderer keeps the backlink
-// index on the same link target as the renderer after the #2539 change.
 func Test_Collect_namumark_nested_target_matches_renderer(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_vote_view_data는 투표 정보 데이터다.
 type Api_vote_view_data struct {
 	Name     string `json:"name"`
 	Subject  string `json:"subject"`
@@ -15,7 +14,6 @@ type Api_vote_view_data struct {
 	End_date string `json:"end_date"`
 }
 
-// Api_vote_view_result는 투표 조회 결과다.
 type Api_vote_view_result struct {
 	Response tool.Api_status    `json:"response"`
 	Data     Api_vote_view_data `json:"data"`

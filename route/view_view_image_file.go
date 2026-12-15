@@ -60,7 +60,7 @@ func View_image_file_mime_type(file_name string) string {
 
 	ext := strings.ToLower(parts[len(parts)-1])
 	switch ext {
-	// Images
+
 	case "jpeg", "jpg":
 		mime_type = "image/jpeg"
 	case "png":
@@ -82,7 +82,6 @@ func View_image_file_mime_type(file_name string) string {
 	case "heic":
 		mime_type = "image/heic"
 
-	// Video
 	case "mp4", "m4v":
 		mime_type = "video/mp4"
 	case "webm":
@@ -102,7 +101,6 @@ func View_image_file_mime_type(file_name string) string {
 	case "3g2":
 		mime_type = "video/3gpp2"
 
-	// Audio
 	case "mp3":
 		mime_type = "audio/mpeg"
 	case "wav":
@@ -122,7 +120,6 @@ func View_image_file_mime_type(file_name string) string {
 	case "weba":
 		mime_type = "audio/webm"
 
-	// Docs / text / code
 	case "txt":
 		mime_type = "text/plain; charset=utf-8"
 	case "html", "htm":
@@ -144,7 +141,6 @@ func View_image_file_mime_type(file_name string) string {
 	case "wasm":
 		mime_type = "application/wasm"
 
-	// Fonts
 	case "woff":
 		mime_type = "font/woff"
 	case "woff2":
@@ -156,7 +152,6 @@ func View_image_file_mime_type(file_name string) string {
 	case "eot":
 		mime_type = "application/vnd.ms-fontobject"
 
-	// Archives / binaries
 	case "zip":
 		mime_type = "application/zip"
 	case "7z":
@@ -244,7 +239,7 @@ func View_view_image_file(c *gin.Context) {
 		blob_reader, open_err := tool.File_blob_open(db, document_name)
 		if open_err != nil {
 			if errors.Is(open_err, sql.ErrNoRows) {
-				// DB 저장 모드로 바꾸기 전에 저장된 로컬 파일은 그대로 제공한다.
+
 				if local_path, found := File_local_path(db, document_name); found {
 					Image_file_set_cache(c, has_cache_version)
 					c.File(local_path)
@@ -270,7 +265,7 @@ func View_view_image_file(c *gin.Context) {
 	file_info, err := os.Stat(final_path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 계속 제공한다.
+
 			blob_reader, open_err := tool.File_blob_open(db, document_name)
 			if open_err == nil {
 				defer blob_reader.Close()

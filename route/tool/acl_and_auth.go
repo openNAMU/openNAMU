@@ -264,10 +264,7 @@ func Get_pattern_auth_group(db *sql.DB, ip string) string {
 }
 
 func Get_user_auth(db *sql.DB, ip string) string {
-	// Fail closed: the invalid-connection sentinel (returned by Get_IP when the
-	// immediate TCP peer cannot be parsed) must never be reinterpreted as a
-	// real account group. Returning it lets Get_auth_group_info resolve it to an
-	// unknown (privilege-less) group instead of the default "user".
+
 	if ip == Invalid_remote_address {
 		return ip
 	}
@@ -586,13 +583,8 @@ func Get_auth_info(db *sql.DB, ip string) map[string]bool {
 	return auth_info
 }
 
-// Get_auth_info_and_name also returns the auth group name, so a caller that
-// needs both (e.g. the template header: permissions and the ban check) does not
-// resolve the same user twice.
 func Get_auth_info_and_name(db *sql.DB, ip string) (map[string]bool, string) {
-	// Fail closed: an invalid connection identity must receive no user, IP,
-	// admin, or document privilege. Return an explicit no-privilege set so the
-	// site-view gate and every permission/ACL check deny it unambiguously.
+
 	if ip == Invalid_remote_address {
 		return map[string]bool{"nothing": true}, ""
 	}
@@ -633,8 +625,6 @@ func Check_permission(db *sql.DB, permission string, ip string) bool {
 	return Check_permission_with_auth(permission, Get_auth_info(db, ip))
 }
 
-// Check_permission_with_auth answers a permission check from an already
-// resolved auth info, so one request does not rebuild it per check.
 func Check_permission_with_auth(permission string, auth_info map[string]bool) bool {
 	return auth_info[permission]
 }
@@ -1040,15 +1030,10 @@ func Check_auth(auth_info map[string]bool) map[string]bool {
 	return auth_info
 }
 
-// PASS is TRUE
 func Check_acl(db *sql.DB, name string, topic_number string, tool string, ip string) bool {
 	return Check_acl_with_auth(db, name, topic_number, tool, ip, Get_auth_info(db, ip))
 }
 
-// Check_acl_with_auth checks an ACL with an already resolved auth info, so a
-// caller that checks many documents (search results, recent changes) does not
-// rebuild the same group information for every row. The auth info must come
-// from Get_auth_info for the same ip.
 func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool string, ip string, auth_info map[string]bool) bool {
 	ip_or_user := IP_or_user(ip)
 	if !auth_info["site_view"] {
@@ -1061,7 +1046,6 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 		return auth_info["bbs_view"] && auth_info["bbs_comment"]
 	}
 
-	// user:<IP> 문서는 해당 IP(또는 ACL 관리 권한자)만 새로 만들거나 옮겨올 수 있다.
 	if (tool == "document_make_acl" || tool == "document_move") && !auth_info["acl"] {
 		if is_ip_document, is_owner := User_document_ip_owner(name, ip); is_ip_document && !is_owner {
 			return false
@@ -1069,7 +1053,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 	}
 
 	if tool == "render" && strings.HasPrefix(name, "user:") && !auth_info["acl"] {
-		// IP 사용자 문서는 IP 노출을 막기 위해 소유자만 열람할 수 있다.
+
 		if is_ip_document, is_owner := User_document_ip_owner(name, ip); is_ip_document {
 			return is_owner
 		}
@@ -1120,7 +1104,6 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 				return true
 			}
 
-			// IP 사용자 문서는 DECU ACL이 없어도 소유자가 편집할 수 있다.
 			if is_ip_document, is_owner := User_document_ip_owner(name, ip); is_ip_document && is_owner {
 				return true
 			}
@@ -1463,7 +1446,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 				acl_data = "owner"
 			}
 		} else {
-			// tool == "render"
+
 			acl_pass_auth = "acl"
 
 			if for_a == 0 {

@@ -1,5 +1,3 @@
-// Package shared holds the helpers that the NamuMark and MacroMark renderers
-// both use: escaping, HTML sanitising, URLs, files, dates and macro arguments.
 package shared
 
 import (
@@ -12,9 +10,6 @@ import (
 
 	"golang.org/x/net/html"
 )
-
-// HTML escaping, URL/style validation and the HTML sanitiser shared by the
-// NamuMark and MacroMark renderers.
 
 var namumark_html_dimension_regex = regexp.MustCompile(`^[0-9]+(?:px|%)?$`)
 
@@ -281,15 +276,6 @@ func Namumark_escape_value(data string) string {
 	return Namumark_html_escape(tool.HTML_unescape(data))
 }
 
-// ---- External link icons and host allow-list helpers. ----
-
-// Namumark_outer_link_data resolves the external-link icon configuration for a
-// host. It returns the icon markup, the anchor class, and whether the host is
-// configured in html_filter.
-
-// namumark_style_value_unsafe rejects CSS values that can run script or fetch an
-// external resource. The strict list also blocks "url" without the parenthesis
-// so an escaped or entity-encoded form cannot slip through.
 func namumark_style_value_unsafe(lower_value string, strict bool) bool {
 	blocked := []string{
 		"expression", "javascript", "vbscript", "binding", "behavior", "@import",

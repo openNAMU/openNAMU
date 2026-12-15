@@ -10,13 +10,8 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// namumark_ast_golden_gaps lists corpus cases where the AST path still differs
-// from the recorded NamuMark output. Every entry is a known difference that
-// must shrink, never grow.
 var namumark_ast_golden_gaps = map[string]bool{}
 
-// Test_namumark_ast_golden_output locks the AST renderer to the same golden
-// output as the default renderer so parity work cannot regress.
 func Test_namumark_ast_golden_output(t *testing.T) {
 	golden_data, err := os.ReadFile("testdata/namumark_head_golden.json")
 	if err != nil {

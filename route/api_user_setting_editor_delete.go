@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_user_setting_editor_delete_result는 편집기 삭제 결과다.
 type Api_user_setting_editor_delete_result struct {
 	Response tool.Api_status   `json:"response"`
 	Language map[string]string `json:"language"`

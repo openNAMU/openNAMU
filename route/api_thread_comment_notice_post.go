@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_thread_comment_notice_result는 댓글 공지 토글 결과다.
 type Api_thread_comment_notice_result struct {
 	Response tool.Api_status `json:"response"`
 	Top      string          `json:"data,omitempty"`

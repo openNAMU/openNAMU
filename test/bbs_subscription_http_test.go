@@ -81,7 +81,6 @@ func Test_bbs_subscription_registered_http_routes(t *testing.T) {
 		t.Fatalf("first user's bookmark management list omitted the saved post: %d %s", status, body)
 	}
 
-	// GET on JSON mutation routes must not toggle state.
 	status, _ = Bbs_subscription_http_request(t, server.URL, http.MethodGet, "/api/v2/bbs_bookmark/88/1", user_one_cookie, nil)
 	if status < http.StatusBadRequest {
 		t.Fatalf("GET bookmark mutation route returned status %d, want method/path denial", status)
@@ -90,8 +89,6 @@ func Test_bbs_subscription_registered_http_routes(t *testing.T) {
 		t.Fatalf("GET on bookmark mutation route changed state: %d rows", count)
 	}
 
-	// The second authenticated session sees its own empty list and cannot
-	// remove the first user's bookmark by issuing the same toggle.
 	status, body = Bbs_subscription_http_request(t, server.URL, http.MethodGet, "/bbs_bookmark_list", user_two_cookie, nil)
 	if status != http.StatusOK || strings.Contains(string(body), "HTTP initial post") {
 		t.Fatalf("second user's bookmark list leaked another user's post: %d %s", status, body)
@@ -158,8 +155,6 @@ func Test_bbs_subscription_registered_http_routes(t *testing.T) {
 		t.Fatalf("tag management route omitted escaped global tag: %d %s", status, body)
 	}
 
-	// The actual production BBS post-creation route is registered here as well.
-	// A recipient subscribed to both the board and matching tag gets one notice.
 	post_form := url.Values{
 		"title":   {"HTTP & tagged post"},
 		"content": {"post body"},
@@ -194,7 +189,6 @@ func Test_bbs_subscription_registered_http_routes(t *testing.T) {
 		t.Fatalf("comment or edit triggered another board/tag notification: %d, want 1", count)
 	}
 
-	// Exercise the existing HTML POST controls and the old contextual tag URL.
 	for _, test_case := range []struct {
 		path     string
 		location string

@@ -12,8 +12,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_search_acl_db builds a schema with a public document and a
-// view-restricted document whose body contains marker words.
 func Setup_search_acl_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -35,7 +33,6 @@ func Setup_search_acl_db(t *testing.T) *sql.DB {
 		}
 	}
 
-	// 익명/일반 사용자가 위키를 열람할 수 있는 기본 상태
 	exec("insert into alist (name, acl) values ('ip','view')")
 	exec("insert into alist (name, acl) values ('user','view')")
 	exec("insert into alist (name, acl) values ('owner','owner')")
@@ -50,7 +47,6 @@ func Setup_search_acl_db(t *testing.T) *sql.DB {
 	exec("insert into acl (title, data, type) values ('Restricted100','owner','view')")
 	exec("insert into acl (title, data, type) values ('Restricted101','owner','view')")
 
-	// 페이지 채움 검증용: zebrakey를 가진 공개 문서 60개
 	for i := 0; i < 60; i++ {
 		exec("insert into data (title, data) values (?, 'zebrakey page')", fmt.Sprintf("Filler%02d", i))
 	}
@@ -69,9 +65,6 @@ func Search_acl_titles(t *testing.T, config tool.Config, keyword string, search_
 	return result.Data
 }
 
-// Test_search_data_skips_unviewable_documents locks the fix for the content
-// search read path that listed restricted documents and let the LIKE fallback
-// act as a wildcard oracle on their bodies.
 func Test_search_data_skips_unviewable_documents(t *testing.T) {
 	db := Setup_search_acl_db(t)
 	defer tool.DB_close(db)
@@ -80,7 +73,6 @@ func Test_search_data_skips_unviewable_documents(t *testing.T) {
 	regular := tool.Config{IP: "regular_ip"}
 	admin := tool.Config{IP: "admin_ip"}
 
-	// 1. 본문 검색은 열람 불가 문서를 노출하지 않는다.
 	if got := Search_acl_titles(t, anon, "zebrafishquartz", "data"); strings.Join(got, ",") != "PublicDoc" {
 		t.Fatalf("anonymous body search = %v, want [PublicDoc]", got)
 	}
@@ -88,12 +80,10 @@ func Test_search_data_skips_unviewable_documents(t *testing.T) {
 		t.Fatalf("regular body search = %v, want [PublicDoc]", got)
 	}
 
-	// 2. 열람 권한이 있으면 그대로 보인다.
 	if got := Search_acl_titles(t, admin, "orchidmeridian", "data"); strings.Join(got, ",") != "PublicDoc,SecretDoc" {
 		t.Fatalf("admin body search = %v, want [PublicDoc SecretDoc]", got)
 	}
 
-	// 3. SQL 폴백의 LIKE 와일드카드로 본문을 추정할 수 없다.
 	for _, keyword := range []string{
 		"code is o%?",
 		"code is or%?",
@@ -106,7 +96,6 @@ func Test_search_data_skips_unviewable_documents(t *testing.T) {
 		}
 	}
 
-	// 4. %와 _는 리터럴로 취급된다.
 	if got := Search_acl_titles(t, anon, "%", "data"); len(got) != 0 {
 		t.Fatalf("literal %% search = %v, want empty", got)
 	}
@@ -114,7 +103,6 @@ func Test_search_data_skips_unviewable_documents(t *testing.T) {
 		t.Fatalf("literal _ search = %v, want empty", got)
 	}
 
-	// 5. 열람 불가 문서를 건너뛰어도 한 페이지가 채워진다.
 	result := route.Api_func_search(anon, "zebrakey", "1", "data")
 	title_list := result.Data
 	if len(title_list) != 50 {
@@ -124,7 +112,6 @@ func Test_search_data_skips_unviewable_documents(t *testing.T) {
 		t.Fatalf("has_next = false, want true")
 	}
 
-	// 6. 제목 검색도 열람 권한 없는 문서의 제목을 노출하지 않는다.
 	if got := Search_acl_titles(t, anon, "SecretDoc", "title"); len(got) != 0 {
 		t.Fatalf("anonymous title search = %v, want empty", got)
 	}

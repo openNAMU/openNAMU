@@ -51,7 +51,6 @@ func Get_remote_version(branch string) string {
 	return version_data.R_ver
 }
 
-// Api_version_result는 버전 정보 응답이다.
 type Api_version_result struct {
 	Version      string `json:"version"`
 	Db_version   string `json:"db_version"`

@@ -20,36 +20,29 @@ func Set_builtin_version_data(data []byte) {
 func DB_table_list() map[string][]string {
 	create_data := map[string][]string{}
 
-	// 폐지 예정 (data_set으로 통합)
 	create_data["data_set"] = []string{"doc_name", "doc_rev", "set_name", "set_data"}
 
 	create_data["data"] = []string{"title", "data", "type"}
 	create_data["history"] = []string{"id", "title", "data", "date", "ip", "send", "leng", "hide", "type"}
 
-	// file_storage = db 일 때 업로드 파일 바이트를 청크(base64)로 저장한다.
 	create_data["file_blob"] = []string{"doc_name", "chunk_no", "data", "blob_size", "blob_etag"}
 	create_data["rc"] = []string{"id", "title", "date", "type"}
 	create_data["acl"] = []string{"title", "data", "type"}
 
-	// 개편 예정 (data_link로 변경)
 	create_data["back"] = []string{"title", "link", "type", "data"}
 
 	create_data["rd"] = []string{"title", "sub", "code", "date", "band", "stop", "agree", "acl"}
 	create_data["topic"] = []string{"id", "data", "date", "ip", "block", "top", "code"}
 
-	// 폐지 예정 (user_set으로 통합)
 	create_data["rb"] = []string{"block", "end", "today", "blocker", "why", "band", "login", "ongoing"}
 
-	// 개편 예정 (wiki_set과 wiki_filter과 wiki_vote으로 변경)
 	create_data["other"] = []string{"name", "data", "coverage"}
 	create_data["html_filter"] = []string{"html", "kind", "plus", "plus_t"}
 	create_data["vote"] = []string{"name", "id", "subject", "data", "user", "type", "acl"}
 
-	// 개편 예정 (auth와 auth_log로 변경)
 	create_data["alist"] = []string{"name", "acl"}
 	create_data["re_admin"] = []string{"who", "what", "time"}
 
-	// 개편 예정 (user_notice와 user_agent로 변경)
 	create_data["ua_d"] = []string{"name", "ip", "ua", "today", "sub"}
 
 	create_data["user_set"] = []string{"name", "id", "data"}
@@ -73,8 +66,7 @@ func DB_make_MySQL(db *sql.DB, new_db_set map[string]string) {
 }
 
 func DB_column_exists(db *sql.DB, table_name string, column_name string) bool {
-	// PostgreSQL은 컬럼이 없어도 "select <테이블명> from <테이블>"을 테이블 행
-	// 참조로 해석해 성공하므로, 컬럼 존재 여부는 카탈로그로 확인해야 한다.
+
 	if Get_DB_type() == "postgres" {
 		exists := false
 		if err := db.QueryRow(
@@ -232,7 +224,7 @@ func DB_make(db *sql.DB, new_db_set map[string]string) error {
 		defer DB_close(target_db)
 
 		db = target_db
-		// collate nocase 대응: 비결정적 ICU 콜레이션
+
 		Exec_DB(db, `create collation if not exists opennamu_ci (provider = icu, locale = 'und-u-ks-level2', deterministic = false)`)
 	} else if new_db_set["db_type"] == "mysql" {
 		DB_make_MySQL(db, new_db_set)
@@ -330,9 +322,6 @@ func Check_update_version() {
 	)
 }
 
-// Update_version_source_supported lists the DB versions this binary can
-// migrate from. Every released c_ver must be added here when the DB version
-// moves, otherwise deployments of the previous release cannot start.
 func Update_version_source_supported(version string) bool {
 	for _, supported := range []string{
 		"20250527",
@@ -436,8 +425,6 @@ func First_init(db *sql.DB) {
 		}
 	}
 
-	// 신규 설치 기본값: 업로드 파일은 DB에 저장한다. 관리자 설정에서 로컬로 바꿀 수 있고,
-	// 기존 설치에는 이 값을 심지 않으므로(Main_init의 First_init 분기) 동작이 바뀌지 않는다.
 	file_storage := ""
 	exists = QueryRow_DB(
 		db,
@@ -1052,8 +1039,6 @@ func Init_captcha(db *sql.DB) {
 	}
 }
 
-// Init_altcha_secret_key 는 ALTCHA 비밀키가 비어 있는 설치를 스스로 복구한다.
-// 공란/누락이면 새 키를 생성해 저장하고, 이미 값이 있으면 건드리지 않는다.
 func Init_altcha_secret_key(db *sql.DB) {
 	if db == nil {
 		return
@@ -1084,7 +1069,6 @@ func Init_altcha_secret_key(db *sql.DB) {
 		return
 	}
 
-	// 이미 사용할 키가 있으면 공란 중복 행이 있어도 그대로 둔다.
 	if has_value {
 		return
 	}
@@ -1119,7 +1103,7 @@ func Init_altcha_secret_key(db *sql.DB) {
 }
 
 func Always_init(db *sql.DB, version string) {
-	// 버전 기입
+
 	if err := DB_transaction(db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(DB_change("delete from other where name = \"ver\"")); err != nil {
 			return err
@@ -1129,7 +1113,7 @@ func Always_init(db *sql.DB, version string) {
 	}); err != nil {
 		panic(err)
 	}
-	// legacy ban management permissions
+
 	legacy_groups := []string{}
 	legacy_rows := Query_DB(
 		db,
@@ -1342,8 +1326,6 @@ func Always_init(db *sql.DB, version string) {
 		}
 	}
 
-	// DB 저장 모드에서는 업로드 파일이 file_blob 테이블에 들어가므로
-	// 로컬 이미지 디렉터리를 만들지 않는다(읽기 전용 파일시스템 대응).
 	if Get_file_storage_type(db) != "db" {
 		image_url := Get_image_url(db)
 		exists_folder := false
@@ -1416,8 +1398,6 @@ func Always_init(db *sql.DB, version string) {
 	}
 }
 
-// DB_make_Postgres creates the target database. CREATE DATABASE cannot run
-// inside a transaction, so it is executed directly.
 func DB_make_Postgres(db *sql.DB, new_db_set map[string]string) error {
 	name := new_db_set["db_name"]
 	if name == "" {
@@ -1444,10 +1424,6 @@ func DB_make_Postgres(db *sql.DB, new_db_set map[string]string) error {
 	return nil
 }
 
-// Init_dedupe_duplicate_rows removes duplicated setting rows that older builds
-// could leave behind (same name+coverage in "other", same name+id in
-// "user_set"). The last row read wins, so reads stop being arbitrary. It runs
-// once and is recorded with a marker like the other data repairs.
 func Init_dedupe_duplicate_rows(db *sql.DB) {
 	initialized := ""
 	if QueryRow_DB(
@@ -1539,8 +1515,6 @@ func Init_dedupe_duplicate_rows(db *sql.DB) {
 		}
 	}
 
-	// 게시판 카운터(댓글/추천/조회)도 이동·동시성 문제로 중복 행이 생길 수 있다.
-	// 글별로 하나만 남기고 가장 큰 숫자를 유지한다.
 	counter_names := []string{"comment_count", "tabom_count", "tabom_down_count", "view_count"}
 	counter_keys := Query_DB(
 		db,

@@ -64,8 +64,6 @@ func View_view_file(c *gin.Context) {
 	final_path := path.Join(dir_name, file_name)
 	lower_final_path := strings.ToLower(final_path)
 
-	// A directly requested SCSS/Sass file is compiled; the source is never
-	// served. CSS files still take precedence over SCSS siblings.
 	if strings.HasSuffix(lower_final_path, ".scss") || strings.HasSuffix(lower_final_path, ".sass") {
 		file_data, ok := tool.Scss_cached_css(final_path)
 		if !ok {

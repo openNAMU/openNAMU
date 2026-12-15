@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_markup_style_injection_is_filtered locks the style filtering that keeps
-// documents from injecting CSS declarations (external fetches, fixed overlays)
-// through table/cell/wiki style attributes or the #!html sanitizer.
 func Test_markup_style_injection_is_filtered(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

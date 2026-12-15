@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_watch_list_result는 문서 감시 목록 결과다.
 type Api_w_watch_list_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`

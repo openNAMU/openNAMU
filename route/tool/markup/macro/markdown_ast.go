@@ -721,7 +721,7 @@ func (converter *markdown_ast_converter) serialize_code_block(node goldmark_ast.
 	}
 	macro_data := Macromark_escape_argument(code_text)
 	if language == "" {
-		// A fence without a language must not fall back to the #!syntax default.
+
 		language = "text"
 	}
 	macro_data += ",lang=" + Macromark_escape_argument(language)

@@ -10,7 +10,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// new_turso_test_db 는 Turso(MVCC) 드라이버로 최소 스키마의 테스트 DB를 만든다.
 func new_turso_test_db(t *testing.T, db_path string) *sql.DB {
 	t.Helper()
 
@@ -90,7 +89,6 @@ func Test_Backup_run_turso_creates_restorable_backup(t *testing.T) {
 		}
 	}
 
-	// Turso 백업은 SQLite 파일이 아니므로 Turso 드라이버로 검증/조회한다.
 	backup_db, err := sql.Open("turso", backup_path)
 	if err != nil {
 		t.Fatalf("open backup: %v", err)
@@ -113,7 +111,6 @@ func Test_Backup_run_turso_creates_restorable_backup(t *testing.T) {
 		t.Fatalf("restored data = %q, want %q", restored, marker)
 	}
 
-	// 보관 개수(backup_count=1)대로 회전되는지 확인한다.
 	if _, err := db.Exec(`insert into data (title, data, type) values ('문서2', 'second', 'd')`); err != nil {
 		t.Fatalf("insert second document: %v", err)
 	}

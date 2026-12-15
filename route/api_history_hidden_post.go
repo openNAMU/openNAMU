@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_history_hidden_result는 리비전 숨김 토글 결과다.
 type Api_history_hidden_result struct {
 	Response tool.Api_status `json:"response"`
 	Hide     string          `json:"data,omitempty"`

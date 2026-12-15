@@ -10,7 +10,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_bulk_post_result is the outcome of one bulk run.
 type Api_bbs_bulk_post_result struct {
 	Action  string
 	Changed []string
@@ -18,8 +17,6 @@ type Api_bbs_bulk_post_result struct {
 	Deleted []string
 }
 
-// Api_bbs_bulk_post runs one bulk action on the selected posts in a single
-// transaction, so a failure leaves every post untouched.
 func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bulk_post_result, *tool.Api_error) {
 	return_data := Api_bbs_bulk_post_result{Action: options.Action, Changed: []string{}, Skipped: []Bbs_bulk_row{}, Deleted: []string{}}
 
@@ -57,7 +54,7 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 
 	date := tool.Get_time()
 	apply_all := func(tx *sql.Tx) error {
-		// 이동 번호는 잠금을 얻은 뒤에 계산해야 두 이동이 같은 번호를 고르지 않는다.
+
 		if options.Action == "move" {
 			Bbs_bulk_assign_move_codes_tx(tx, options, rows)
 		}
@@ -107,7 +104,6 @@ func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bu
 	return return_data, nil
 }
 
-// Bbs_bulk_apply_row applies one prepared row inside the transaction.
 func Bbs_bulk_apply_row(tx *sql.Tx, config tool.Config, options Bbs_bulk_options, row Bbs_bulk_row, date string) error {
 	switch options.Action {
 	case "close":
@@ -186,7 +182,6 @@ func Bbs_bulk_apply_row(tx *sql.Tx, config tool.Config, options Bbs_bulk_options
 	return nil
 }
 
-// Bbs_bulk_set_value replaces a single value row of one post.
 func Bbs_bulk_set_value(tx *sql.Tx, set_id string, code string, name string, value string) error {
 	if _, err := tx.Exec(
 		tool.DB_change("delete from bbs_data where set_name = ? and set_id = ? and set_code = ?"),
@@ -209,8 +204,6 @@ func Bbs_bulk_set_value(tx *sql.Tx, set_id string, code string, name string, val
 	return nil
 }
 
-// Bbs_bulk_assign_move_codes_tx assigns fresh target post numbers inside the
-// transaction, so concurrent moves into the same board never reuse a number.
 func Bbs_bulk_assign_move_codes_tx(tx *sql.Tx, options Bbs_bulk_options, rows []Bbs_bulk_row) {
 	last_code := "0"
 	tool.QueryRow_DB(
@@ -230,10 +223,6 @@ func Bbs_bulk_assign_move_codes_tx(tx *sql.Tx, options Bbs_bulk_options, rows []
 	}
 }
 
-// Bbs_bulk_run_transaction locks the affected boards in one transaction so a
-// move is atomic. Both boards are locked in ascending id order to keep two
-// opposite moves from deadlocking. SQLite cannot nest transactions, so the
-// locks are taken inside a single transaction instead of nesting helpers.
 func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, codes []string, callback func(*sql.Tx) error) error {
 	boards := []string{options.Set_id}
 	if options.Action == "move" && options.Move_to != options.Set_id {
@@ -245,7 +234,7 @@ func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, codes []stri
 	for _, board := range boards {
 		lock_scopes = append(lock_scopes, "board:"+board)
 	}
-	// 이동은 글 단위 잠금도 잡아야 같은 글에 대한 댓글 작성과 경합하지 않는다.
+
 	post_scopes := []string{}
 	if options.Action == "move" {
 		sorted_codes := append([]string{}, codes...)
@@ -272,7 +261,7 @@ func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, codes []stri
 			}
 		}
 		for _, code := range codes {
-			// 이미 이동된 글은 기준 행이 없을 수 있으므로 무시하고 진행한다.
+
 			_ = Bbs_local_post_write_lock(tx, options.Set_id, code, true)
 		}
 		if err := Bbs_ensure_boards_exist(tx, boards); err != nil {
@@ -282,7 +271,6 @@ func Bbs_bulk_run_transaction(db *sql.DB, options Bbs_bulk_options, codes []stri
 	})
 }
 
-// Bbs_ensure_boards_exist verifies every affected board after locking.
 func Bbs_ensure_boards_exist(tx *sql.Tx, boards []string) error {
 	for _, board := range boards {
 		if Bbs_is_special_board(board) {
@@ -302,8 +290,6 @@ func Bbs_ensure_boards_exist(tx *sql.Tx, boards []string) error {
 	return nil
 }
 
-// Bbs_bulk_move_apply moves one post (and its comments) to the target board and
-// rewrites every reference that stores board/post ids.
 func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row) error {
 	source_key := Bbs_watch_key(options.Set_id, row.Code)
 	target_key := Bbs_watch_key(options.Move_to, row.Move_code)
@@ -333,7 +319,6 @@ func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row)
 		return err
 	}
 
-	// 신고 경로(/bbs/w/<board>/<code>...)를 새 경로로 치환한다.
 	old_path := "/bbs/w/" + tool.Url_parser(options.Set_id) + "/" + tool.Url_parser(row.Code)
 	new_path := "/bbs/w/" + tool.Url_parser(options.Move_to) + "/" + tool.Url_parser(row.Move_code)
 	if _, err := tx.Exec(
@@ -343,7 +328,6 @@ func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row)
 		return err
 	}
 
-	// 문서 연결: 대상 게시판에 같은 문서 글이 있으면 연결을 해제한다.
 	if row.Document != "" {
 		conflict := false
 		value := ""
@@ -364,7 +348,6 @@ func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row)
 		}
 	}
 
-	// 대상 접두 목록에 없는 접두는 제거한다(경고는 미리보기에서 안내).
 	if row.Prefix != "" && row.Prefix != bbs_bulk_closed_prefix {
 		allowed := ""
 		tool.QueryRow_DB(

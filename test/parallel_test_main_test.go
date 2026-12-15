@@ -17,20 +17,10 @@ import (
 	"time"
 )
 
-// The root test package is a single Go package, so the go test runner executes
-// its tests sequentially even when the machine has many cores. TestMain splits
-// the normal unfiltered run across a few child test processes. Each child gets
-// its own process-global state (db_set, environment, keeper, search index), so
-// the tests stay isolated while the root package finishes faster.
-//
-// Targeted runs (-run), listings (-list), verbose/JSON output (-v/-json),
-// coverage/profile/artifact flags, benchmarks, and fuzz modes remain on the
-// plain serial path so existing tooling keeps seeing the exact same behavior.
 const test_shard_child_env = "OPENNAMU_TEST_SHARD_CHILD"
 const test_shard_count_env = "OPENNAMU_TEST_SHARDS"
 const test_shard_default_max = 16
 
-// Shard_flag_value returns the current string value of a registered flag.
 func Shard_flag_value(name string) string {
 	value := flag.Lookup(name)
 	if value == nil {
@@ -39,8 +29,6 @@ func Shard_flag_value(name string) string {
 	return value.Value.String()
 }
 
-// Shard_serial_required reports whether the current invocation needs the
-// plain single-process test path.
 func Shard_serial_required() bool {
 	if os.Getenv(test_shard_child_env) == "1" {
 		return true
@@ -76,10 +64,6 @@ func Shard_serial_required() bool {
 	return false
 }
 
-// Shard_count returns how many child processes to use. Most of the expensive
-// tests spend their time waiting on locks, sleeps, and database I/O, so using a
-// few processes per CPU helps; the total is capped to bound memory and disk load.
-// OPENNAMU_TEST_SHARDS overrides it (1 disables sharding).
 func Shard_count() int {
 	if raw := strings.TrimSpace(os.Getenv(test_shard_count_env)); raw != "" {
 		if count, err := strconv.Atoi(raw); err == nil && count > 0 {
@@ -96,9 +80,6 @@ func Shard_count() int {
 	return count
 }
 
-// Shard_list_tests asks this test binary for the top-level test names. The
-// child has the child marker set, so it takes the normal testing.M.Run path and
-// prints the names without running them.
 func Shard_list_tests() ([]string, error) {
 	command := exec.Command(os.Args[0], "-test.list=.*")
 	command.Env = append(Shard_environment_without(test_shard_child_env), test_shard_child_env+"=1")
@@ -130,8 +111,6 @@ func Shard_list_tests() ([]string, error) {
 	return names, nil
 }
 
-// Shard_environment_without copies the environment without variables that
-// match one of the given prefixes.
 func Shard_environment_without(prefixes ...string) []string {
 	result := make([]string, 0, len(os.Environ()))
 	for _, entry := range os.Environ() {
@@ -149,8 +128,6 @@ func Shard_environment_without(prefixes ...string) []string {
 	return result
 }
 
-// Shard_worker_args removes the cmd/go cache log flag (every child must not
-// clobber the same file) and adds the shard's own -test.run filter.
 func Shard_worker_args(pattern string) []string {
 	args := make([]string, 0, len(os.Args))
 	for index := 1; index < len(os.Args); index++ {
@@ -174,9 +151,6 @@ type test_shard_result struct {
 	err    error
 }
 
-// Shard_run runs one child test process per shard and reports failure
-// output only for the shards that failed, matching the silent-on-success style
-// of the normal non-verbose test command.
 func Shard_run(tests []string, shard_count int) int {
 	shards := make([][]string, shard_count)
 	for index, name := range tests {
@@ -251,8 +225,6 @@ func Shard_run(tests []string, shard_count int) int {
 	return 0
 }
 
-// TestMain is the package entry point. It only parallelizes the normal
-// unfiltered run; every other mode delegates directly to testing.M.Run.
 func TestMain(m *testing.M) {
 	flag.Parse()
 

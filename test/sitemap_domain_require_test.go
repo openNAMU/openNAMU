@@ -13,8 +13,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Create_sitemap_db builds a minimal SQLite schema containing only the tables
-// Make_sitemap touches: `other` (settings) and `data` (document titles).
 func Create_sitemap_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "sitemap.db"))
@@ -36,16 +34,11 @@ func Create_sitemap_db(t *testing.T) *sql.DB {
 	return db
 }
 
-// Regression: with the "도메인 제외" option off and no domain setting,
-// Make_sitemap used to write sitemap files with broken loc URLs
-// ("http:///w/..."). It must now refuse with Err_sitemap_domain_require and
-// leave no files behind, while the explicit exclude option keeps working.
 func Test_make_sitemap_domain_require(t *testing.T) {
-	// Make_sitemap writes sitemap files into the working directory.
+
 	t.Chdir(t.TempDir())
 	db := Create_sitemap_db(t)
 
-	// no domain setting, exclude option off → refuse, no files written
 	_, _, err := tool.Make_sitemap(db)
 	if !errors.Is(err, tool.Err_sitemap_domain_require) {
 		t.Fatalf("Make_sitemap err = %v, want Err_sitemap_domain_require", err)
@@ -54,7 +47,6 @@ func Test_make_sitemap_domain_require(t *testing.T) {
 		t.Errorf("sitemap.xml must not be created when the domain setting is missing")
 	}
 
-	// the explicit "도메인 제외" option keeps working without a domain setting
 	if _, err := db.Exec(`INSERT INTO other (name, data, coverage) VALUES ('sitemap_auto_exclude_domain', 'on', '')`); err != nil {
 		t.Fatalf("insert exclude setting: %v", err)
 	}
@@ -72,7 +64,6 @@ func Test_make_sitemap_domain_require(t *testing.T) {
 		t.Errorf("sitemap_0.xml must not contain broken host URLs: %s", sitemap_zero)
 	}
 
-	// domain setting present → absolute URLs
 	if _, err := db.Exec(`UPDATE other SET data = '' WHERE name = 'sitemap_auto_exclude_domain'`); err != nil {
 		t.Fatalf("clear exclude setting: %v", err)
 	}

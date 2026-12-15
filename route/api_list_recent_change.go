@@ -8,7 +8,6 @@ import (
 
 const recent_change_fetch_size = 200
 
-// Api_list_recent_change_result는 최근 변경 목록 결과다.
 type Api_list_recent_change_result struct {
 	Response tool.Api_status   `json:"response"`
 	Language map[string]string `json:"language,omitempty"`
@@ -169,9 +168,6 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 	}
 }
 
-// Recent_change_scan reads recent change rows the requester may view. Rows of
-// documents whose view ACL denies the requester are skipped and later rows are
-// read instead, so one page still fills up.
 func Recent_change_scan(db *sql.DB, query string, values []any, offset int, want int, ip string, auth_info map[string]bool) [][2]string {
 	row_list := [][2]string{}
 	scan_offset := offset

@@ -17,44 +17,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// =============================================================================
-// MariaDB compatibility + durability audit for BBS slow mode.
-//
-// Boots the real internal build against a fresh, dedicated MariaDB 10.11 via
-// mysql_audit_setup (requires MYSQL_AUDIT_DSN; skipped otherwise). This is the
-// backend where the prior table-based slow-mode DDL failed, so the full
-// write-path + record-based-cooldown matrix is re-verified here.
-//
-// The re-implementation stores no dedicated slow-mode table. Cooldown state is
-// derived from existing BBS write records in bbs_data:
-//   - top-level posts / discussion topics contribute via set_name='date'
-//     joined to set_name='user_id';
-//   - comments / nested replies / discussion replies contribute via
-//     set_name='comment_date' joined to set_name='comment_user_id'.
-//
-// Scenario coverage (per task):
-//   A Works without a dedicated table (feature + record observability)
-//   B Enforce is idempotent (read-only; repeated checks are stable)
-//   C Existing bbs_data/bbs_set records are not clobbered
-//   D Board setting persistence
-//   E Post setting persistence
-//   F First successful write
-//   G Immediate second write denied
-//   H Different actor allowed
-//   I Different board allowed
-//   J Different post allowed
-//   K Board/post combined restriction
-//   L Transaction rollback without content
-//   M Two simultaneous writes for the same actor
-//   N Reconnection and restart persistence
-//   O Exact interval boundary
-//   P Unicode and case-sensitive actor identities
-//   + Real API write-path contracts (comment + thread)
-// =============================================================================
-
-// mariadbSlowDB returns a fully-initialized MariaDB (full schema + keeper + base
-// auth). Skipped by the caller if MYSQL_AUDIT_DSN is unset (mysql_audit_setup
-// t.Skip's).
 func mariadbSlowDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, _ := mysql_audit_setup(t)
@@ -62,7 +24,6 @@ func mariadbSlowDB(t *testing.T) *sql.DB {
 	return db
 }
 
-// seedBbsBoard creates a comment-type BBS board with a single post.
 func seedBbsBoard(db *sql.DB, t *testing.T, setID string) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
@@ -76,7 +37,6 @@ func seedBbsBoard(db *sql.DB, t *testing.T, setID string) {
 	exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, "user_id", setID, setID, "board_owner")
 }
 
-// seedBbsPost creates a second post on the same board.
 func seedBbsPost(db *sql.DB, t *testing.T, setID, setCode string) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
@@ -88,26 +48,20 @@ func seedBbsPost(db *sql.DB, t *testing.T, setID, setCode string) {
 	exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, "user_id", setCode, setID, "post_author")
 }
 
-// seedNonExempt gives a user BBS capability (ip group) without slow_edit_pass.
 func seedNonExempt(db *sql.DB, t *testing.T, user string) {
 	if _, err := db.Exec(`insert into user_set (name, id, data) values ('acl', ?, 'ip')`, user); err != nil {
 		t.Fatalf("seed non-exempt %s: %v", user, err)
 	}
 }
 
-// cfg returns a Config with the given IP and an empty session.
 func cfg(ip string) tool.Config {
 	return tool.Config{IP: ip, Session: &emptySession{}}
 }
 
-// walltimeAt returns the wall-clock string for the given time, matching the
-// "2006-01-02 15:04:05" format produced by Get_time / bss_parse_last_write.
 func walltimeAt(when time.Time) string {
 	return when.Format("2006-01-02 15:04:05")
 }
 
-// boardLastWrite returns the record-based board last-write string for
-// (actor, board), "" if none. *sql.DB satisfies DB_runner.
 func boardLastWrite(db *sql.DB, actor, board string) string {
 	lw, err := tool.Bbs_last_board_write(db, actor, board)
 	if err != nil {
@@ -116,8 +70,6 @@ func boardLastWrite(db *sql.DB, actor, board string) string {
 	return lw
 }
 
-// postLastWrite returns the record-based post last-write string for
-// (actor, board, post), "" if none.
 func postLastWrite(db *sql.DB, actor, board, post string) string {
 	lw, err := tool.Bbs_last_post_write(db, actor, board, post)
 	if err != nil {
@@ -126,8 +78,6 @@ func postLastWrite(db *sql.DB, actor, board, post string) string {
 	return lw
 }
 
-// seedCommentAt inserts a single comment record with an explicit wall-clock
-// timestamp (used for the O boundary test).
 func seedCommentAt(db *sql.DB, t *testing.T, actor, board, post, commentCode string, when time.Time) {
 	t.Helper()
 	commentSetID := board + "-" + post
@@ -141,10 +91,6 @@ func seedCommentAt(db *sql.DB, t *testing.T, actor, board, post, commentCode str
 	}
 }
 
-// =============================================================================
-// A. Works without a dedicated slow-mode table
-// =============================================================================
-
 func Test_MariadbBbsSlowMode_A_WorksWithoutDedicatedTable(t *testing.T) {
 	db := mariadbSlowDB(t)
 	defer tool.DB_close(db)
@@ -154,8 +100,6 @@ func Test_MariadbBbsSlowMode_A_WorksWithoutDedicatedTable(t *testing.T) {
 	seedNonExempt(db, t, "user_a")
 	bssSlowBoardSeed(db, t, setID, 5)
 
-	// The write path must work and the cooldown state must be derivable purely
-	// from bbs_data records (no dedicated table).
 	r1 := route.Api_bbs_w_comment_post(cfg("user_a"), setID, setID, "0", "a1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
@@ -164,8 +108,7 @@ func Test_MariadbBbsSlowMode_A_WorksWithoutDedicatedTable(t *testing.T) {
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	// Record-based observability: after a comment, the board last-write is
-	// non-empty.
+
 	lw := boardLastWrite(db, "user_a", setID)
 	if lw == "" {
 		t.Errorf("board last write empty after a comment; record-based cooldown not observable")
@@ -176,10 +119,6 @@ func Test_MariadbBbsSlowMode_A_WorksWithoutDedicatedTable(t *testing.T) {
 	t.Logf("works without a dedicated table; board last write=%s", lw)
 }
 
-// =============================================================================
-// B. Enforce is idempotent (read-only; repeated checks are stable)
-// =============================================================================
-
 func Test_MariadbBbsSlowMode_B_Idempotent(t *testing.T) {
 	db := mariadbSlowDB(t)
 	defer tool.DB_close(db)
@@ -189,7 +128,6 @@ func Test_MariadbBbsSlowMode_B_Idempotent(t *testing.T) {
 	seedNonExempt(db, t, "user_b")
 	bssSlowBoardSeed(db, t, setID, 5)
 
-	// With no prior write, repeated checks are all allowed (0) and stable.
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatalf("begin: %v", err)
@@ -204,10 +142,6 @@ func Test_MariadbBbsSlowMode_B_Idempotent(t *testing.T) {
 	t.Log("enforce is idempotent/read-only: repeated empty checks stay allowed")
 }
 
-// =============================================================================
-// C. Existing bbs_data/bbs_set records are not clobbered
-// =============================================================================
-
 func Test_MariadbBbsSlowMode_C_NoClobber(t *testing.T) {
 	db := mariadbSlowDB(t)
 	defer tool.DB_close(db)
@@ -220,12 +154,8 @@ func Test_MariadbBbsSlowMode_C_NoClobber(t *testing.T) {
 	bssSlowPostSeed(db, t, setID, setCode, 5)
 	seedBbsPost(db, t, setID, setCode)
 
-	// Count the pre-existing comment_user_id rows for the post.
 	before := commentUserCount(db, setID, setCode)
 
-	// Run a check (no write) through the real write path by attempting a
-	// second comment; it must be DENIED (board interval active after seedBbsBoard
-	// and the enforced first write below), so no new content is added.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_c"), setID, setCode, "0", "c1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment = %v, want ok", r1)
@@ -243,10 +173,6 @@ func Test_MariadbBbsSlowMode_C_NoClobber(t *testing.T) {
 	t.Log("existing bbs_data records intact; only the explicit write added content")
 }
 
-// =============================================================================
-// D. Board setting persistence
-// =============================================================================
-
 func Test_MariadbBbsSlowMode_D_BoardSetting(t *testing.T) {
 	db := mariadbSlowDB(t)
 	defer tool.DB_close(db)
@@ -256,7 +182,6 @@ func Test_MariadbBbsSlowMode_D_BoardSetting(t *testing.T) {
 	seedNonExempt(db, t, "user_d")
 	bssSlowBoardSeed(db, t, setID, 5)
 
-	// D: board setting persists and is enforced.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_d"), setID, setID, "0", "board comment 1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
@@ -269,16 +194,11 @@ func Test_MariadbBbsSlowMode_D_BoardSetting(t *testing.T) {
 		t.Fatalf("second retry_after_seconds invalid: %v", r2.Retry_after_seconds)
 	}
 
-	// The board interval value must be persisted (re-read from DB).
 	if got := tool.Bbs_board_slow_interval(db, setID); got != 5 {
 		t.Fatalf("persisted board interval = %d, want 5", got)
 	}
 	t.Log("board setting persisted and enforced")
 }
-
-// =============================================================================
-// E. Post setting persistence
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_E_PostSetting(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -290,7 +210,6 @@ func Test_MariadbBbsSlowMode_E_PostSetting(t *testing.T) {
 	seedNonExempt(db, t, "user_e")
 	bssSlowPostSeed(db, t, setID, setCode, 5)
 
-	// E: post setting persists and is enforced on a reply.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_e"), setID, setCode, "0", "post comment 1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
@@ -305,10 +224,6 @@ func Test_MariadbBbsSlowMode_E_PostSetting(t *testing.T) {
 	t.Log("post setting persisted and enforced")
 }
 
-// =============================================================================
-// F. First successful write
-// =============================================================================
-
 func Test_MariadbBbsSlowMode_F_FirstWrite(t *testing.T) {
 	db := mariadbSlowDB(t)
 	defer tool.DB_close(db)
@@ -318,12 +233,11 @@ func Test_MariadbBbsSlowMode_F_FirstWrite(t *testing.T) {
 	seedNonExempt(db, t, "user_f")
 	bssSlowBoardSeed(db, t, setID, 10)
 
-	// F: first write allowed even with a slow mode set.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_f"), setID, setID, "0", "first")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
-	// Record-based: a comment record exists now.
+
 	if n := commentUserCount(db, setID, setID); n != 1 {
 		t.Fatalf("no comment record after first write; count=%d want 1", n)
 	}
@@ -332,10 +246,6 @@ func Test_MariadbBbsSlowMode_F_FirstWrite(t *testing.T) {
 	}
 	t.Log("first write OK; record-based cooldown observable")
 }
-
-// =============================================================================
-// G. Immediate second write denied
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_G_ImmediateSecondDenied(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -357,16 +267,12 @@ func Test_MariadbBbsSlowMode_G_ImmediateSecondDenied(t *testing.T) {
 	if ra := r2.Retry_after_seconds; ra <= 0 {
 		t.Fatalf("retry_after invalid: %v", r2.Retry_after_seconds)
 	}
-	// No new content.
+
 	if n := commentUserCount(db, setID, setID); n != 1 {
 		t.Fatalf("second denied write added content; count=%d want 1", n)
 	}
 	t.Log("immediate second write denied, no content")
 }
-
-// =============================================================================
-// H. Different actor allowed
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_H_DifferentActor(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -384,17 +290,13 @@ func Test_MariadbBbsSlowMode_H_DifferentActor(t *testing.T) {
 	if r1.Response != "ok" {
 		t.Fatalf("h1 = %v, want ok", r1)
 	}
-	// h2 is a different actor -> not in the same cooldown scope.
+
 	r2 := route.Api_bbs_w_comment_post(cfg("user_h2"), setID, setID, "0", "h2")
 	if r2.Response != "ok" {
 		t.Fatalf("h2 (different actor) = %v, want ok", r2)
 	}
 	t.Log("different actor allowed (separate scope)")
 }
-
-// =============================================================================
-// I. Different board allowed
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_I_DifferentBoard(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -410,17 +312,13 @@ func Test_MariadbBbsSlowMode_I_DifferentBoard(t *testing.T) {
 	if r1.Response != "ok" {
 		t.Fatalf("i1 = %v, want ok", r1)
 	}
-	// Different board -> different board scope.
+
 	r2 := route.Api_bbs_w_comment_post(cfg("user_i"), setID2, setID2, "0", "i2")
 	if r2.Response != "ok" {
 		t.Fatalf("i2 (different board) = %v, want ok", r2)
 	}
 	t.Log("different board allowed (separate scope)")
 }
-
-// =============================================================================
-// J. Different post allowed
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_J_DifferentPost(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -433,22 +331,17 @@ func Test_MariadbBbsSlowMode_J_DifferentPost(t *testing.T) {
 	seedNonExempt(db, t, "user_j")
 	bssSlowPostSeed(db, t, setID, "jp1", 5)
 
-	// Post jp1: first comment.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_j"), setID, "jp1", "0", "j1")
 	if r1.Response != "ok" {
 		t.Fatalf("jp1 first = %v, want ok", r1)
 	}
-	// Post jp2: post-level scope for jp2 is empty -> allowed.
+
 	r2 := route.Api_bbs_w_comment_post(cfg("user_j"), setID, "jp2", "0", "j2")
 	if r2.Response != "ok" {
 		t.Fatalf("jp2 (different post) = %v, want ok", r2)
 	}
 	t.Log("different post allowed (post scope independent)")
 }
-
-// =============================================================================
-// K. Board/post combined restriction (max of the two)
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_K_Combined(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -465,23 +358,18 @@ func Test_MariadbBbsSlowMode_K_Combined(t *testing.T) {
 	if r1.Response != "ok" {
 		t.Fatalf("k1 = %v, want ok", r1)
 	}
-	// Combined: max(100, 300) = 300 dominates.
+
 	r2 := route.Api_bbs_w_comment_post(cfg("user_k"), setID, "kp1", "0", "k2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("k2 = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	// The binding constraint is the 300s post interval: the effective next
-	// allowed is max of the two, so retry reflects whichever is longer.
+
 	ra := r2.Retry_after_seconds
 	if ra > 301 || ra < 1 {
 		t.Fatalf("k2 retry_after %v out of range", r2.Retry_after_seconds)
 	}
 	t.Logf("combined restriction: retry_after=%d (expect ~300)", ra)
 }
-
-// =============================================================================
-// L. Transaction rollback without content
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -492,10 +380,6 @@ func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
 	seedNonExempt(db, t, "user_l")
 	bssSlowBoardSeed(db, t, setID, 5)
 
-	// Simulate a write path: begin tx, enforce (read-only check), then
-	// rollback before inserting content. Because enforce is read-only, the
-	// only "state" that could advance is the write itself; after rollback
-	// there must be no new comment record and a fresh write must be allowed.
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatalf("begin: %v", err)
@@ -511,17 +395,15 @@ func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
 		t.Fatalf("first enforce remaining=%d (want 0)", remaining)
 	}
 	_ = allowed
-	// Rollback (simulating a failure before content).
+
 	if err = tx.Rollback(); err != nil {
 		t.Fatalf("rollback: %v", err)
 	}
 
-	// After rollback, no comment record exists (nothing was written).
 	if n := commentUserCount(db, setID, setID); n != 0 {
 		t.Fatalf("content persisted across rollback: count=%d want 0", n)
 	}
 
-	// A fresh write should be allowed (no active cooldown).
 	r1 := route.Api_bbs_w_comment_post(cfg("user_l"), setID, setID, "0", "l1")
 	if r1.Response != "ok" {
 		t.Fatalf("post-rollback write = %v, want ok", r1)
@@ -529,11 +411,6 @@ func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
 	t.Log("rollback added no content; fresh write allowed")
 }
 
-// =============================================================================
-// makeCommentSafe calls the comment API and recovers from panics (e.g. a
-// concurrent-write deadlock in the write path). It returns the API response on
-// success and a response marked "panic" if the write path panics, so a single
-// goroutine's panic does not crash the whole test.
 func makeCommentSafe(config tool.Config, board, post, title, body string) (result route.Api_bbs_post_result) {
 	defer func() {
 		if value := recover(); value != nil {
@@ -545,9 +422,6 @@ func makeCommentSafe(config tool.Config, board, post, title, body string) (resul
 	}()
 	return route.Api_bbs_w_comment_post(config, board, post, title, body)
 }
-
-// M. Two simultaneous writes for the same actor
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_M_Simultaneous(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -594,8 +468,7 @@ func Test_MariadbBbsSlowMode_M_Simultaneous(t *testing.T) {
 	if firstErr != nil {
 		t.Fatalf("unexpected concurrent write response: %v", firstErr)
 	}
-	// The existing comment_count row serializes this same-post write path on
-	// MariaDB, so one actor's first write commits before the remaining checks.
+
 	if allowedCount != 1 {
 		t.Fatalf("same-actor concurrent writes: allowed=%d, want exactly 1", allowedCount)
 	}
@@ -668,10 +541,6 @@ func Test_MariadbBbsSlowMode_M_DifferentActorsSimultaneous(t *testing.T) {
 	}
 }
 
-// =============================================================================
-// N. Reconnection and restart persistence
-// =============================================================================
-
 func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 	open := mariadbFixedSetup(t)
 	if open == nil {
@@ -685,7 +554,6 @@ func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 	seedNonExempt(db, t, "user_n")
 	bssSlowBoardSeed(db, t, setID, 5)
 
-	// First write through one connection.
 	r1 := route.Api_bbs_w_comment_post(cfg("user_n"), setID, setID, "0", "n1")
 	if r1.Response != "ok" {
 		t.Fatalf("first = %v, want ok", r1)
@@ -695,26 +563,20 @@ func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 		t.Fatalf("board last write empty after first write")
 	}
 
-	// Close the connection. Reopen a NEW connection to the SAME database.
 	tool.DB_close(db)
 	db2 := open()
 	defer tool.DB_close(db2)
 
-	// The record must still be present (durable across reconnect).
 	if boardLastWrite(db2, "user_n", setID) == "" {
 		t.Fatalf("board last write lost across reconnection")
 	}
-	// Immediate second write through the new connection should still be denied.
+
 	r2 := route.Api_bbs_w_comment_post(cfg("user_n"), setID, setID, "0", "n2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second (new conn) = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 	t.Logf("cooldown persisted across reconnection (lw=%s)", firstLw)
 }
-
-// =============================================================================
-// O. Exact interval boundary
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -724,8 +586,6 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 	seedBbsBoard(db, t, setID)
 	seedNonExempt(db, t, "user_o")
 
-	// Board interval of 1 second; seed a comment at a known offset to test
-	// the exact boundary: last_write_time + interval == now is ALLOWED.
 	if _, err := db.Exec(`delete from bbs_set where set_name = 'bbs_slow_mode_seconds' and set_id = ?`, setID); err != nil {
 		t.Fatalf("seed delete: %v", err)
 	}
@@ -735,7 +595,7 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 	}
 
 	const interval = 1
-	// Seed a comment exactly at the boundary (now - interval).
+
 	boundaryWall := walltimeAt(time.Now().Add(-time.Duration(interval) * time.Second))
 	seedCommentAt(db, t, "user_o", setID, setID, "c-boundary", time.Now().Add(-time.Duration(interval)*time.Second))
 
@@ -744,8 +604,7 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 		t.Fatalf("begin: %v", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	// The comment is exactly at the boundary (now-interval <= now - interval).
-	// The check should ALLOW (cooldown satisfied).
+
 	remaining, err2 := tool.Bbs_slow_enforce(db, tx, "user_o", setID, setID, interval, interval)
 	if err2 != nil {
 		t.Fatalf("enforce at boundary: %v", err2)
@@ -755,11 +614,6 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 	}
 	t.Logf("boundary test: write at now-interval ALLOWED (retry=%d)", remaining)
 
-	// Now seed a fresh comment at now (autocommitted by seedCommentAt).
-	// A second, independent write attempt must start a fresh transaction to
-	// observe the committed row under MariaDB's REPEATABLE READ: a tx begun
-	// before the seed cannot see it. The production write path uses one tx
-	// per write, so this mirrors the real ordering.
 	seedCommentAt(db, t, "user_o", setID, setID, "c-fresh", time.Now())
 	tx2, err3 := db.Begin()
 	if err3 != nil {
@@ -770,10 +624,6 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 	t.Logf("boundary test: fresh write DENIED (retry=%d)", remaining)
 	_ = boundaryWall
 }
-
-// =============================================================================
-// P. Unicode and case-sensitive actor identities
-// =============================================================================
 
 func Test_MariadbBbsSlowMode_P_UnicodeAndCase(t *testing.T) {
 	db := mariadbSlowDB(t)
@@ -786,39 +636,36 @@ func Test_MariadbBbsSlowMode_P_UnicodeAndCase(t *testing.T) {
 
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
-	// Case-sensitive: "User_P" and "user_p" are DIFFERENT identities.
 	r1 := route.Api_bbs_w_comment_post(cfg("User_P"), setID, setID, "0", "p1")
 	if r1.Response != "ok" {
 		t.Fatalf("User_P first = %v, want ok", r1)
 	}
-	// "user_p" is a different actor (case-sensitive) -> allowed.
+
 	r2 := route.Api_bbs_w_comment_post(cfg("user_p"), setID, setID, "0", "p2")
 	if r2.Response != "ok" {
 		t.Fatalf("user_p (different case) = %v, want ok", r2)
 	}
 
-	// Same case: "User_P" is now in cooldown.
 	r3 := route.Api_bbs_w_comment_post(cfg("User_P"), setID, setID, "0", "p3")
 	if r3.Response != "error" || r3.Data != "slow_mode" {
 		t.Fatalf("User_P (same case) = %q/%q, want error/slow_mode", r3.Response, r3.Data)
 	}
-	// Record-based: the User_P identity's board last write is non-empty.
+
 	if boardLastWrite(db, "User_P", setID) == "" {
 		t.Fatalf("case-sensitive User_P board last write empty after its write")
 	}
 	t.Log("case-sensitive: User_P vs user_p are separate identities")
 
-	// Unicode identity: "사용자" is a valid Unicode actor.
 	r4 := route.Api_bbs_w_comment_post(cfg("사용자"), setID, setID, "0", "p4")
 	if r4.Response != "ok" {
 		t.Fatalf("사용자 first = %v, want ok", r4)
 	}
-	// Same Unicode identity: now in cooldown.
+
 	r5 := route.Api_bbs_w_comment_post(cfg("사용자"), setID, setID, "0", "p5")
 	if r5.Response != "error" || r5.Data != "slow_mode" {
 		t.Fatalf("사용자 (repeat) = %q/%q, want error/slow_mode", r5.Response, r5.Data)
 	}
-	// Verify the Unicode record is stored and queryable.
+
 	if boardLastWrite(db, "사용자", setID) == "" {
 		t.Fatalf("Unicode actor board last write missing")
 	}
@@ -863,10 +710,6 @@ func Test_MariadbBbsSlowMode_P_LongAndAddressIdentities(t *testing.T) {
 	}
 }
 
-// =============================================================================
-// Real API write-path contracts (comment + thread)
-// =============================================================================
-
 func Test_MariadbBbsSlowMode_API_CommentContract(t *testing.T) {
 	db := mariadbSlowDB(t)
 	defer tool.DB_close(db)
@@ -898,7 +741,7 @@ func Test_MariadbBbsSlowMode_API_ThreadContract(t *testing.T) {
 	defer tool.DB_close(db)
 	const user = "m_user"
 	seedNonExempt(db, t, user)
-	bssSlowBoardSeed(db, t, "-1", 2) // thread board
+	bssSlowBoardSeed(db, t, "-1", 2)
 
 	cfg := func() tool.Config { return tool.Config{IP: user, Session: &emptySession{}} }
 	r1 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "New Topic", "")
@@ -915,9 +758,6 @@ func Test_MariadbBbsSlowMode_API_ThreadContract(t *testing.T) {
 	t.Log("MariaDB API thread contract OK")
 }
 
-// commentUserCount counts comment_user_id rows for the post scope
-// (set_id = board-post). Returns the number of comments/replies whose
-// record is present.
 func commentUserCount(db *sql.DB, setID, setCode string) int {
 	var n int64
 	q := `select count(*) from bbs_data where set_name = 'comment_user_id' and set_id = ?`
@@ -927,9 +767,6 @@ func commentUserCount(db *sql.DB, setID, setCode string) int {
 	return int(n)
 }
 
-// bssSlowBoardSeed / bssSlowPostSeed are self-contained in this file (same
-// package, but keep this file independent). They seed the slow-mode settings
-// into the existing bbs_set / bbs_data tables.
 func bssSlowBoardSeed(db *sql.DB, t *testing.T, setID string, seconds int) {
 	if _, err := db.Exec(`delete from bbs_set where set_name = 'bbs_slow_mode_seconds' and set_id = ?`, setID); err != nil {
 		t.Fatalf("bssSlowBoardSeed delete: %v", err)
@@ -950,9 +787,6 @@ func bssSlowPostSeed(db *sql.DB, t *testing.T, setID, setCode string, seconds in
 	}
 }
 
-// mariadbFixedSetup returns a closure that opens a fresh, dedicated MariaDB
-// (full schema + keeper + base auth). Skipped by the caller if MYSQL_AUDIT_DSN
-// is unset.
 func mariadbFixedSetup(t *testing.T) func() *sql.DB {
 	dsn := os.Getenv("MYSQL_AUDIT_DSN")
 	if dsn == "" {

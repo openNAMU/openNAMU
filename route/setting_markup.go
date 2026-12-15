@@ -9,15 +9,10 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Setting_markup_trusted_options lists the markups selectable on trusted
-// phrase surfaces (setting_phrase administrators, document owners). These
-// surfaces may store raw html, unlike document body or BBS markup.
 func Setting_markup_trusted_options() []string {
 	return append(markup.List_markup(), "html")
 }
 
-// Setting_markup_normalize normalizes a trusted phrase markup. Unknown or
-// retired values (custom, js, ...) stay fail-closed as raw escaped text.
 func Setting_markup_normalize(markup_name string) string {
 	if markup_name == "" || !tool.Arr_in_str(Setting_markup_trusted_options(), markup_name) {
 		return "raw"
@@ -25,19 +20,14 @@ func Setting_markup_normalize(markup_name string) string {
 	return markup_name
 }
 
-// Setting_markup_value_valid checks untrusted markup writes such as document
-// body or BBS markup, where raw html stays rejected.
 func Setting_markup_value_valid(markup_name string) bool {
 	return markup_name == "" || tool.Arr_in_str(Setting_markup_options(), markup_name)
 }
 
-// Setting_markup_trusted_value_valid checks trusted phrase markup writes,
-// which may additionally select raw html.
 func Setting_markup_trusted_value_valid(markup_name string) bool {
 	return markup_name == "" || tool.Arr_in_str(Setting_markup_trusted_options(), markup_name)
 }
 
-// Setting_markup_storage_value canonicalizes an untrusted markup for storage.
 func Setting_markup_storage_value(markup_name string) string {
 	if markup_name == "" {
 		return ""
@@ -49,8 +39,6 @@ func Setting_markup_storage_value(markup_name string) string {
 	return markup_name
 }
 
-// Setting_markup_trusted_storage_value canonicalizes a trusted phrase markup
-// for storage. html stays selectable; anything invalid falls back to plain.
 func Setting_markup_trusted_storage_value(markup_name string) string {
 	if markup_name == "" {
 		return ""
@@ -68,15 +56,10 @@ func Setting_markup_value(db *sql.DB, setting_name string) string {
 	)
 }
 
-// Setting_markup_options lists the markups selectable for untrusted content
-// (document body, BBS). Trusted phrase surfaces use
-// Setting_markup_trusted_options instead.
 func Setting_markup_options() []string {
 	return markup.List_markup()
 }
 
-// Setting_markup_select_ui builds the markup select for trusted phrase
-// surfaces, so it includes the raw html option.
 func Setting_markup_select_ui(name string, current string, disabled string) string {
 	current = Setting_markup_normalize(current)
 	data := `<span class="__ON_SELECT_DIV__"><select class="__ON_SELECT__" name="` + tool.HTML_escape(name) + `"` + disabled + `>`
@@ -95,9 +78,6 @@ func Setting_render_markup(db *sql.DB, data string, markup_name string) string {
 	return Setting_render_markup_with_requester(db, data, markup_name, "")
 }
 
-// Setting_render_markup_with_requester renders trusted phrase content
-// (global and document top/bottom phrases). html passes through unescaped
-// because only setting_phrase administrators and owners can store it.
 func Setting_render_markup_with_requester(db *sql.DB, data string, markup_name string, requester_identity string) string {
 	markup_name = Setting_markup_normalize(markup_name)
 	if markup_name == "html" {

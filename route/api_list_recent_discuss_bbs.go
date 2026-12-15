@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_list_recent_discuss_result는 최근 토론 목록 결과다.
 type Api_list_recent_discuss_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`
@@ -59,7 +58,6 @@ func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, s
 			continue
 		}
 
-		// 문서별 view ACL이 걸린 문서의 토론은 목록에서 제외한다.
 		if !tool.Check_acl_with_auth(db, title, "", "render", config.IP, auth_info) {
 			continue
 		}

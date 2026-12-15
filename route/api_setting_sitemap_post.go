@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_setting_sitemap_result는 사이트맵 생성 결과다.
 type Api_setting_sitemap_result struct {
 	Response       tool.Api_status `json:"response"`
 	Sitemap_count  int             `json:"sitemap_count"`

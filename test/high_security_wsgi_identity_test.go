@@ -122,10 +122,6 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 				t.Fatalf("parse local Go server port %q: %v", server_port_string, err)
 			}
 
-			// The integration client runs app.py's real WSGI application. The Go test
-			// backend sees an actual loopback TCP peer and trusts exactly that peer.
-			// A reverse-proxy case represents WSGI REMOTE_ADDR after the ingress has
-			// validated and canonicalized the client address.
 			default_cases := []wsgi_identity_case{
 				{
 					Remote_addr: "198.51.100.77",
@@ -186,8 +182,6 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 				}
 			}
 
-			// A missing, malformed, or host:port WSGI REMOTE_ADDR is rejected before
-			// app.py reads/forwards the request body or contacts the Go backend.
 			backend_count := backend_requests.Load()
 			invalid_cases := []wsgi_identity_case{
 				{Remote_addr: "", Headers: map[string]string{"X-Real-IP": owner_identity}},
@@ -204,8 +198,6 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 				t.Fatalf("invalid WSGI addresses reached backend: requests before=%d after=%d", backend_count, got)
 			}
 
-			// Verify supported non-default Go header modes also receive only the
-			// WSGI server's address, never the client's raw XFF/CF header.
 			for _, mode_case := range []struct {
 				mode      string
 				header    string
@@ -232,8 +224,6 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 				}
 			}
 
-			// Missing and malformed trust lists keep Go's established peer-only
-			// fallback. The WSGI-supplied forged owner header cannot override it.
 			for _, trusted_proxy_setting := range []string{"", "127.0.0.1,not-an-ip"} {
 				loadSetting(t, db, "load_ip_select", "default")
 				loadSetting(t, db, "trusted_proxies", trusted_proxy_setting)

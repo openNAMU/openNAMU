@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_page_view_result는 조회수 결과다.
 type Api_w_page_view_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     int             `json:"data"`

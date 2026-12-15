@@ -8,7 +8,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_report_post_result는 신고 접수 결과다.
 type Api_bbs_report_post_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

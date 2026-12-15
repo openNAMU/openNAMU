@@ -6,40 +6,26 @@ import (
 	"strings"
 )
 
-// This file keeps the SQL differences between the supported databases in one
-// place. Every statement passes through DB_change -> DB_change_for, so adding a
-// database only needs rules here plus its connection setup.
-
 var db_pg_numeric_zero_re = regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_.]*)\s*\+\s*0\b`)
 var db_pg_param_zero_re = regexp.MustCompile(`\?\s*\+\s*0\b`)
 var db_pg_increment_re = regexp.MustCompile(`(?i)\bset\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*\+\s*([0-9]+)`)
 
-// DB_change_postgres rewrites SQLite/MySQL statements for PostgreSQL.
 func DB_change_postgres(data string) string {
-	// TEXT + 0 은 SQLite/MySQL에서 숫자로 해석되지만 PostgreSQL은 거부한다.
-	// 빈 문자열은 0으로 취급해 정렬/비교 의미를 유지한다.
+
 	data = db_pg_param_zero_re.ReplaceAllString(data, "cast(? as bigint)")
 	data = db_pg_numeric_zero_re.ReplaceAllString(data, "coalesce(cast(nullif($1, '') as bigint), 0)")
-	// set <col> = <col> + N (조회수 증가 등)은 TEXT 컬럼에 숫자를 더하므로
-	// 계산 결과를 다시 TEXT로 캐스팅한다.
+
 	data = db_pg_increment_re.ReplaceAllString(data, "set $1 = ((coalesce(cast(nullif($2, '') as bigint), 0) + $3)::text)")
 
-	// PostgreSQL에는 collate nocase가 없다. LIKE는 ilike로, 비교는 ICU
-	// 비결정적 콜레이션(DB_make에서 생성)으로 바꾼다.
 	data = strings.ReplaceAll(data, "collate nocase like", "ilike")
 	data = strings.ReplaceAll(data, "collate nocase LIKE", "ILIKE")
 	data = strings.ReplaceAll(data, "collate nocase", "collate opennamu_ci")
 
-	// SQLite의 collate binary는 PostgreSQL의 C 콜레이션과 같은 바이트 순서다.
-	// 파라미터 쪽 콜레이션은 타입 추론 문제가 있어 제거한다(컬럼 쪽이 결정).
 	data = strings.ReplaceAll(data, "? collate binary", "?")
 	data = strings.ReplaceAll(data, "collate binary", "collate __pg_c_collation__")
 
-	// char(1)은 MySQL/SQLite 함수지만 PostgreSQL에서는 타입 표기로 해석돼
-	// 문법 오류가 난다. chr()가 같은 역할을 한다.
 	data = strings.ReplaceAll(data, "char(1)", "chr(1)")
 
-	// MySQL 전용 어드바이저리 락
 	data = strings.ReplaceAll(data,
 		"select get_lock(?, ?)",
 		"select (case when pg_try_advisory_lock(hashtext(?), ?) then 1 else 0 end)::bigint")
@@ -50,10 +36,6 @@ func DB_change_postgres(data string) string {
 	return DB_rebind_postgres(data)
 }
 
-// DB_rebind_postgres converts "?" placeholders to "$n" and rewrites the
-// MySQL/SQLite "limit <offset>, <count>" forms to "limit <count> offset <offset>"
-// while keeping the original argument order. String literals and comments are
-// copied unchanged.
 func DB_rebind_postgres(data string) string {
 	var out strings.Builder
 	out.Grow(len(data) + 16)
@@ -64,8 +46,6 @@ func DB_rebind_postgres(data string) string {
 	for index < len(data) {
 		ch := data[index]
 
-		// MySQL/SQLite는 "..."를 문자열 리터럴로도 허용하지만 PostgreSQL은
-		// 식별자로 해석한다. 입력에 있는 "..."는 리터럴 의도이므로 '...'로 바꾼다.
 		if ch == '"' {
 			cursor := index + 1
 			value := ""
@@ -93,7 +73,6 @@ func DB_rebind_postgres(data string) string {
 			continue
 		}
 
-		// 문자열 리터럴은 그대로 복사한다.
 		if ch == '\'' || ch == '`' {
 			quote := ch
 			out.WriteByte(ch)
@@ -114,7 +93,6 @@ func DB_rebind_postgres(data string) string {
 			continue
 		}
 
-		// 주석도 그대로 복사한다.
 		if ch == '-' && index+1 < len(data) && data[index+1] == '-' {
 			for index < len(data) && data[index] != '\n' {
 				out.WriteByte(data[index])
@@ -135,7 +113,6 @@ func DB_rebind_postgres(data string) string {
 			continue
 		}
 
-		// limit <offset>, <count> 처리
 		if (ch == 'l' || ch == 'L') && DB_pg_limit_keyword(data, index) {
 			next, rewritten, ok := DB_pg_limit_rewrite(data, index, count)
 			if ok {
@@ -158,7 +135,6 @@ func DB_rebind_postgres(data string) string {
 			continue
 		}
 
-		// 예약어를 식별자로 쓰는 컬럼(end, user)은 인용부호가 필요하다.
 		if DB_pg_word_start(ch) {
 			end_index := index
 			for end_index < len(data) && DB_pg_word_char(data[end_index]) {
@@ -194,7 +170,6 @@ func DB_rebind_postgres(data string) string {
 	return out.String()
 }
 
-// DB_pg_limit_keyword reports whether data[index:] starts a limit keyword.
 func DB_pg_limit_keyword(data string, index int) bool {
 	if index+5 > len(data) || !strings.EqualFold(data[index:index+5], "limit") {
 		return false
@@ -215,7 +190,6 @@ func DB_pg_limit_keyword(data string, index int) bool {
 	return true
 }
 
-// DB_pg_limit_rewrite rewrites "limit ?, ?" / "limit ?, 50" for PostgreSQL.
 func DB_pg_limit_rewrite(data string, index int, count int) (int, string, bool) {
 	cursor := index + 5
 	cursor = DB_pg_skip_space(data, cursor)
@@ -251,17 +225,14 @@ func DB_pg_limit_rewrite(data string, index int, count int) (int, string, bool) 
 	return cursor, rewritten, true
 }
 
-// DB_pg_word_start reports whether ch can start an SQL word.
 func DB_pg_word_start(ch byte) bool {
 	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
 }
 
-// DB_pg_word_char reports whether ch continues an SQL word.
 func DB_pg_word_char(ch byte) bool {
 	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '$'
 }
 
-// DB_pg_skip_space skips ASCII whitespace.
 func DB_pg_skip_space(data string, index int) int {
 	for index < len(data) {
 		switch data[index] {

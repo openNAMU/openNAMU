@@ -11,9 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_measure_checkpoint: 4W+4R keeper-on, per-request churn, plus a background
-// goroutine that periodically runs `PRAGMA wal_checkpoint(PASSIVE)`. This isolates
-// whether an explicit WAL checkpoint while readers/writers run produces SQLITE_BUSY.
 func Test_measure_checkpoint(t *testing.T) {
 	_, dbFile := setup_busy_env(t)
 	seedDB := tool.DB_connect()

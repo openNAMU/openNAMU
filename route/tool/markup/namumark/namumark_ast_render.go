@@ -1,5 +1,3 @@
-// Package namumark parses NamuMark into an AST and serializes it to MacroMark
-// source; the caller renders that source once with the macro package.
 package namumark
 
 import (
@@ -14,9 +12,6 @@ import (
 	"opennamu/route/tool/markup/shared"
 )
 
-// Namumark_ast_translate parses NamuMark into an AST and serializes it to
-// MacroMark source. This is the only NamuMark renderer: the caller renders the
-// produced source once with MacroMark.
 func Namumark_ast_translate(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string) string {
 	seed := data
 	if parameter == nil {
@@ -26,9 +21,6 @@ func Namumark_ast_translate(db *sql.DB, doc_name string, data string, render_typ
 	return namu_ast_translate_inner(db, doc_name, data, render_type, parameter, requester, 0, map[string]int{}, seed)
 }
 
-// namu_ast_category_heading_tail reports whether the last rendered block is an
-// inline block that belongs to an open heading section. Such a block keeps the
-// line break in front of the trailing category line.
 func namu_ast_category_heading_tail(blocks []namu_node) bool {
 	heading_seen := false
 	var last namu_node
@@ -51,7 +43,6 @@ func namu_ast_category_heading_tail(blocks []namu_node) bool {
 	return true
 }
 
-// namu_ast_page_name_key carries the root page name through include fragments.
 const namu_ast_page_name_key = "__opennamu_page_name"
 
 func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int, seed string) string {
@@ -59,8 +50,7 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 	category_trailing := false
 	category_trailing_newline := false
 	if lines := strings.Split(seed, "\n"); len(lines) > 0 {
-		// A category line may carry several links on one line, so accept a line
-		// that consists only of category links and nothing else.
+
 		is_category_line := func(line string) bool {
 			rest := strings.TrimSpace(line)
 			matched := false
@@ -120,7 +110,7 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 						}
 					}
 				} else if !shared.Namumark_is_external_link(main_target) {
-					// Resolve the target so namespace aliases match the stored title.
+
 					resolved := shared.Namumark_normalize_target(doc_name, main_target)
 					if db != nil {
 						if actual, found := shared.Find_namumark_document_db(db, resolved); found {
@@ -130,15 +120,14 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 					link = "/w_from/" + shared.Namumark_url_parser(resolved) + anchor
 				}
 				if depth > 0 {
-					// An included document that is a redirect contributes nothing.
+
 					return ""
 				}
 				redirect_prefix = shared.Macromark_simple_link_html(link, "(GO)", "")
 				data = ""
 				if len(lines) > 1 {
 					if strings.TrimSpace(lines[1]) == "" {
-						// A redirect without body keeps the newlines that followed
-						// it, one break per line, like the legacy renderer.
+
 						return redirect_prefix + strings.Repeat("<br>", 1+strings.Count(lines[1], "\n"))
 					}
 					redirect_prefix += "\n"
@@ -147,8 +136,7 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 			}
 		}
 	}
-	// Comment lines are removed after the redirect check so a comment written
-	// before #redirect keeps the redirect invalid, as the grammar help requires.
+
 	if strings.Contains(data, "##") {
 		lines := strings.Split(data, "\n")
 		kept := make([]string, 0, len(lines))
@@ -160,9 +148,7 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 		}
 		data = strings.Join(kept, "\n")
 	}
-	// Included fragments inherit the page being viewed so same-document links
-	// keep their class. The reserved key is ignored by @parameter@ substitution,
-	// and it must be set before expansion so children copy it.
+
 	page_name := doc_name
 	if parameter != nil {
 		if inherited, ok := parameter[namu_ast_page_name_key].(string); ok && inherited != "" {
@@ -187,9 +173,7 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 	}
 
 	document := class.parse_document(data)
-	// A paragraph, table or link that ends inside an open heading section keeps
-	// the line break in front of the trailing category line, while a list, quote
-	// or heading block swallows it.
+
 	category_heading_tail := namu_ast_category_heading_tail(document.blocks)
 	source := redirect_prefix + document.namu_source(class)
 	if len(class.categories) > 0 && render_type != "include" && render_type != "inter" && !limited_render {
@@ -226,16 +210,14 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 			source += `<a` + class_name + ` title="` + label + `" href="/w/` + shared.Namumark_html_escape(category_url) + `">` + label + `</a>`
 		}
 		source += "</div>" + shared.Macromark_late_block_end
-		// A document that has categories loses the break in front of the category
-		// block, wherever the category line sits.
+
 		source = strings.Replace(source, "\n"+shared.Macromark_late_block_start, shared.Macromark_late_block_start, 1)
 		if category_trailing_newline {
-			// The newline that follows the trailing category line stays visible.
+
 			source = strings.Replace(source, shared.Macromark_late_block_start, "<br>"+shared.Macromark_late_block_start, 1)
 		}
 		if category_trailing && category_heading_tail && !category_trailing_newline {
-			// A paragraph, table or link that ends an open heading section keeps
-			// the break in front of the trailing category line.
+
 			source = strings.Replace(source, shared.Macromark_late_block_start, "<br>"+shared.Macromark_late_block_start, 1)
 		}
 	}
@@ -249,17 +231,12 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 	return source
 }
 
-// namumark_backlink mirrors the backlink entry shape returned by the renderer
-// compatibility entry points.
 type namumark_backlink struct {
 	target    string
 	link_type string
 	data      string
 }
 
-// Render_namumark renders a NamuMark document through the AST and MacroMark.
-// It is the compatibility entry point for callers that need the rendered HTML
-// together with the collected link information.
 func Render_namumark(
 	db *sql.DB,
 	doc_name string,
@@ -326,22 +303,15 @@ func Render_namumark_with_requester(
 	return result
 }
 
-// ---- Include expansion and the literal mask that protects examples. ----
-
-// An include call is a single-line macro; a line break inside the arguments
-// means the text is an example, not a call.
 var namu_ast_include_regex = regexp.MustCompile(`(?i)\[include\(([^\n]*?)\)\]`)
 
-// namu_ast_literal_mask marks the bytes that belong to a plain {{{...}}}
-// literal, so examples inside them are not expanded.
 func namu_ast_literal_mask(data string) []bool {
 	mask := make([]bool, len(data))
 	for index := 0; index+3 <= len(data); index++ {
 		if !strings.HasPrefix(data[index:], "{{{") || strings.HasPrefix(data[index+3:], "#!") {
 			continue
 		}
-		// A style middle ({{{#red ...}}}, {{{+2 ...}}}) is rendered content, not an
-		// example, so an include written inside it is a real call.
+
 		if namu_ast_is_style_middle(data[index:]) {
 			continue
 		}
@@ -374,14 +344,8 @@ func namu_ast_literal_mask(data string) []bool {
 	return mask
 }
 
-// Namumark_include_render_hook renders an included document whose markup is not
-// NamuMark. The markup package installs it so this package keeps a one-way
-// dependency on the shared helpers only.
 var Namumark_include_render_hook func(db *sql.DB, doc_name string, requester string, actual string, parameter map[string]any, depth int, counts map[string]int) (string, bool)
 
-// namu_ast_expand_includes substitutes [include(...)] calls with the rendered
-// body of the target document. Authorization happens here, before the body is
-// read, so includes cannot bypass document ACLs.
 func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int) string {
 	if depth >= 8 || db == nil {
 		return data
@@ -391,9 +355,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 		return data
 	}
 	limited_render := render_type == "thread" || render_type == "bbs"
-	// Includes written inside a literal block are examples, not calls. The mask
-	// is applied by offset, so two identical calls in one document keep their own
-	// treatment.
+
 	literal_mask := namu_ast_literal_mask(data)
 	expand := func(match string) string {
 		inner := match[len("[include(") : len(match)-len(")]")]
@@ -420,25 +382,20 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 			}
 		}
 		include_name = strings.TrimSpace(include_name)
-		// Include macros cannot be nested ("틀 속의 틀"): a fragment render never
-		// expands the includes of its own body, so a template's documentation
-		// include stays hidden when another document includes the template.
+
 		if include_name == "" || strings.EqualFold(render_type, "include") {
 			return ""
 		}
 		include_name_org = include_name
 		include_name = shared.Namumark_normalize_target(doc_name, include_name)
 		if strings.ToLower(include_name) == strings.ToLower(doc_name) {
-			// A document cannot include itself. The legacy renderer shows nothing
-			// for an existing document and a missing-document link otherwise.
+
 			if _, self_exists := shared.Find_namumark_document_db(db, include_name); self_exists {
 				return ""
 			}
 			return "\x02" + shared.Macromark_simple_link_html("/w/"+shared.Namumark_url_parser(include_name), "("+include_name_org+")", "opennamu_not_exist_link") + "\x03"
 		}
-		// The expansion budget counts every request for the same document, so a
-		// missing template repeated in one document stops expanding after five
-		// calls, like the legacy renderer.
+
 		if counts[strings.ToLower(include_name)] >= 5 {
 			return ""
 		}
@@ -448,7 +405,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 			include_name = actual
 		}
 		if limited_render {
-			// Limited renders keep a lazy include link instead of expanding.
+
 			payload := map[string]any{
 				"version":    1,
 				"name":       include_name,
@@ -469,7 +426,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 		}
 		include_data := ""
 		tool.QueryRow_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
-		// The included body inherits the renderer parameters and applies its own.
+
 		child_parameter := map[string]any{}
 		for key, value := range parameter {
 			child_parameter[key] = value
@@ -477,9 +434,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 		for key, value := range parameters {
 			child_parameter[key] = value
 		}
-		// A document written in another markup is rendered by that renderer; this
-		// package cannot import the dispatcher, so the markup package installs a
-		// hook for it.
+
 		if child_markup := tool.Normalize_document_markup(tool.Get_document_markup(db, actual, "document")); child_markup != "namumark" && child_markup != "namumark_beta" && Namumark_include_render_hook != nil {
 			if html, ok := Namumark_include_render_hook(db, doc_name, requester, actual, child_parameter, depth+1, counts); ok {
 				region := strings.ReplaceAll(html, "\n", "\x04")
@@ -491,8 +446,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 			shared.Namumark_render_parameter_data(include_data, child_parameter),
 			"include", child_parameter, requester, depth+1, counts, include_data,
 		)
-		// The block parser works line by line, so newlines inside the inserted
-		// source are hidden and restored when the region becomes raw HTML.
+
 		region := strings.ReplaceAll(child_source, "\n", "\x04")
 		return "\x02<div class=\"opennamu_render_complete\">" + region + "</div>\x03"
 	}

@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// View_bot_key manages the bot keys of the logged in user.
 func View_bot_key(config tool.Config, values url.Values) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

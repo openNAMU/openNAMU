@@ -19,10 +19,6 @@ func Api_edit_delete_post(config tool.Config, doc_name string, send string, agre
 		return tool.Api_error_require_auth("")
 	}
 
-	// The delete (backlink capture + content removal) is one critical section.
-	// The common mutex serializes it against concurrent edits so the backlink
-	// snapshot and the removals do not race a commit (caller owns the section;
-	// nothing inside re-enters the lock).
 	backlink_mutex.Lock()
 	defer backlink_mutex.Unlock()
 

@@ -22,12 +22,10 @@ const (
 	Ext_video_check_key_prefix     = "youtube:"
 )
 
-// Ext_video_check_key returns the external check table key for a video ID.
 func Ext_video_check_key(video_id string) string {
 	return Ext_video_check_key_prefix + video_id
 }
 
-// Ext_video_check_video_id returns the video ID stored in a check key.
 func Ext_video_check_video_id(key string) (string, bool) {
 	if !strings.HasPrefix(key, Ext_video_check_key_prefix) {
 		return "", false
@@ -39,10 +37,6 @@ func Ext_video_check_video_id(key string) (string, bool) {
 	return video_id, true
 }
 
-// Ext_video_check_probe asks YouTube oEmbed whether the video is still
-// available. Only a 200 response is treated as alive; unavailable responses
-// count as failures toward the existing dead threshold, so a transient change
-// does not flip the notice immediately.
 func Ext_video_check_probe(ctx context.Context, client *http.Client, video_id string, endpoint string) Ext_host_check_probe_result {
 	request_url := endpoint + "?url=" + url.QueryEscape(Youtube_video_url(video_id)) + "&format=json"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, request_url, nil)
@@ -67,8 +61,6 @@ func Ext_video_check_probe(ctx context.Context, client *http.Client, video_id st
 	return Ext_host_check_probe_result{Code: strconv.Itoa(resp.StatusCode)}
 }
 
-// Ext_video_check_candidates returns video keys that were never checked or were
-// last checked more than a day ago.
 func Ext_video_check_candidates(db *sql.DB, now time.Time, limit int) ([]string, error) {
 	cutoff := now.Add(-ext_host_check_interval).Format(ext_host_check_time_format)
 	rows := Query_DB(
@@ -101,8 +93,6 @@ func Ext_video_check_candidates(db *sql.DB, now time.Time, limit int) ([]string,
 	return keys, nil
 }
 
-// Ext_video_check_batch checks at most ext_video_check_batch_size videos and
-// stores the result in the shared external check table.
 func Ext_video_check_batch(db *sql.DB, client *http.Client, now time.Time) (int, error) {
 	keys, err := Ext_video_check_candidates(db, now, ext_video_check_batch_size)
 	if err != nil {
@@ -167,8 +157,6 @@ func Ext_video_check_batch(db *sql.DB, client *http.Client, now time.Time) (int,
 	return len(outcomes), nil
 }
 
-// Ext_video_check_cleanup removes status rows for videos that no longer appear
-// in the backlink index.
 func Ext_video_check_cleanup(db *sql.DB) (int, error) {
 	rows := Query_DB(
 		db,

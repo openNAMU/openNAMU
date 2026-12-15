@@ -5,7 +5,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_list_recent_block_result는 최근 차단 목록 결과다.
 type Api_list_recent_block_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`
@@ -22,7 +21,6 @@ func Api_list_recent_block(config tool.Config, num string, set_type string, why 
 		page_int = 0
 	}
 
-	// private 공개 안되도록 조심할 것
 	var rows *sql.Rows
 
 	switch set_type {

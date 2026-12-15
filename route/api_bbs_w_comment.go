@@ -2,13 +2,11 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_bbs_w_comment_result는 댓글 목록 결과다.
 type Api_bbs_w_comment_result struct {
 	Response tool.Api_status     `json:"response"`
 	Data     []map[string]string `json:"data"`
 }
 
-// Api_bbs_w_comment_length_result는 댓글 수 결과다.
 type Api_bbs_w_comment_length_result struct {
 	Response tool.Api_status `json:"response"`
 	Comment  string          `json:"comment"`
@@ -35,8 +33,6 @@ func Api_bbs_w_comment(config tool.Config, do_type string, sub_code string) Api_
 	return Api_bbs_w_comment_result{Response: tool.Api_status_ok, Data: temp_data.Data}
 }
 
-// Api_bbs_w_comment_length_check preserves the legacy length-mode not-exist
-// response ({"response":"not exist","data":[]}) before the length payload runs.
 func Api_bbs_w_comment_length_check(config tool.Config, sub_code string) (Api_bbs_comment_list_result, bool) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

@@ -11,7 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// abCounts aggregates churn results across A/B repeats.
 type abCounts struct {
 	total, busyPrep, busyScan, other, panic int64
 }
@@ -24,9 +23,6 @@ func (c *abCounts) add(r *churnResult) {
 	c.panic += r.panic
 }
 
-// runABChurn runs the per-request churn (open/work/close) on a fresh isolated DB.
-// mode=true starts the long-lived keeper (patched behavior); mode=false leaves it
-// off (baseline / existing behavior). The keeper is always stopped when the run ends.
 func runABChurn(t *testing.T, mode bool, writerShare int, authMode bool, iters int) *churnResult {
 	_, _ = setup_busy_env(t)
 	seedDB := tool.DB_connect()
@@ -53,9 +49,6 @@ func runABChurn(t *testing.T, mode bool, writerShare int, authMode bool, iters i
 	return runChurn(t, 16, iters, writerShare, authMode)
 }
 
-// heavyAB runs the per-request churn A/B (baseline no-keeper vs patched keeper) for
-// repeats of workers×iters, with the given writerShare and authMode. It returns the
-// aggregated counts for both the baseline and patched runs.
 func heavyAB(t *testing.T, workers, iters, repeats, writerShare int, authMode bool) (abCounts, abCounts) {
 	var base, patch abCounts
 	for rep := 1; rep <= repeats; rep++ {
@@ -65,7 +58,6 @@ func heavyAB(t *testing.T, workers, iters, repeats, writerShare int, authMode bo
 	return base, patch
 }
 
-// logAB prints the baseline/patched comparison for an A/B run.
 func logAB(t *testing.T, label string, base, patch abCounts) {
 	t.Logf("%s baseline: total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
 		label, base.total, base.busyPrep, base.busyScan, base.other, base.panic)
@@ -73,9 +65,6 @@ func logAB(t *testing.T, label string, base, patch abCounts) {
 		label, patch.total, patch.busyPrep, patch.busyScan, patch.other, patch.panic)
 }
 
-// Test_keeper_ab_read_churn: A/B read-only per-request churn. The patched (keeper)
-// run must not produce a busy@prepare or panic, because the keeper prevents the
-// last-connection-close WAL cleanup.
 func keeper_ab_read_churn_once(t *testing.T, rep int) {
 	t.Helper()
 	const iters = 300
@@ -105,8 +94,6 @@ func Test_keeper_ab_read_churn_1(t *testing.T) { keeper_ab_read_churn_once(t, 1)
 func Test_keeper_ab_read_churn_2(t *testing.T) { keeper_ab_read_churn_once(t, 2) }
 func Test_keeper_ab_read_churn_3(t *testing.T) { keeper_ab_read_churn_once(t, 3) }
 
-// Test_keeper_ab_auth_churn: A/B through the real Get_user_auth (QueryRow_DB)
-// middleware path — the exact path that produced the production panic.
 func keeper_ab_auth_churn_once(t *testing.T, rep int) {
 	t.Helper()
 	const iters = 200
@@ -136,8 +123,6 @@ func Test_keeper_ab_auth_churn_1(t *testing.T) { keeper_ab_auth_churn_once(t, 1)
 func Test_keeper_ab_auth_churn_2(t *testing.T) { keeper_ab_auth_churn_once(t, 2) }
 func Test_keeper_ab_auth_churn_3(t *testing.T) { keeper_ab_auth_churn_once(t, 3) }
 
-// Test_keeper_pragmas: with the keeper active, the DB is still in WAL with
-// busy_timeout=5000 and the per-request connection path still works.
 func Test_keeper_pragmas(t *testing.T) {
 	_, _ = setup_busy_env(t)
 	if err := tool.Start_keeper(); err != nil {
@@ -163,10 +148,6 @@ func Test_keeper_pragmas(t *testing.T) {
 	}
 }
 
-// Test_keeper_read_parallelism: with the keeper active, concurrent readers and
-// writers complete within a bounded time with no panic. This confirms the keeper
-// does not serialize reads (no whole-DB lock / single-connection forcing) and reads
-// are not blocked by the keeper or by writers.
 func Test_keeper_read_parallelism(t *testing.T) {
 	_, _ = setup_busy_env(t)
 	seedDB := tool.DB_connect()

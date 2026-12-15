@@ -10,15 +10,10 @@ import (
 
 const edit_auto_merge_setting = "edit_auto_merge"
 
-// Edit_auto_merge_enabled reports whether non-overlapping line edits are merged
-// instead of rejected with "edit conflict".
 func Edit_auto_merge_enabled(db *sql.DB) bool {
 	return tool.Get_setting_value_exact(db, edit_auto_merge_setting, "", "1") != "0"
 }
 
-// Api_edit_post_result is the web-edit outcome. Saved is a normal commit;
-// Merged carries a merge preview; Conflict carries the texts needed by the
-// conflict page. The caller decides whether to save a merged result.
 type Api_edit_post_result struct {
 	Saved           bool
 	Merged          bool
@@ -51,8 +46,6 @@ func Edit_post_content_validation_error(db *sql.DB, config tool.Config, doc_name
 	return ""
 }
 
-// Edit_post_validate performs the checks that do not depend on the commit-time
-// revision. Both the strict API and the web merge path share it.
 func Edit_post_validate(db *sql.DB, config tool.Config, doc_name string, data string, send string, agree string) *tool.Api_error {
 	current_revision := tool.Get_document_revision(db, doc_name)
 
@@ -96,7 +89,6 @@ func Edit_post_after_save(db *sql.DB, config tool.Config, doc_name string, data 
 	Notify_indexnow(db, doc_name)
 }
 
-// Edit_text_is_redirect reports whether the first non-empty line is a redirect.
 func Edit_text_is_redirect(data string) bool {
 	for _, line := range strings.Split(strings.ReplaceAll(data, "\r", ""), "\n") {
 		line = strings.TrimSpace(line)
@@ -109,8 +101,6 @@ func Edit_text_is_redirect(data string) bool {
 	return false
 }
 
-// Api_edit_post keeps the strict optimistic-concurrency behavior used by the
-// JSON API and existing callers.
 func Api_edit_post(config tool.Config, doc_name string, data string, send string, agree string, expected_revision string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -155,9 +145,6 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 	return nil
 }
 
-// Api_edit_post_with_merge is the web edit path. On a stale revision it tries a
-// conservative line-based 3-way merge and returns a preview instead of saving;
-// the caller must ask the user to approve the merged text.
 func Api_edit_post_with_merge(config tool.Config, doc_name string, data string, send string, agree string, expected_revision string, merge_note string) (Api_edit_post_result, *tool.Api_error) {
 	result := Api_edit_post_result{}
 
@@ -226,7 +213,7 @@ func Api_edit_post_with_merge(config tool.Config, doc_name string, data string, 
 		return result, nil
 	}
 	if base_hide != "" {
-		// Do not expose a hidden revision in the conflict page.
+
 		result.Conflict_reason = "base revision is hidden"
 		return result, nil
 	}

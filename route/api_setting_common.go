@@ -17,8 +17,6 @@ func Setting_save_value(db tool.DB_runner, name string, coverage string, data st
 		return
 	}
 
-	// 이전 버전에서 같은 (name, coverage) 행이 중복으로 남은 경우가 있어
-	// 저장 시 하나만 남도록 정리한다.
 	tool.Exec_DB(
 		db,
 		"delete from other where name = ? and coverage = ?",

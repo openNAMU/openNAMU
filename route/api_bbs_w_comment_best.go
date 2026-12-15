@@ -119,7 +119,7 @@ func Bbs_comment_page_for_code(db *sql.DB, set_id string, set_code string, comme
 
 	root_id := set_id + "-" + set_code
 	parts := strings.Split(comment_code, "-")
-	page_rank := int64(len(parts)) // the target and its ancestors occupy traversal slots
+	page_rank := int64(len(parts))
 
 	for part_index, target_part := range parts {
 		parent_path := root_id
@@ -232,7 +232,6 @@ func Bbs_best_comment_candidates(db *sql.DB, set_id string, set_code string, min
 	return candidates
 }
 
-// Api_bbs_w_comment_best_result는 BEST 댓글 목록 결과다.
 type Api_bbs_w_comment_best_result struct {
 	Response tool.Api_status     `json:"response"`
 	Data     []map[string]string `json:"data"`

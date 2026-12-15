@@ -120,7 +120,7 @@ func Test_thread_watchlist_legacy_visibility(t *testing.T) {
 			t.Run("adding_missing_thread_inserts_bbs_watchlist", func(t *testing.T) {
 				html := route.View_user_watch_list(tool.Config{IP: "new_user", Session: &emptySession{}}, "1", "bbs_watchlist")
 				if !strings.Contains(html, `href="/bbs/w/-1/3">`) {
-					// thread 3 is not watched by new_user yet; do not assert in html.
+
 				}
 
 				add_thread_post := route.Api_bbs_watch_post(tool.Config{IP: "new_user", Session: &emptySession{}}, "-1", "3")

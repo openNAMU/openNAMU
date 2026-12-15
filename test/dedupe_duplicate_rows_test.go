@@ -26,7 +26,6 @@ func Test_init_dedupe_duplicate_rows(t *testing.T) {
 		t.Fatalf("seed unique: %v", err)
 	}
 
-	// 게시판 카운터 중복도 정리되고 가장 큰 값이 남는다.
 	Seed_bbs_identifier_board(t, db, "50", "Counters", "comment", 0)
 	Seed_bbs_identifier_post(t, db, "50", "1", "other_ip")
 	for _, value := range []string{"1", "2", "2"} {
@@ -68,6 +67,6 @@ func Test_init_dedupe_duplicate_rows(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("unique row removed")
 	}
-	// 두 번째 실행은 marker 로 건너뛴다.
+
 	tool.Init_dedupe_duplicate_rows(db)
 }

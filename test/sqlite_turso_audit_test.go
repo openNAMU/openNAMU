@@ -1,14 +1,5 @@
 package test
 
-// Independent concurrency/integrity/performance audit for the SQLite(WAL+keeper)
-// and Turso(embedded MVCC) backends of the local working tree. Directive:
-// tmp/openNAMU_SQLite_Turso_concurrency_audit_20261025.md.
-//
-// Deterministic scenarios run by default; heavier scenarios require
-// DB_CONCURRENCY_STRESS=1. Raw metrics are appended as JSONL to
-// $AUDIT_OUT_DIR (default ../tmp/audit_results relative to the test dir).
-// No production code is modified by this file.
-
 import (
 	"context"
 	"database/sql"
@@ -32,8 +23,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// ---------------------------------------------------------------- plumbing
-
 func audit_out_dir(t *testing.T) string {
 	t.Helper()
 	dir := os.Getenv("AUDIT_OUT_DIR")
@@ -46,7 +35,6 @@ func audit_out_dir(t *testing.T) string {
 	return dir
 }
 
-// audit_record appends one JSONL metric record.
 func audit_record(t *testing.T, rec map[string]any) {
 	t.Helper()
 	data, err := json.Marshal(rec)
@@ -64,9 +52,6 @@ func audit_record(t *testing.T, rec map[string]any) {
 	_, _ = f.Write(append(data, '\n'))
 }
 
-// audit_classify maps an error to (busy?, label). SQLite uses the primary code
-// (code & 0xff) plus message hints for extended BUSY states; Turso maps to its
-// sentinel errors.
 func audit_classify(err error) (busy bool, label string) {
 	if err == nil {
 		return false, ""
@@ -122,9 +107,6 @@ func first_line(s string) string {
 	return s
 }
 
-// audit_restore_db_config returns the package-global SQL dialect to the
-// environment-derived configuration after an audit fixture changes it.
-// DB_boot only reloads configuration; it does not connect or mutate a DB.
 func audit_restore_db_config(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
@@ -132,9 +114,6 @@ func audit_restore_db_config(t *testing.T) {
 	})
 }
 
-// audit_setup boots the real openNAMU DB path for a backend. For sqlite the
-// WAL keeper is started (production Main_init behavior); for turso Start_keeper
-// is a no-op by design.
 func audit_setup(t *testing.T, backend string) *sql.DB {
 	t.Helper()
 	audit_restore_db_config(t)
@@ -230,10 +209,6 @@ func audit_backend_version(t *testing.T, db *sql.DB, backend string) string {
 	return ver
 }
 
-// ---------------------------------------------------------------- A
-
-// Test_audit_A_read_parallelism: 1/4/8/16/32 concurrent read clients doing
-// permission lookups (the real Get_user_auth) and document point reads.
 func Test_audit_A_read_parallelism(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		db := audit_setup(t, backend)
@@ -284,10 +259,6 @@ func Test_audit_A_read_parallelism(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- B
-
-// Test_audit_B_write_distinct_docs: 2/8/32 concurrent writers, each creating
-// its own documents with 3 revisions; verifies counts and revision continuity.
 func Test_audit_B_write_distinct_docs(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		db := audit_setup(t, backend)
@@ -296,12 +267,12 @@ func Test_audit_B_write_distinct_docs(t *testing.T) {
 		for _, writers := range []int{2, 8, 32} {
 			docs_per_writer := 3
 			if writers == 32 {
-				docs_per_writer = 1 // budget
+				docs_per_writer = 1
 			}
 			revs := 3
 
 			var panic_cnt atomic.Int64
-			var err_sample atomic.Value // string
+			var err_sample atomic.Value
 			var wg sync.WaitGroup
 			start := time.Now()
 			for w := 0; w < writers; w++ {
@@ -344,7 +315,6 @@ func Test_audit_B_write_distinct_docs(t *testing.T) {
 			want_docs := writers * docs_per_writer
 			want_hist := writers * docs_per_writer * revs
 
-			// revision continuity: every title must have exactly revs distinct ids 1..revs
 			bad_rev := 0
 			rows := tool.Query_DB(db, fmt.Sprintf(
 				`select title, count(distinct id) from history where title like '%s' group by title having count(distinct id) != %d`,
@@ -379,11 +349,6 @@ func Test_audit_B_write_distinct_docs(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- C (DB level)
-
-// Test_audit_C_same_doc_db_level: concurrent inserts into the same document's
-// history at DB level; row counts must be exact (no lost/duplicate rows).
-// App-level optimistic conflicts are covered by the HTTP audit test.
 func Test_audit_C_same_doc_db_level(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		db := audit_setup(t, backend)
@@ -427,12 +392,6 @@ func Test_audit_C_same_doc_db_level(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- D
-
-// Test_audit_D_mixed_load: read+write mixes (7R+1W, 4R+4W, 8R+8W, 0R+8W) in
-// pooled-connection and per-request-connection modes, 3 repeats each. Readers
-// exercise the real Get_user_auth (middleware permission lookup) plus document
-// reads; writers insert history through their own connections.
 func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 	t.Helper()
 
@@ -449,8 +408,7 @@ func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 
 	for _, ph := range phases {
 		for rep := 0; rep < repeats; rep++ {
-			// unique history id prefix per phase+rep so integrity counts
-			// cannot accumulate across scenarios sharing the test DB
+
 			sig := fmt.Sprintf("d_%s_%d_%d_%d", mode, ph.readers, ph.writers, rep)
 			stats := &audit_stats{}
 			var w_ops, w_errs atomic.Int64
@@ -596,18 +554,12 @@ func Test_audit_D_mixed_load_turso_perreq(t *testing.T) {
 	audit_mixed_load_mode(t, "turso", "perreq")
 }
 
-// ---------------------------------------------------------------- E
-
-// Test_audit_E_locks_and_transactions: long read snapshot vs writer, long write
-// tx vs second writer (finite busy timeout), explicit failure classification,
-// rollback atomicity, canceled context recovery.
 func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	t.Helper()
 	db := audit_setup(t, backend)
 	audit_seed_auth(db, t)
 	audit_seed_docs(db, t, 10)
 
-	// E1: long read transaction while a writer inserts
 	rtx, err := db.Begin()
 	if err != nil {
 		t.Fatalf("E1 %s begin: %v", backend, err)
@@ -632,7 +584,6 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	}
 	t.Logf("E1 %s writer_ok=%t writer_secs=%.3f", backend, w_err == nil, w_secs)
 
-	// E2: 2s write tx, second writer must succeed via busy timeout
 	hold_done := make(chan struct{})
 	go func() {
 		defer close(hold_done)
@@ -661,8 +612,6 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	}
 	t.Logf("E2 %s second_ok=%t second_secs=%.3f", backend, e2_err == nil, e2_secs)
 
-	// E3: 8s write tx, second writer must fail explicitly within a finite
-	// window (busy_timeout 5s) - never hang forever, never corrupt.
 	hold8_done := make(chan struct{})
 	go func() {
 		defer close(hold8_done)
@@ -696,7 +645,6 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	}
 	t.Logf("E3 %s failed=%t busy=%t label=%s secs=%.2f", backend, e3_err != nil, busy3, label3, e3_secs)
 
-	// E4: rollback must leave no partial rows
 	_ = tool.DB_transaction(db, func(tx *sql.Tx) error {
 		for i := 0; i < 3; i++ {
 			if _, err := tx.Exec(
@@ -714,7 +662,6 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 		t.Errorf("E4 %s: rollback left %d partial rows", backend, n)
 	}
 
-	// E5: canceled context must not poison the connection
 	c5 := tool.DB_connect()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -748,11 +695,6 @@ func err_str(err error) string {
 	return first_line(err.Error())
 }
 
-// ---------------------------------------------------------------- F
-
-// Test_audit_F_keeper_churn: per-request open/auth/close churn with the WAL
-// keeper ON vs OFF (sqlite) and plain churn for turso. Keeper ON must never
-// panic; busy counts are recorded for the report (comparison, not assertion).
 func Test_audit_F_keeper_churn(t *testing.T) {
 	churn := func(iters int, stats *audit_stats) {
 		for i := 0; i < iters; i++ {
@@ -774,9 +716,8 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 	iters := 300
 	repeats := 3
 
-	// turso: no keeper concept; plain churn
 	{
-		audit_setup(t, "turso") // env + boot; keeper no-op
+		audit_setup(t, "turso")
 		seed := tool.DB_connect()
 		audit_seed_auth(seed, t)
 		tool.DB_close(seed)
@@ -795,7 +736,6 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 		}
 	}
 
-	// sqlite: keeper ON vs OFF
 	{
 		audit_setup(t, "sqlite")
 		seed := tool.DB_connect()
@@ -805,7 +745,7 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 		if err := tool.Start_keeper(); err != nil {
 			t.Fatalf("keeper start: %v", err)
 		}
-		if err := tool.Start_keeper(); err != nil { // idempotency
+		if err := tool.Start_keeper(); err != nil {
 			t.Fatalf("keeper start twice: %v", err)
 		}
 
@@ -825,7 +765,7 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 		if err := tool.Stop_keeper(); err != nil {
 			t.Fatalf("keeper stop: %v", err)
 		}
-		if err := tool.Stop_keeper(); err != nil { // idempotency
+		if err := tool.Stop_keeper(); err != nil {
 			t.Fatalf("keeper stop twice: %v", err)
 		}
 
@@ -844,18 +784,11 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- G
-
-// Test_audit_G_recovery: committed-write durability across reconnect, plus a
-// child-process crash matrix (clean exit / hard exit after commits / hard exit
-// mid-transaction) over isolated databases per mode. The child is re-exec'd
-// with AUDIT_CRASH_CHILD=1.
 func Test_audit_G_recovery(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		db := audit_setup(t, backend)
 		audit_seed_auth(db, t)
 
-		// durability across reconnect
 		if _, err := db.Exec(`create table if not exists audit_crash (id integer primary key, tag text)`); err != nil {
 			t.Fatalf("G %s create: %v", backend, err)
 		}
@@ -871,15 +804,12 @@ func Test_audit_G_recovery(t *testing.T) {
 		}
 		tool.DB_close(db2)
 
-		// crash matrix: three child exit modes over isolated databases
 		for _, mode := range []string{"clean", "after_commit", "mid_tx"} {
 			audit_run_crash_case(t, backend, mode)
 		}
 	}
 }
 
-// audit_run_crash_case boots an isolated DB, runs the crash child, and probes
-// the file from multiple engines afterwards.
 func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	t.Helper()
 
@@ -913,14 +843,12 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	log_path := filepath.Join(audit_out_dir(t), fmt.Sprintf("crash_%s_%s.log", backend, mode))
 	_ = os.WriteFile(log_path, out, 0o644)
 
-	// probes on the file after the child exit
 	file_path := db_path + ".db"
 	probe := map[string]any{
 		"type": "G_crash", "backend": backend, "mode": mode,
 		"file": filepath.Base(file_path),
 	}
 
-	// files left in the db dir
 	entries, _ := os.ReadDir(dir)
 	files := map[string]any{}
 	for _, e := range entries {
@@ -930,12 +858,10 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	}
 	probe["dir_files"] = files
 
-	// header magic (SQLite main-db files start with "SQLite format 3\x00")
 	if header, err := os.ReadFile(file_path); err == nil && len(header) >= 16 {
 		probe["header_is_sqlite"] = string(header[:15]) == "SQLite format 3"
 	}
 
-	// probe: turso plain reopen
 	p_open_err := ""
 	committed, partial := -1, -1
 	if p, err := sql.Open("turso", file_path); err == nil {
@@ -956,7 +882,6 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	probe["turso_in_tx"] = partial
 	probe["turso_open_err"] = p_open_err
 
-	// probe: turso reopen with explicit mvcc pragma
 	mvcc_committed := -1
 	if backend == "turso" {
 		if p, err := sql.Open("turso", file_path); err == nil {
@@ -971,7 +896,6 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	}
 	probe["turso_mvcc_reopen_committed"] = mvcc_committed
 
-	// probe: modernc sqlite reader
 	sq_committed := -1
 	sq_err := ""
 	if p, err := sql.Open("sqlite", file_path); err == nil {
@@ -986,11 +910,8 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	probe["sqlite_reader_committed"] = sq_committed
 	probe["sqlite_reader_err"] = sq_err
 
-	// probe (turso MVCC only): can the journal mode be switched back to WAL so
-	// standard SQLite can read the file again? Two paths: plain switch, and
-	// checkpoint(TRUNCATE) before the switch.
 	if backend == "turso" && sq_committed == -1 {
-		// path A: switch journal mode to wal on a turso connection, then read with modernc
+
 		if p, err := sql.Open("turso", file_path); err == nil {
 			if _, err = p.Exec(`pragma journal_mode = wal`); err == nil {
 				probe["wal_switch_pragma"] = "ok"
@@ -1011,7 +932,6 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 			}
 		}
 
-		// path B: checkpoint(TRUNCATE) first, then modernc read
 		if p, err := sql.Open("turso", file_path); err == nil {
 			var s1, s2, s3 int
 			if err := p.QueryRow(`pragma wal_checkpoint(TRUNCATE)`).Scan(&s1, &s2, &s3); err != nil {
@@ -1036,7 +956,6 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 
 	audit_record(t, probe)
 
-	// expectations per mode
 	want_committed, want_partial := 5, 0
 	fail := committed != want_committed || partial != want_partial
 	t.Logf("G %s mode=%s turso_committed=%d in_tx=%d mvcc=%d sqlite=%d sqlite_err=%q header_ok=%v files=%v",
@@ -1051,8 +970,6 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	}
 }
 
-// Test_audit_crash_child is the re-exec child used by the G crash matrix.
-// It is skipped in normal runs and only executes when AUDIT_CRASH_CHILD=1.
 func Test_audit_crash_child(t *testing.T) {
 	if os.Getenv("AUDIT_CRASH_CHILD") != "1" {
 		t.Skip("crash child: not in child mode")
@@ -1096,14 +1013,9 @@ func Test_audit_crash_child(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- H
-
-// Test_audit_H_file_compatibility: SQLite-file compatibility between the two
-// engines on isolated temp copies (never production data).
 func Test_audit_H_file_compatibility(t *testing.T) {
 	dir := t.TempDir()
 
-	// H1: modernc sqlite creates a file; tursogo reads it and writes; modernc reads back
 	path := filepath.Join(dir, "compat.db")
 	sdb, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -1151,7 +1063,6 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 	})
 	t.Logf("H1 direct file open: turso reads sqlite=%t, sqlite reads turso=%t", v == "ok", v2 == "ok")
 
-	// H2: turso MVCC-mode writes then modernc read (checkpoint caveat)
 	path2 := filepath.Join(dir, "compat_mvcc.db")
 	mdb, err := sql.Open("turso", path2)
 	if err != nil {
@@ -1182,7 +1093,6 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 	})
 	t.Logf("H2 turso(MVCC) row visible to modernc sqlite: %t err=%v", err_h2 == nil, err_h2)
 
-	// H3: turso default(WAL) write then modernc read
 	path3 := filepath.Join(dir, "compat_wal.db")
 	wdb, err := sql.Open("turso", path3)
 	if err != nil {
@@ -1209,9 +1119,6 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 	t.Logf("H3 turso(WAL) row visible to modernc sqlite: %t err=%v", err_h3 == nil, err_h3)
 }
 
-// ---------------------------------------------------------------- I
-
-// Test_audit_I_integrity: counters, unique keys, and engine integrity checks.
 func audit_integrity_backend(t *testing.T, backend string) {
 	t.Helper()
 	db := audit_setup(t, backend)
@@ -1227,7 +1134,6 @@ func audit_integrity_backend(t *testing.T, backend string) {
 		t.Fatalf("I %s create unique: %v", backend, err)
 	}
 
-	// I1: single-statement atomic increments from 8 workers
 	var i1_errs atomic.Int64
 	var wg sync.WaitGroup
 	for w := 0; w < 8; w++ {
@@ -1255,8 +1161,6 @@ func audit_integrity_backend(t *testing.T, backend string) {
 	}
 	t.Logf("I1 %s counter=%d/400 errs=%d", backend, v1, i1_errs.Load())
 
-	// I2: read-modify-write across a transaction (snapshot isolation probe).
-	// No retries: each lost race must surface as an explicit error.
 	if _, err := db.Exec(`update audit_counter set v = 0 where k = 'c'`); err != nil {
 		t.Fatalf("I2 reset: %v", err)
 	}
@@ -1288,7 +1192,7 @@ func audit_integrity_backend(t *testing.T, backend string) {
 	wg.Wait()
 	v2 := 0
 	_ = tool.QueryRow_DB(db, `select v from audit_counter where k = 'c'`, []any{&v2})
-	integrity := v2 == int(i2_ok.Load()) // no silent lost updates
+	integrity := v2 == int(i2_ok.Load())
 	audit_record(t, map[string]any{
 		"type": "I2_rmw_snapshot", "backend": backend,
 		"committed": i2_ok.Load(), "explicit_conflicts": i2_conflict.Load(),
@@ -1300,7 +1204,6 @@ func audit_integrity_backend(t *testing.T, backend string) {
 	t.Logf("I2 %s committed=%d conflicts=%d final_v=%d integrity=%t",
 		backend, i2_ok.Load(), i2_conflict.Load(), v2, integrity)
 
-	// I3: unique key - concurrent identical inserts, exactly one winner
 	var i3_ok, i3_dup atomic.Int64
 	for w := 0; w < 8; w++ {
 		wg.Add(1)
@@ -1330,7 +1233,6 @@ func audit_integrity_backend(t *testing.T, backend string) {
 	}
 	t.Logf("I3 %s winners=%d rejects=%d", backend, i3_ok.Load(), i3_dup.Load())
 
-	// I4: engine integrity check (where supported)
 	var ic string
 	ic_err := db.QueryRow(`pragma integrity_check`).Scan(&ic)
 	audit_record(t, map[string]any{
@@ -1351,10 +1253,6 @@ func Test_audit_I_integrity_turso(t *testing.T) {
 	audit_integrity_backend(t, "turso")
 }
 
-// ---------------------------------------------------------------- stress (opt-in)
-
-// Test_audit_stress_optin runs the heavier matrix (32 clients/writers, longer
-// mixed load, 3 repeats) and only executes with DB_CONCURRENCY_STRESS=1.
 func Test_audit_stress_optin(t *testing.T) {
 	if os.Getenv("DB_CONCURRENCY_STRESS") != "1" {
 		t.Skip("stress: set DB_CONCURRENCY_STRESS=1 to run")
@@ -1365,7 +1263,6 @@ func Test_audit_stress_optin(t *testing.T) {
 		audit_seed_auth(db, t)
 		audit_seed_docs(db, t, 100)
 
-		// 32 writers x 50 docs x 3 revisions, 3 repeats
 		for rep := 0; rep < 3; rep++ {
 			var wg sync.WaitGroup
 			var panics atomic.Int64
@@ -1413,7 +1310,6 @@ func Test_audit_stress_optin(t *testing.T) {
 			}
 		}
 
-		// 8R+8W for 5s x 3 repeats with per-request connections (worst case churn)
 		for rep := 0; rep < 3; rep++ {
 			stats := &audit_stats{}
 			var w_ops, w_errs atomic.Int64

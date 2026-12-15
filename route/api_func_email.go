@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_func_email_post_result는 메일 발송 테스트 결과다.
 type Api_func_email_post_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data,omitempty"`

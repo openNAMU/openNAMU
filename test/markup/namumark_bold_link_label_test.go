@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_bold_closes_outside_link_labels locks the seed behaviour where a bold run
-// that contains a link keeps the link label intact, even when the label carries
-// its own emphasis inside a middle group.
 func Test_bold_closes_outside_link_labels(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -31,7 +28,6 @@ func Test_bold_closes_outside_link_labels(t *testing.T) {
 		t.Fatalf("middle inside the link label did not render: %s", rendered)
 	}
 
-	// 링크가 없는 굵게는 그대로 동작해야 한다.
 	if plain := render("'''굵게'''"); !strings.Contains(plain, "<b>굵게</b>") {
 		t.Fatalf("plain bold changed: %s", plain)
 	}

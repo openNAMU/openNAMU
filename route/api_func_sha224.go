@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_func_sha224_result는 SHA-224 해시 결과다.
 type Api_func_sha224_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

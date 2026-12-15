@@ -79,7 +79,6 @@ func Test_Init_altcha_secret_key_keeps_existing_value(t *testing.T) {
 func Test_Init_altcha_secret_key_ignores_non_global_rows(t *testing.T) {
 	db := audit_setup(t, "sqlite")
 
-	// coverage가 있는 행은 전역 설정이 아니므로 건드리지 않는다.
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('altcha_sec_re', '', 'skin')"); err != nil {
 		t.Fatalf("seed coverage altcha key: %v", err)
 	}

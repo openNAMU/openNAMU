@@ -7,8 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_namumark_list_literal checks that a list item may open a multi-line
-// literal block (folding, code) that continues on the following lines.
 func Test_namumark_list_literal(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -80,8 +78,6 @@ func Test_namumark_list_literal(t *testing.T) {
 	}
 }
 
-// Test_namumark_list_folding_nested checks that a list inside a folding block
-// that is itself inside a list item keeps its own nested rendering.
 func Test_namumark_list_folding_nested(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

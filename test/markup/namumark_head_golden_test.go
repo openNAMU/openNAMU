@@ -10,9 +10,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// namumark_head_golden_corpus is the document set captured from the renderer
-// before the MacroMark migration. The golden file records the exact HTML that
-// the NamuMark renderer produced for each document.
 var namumark_head_golden_corpus = map[string]string{
 	"plain": "hello", "bold": "'''b'''", "italic": "//i//", "underline": "__u__", "strike": "--s--",
 	"sup_sub": "a^^s^^ b,,u,,", "color": "{{{#red c}}}", "size": "{{{+2 b}}}",
@@ -33,9 +30,6 @@ var namumark_head_golden_corpus = map[string]string{
 	"raw":   "a<b>c</b>", "script": "<script>x</script>", "newlines": "\n\ntext\n\n",
 }
 
-// namumark_head_golden_gaps lists document/render combinations where the
-// MacroMark renderer still differs from the recorded NamuMark output. Every
-// entry is a known difference that must shrink, never grow.
 var namumark_head_golden_gaps = map[string]bool{}
 
 func Test_namumark_head_golden_output(t *testing.T) {

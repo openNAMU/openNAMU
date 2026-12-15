@@ -7,8 +7,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Fuzz_renderers_no_panic checks that every renderer survives arbitrary input
-// without panicking (a panic in a renderer becomes a 500 for readers).
 func Fuzz_renderers_no_panic(f *testing.F) {
 	seeds := []string{
 		"", "{{{", "}}}", "{{{|", "[[", "]]", "[[a|b]]", "#redirect x",

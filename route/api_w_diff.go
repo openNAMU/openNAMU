@@ -9,7 +9,6 @@ import (
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
-// Api_w_diff_result는 diff 결과다.
 type Api_w_diff_result struct {
 	Response   tool.Api_status     `json:"response"`
 	Before_rev string              `json:"before_rev"`
@@ -76,7 +75,6 @@ func Get_diff_revision(db *sql.DB, doc_name string, rev string, hidden_auth bool
 	return data, "ok"
 }
 
-// Diff_data returns the same diff representation used by the history diff view.
 func Diff_data(before string, after string) []map[string]string {
 	before = strings.ReplaceAll(before, "\r", "")
 	after = strings.ReplaceAll(after, "\r", "")

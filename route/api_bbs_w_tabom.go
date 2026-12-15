@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_w_tabom_result는 투표 수 결과다.
 type Api_bbs_w_tabom_result struct {
 	Response  tool.Api_status `json:"response"`
 	Data      string          `json:"data"`

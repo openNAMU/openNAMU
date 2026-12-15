@@ -56,8 +56,6 @@ func Test_db_change_other_dialects_unchanged(t *testing.T) {
 	}
 }
 
-// Test_db_change_postgres_real_queries는 실제 코드베이스의 대표 쿼리가
-// PostgreSQL 문법으로 변환되는지 확인한다.
 func Test_db_change_postgres_real_queries(t *testing.T) {
 	queries := []string{
 		"select id from history where title = ? order by id + 0 desc limit ?, 50",
@@ -83,10 +81,10 @@ func Test_db_change_postgres_real_queries(t *testing.T) {
 
 func Test_db_change_postgres_identifiers_and_literals(t *testing.T) {
 	cases := []struct{ name, in, want string }{
-		// MySQL/SQLite의 "..." 리터럴은 PostgreSQL에서 '...'가 되어야 한다.
+
 		{"double quoted literal", `select data from other where name = "ver"`, `select data from other where name = 'ver'`},
 		{"double quoted in single quoted", `select data from other where data = 'say "hi"'`, `select data from other where data = 'say "hi"'`},
-		// 예약어 컬럼은 인용한다.
+
 		{"reserved end column", `select block, end from rb where ongoing = '1'`, `select block, "end" from rb where ongoing = '1'`},
 		{"reserved user column", `select user from vote where id = ?`, `select "user" from vote where id = $1`},
 		{"case end untouched", `select case when a = '1' then 'O' else '' end from rb`, `select case when a = '1' then 'O' else '' end from rb`},
@@ -108,7 +106,6 @@ func Test_db_change_postgres_text_increment(t *testing.T) {
 		t.Fatalf("increment rewrite:\n got %q\nwant %q", got, want)
 	}
 
-	// bbs_data 조회수 증가
 	in = "update bbs_data set set_data = set_data + 1 where set_name = 'view_count' and set_id = ? and set_code = ?"
 	if got := tool.DB_change_for("postgres", in); !strings.Contains(got, "+ 1)::text)") || !strings.Contains(got, "$1") {
 		t.Fatalf("bbs increment rewrite = %q", got)
@@ -131,8 +128,6 @@ func Test_db_change_postgres_binary_collation(t *testing.T) {
 	}
 }
 
-// Test_db_change_postgres_placeholder_invariants checks the rewriter keeps the
-// placeholder numbering consistent for every query in the codebase's shapes.
 func Test_db_change_postgres_placeholder_invariants(t *testing.T) {
 	queries := []string{
 		"select * from data where title = ? and type = ?",
@@ -149,7 +144,7 @@ func Test_db_change_postgres_placeholder_invariants(t *testing.T) {
 		if placeholders != len(regexp.MustCompile(`\$[0-9]+`).FindAllString(got, -1)) {
 			t.Fatalf("placeholder count mismatch for %q -> %q", query, got)
 		}
-		// 번호는 1부터 연속이어야 한다.
+
 		numbers := regexp.MustCompile(`\$([0-9]+)`).FindAllStringSubmatch(got, -1)
 		seen := map[string]bool{}
 		for _, match := range numbers {
@@ -166,8 +161,6 @@ func Test_db_change_postgres_placeholder_invariants(t *testing.T) {
 	}
 }
 
-// Fuzz_db_change_postgres ensures the rewriter never panics and never leaves a
-// raw placeholder behind for arbitrary input.
 func Fuzz_db_change_postgres(f *testing.F) {
 	seeds := []string{
 		"select * from data where title = ?",
@@ -188,17 +181,15 @@ func Fuzz_db_change_postgres(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, input string) {
 		out := tool.DB_change_for("postgres", input)
-		// "?0" 처럼 플레이스홀더 뒤에 숫자가 바로 붙는 SQL은 PostgreSQL에서
-		// $n000 처럼 모호해진다. 실제 코드베이스에는 없는 형태라 검사에서 제외한다.
+
 		if regexp.MustCompile(`\?[0-9]`).MatchString(input) {
 			return
 		}
-		// 입력에 이미 PostgreSQL 플레이스홀더가 있으면 이 변환기의 대상이 아니다.
+
 		if regexp.MustCompile(`\$[0-9]`).MatchString(input) {
 			return
 		}
-		// 리터럴 안의 ? 는 원본 그대로일 수 있으므로 "출력에 ? 가 없어야"는 강제하지 않는다.
-		// 번호가 건너뛰면 인자 매핑이 깨진다.
+
 		numbers := regexp.MustCompile(`\$([0-9]+)`).FindAllStringSubmatch(out, -1)
 		seen := map[int]bool{}
 		max := 0

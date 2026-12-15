@@ -20,7 +20,6 @@ func View_alarm_document(config tool.Config, doc_name string, values url.Values)
 		return tool.Get_language(db, name, true)
 	}
 
-	// 문서명 입력(삭제 문서 포함).
 	if doc_name == "" {
 		if values == nil {
 			body := `<form method="post" action="/alarm_document">` +
@@ -45,7 +44,6 @@ func View_alarm_document(config tool.Config, doc_name string, values url.Values)
 
 	return_link := [][]any{{"w/" + tool.Url_parser(doc_name), lang("return")}}
 
-	// 메시지/범위 입력.
 	if values == nil {
 		body := `<h2>` + lang("alarm_send_contributors") + `</h2>` +
 			`<p>` + lang("alarm_send_contributors_help") + `</p><hr class="main_hr">` +
@@ -70,7 +68,6 @@ func View_alarm_document(config tool.Config, doc_name string, values url.Values)
 		recent_days = 90
 	}
 
-	// 확인 단계.
 	if values.Get("confirm") == "" {
 		result := Api_alarm_document_preview(config, doc_name, values.Get("data"), scope, recent_days)
 
@@ -132,7 +129,6 @@ func View_alarm_document(config tool.Config, doc_name string, values url.Values)
 			[]any{}, return_link, map[string]string{})
 	}
 
-	// 전송 단계(비동기 대기열 등록).
 	result := Api_alarm_document_send(config, doc_name, values.Get("data"), scope, recent_days)
 
 	switch result.Response {

@@ -7,8 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_edit_request_manage_result is the outcome of approving a request.
-// Conflict carries the texts for the reviewer's manual merge page.
 type Api_edit_request_manage_result struct {
 	Saved       bool
 	Declined    bool
@@ -17,8 +15,6 @@ type Api_edit_request_manage_result struct {
 	Current_rev string
 }
 
-// Edit_request_can_review reports whether the requester may review this
-// document's edit request.
 func Edit_request_can_review(db *sql.DB, config tool.Config, doc_name string) bool {
 	if tool.Get_document_revision(db, doc_name) == "0" {
 		return tool.Check_acl(db, doc_name, "", "document_make_acl", config.IP)
@@ -26,7 +22,6 @@ func Edit_request_can_review(db *sql.DB, config tool.Config, doc_name string) bo
 	return tool.Check_acl(db, doc_name, "", "document_edit", config.IP)
 }
 
-// Edit_request_notify_watchers sends a pending-request alarm to watchlist users.
 func Edit_request_notify_watchers(db *sql.DB, config tool.Config, doc_name string) {
 	rows := tool.Query_DB(
 		db,
@@ -54,7 +49,6 @@ func Edit_request_notify_requester(db *sql.DB, config tool.Config, doc_name stri
 	tool.Send_alarm(db, config.IP, requester, data)
 }
 
-// Api_edit_request_create stores a pending edit request.
 func Api_edit_request_create(config tool.Config, doc_name string, data string, send string, agree string, base_rev string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -100,8 +94,7 @@ func Api_edit_request_create(config tool.Config, doc_name string, data string, s
 
 	base := strings.TrimSpace(base_rev)
 	if base != "" && base != "0" && base != current_rev {
-		// The user edited a revision that is no longer current. Do not store a
-		// stale request; ask them to reload and request again.
+
 		return tool.Api_error_general("edit conflict")
 	}
 	base = current_rev
@@ -117,8 +110,6 @@ func Api_edit_request_create(config tool.Config, doc_name string, data string, s
 	return nil
 }
 
-// Edit_request_apply commits the approved content with the requester as the
-// history author. It bypasses the pending-request edit guard by design.
 func Edit_request_apply(db *sql.DB, config tool.Config, doc_name string, data string, requester string, send string) {
 	date := tool.Get_time()
 	old_data, _ := tool.Get_data_content(db, doc_name)
@@ -140,9 +131,6 @@ func Edit_request_apply(db *sql.DB, config tool.Config, doc_name string, data st
 	Edit_post_after_save(db, config, doc_name, data)
 }
 
-// Api_edit_request_manage approves or declines the pending request. If the
-// document revision changed (for example through a path that bypassed the edit
-// guard), the request is discarded instead of merged.
 func Api_edit_request_manage(config tool.Config, doc_name string, approve bool, reason string) (Api_edit_request_manage_result, *tool.Api_error) {
 	result := Api_edit_request_manage_result{}
 
@@ -199,7 +187,6 @@ func Api_edit_request_manage(config tool.Config, doc_name string, approve bool, 
 	return result, nil
 }
 
-// Api_edit_request_get returns the pending request for its owner or a reviewer.
 func Api_edit_request_get(config tool.Config, doc_name string) (tool.Edit_request_data, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -218,7 +205,6 @@ func Api_edit_request_get(config tool.Config, doc_name string) (tool.Edit_reques
 	return request, nil
 }
 
-// Api_edit_request_list returns pending requests for the review list.
 func Api_edit_request_list(config tool.Config) ([]tool.Edit_request_data, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

@@ -6,14 +6,12 @@ import (
 
 const external_host_check_page_size = 50
 
-// Api_external_dead_list_result는 외부 링크 사망 목록 결과다.
 type Api_external_dead_list_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`
 	Total    int             `json:"total"`
 }
 
-// Api_external_status_result는 외부 호스트 검사 상태다.
 type Api_external_status_result struct {
 	Response     tool.Api_status `json:"response"`
 	Counts       map[string]int  `json:"counts"`
@@ -126,9 +124,6 @@ func Api_external_host_check_status(config tool.Config) Api_external_status_resu
 	return return_data
 }
 
-// Api_external_video_check_dead_list lists documents that link to YouTube
-// videos whose availability check reached the dead threshold. The list is
-// capped because it is an admin overview, not an API pagination surface.
 func Api_external_video_check_dead_list(config tool.Config) Api_external_dead_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

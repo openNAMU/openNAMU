@@ -19,9 +19,6 @@ func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send 
 	return Edit_revert_apply_with_db(db, config, doc_name, rev, send, agree)
 }
 
-// Edit_revert_apply restores one document to a revision. Bulk operators that
-// already authorized the request once use this instead of the per-document
-// slow edit check.
 func Edit_revert_apply(config tool.Config, doc_name string, rev string, send string, agree string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -57,9 +54,6 @@ func Edit_revert_apply_with_db(db *sql.DB, config tool.Config, doc_name string, 
 		return tool.Api_error_general(error_name)
 	}
 
-	// The revert (content commit) and its backlink index update are one critical
-	// section. The common mutex keeps a concurrent edit from committing between
-	// saving content and writing backlinks (no nested locking — holder owns all).
 	backlink_mutex.Lock()
 	defer backlink_mutex.Unlock()
 

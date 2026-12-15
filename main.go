@@ -144,6 +144,6 @@ func main() {
 	route.Start_auto_server_update()
 
 	if err := Start_servers(r, host, os.Args[1:]); err != nil {
-		log.Fatal(err) // only place that performs the final process exit (#1/#2)
+		log.Fatal(err)
 	}
 }

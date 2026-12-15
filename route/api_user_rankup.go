@@ -10,13 +10,11 @@ func User_rankup_condition(data string) string {
 	return tool.Rankup_condition_type(data)
 }
 
-// Api_user_rankup_condition은 승급 조건 값이다.
 type Api_user_rankup_condition struct {
 	Edit *int `json:"edit,omitempty"`
 	Time *int `json:"time,omitempty"`
 }
 
-// Api_user_rankup_result는 승급 조건 결과다.
 type Api_user_rankup_result struct {
 	Response tool.Api_status            `json:"response"`
 	Trust_a  *Api_user_rankup_condition `json:"trust_a,omitempty"`
@@ -26,8 +24,6 @@ type Api_user_rankup_result struct {
 	Language *map[string]string         `json:"language,omitempty"`
 }
 
-// Rankup_result_slot은 승급 그룹 이름에 해당하는 결과 필드를 돌려준다.
-// 그룹 목록(tool.Rankup_group_list)과 반드시 일치해야 한다.
 func Rankup_result_slot(result *Api_user_rankup_result, group string) **Api_user_rankup_condition {
 	switch group {
 	case "trust_a":

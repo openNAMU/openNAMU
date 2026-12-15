@@ -7,9 +7,6 @@ import (
 	"opennamu/route/tool/markup/shared"
 )
 
-// NamuMark-only middle (inline styling) helpers: list fragment source, the
-// colour/size style parsers, and the backlink entry point.
-
 var namumark_list_regex = regexp.MustCompile(`^([ \t]*)(\*|(?:1|a|A|i|I)\.(?:#[0-9]+)?)[ \t]*(.*)$`)
 
 func Namumark_middle_color_style(name string, body string, darkmode string) (string, string, bool) {
@@ -40,10 +37,6 @@ type namumark_list_line struct {
 	depth int
 	body  string
 }
-
-// Namumark_list_fragment_source converts flat NamuMark list lines with their
-// nesting depths into nested MacroMark list source. Ordered lists use the raw
-// attribute because NamuMark bakes the item numbers into the line bodies.
 
 func Namumark_list_fragment_source(list_name string, raw bool, items []namumark_list_line) string {
 	type open_tag struct {
@@ -90,9 +83,7 @@ func Namumark_list_fragment_source(list_name string, raw bool, items []namumark_
 			source += close_tag(top)
 			open_tags = open_tags[:len(open_tags)-1]
 		}
-		// item.body is already MacroMark source: literal text escaped itself and
-		// nested macros must stay expandable, so only argument commas need
-		// protection here.
+
 		source += "[li(" + namu_ast_escape_argument_commas(item.body)
 		open_tags = append(open_tags, open_tag{"li", target_depth})
 	}

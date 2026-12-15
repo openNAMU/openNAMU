@@ -5,9 +5,6 @@ import (
 	"strings"
 )
 
-// Vote_macro_html renders the document macro [vote(id)] as a small card that
-// links to the vote page, so a document can embed a vote without writing the
-// link itself. A missing or unknown vote keeps the id visible in the label.
 func Vote_macro_html(db *sql.DB, id string) string {
 	id = strings.TrimSpace(id)
 	if id == "" {

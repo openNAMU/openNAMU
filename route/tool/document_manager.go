@@ -143,7 +143,6 @@ func Do_edit_slow_check(db *sql.DB, config Config, do_type string) bool {
 	return last_edit_num <= now_edit_num
 }
 
-// Do_edit_max_length_check : over is false, under is true
 func Do_edit_max_length_check(db *sql.DB, config Config, data string) bool {
 	return Do_max_length_check(db, "document_content_max_length", data)
 }

@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_list_view_not_exist_page_result는 없는 문서 목록 결과다.
 type Api_list_view_not_exist_page_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`

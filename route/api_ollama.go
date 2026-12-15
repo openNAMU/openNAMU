@@ -57,9 +57,6 @@ type google_response_data struct {
 	} `json:"candidates"`
 }
 
-// Ai_enabled reports whether the administrator has enabled the AI feature.
-// Provider and model settings alone do not enable AI; this keeps AI buttons and
-// background jobs hidden on installations that have never opted in.
 func Ai_enabled(db *sql.DB) bool {
 	if db == nil {
 		return false
@@ -251,8 +248,6 @@ type ollama_category_json_request_data struct {
 	Options ollama_category_options `json:"options"`
 }
 
-// Ollama_category_json_request asks a local Ollama model for a JSON-only
-// category answer. The URL is explicit so tests can use a local test server.
 func Ollama_category_json_request(ollama_url string, model string, prompt string, timeout time.Duration) (string, error) {
 	ollama_url = strings.TrimRight(strings.TrimSpace(ollama_url), "/")
 	if ollama_url == "" {
@@ -410,7 +405,6 @@ func Api_ollama_stream(model string, prompt string) (string, error) {
 	}
 }
 
-// Api_ollama_stream_result는 AI 스트림 응답이다.
 type Api_ollama_stream_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data,omitempty"`

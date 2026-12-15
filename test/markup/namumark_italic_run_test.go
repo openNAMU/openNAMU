@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_italic_closes_on_longer_quote_run locks the legacy/seed behaviour where
-// italic closes on the first two quotes of a longer run unless that run pairs
-// with a later triple quote (bold inside italic).
 func Test_italic_closes_on_longer_quote_run(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

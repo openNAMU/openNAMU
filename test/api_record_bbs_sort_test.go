@@ -10,9 +10,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// new_record_db returns a fresh, fully-initialized DB with an owner auth for the
-// given backend ("sqlite"|"turso"|"mysql"). MySQL requires MYSQL_AUDIT_DSN and
-// skips otherwise (the caller must filter it out).
 func new_record_db(t *testing.T, backend string) *sql.DB {
 	switch backend {
 	case "mysql":
@@ -25,7 +22,6 @@ func new_record_db(t *testing.T, backend string) *sql.DB {
 	}
 }
 
-// record_test_seed_user_id seeds one post (user_id row).
 func record_test_seed_user_id(db *sql.DB, t *testing.T, set_code, set_id, set_data string) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
 		"user_id", set_code, set_id, set_data); err != nil {
@@ -33,7 +29,6 @@ func record_test_seed_user_id(db *sql.DB, t *testing.T, set_code, set_id, set_da
 	}
 }
 
-// record_test_seed_comment seeds one comment (comment_user_id + comment_date).
 func record_test_seed_comment(db *sql.DB, t *testing.T, set_id, set_code, date, user string) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values ('comment_user_id', ?, ?, ?)`,
 		set_code, set_id, user); err != nil {
@@ -45,14 +40,11 @@ func record_test_seed_comment(db *sql.DB, t *testing.T, set_id, set_code, date, 
 	}
 }
 
-// sc_bbs_in_numeric verifies the per-board post record is sorted by post number
-// (numeric) descending, not lexicographically.
 func sc_bbs_in_numeric(db *sql.DB, t *testing.T) {
 	for _, code := range []string{"2", "9", "10", "11"} {
 		record_test_seed_user_id(db, t, code, "5", "admin_ip")
 	}
 
-	// Reproduce the pre-fix bug directly to document the lexicographic failure.
 	var buggy []string
 	brows, berr := db.Query(`select set_code from bbs_data where set_name = 'user_id' and set_id = '5' and set_data = 'admin_ip' order by set_code desc limit 0, 50`)
 	defer brows.Close()
@@ -84,8 +76,6 @@ func sc_bbs_in_numeric(db *sql.DB, t *testing.T) {
 	t.Logf("pre-fix lex=%v post-fix numeric=%v", buggy, got)
 }
 
-// sc_bbs_in_boundary verifies 50-item pagination across the 50/51 boundary with
-// 60 posts: page 1 = 60..11, page 2 = 10..1, no gap/overlap.
 func sc_bbs_in_boundary(db *sql.DB, t *testing.T) {
 	for i := 1; i <= 60; i++ {
 		record_test_seed_user_id(db, t, fmt.Sprintf("%d", i), "5", "admin_ip")
@@ -123,7 +113,6 @@ func sc_bbs_in_boundary(db *sql.DB, t *testing.T) {
 		t.Fatalf("page2 boundary wrong: first=%q last=%q", p2[0], p2[len(p2)-1])
 	}
 
-	// No overlap and no gap between the two pages.
 	merged := append(append([]string{}, p1...), p2...)
 	seen := make(map[string]int)
 	for _, v := range merged {
@@ -139,8 +128,6 @@ func sc_bbs_in_boundary(db *sql.DB, t *testing.T) {
 	}
 }
 
-// sc_bbs_numeric verifies the post board list is sorted by board number (numeric)
-// descending.
 func sc_bbs_numeric(db *sql.DB, t *testing.T) {
 	for _, set_id := range []string{"2", "9", "10", "11"} {
 		record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
@@ -162,8 +149,6 @@ func sc_bbs_numeric(db *sql.DB, t *testing.T) {
 	}
 }
 
-// sc_bbs_comment_numeric verifies the comment board list is sorted by board
-// number (numeric) descending.
 func sc_bbs_comment_numeric(db *sql.DB, t *testing.T) {
 	for _, set_id := range []string{"2-1", "9-1", "10-1", "11-1"} {
 		record_test_seed_comment(db, t, set_id, "1", "2026-01-01 00:00:00", "admin_ip")
@@ -185,17 +170,11 @@ func sc_bbs_comment_numeric(db *sql.DB, t *testing.T) {
 	}
 }
 
-// sc_bbs_comment_in_date verifies the per-board comment record is sorted by
-// comment DATE (chronological), not by set_code. set_code is assigned
-// independently per post, so across posts in one board set_code != time.
 func sc_bbs_comment_in_date(db *sql.DB, t *testing.T) {
-	// Board 5, two posts (5-3, 5-7) with interleaved dates vs per-post code.
-	//  5-3/code2 -> old date
-	//  5-7/code1 -> new date
+
 	record_test_seed_comment(db, t, "5-3", "2", "2026-10-01 00:00:00", "admin_ip")
 	record_test_seed_comment(db, t, "5-7", "1", "2026-10-05 00:00:00", "admin_ip")
 
-	// Reproduce the pre-fix bug (set_code desc across posts gives wrong order).
 	var buggy []string
 	brows, berr := db.Query(`select set_id, set_code from bbs_data where set_name = 'comment_user_id' and set_id like '5-%' and set_data = 'admin_ip' order by set_code desc limit 0, 50`)
 	defer brows.Close()
@@ -232,8 +211,6 @@ func sc_bbs_comment_in_date(db *sql.DB, t *testing.T) {
 	t.Logf("pre-fix set_code=%v post-fix date order=[%s %s]", buggy, got[0][2], got[1][2])
 }
 
-// sc_special_boards ensures special board identifiers ('0', '-1') are still
-// returned and ordered after numeric boards without breaking.
 func sc_special_boards(db *sql.DB, t *testing.T) {
 	for _, set_id := range []string{"2", "10", "0", "-1"} {
 		record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
@@ -255,7 +232,6 @@ func sc_special_boards(db *sql.DB, t *testing.T) {
 	}
 }
 
-// Test_record_bbs_sort runs every sort scenario against every available backend.
 func Test_record_bbs_sort(t *testing.T) {
 	backends := []string{"sqlite", "turso"}
 	if os.Getenv("MYSQL_AUDIT_DSN") != "" {

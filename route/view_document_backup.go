@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Document_backup_view_result는 문서 백업 화면에 표시할 결과다.
 type Document_backup_view_result struct {
 	Response tool.Api_status
 	Imported int

@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// View_bot_key_admin lists every bot key for the owner and allows revocation.
 func View_bot_key_admin(config tool.Config, values url.Values) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

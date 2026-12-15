@@ -12,7 +12,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_moniwiki_import_dir builds a small MoniWiki data/text tree.
 func Setup_moniwiki_import_dir(t *testing.T) string {
 	t.Helper()
 
@@ -43,8 +42,6 @@ func Setup_moniwiki_import_dir(t *testing.T) string {
 	return text_dir
 }
 
-// Test_moniwiki_import_pragma_and_redirect locks the per-page rewriting used by
-// the emergency tool import.
 func Test_moniwiki_import_pragma_and_redirect(t *testing.T) {
 	body, redirect := route.Moniwiki_import_body("#title 제목\n#format monimarkup\n\n본문\n")
 	if redirect != "" {
@@ -62,15 +59,12 @@ func Test_moniwiki_import_pragma_and_redirect(t *testing.T) {
 		t.Fatalf("redirect = %q, want 다른문서", redirect)
 	}
 
-	// A "#" line after the first content line stays page text.
 	body, _ = route.Moniwiki_import_body("본문\n#title 같은 줄은 본문\n")
 	if !strings.Contains(body, "#title 같은 줄은 본문") {
 		t.Fatalf("content line was removed: %q", body)
 	}
 }
 
-// Test_moniwiki_import_json checks the dry-run JSON mode that the document
-// backup import page accepts.
 func Test_moniwiki_import_json(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -135,8 +129,6 @@ func Test_moniwiki_import_json(t *testing.T) {
 	}
 }
 
-// Test_moniwiki_import_apply imports the pages into the wiki and checks the
-// stored documents, history, and redirect.
 func Test_moniwiki_import_apply(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
@@ -170,7 +162,6 @@ func Test_moniwiki_import_apply(t *testing.T) {
 		}
 	}
 
-	// Importing again skips existing documents instead of duplicating them.
 	if err := route.Emergency_import_moniwiki(db, bufio.NewReader(strings.NewReader("")), text_dir, ""); err != nil {
 		t.Fatalf("second import: %v", err)
 	}

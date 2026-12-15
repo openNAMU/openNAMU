@@ -235,11 +235,6 @@ func Get_history_last_revision(db *sql.DB, title string) string {
 	return value
 }
 
-// Get_previous_history_revision returns the largest existing revision id
-// smaller than revision. When hidden_auth is false, hidden revisions are
-// excluded so a regular user's previous revision is never hidden. Returns ""
-// when no such revision exists. revision is the current revision number as an
-// int so it is bound to SQLite/MySQL as a number, not a text parameter.
 func Get_previous_history_revision(db *sql.DB, title string, revision int, hidden_auth bool) string {
 	value := ""
 	query := `select id from history where title = ? and id + 0 < ?`
@@ -1018,7 +1013,6 @@ func Get_email_filter_rows(db *sql.DB) *sql.Rows {
 	return Get_html_filter_html_rows(db, "email")
 }
 
-// Get_history_author returns the author (IP or name) of one revision.
 func Get_history_author(db *sql.DB, title string, revision string) string {
 	author := ""
 	QueryRow_DB(

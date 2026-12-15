@@ -10,8 +10,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Seed_user_revert_document stores current content plus the revisions of one
-// document. Revisions are given in ascending id order.
 func Seed_user_revert_document(t *testing.T, db *sql.DB, title string, current string, revisions []User_revert_seed) {
 	t.Helper()
 
@@ -34,22 +32,20 @@ type User_revert_seed struct {
 	id, data, ip, date, hide, kind string
 }
 
-// User_revert_seed_default seeds the documents used by the bulk revert tests.
 func User_revert_seed_default(t *testing.T, db *sql.DB) {
 	t.Helper()
 
-	// 다른 사용자가 이후에 편집한 문서(충돌).
 	Seed_user_revert_document(t, db, "Vandal_A", "다른 사용자 최신", []User_revert_seed{
 		{id: "1", data: "원본 A", ip: "other_ip", date: "2026-01-01 00:00:00"},
 		{id: "2", data: "훼손 A", ip: "vandal_ip", date: "2026-01-02 00:00:00"},
 		{id: "3", data: "다른 사용자 최신", ip: "other_ip", date: "2026-01-03 00:00:00"},
 	})
-	// 이후 편집이 없는 문서(정상 복원 대상).
+
 	Seed_user_revert_document(t, db, "Vandal_B", "훼손 B", []User_revert_seed{
 		{id: "1", data: "원본 B", ip: "other_ip", date: "2026-01-01 00:00:00"},
 		{id: "2", data: "훼손 B", ip: "vandal_ip", date: "2026-01-02 00:00:00"},
 	})
-	// 대상이 문서를 만든 경우(복원할 이전 리비전 없음).
+
 	Seed_user_revert_document(t, db, "Vandal_C", "새 문서", []User_revert_seed{
 		{id: "1", data: "새 문서", ip: "vandal_ip", date: "2026-01-02 00:00:00"},
 	})
@@ -107,7 +103,6 @@ func Test_user_revert_preview_policies(t *testing.T) {
 		t.Fatalf("created row = %+v, want created skip", created)
 	}
 
-	// 문서 하나만 / 기간 / 편집 유형 / 접두 필터.
 	only := options
 	only.OnlyDoc = "Vandal_B"
 	only_preview, _ := route.Api_user_revert_preview(config, only)
@@ -129,7 +124,6 @@ func Test_user_revert_preview_policies(t *testing.T) {
 		t.Fatalf("exclude prefix rows = %+v", prefix_preview.Rows)
 	}
 
-	// 미리보기는 아무 것도 쓰지 않는다.
 	if content, _ := Get_user_revert_data(t, db, "Vandal_B"); content != "훼손 B" {
 		t.Fatalf("preview changed content = %q", content)
 	}
@@ -160,7 +154,6 @@ func Test_user_revert_run_needs_confirm(t *testing.T) {
 		t.Fatalf("confirm mismatch changed content = %q", content)
 	}
 
-	// force 는 확인 체크박스 없이는 실행되지 않는다.
 	forced := User_revert_options_for("vandal_ip")
 	forced.Conflict = "force"
 	if _, api_err := route.Api_user_revert_post(config, forced); api_err == nil || api_err.Code != "confirm force" {
@@ -188,14 +181,12 @@ func Test_user_revert_run_reverts_safe_documents(t *testing.T) {
 		t.Fatalf("reverted content = %q, want 원본 B", content)
 	}
 
-	// 복원은 역사에 revert 로 남는다.
 	kind := ""
 	tool.QueryRow_DB(db, "select type from history where title = ? order by id + 0 desc limit 1", []any{&kind}, "Vandal_B")
 	if kind != "revert" {
 		t.Fatalf("latest history type = %q, want revert", kind)
 	}
 
-	// 다시 실행하면 대상이 없다(멱등).
 	again, _ := route.Api_user_revert_post(config, User_revert_options_for("vandal_ip"))
 	if len(again.Reverted) != 0 {
 		t.Fatalf("second run reverted = %v, want none", again.Reverted)
@@ -207,7 +198,6 @@ func Test_user_revert_force_and_deleted(t *testing.T) {
 	defer tool.DB_close(db)
 	User_revert_seed_default(t, db)
 
-	// 대상이 삭제한 문서.
 	Seed_user_revert_document(t, db, "Vandal_D", "", []User_revert_seed{
 		{id: "1", data: "삭제 전 내용", ip: "other_ip", date: "2026-01-01 00:00:00"},
 		{id: "2", data: "", ip: "vandal_ip", date: "2026-01-02 00:00:00", kind: "delete"},
@@ -221,7 +211,6 @@ func Test_user_revert_force_and_deleted(t *testing.T) {
 		t.Fatalf("deleted row = %+v, want deleted skip", deleted)
 	}
 
-	// force + 이중 확인이면 충돌 문서도 복원되고, restore 옵션이면 삭제 문서도 복원된다.
 	forced := User_revert_options_for("vandal_ip")
 	forced.Conflict = "force"
 	forced.Confirm_force = true
@@ -246,7 +235,6 @@ func Test_user_revert_permission_and_batch(t *testing.T) {
 	defer tool.DB_close(db)
 	User_revert_seed_default(t, db)
 
-	// history_manage 권한이 없으면 미리보기/실행 모두 거부된다.
 	regular := User_revert_options_for("vandal_ip")
 	if _, api_err := route.Api_user_revert_preview(Identifier_config("regular_ip"), regular); api_err == nil || api_err.Status != tool.Api_status_require_auth {
 		t.Fatalf("preview without permission = %v, want require auth", api_err)
@@ -255,7 +243,6 @@ func Test_user_revert_permission_and_batch(t *testing.T) {
 		t.Fatalf("run without permission = %v, want require auth", api_err)
 	}
 
-	// 배치 단위로 나뉘고 커서로 이어진다.
 	config := Identifier_config("admin_ip")
 	batch := User_revert_options_for("vandal_ip")
 	batch.Conflict = "force"
@@ -288,7 +275,6 @@ func Test_view_user_revert_page(t *testing.T) {
 
 	title := tool.Get_language(db, "user_revert", true)
 
-	// 권한이 없으면 폼 대신 오류 페이지가 나온다.
 	if page := route.View_user_revert(Identifier_config("regular_ip"), nil, ""); strings.Contains(page, title) {
 		t.Fatalf("regular user saw the bulk revert page")
 	}
@@ -310,7 +296,6 @@ func Test_view_user_revert_page(t *testing.T) {
 		t.Fatalf("preview page missing rows or run button: %q", preview_page)
 	}
 
-	// 실행 단계에서 확인 필드가 다르면 쓰지 않는다.
 	values.Set("step", "run")
 	values.Set("confirm", "other")
 	if bad_page := route.View_user_revert(Identifier_config("admin_ip"), values, ""); !strings.Contains(bad_page, tool.Get_language(db, "user_revert_confirm_help", true)) {
@@ -331,7 +316,7 @@ func Test_view_user_revert_page(t *testing.T) {
 }
 
 func Test_user_revert_option_parsing(t *testing.T) {
-	// 존재하지 않는 값은 기본 100건, 0 은 무제한.
+
 	if options := route.User_revert_options_parse(url.Values{}); options.MaxDocs != 100 {
 		t.Fatalf("default max docs = %d, want 100", options.MaxDocs)
 	}
@@ -339,7 +324,6 @@ func Test_user_revert_option_parsing(t *testing.T) {
 		t.Fatalf("unlimited max docs = %d, want 0", options.MaxDocs)
 	}
 
-	// types[]/prefix 는 반복 제출된 값을 모두 읽어야 한다(미리보기→실행 유지).
 	options := route.User_revert_options_parse(url.Values{
 		"user":           {"vandal_ip"},
 		"types[]":        {"edit", "move"},
@@ -353,7 +337,6 @@ func Test_user_revert_option_parsing(t *testing.T) {
 		t.Fatalf("prefix = %v exclude = %v", options.Prefix, options.ExcludePrefix)
 	}
 
-	// 잘못된 날짜/역전된 기간은 조용히 기본값으로 바꾸지 않고 오류로 돌려준다.
 	bad := route.User_revert_options_parse(url.Values{"since": {"2026-13-99"}, "user": {"vandal_ip"}})
 	if api_err := route.User_revert_options_validate(bad, false); api_err == nil || api_err.Code != "since" {
 		t.Fatalf("invalid since error = %v, want since", api_err)
@@ -372,7 +355,6 @@ func Test_user_revert_hidden_and_same_policy(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)
 
-	// 숨김 리비전만 있는 문서.
 	Seed_user_revert_document(t, db, "Vandal_H", "숨김 훼손", []User_revert_seed{
 		{id: "1", data: "원본 H", ip: "other_ip", date: "2026-01-01 00:00:00"},
 		{id: "2", data: "숨김 훼손", ip: "vandal_ip", date: "2026-01-02 00:00:00", hide: "O"},
@@ -386,7 +368,6 @@ func Test_user_revert_hidden_and_same_policy(t *testing.T) {
 		t.Fatalf("hidden row = %+v, want hidden skip", hidden)
 	}
 
-	// include_hidden(권한 보유) 이면 대상이 된다.
 	included := options
 	included.IncludeHidden = true
 	included_preview, _ := route.Api_user_revert_preview(config, included)
@@ -395,7 +376,6 @@ func Test_user_revert_hidden_and_same_policy(t *testing.T) {
 		t.Fatalf("included row = %+v, want revert", included_row)
 	}
 
-	// 대상 리비전과 현재 내용이 같으면 변경 없음으로 건너뛴다.
 	Seed_user_revert_document(t, db, "Vandal_S", "원본 S", []User_revert_seed{
 		{id: "1", data: "원본 S", ip: "other_ip", date: "2026-01-01 00:00:00"},
 		{id: "2", data: "원본 S", ip: "vandal_ip", date: "2026-01-02 00:00:00"},

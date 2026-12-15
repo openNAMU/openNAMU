@@ -13,8 +13,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Emergency_db_convert copies every table between two database backends, so a
-// wiki can be moved between SQLite and MySQL.
 func Emergency_db_convert(reader *bufio.Reader, from_type string, to_type string) error {
 	source_set, target_set := Emergency_db_convert_prompt(reader, from_type, to_type)
 
@@ -42,8 +40,6 @@ func Emergency_db_convert(reader *bufio.Reader, from_type string, to_type string
 	return nil
 }
 
-// Emergency_db_convert_same_db reports whether both settings point at the same
-// database, so a conversion never overwrites its own source.
 func Emergency_db_convert_same_db(source_set map[string]string, target_set map[string]string) bool {
 	if source_set["db_type"] != target_set["db_type"] {
 		return false
@@ -63,7 +59,6 @@ func Emergency_db_convert_same_db(source_set map[string]string, target_set map[s
 	return filepath.Join(source_set["db_name"]+".db") == filepath.Join(target_set["db_name"]+".db")
 }
 
-// Emergency_db_convert_prompt asks for the source and target database settings.
 func Emergency_db_convert_prompt(reader *bufio.Reader, from_type string, to_type string) (map[string]string, map[string]string) {
 	active_set := tool.DB_boot()
 
@@ -139,8 +134,7 @@ func Emergency_db_convert_prompt_set(reader *bufio.Reader, db_type string, label
 		if active_set["db_type"] == db_type && active_set["db_name"] != "" {
 			default_name = active_set["db_name"]
 		}
-		// sqlite and turso share the "<name>.db" file name, so a different
-		// backend needs another default to avoid writing over the source.
+
 		if other_set != nil && other_set["db_type"] != db_type && filepath.Join(other_set["db_name"]+".db") == filepath.Join(default_name+".db") {
 			default_name = default_name + "_" + db_type
 		}
@@ -209,7 +203,6 @@ func Emergency_db_convert_prompt_set(reader *bufio.Reader, db_type string, label
 	return new_set
 }
 
-// Emergency_db_convert_copy creates the target schema and copies every table.
 func Emergency_db_convert_copy(source_set map[string]string, target_set map[string]string) error {
 	source_init_db, err := tool.DB_open_set_init(source_set)
 	if err != nil {
@@ -219,8 +212,7 @@ func Emergency_db_convert_copy(source_set map[string]string, target_set map[stri
 		source_init_db.Close()
 		return fmt.Errorf("source database: %w", err)
 	}
-	// An older wiki may miss tables or columns that DB_table_list expects, so
-	// bring the source schema up to date the same way the server start does.
+
 	restore_source := tool.DB_use_dialect(source_set["db_type"])
 	source_err := tool.DB_make(source_init_db, source_set)
 	restore_source()
@@ -276,8 +268,6 @@ func Emergency_db_convert_copy(source_set map[string]string, target_set map[stri
 	return nil
 }
 
-// Emergency_db_convert_table replaces the target table content with the source
-// rows using one transaction, so a failed table copy leaves no partial data.
 func Emergency_db_convert_table(source_db *sql.DB, target_db *sql.DB, source_type string, target_type string, table_name string, columns []string) (int, error) {
 	column_list := strings.Join(columns, ", ")
 	rows, err := source_db.Query(tool.DB_change_for(source_type, "select "+column_list+" from "+table_name))
@@ -343,8 +333,6 @@ func Emergency_db_convert_table(source_db *sql.DB, target_db *sql.DB, source_typ
 	return count, nil
 }
 
-// Emergency_db_convert_config_write points data/set.json (and data/mysql.json)
-// at the converted database.
 func Emergency_db_convert_config_write(target_set map[string]string) error {
 	if err := Emergency_db_convert_config_set("db", target_set["db_name"]); err != nil {
 		return err

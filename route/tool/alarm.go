@@ -14,10 +14,6 @@ func Send_alarm(db DB_runner, from string, target string, data string) {
 	Send_alarm_as(db, from, target, data)
 }
 
-// Send_alarm_as stores a notice with an explicit sender label. Unlike
-// Send_alarm it does not skip when the label happens to match the recipient,
-// so callers that send on behalf of a group (for example a document
-// notification labeled "admin") can reuse the same storage path.
 func Send_alarm_as(db DB_runner, display string, target string, data string) {
 	if target == "" {
 		return

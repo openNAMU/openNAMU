@@ -104,7 +104,7 @@ func Test_Edit_merge_lines(t *testing.T) {
 			base:    "a\r\nb\r\nc",
 			current: "a\r\nB\r\nc",
 			mine:    "a\r\nb\r\nC",
-			want_ok: false, // adjacent changes
+			want_ok: false,
 		},
 	}
 

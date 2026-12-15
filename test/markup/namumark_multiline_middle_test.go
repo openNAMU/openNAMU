@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_multiline_middle_with_trailing_space locks the seed behaviour where a
-// colour or size middle that spans lines still renders when its body contains
-// spaces (the header ends at the earliest blank or line ending).
 func Test_multiline_middle_with_trailing_space(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -29,7 +26,7 @@ func Test_multiline_middle_with_trailing_space(t *testing.T) {
 		{source: "{{{#red\nB\n }}}", want: `<span style="color:red">B<br> </span>`},
 		{source: "{{{#red B \nC }}}", want: `<span style="color:red">B <br>C </span>`},
 		{source: "{{{+2\n큰글자 }}}", want: `<span style="font-size:140%">큰글자 </span>`},
-		// 표 셀 안에서도 같은 규칙이 적용된다.
+
 		{source: "||a||<(>\n{{{#ffffff\nB \n }}} ||", want: `<span style="color:#ffffff">B <br> </span>`},
 	}
 

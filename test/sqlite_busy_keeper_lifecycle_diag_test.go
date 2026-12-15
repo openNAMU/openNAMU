@@ -10,9 +10,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_keeper_lifecycle_diag: identical structure to Test_keeper_lifecycle_integrity
-// but captures the actual panic message from the IIFE recover(), to identify the
-// source of the panics (writer DB_transaction vs reader Get_user_auth).
 func Test_keeper_lifecycle_diag(t *testing.T) {
 	_, _ = setup_busy_env(t)
 	if err := tool.Start_keeper(); err != nil {

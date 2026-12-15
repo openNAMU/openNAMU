@@ -5,7 +5,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_vote_list_result는 투표 목록 결과다.
 type Api_vote_list_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`

@@ -7,8 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Category_suggestion_html renders suggested categories as links to the
-// existing manual-category add form, prefilled with the category name.
 func Category_suggestion_html(db *sql.DB, doc_name string, suggestions []Category_suggestion, label_key ...string) string {
 	if len(suggestions) == 0 {
 		return ""
@@ -55,9 +53,6 @@ func Category_suggestion_add_link(doc_name string, label string, category_name s
 		tool.HTML_escape(label) + `</a>`
 }
 
-// Category_suggestion_inline_html renders the compact right-side disclosure
-// used in the document category row. It intentionally omits the label so the
-// real categories stay visually distinct from suggestions.
 func Category_suggestion_inline_html(db *sql.DB, doc_name string, suggestions []Category_suggestion, ai_form string) string {
 	data := ""
 	for _, suggestion := range suggestions {

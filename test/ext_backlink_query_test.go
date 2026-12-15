@@ -13,9 +13,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_query_api_db builds a full schema and seeds documents that reference
-// shared external hostnames (plus distinct subdomain and sibling hosts) so the
-// V5 host-based query APIs can be verified against real rows.
 func Setup_query_api_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -37,25 +34,16 @@ func Setup_query_api_db(t *testing.T) *sql.DB {
 		}
 	}
 
-	// Seed default permission groups (mirrors Always_init in the real app).
-	// Without these, Get_auth_info returns only "nothing"/"group:user" and
-	// the user->ip->document->edit->view->site_view chain never forms, so
-	// Check_acl("render") always returns false for an anonymous IP.
 	exec("insert into alist (name, acl) values ('owner', 'owner')")
 	exec("insert into alist (name, acl) values ('admin', 'admin')")
 	exec("insert into alist (name, acl) values ('user', 'user')")
 	exec("insert into alist (name, acl) values ('ip', 'ip')")
 
-	// Documents: Alpha, Beta, page, Other, Secret.
 	exec("insert into data (title, data) values ('Alpha','content Alpha')")
 	exec("insert into data (title, data) values ('Beta','content Beta')")
 	exec("insert into data (title, data) values ('page','content page')")
 	exec("insert into data (title, data) values ('Other','content Other')")
 
-	// External backlinks (V5: title = normalized hostname, link = source doc).
-	// example.com  <- Alpha, Beta, Other
-	// www.example.com <- page
-	// sub.example.com <- Other
 	exec("insert into back (title, link, type, data) values ('example.com','Alpha','external','')")
 	exec("insert into back (title, link, type, data) values ('example.com','Beta','external','')")
 	exec("insert into back (title, link, type, data) values ('example.com','Other','external','')")
@@ -65,15 +53,12 @@ func Setup_query_api_db(t *testing.T) *sql.DB {
 	return db
 }
 
-// Test_Query_api_docs_for_host verifies route.Api_external_docs_for_host returns only
-// the renderable docs that link to the exact normalized host.
 func Test_Query_api_docs_for_host(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
 
 	config := tool.Config{}
 
-	// Exact match: Alpha, Beta, Other link to example.com (not www, not sub).
 	got := route.Api_external_docs_for_host(config, "1", "https://example.com/Page")
 	if got.Response != tool.Api_status_ok {
 		t.Fatalf("response = %v", got.Response)
@@ -94,8 +79,6 @@ func Test_Query_api_docs_for_host(t *testing.T) {
 	}
 }
 
-// Test_Query_api_docs_for_host_case verifies mixed-case / scheme input is
-// normalized to the same host before querying.
 func Test_Query_api_docs_for_host_case(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -117,7 +100,6 @@ func Test_Query_api_docs_for_host_case(t *testing.T) {
 	}
 }
 
-// Test_Query_api_docs_for_host_www verifies a subdomain host is a distinct key.
 func Test_Query_api_docs_for_host_www(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -137,8 +119,6 @@ func Test_Query_api_docs_for_host_www(t *testing.T) {
 	}
 }
 
-// Test_Query_api_hosts_of_doc verifies route.Api_external_hosts_of_doc returns the
-// document's distinct external hosts, sorted.
 func Test_Query_api_hosts_of_doc(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -161,8 +141,6 @@ func Test_Query_api_hosts_of_doc(t *testing.T) {
 	}
 }
 
-// Test_Query_api_count_for_host verifies route.Api_external_count_for_host returns the
-// number of distinct docs linking to the host.
 func Test_Query_api_count_for_host(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -185,7 +163,6 @@ func Test_Query_api_count_for_host(t *testing.T) {
 	}
 }
 
-// Test_Query_api_count_for_host_empty verifies empty/invalid input returns 0.
 func Test_Query_api_count_for_host_empty(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -204,10 +181,6 @@ func Test_Query_api_count_for_host_empty(t *testing.T) {
 	}
 }
 
-// Test_Query_api_hosts_of_doc_missing verifies a non-existent doc is handled
-// gracefully: the API returns "ok" with an empty host list (Check_acl does not
-// verify doc existence; it only enforces view permission, which a regular
-// user has via the seeded permission chain), and never panics.
 func Test_Query_api_hosts_of_doc_missing(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -223,8 +196,6 @@ func Test_Query_api_hosts_of_doc_missing(t *testing.T) {
 	}
 }
 
-// Test_Query_api_require_auth verifies that a doc with a restricted view ACL
-// returns "require auth" for a user that lacks permission.
 func Test_Query_api_require_auth(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -240,18 +211,12 @@ func Test_Query_api_require_auth(t *testing.T) {
 	exec("insert into acl (title, data, type) values ('Secret','owner','view')")
 	exec("insert into back (title, link, type, data) values ('example.com','Secret','external','')")
 
-	// A regular user does not have owner permission -> require auth.
 	got := route.Api_external_hosts_of_doc(config, "Secret")
 	if got.Response != "require auth" {
 		t.Fatalf("hosts_of_doc for owner-restricted doc: response = %v, want require auth", got)
 	}
 }
 
-// Test_Query_api_hosts_of_doc_case_sibling verifies that case-sibling docs
-// (Page and page) keep their external hosts separate when queried by exact
-// name, and that a public doc's query never leaks a non-public sibling's host.
-// On SQLite the SQL is case-sensitive; this test guards against a regression
-// that would merge case-siblings via a case-insensitive collation.
 func Test_Query_api_hosts_of_doc_case_sibling(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -261,22 +226,19 @@ func Test_Query_api_hosts_of_doc_case_sibling(t *testing.T) {
 			t.Fatalf("seed: %v", err)
 		}
 	}
-	// Seed a true case-sibling pair: Page (uppercase, non-public) and page
-	// (lowercase, public) on distinct hosts. The setup already has `page`, so
-	// clear its backlink and re-seed it with the distinct host; add `Page`.
+
 	exec("insert into data (title, data) values ('Page','content Page')")
 	exec("delete from back where link = 'page'")
 	exec("insert into back (title, link, type, data) values ('example.com','Page','external','')")
 	exec("insert into back (title, link, type, data) values ('other.example.com','page','external','')")
-	// The uppercase sibling is non-public (owner view); the lowercase is public.
+
 	exec("insert into acl (title, data, type) values ('Page','owner','view')")
-	// An admin (owner) can read both docs for the mutual case-isolation check.
+
 	exec("insert into user_set (name, id, data) values ('acl','admin_ip','owner')")
 
 	admin := tool.Config{IP: "admin_ip"}
 	anon := tool.Config{}
 
-	// Mutual case isolation: each doc returns only its own distinct host.
 	pageOut := route.Api_external_hosts_of_doc(admin, "Page")
 	pageHosts := pageOut.Data
 	if !reflect.DeepEqual(pageHosts, []string{"example.com"}) {
@@ -288,8 +250,6 @@ func Test_Query_api_hosts_of_doc_case_sibling(t *testing.T) {
 		t.Fatalf("page hosts = %v, want [other.example.com]", lcPageHosts)
 	}
 
-	// Security regression: the PUBLIC doc's query must not leak the NON-PUBLIC
-	// case-sibling's host.
 	lcPublicOut := route.Api_external_hosts_of_doc(anon, "page")
 	hosts := lcPublicOut.Data
 	if !reflect.DeepEqual(hosts, []string{"other.example.com"}) {
@@ -302,9 +262,6 @@ func Test_Query_api_hosts_of_doc_case_sibling(t *testing.T) {
 	}
 }
 
-// Test_Query_api_docs_for_host_excludes_deleted_doc verifies a deleted document's
-// stale external backlink row is not reported as a reference doc, and that the
-// count agrees with the (now empty) list.
 func Test_Query_api_docs_for_host_excludes_deleted_doc(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -335,8 +292,6 @@ func Test_Query_api_docs_for_host_excludes_deleted_doc(t *testing.T) {
 	}
 }
 
-// Test_Query_api_count_matches_list verifies the reference-doc count equals the
-// number of distinct docs returned on page 1 (no paging truncation at this size).
 func Test_Query_api_count_matches_list(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -350,9 +305,6 @@ func Test_Query_api_count_matches_list(t *testing.T) {
 	}
 }
 
-// Test_Query_api_all_hosts verifies the admin all-hosts list returns per-host
-// distinct-document counts in stable alphabetical order, and requires the
-// setting_backlink permission.
 func Test_Query_api_all_hosts(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -362,17 +314,15 @@ func Test_Query_api_all_hosts(t *testing.T) {
 			t.Fatalf("seed %v: %v", q, err)
 		}
 	}
-	// Bind admin_ip to the owner group (which grants setting_backlink).
+
 	exec("insert into user_set (name, id, data) values ('acl','admin_ip','owner')")
 	admin := tool.Config{IP: "admin_ip"}
 
-	// Non-admin (anonymous) is denied.
 	got := route.Api_external_all_hosts(tool.Config{}, "1")
 	if got.Response != "require auth" {
 		t.Fatalf("non-admin all_hosts response = %v, want require auth", got.Response)
 	}
 
-	// Admin gets per-host distinct doc counts, alphabetical order, page 1.
 	got = route.Api_external_all_hosts(admin, "1")
 	if got.Response != tool.Api_status_ok {
 		t.Fatalf("admin all_hosts response = %v, want ok", got.Response)
@@ -388,8 +338,6 @@ func Test_Query_api_all_hosts(t *testing.T) {
 	}
 }
 
-// Test_Query_api_all_hosts_paging verifies the all-hosts list is paginated at
-// 50 per page (page 1 is full, later pages carry the remainder).
 func Test_Query_api_all_hosts_paging(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -402,7 +350,6 @@ func Test_Query_api_all_hosts_paging(t *testing.T) {
 	exec("insert into user_set (name, id, data) values ('acl','admin_ip','owner')")
 	admin := tool.Config{IP: "admin_ip"}
 
-	// Seed extra distinct hosts so the total exceeds one page (50).
 	const extra = 51
 	for i := 0; i < extra; i++ {
 		host := fmt.Sprintf("host%03d", i)
@@ -421,7 +368,7 @@ func Test_Query_api_all_hosts_paging(t *testing.T) {
 	if len(data2) != want2 {
 		t.Fatalf("all_hosts page 2 count = %d, want %d", len(data2), want2)
 	}
-	// A page far beyond the data is empty.
+
 	pageLast := route.Api_external_all_hosts(admin, "10")
 	dataLast := pageLast.Data
 	if len(dataLast) != 0 {
@@ -429,10 +376,6 @@ func Test_Query_api_all_hosts_paging(t *testing.T) {
 	}
 }
 
-// Test_Query_api_all_hosts_count_excludes_deleted_and_case_distinct verifies that
-// the admin all-hosts count counts only docs that actually exist in `data`,
-// case-sensitively (PageX and pagex are distinct), and agrees with the per-host
-// detailed view.
 func Test_Query_api_all_hosts_count_excludes_deleted_and_case_distinct(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
@@ -442,15 +385,13 @@ func Test_Query_api_all_hosts_count_excludes_deleted_and_case_distinct(t *testin
 			t.Fatalf("seed exec %v: %v", q, err)
 		}
 	}
-	// tld.example.com: two existing docs (DocA, DocB) plus a stale backlink to a
-	// deleted doc (Ghost, absent from data) that must be excluded from the count.
+
 	exec("insert into data (title, data) values ('DocA','c')")
 	exec("insert into data (title, data) values ('DocB','c')")
 	exec("insert into back (title, link, type, data) values ('tld.example.com','DocA','external','')")
 	exec("insert into back (title, link, type, data) values ('tld.example.com','DocB','external','')")
 	exec("insert into back (title, link, type, data) values ('tld.example.com','Ghost','external','')")
-	// case.example.com: two case-sibling docs (PageX, pagex), both existing; the
-	// count must treat them as distinct (not merged by a case-insensitive collation).
+
 	exec("insert into data (title, data) values ('PageX','c')")
 	exec("insert into data (title, data) values ('pagex','c')")
 	exec("insert into back (title, link, type, data) values ('case.example.com','PageX','external','')")
@@ -478,20 +419,16 @@ func Test_Query_api_all_hosts_count_excludes_deleted_and_case_distinct(t *testin
 		t.Errorf("case.example.com count=%s, want 2 (PageX and pagex distinct)", n)
 	}
 
-	// The per-host count must agree with the all-hosts list (admin renders all docs).
 	if c := route.Api_external_count_for_host(admin, "tld.example.com").Count; c != 2 {
 		t.Errorf("count_for_host tld.example.com = %v, want 2", route.Api_external_count_for_host(admin, "tld.example.com").Count)
 	}
 }
 
-// Test_Query_api_batch_in_large verifies that when a single host is referenced by
-// more docs than one IN batch can hold (external_doc_in_batch), the existing-doc
-// IN query is batched and the count/list still reflect every existing doc.
 func Test_Query_api_batch_in_large(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
 
-	const total = 600 // greater than external_doc_in_batch (500) to force multiple batches
+	const total = 600
 	exec := func(query string, args ...any) {
 		if _, err := db.Exec(query, args...); err != nil {
 			t.Fatalf("seed: %v", err)
@@ -503,7 +440,6 @@ func Test_Query_api_batch_in_large(t *testing.T) {
 		exec("insert into back (title, link, type, data) values ('large.example.com', ?, 'external', '')", doc_name)
 	}
 
-	// An admin (owner) can render all docs for the per-doc view check.
 	exec("insert into user_set (name, id, data) values ('acl','admin_ip','owner')")
 	admin := tool.Config{IP: "admin_ip"}
 
@@ -537,10 +473,6 @@ func Test_Query_api_batch_in_large(t *testing.T) {
 	}
 }
 
-// Test_View_external_menu_single_slash verifies the rendered page menu href is a
-// single-slash path (/ext_backlink/<host>, /w/<doc>) and never a double slash
-// (//ext_backlink, //w/). The ringo template prepends a leading "/" to each menu
-// path, so View menu paths must be supplied without one.
 func Test_View_external_menu_single_slash(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)

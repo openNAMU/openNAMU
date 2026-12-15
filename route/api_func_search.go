@@ -67,7 +67,6 @@ func Api_func_search_ui(config tool.Config, title_list []string, keyword string,
 	return data_list
 }
 
-// Api_func_search_result는 검색 결과다.
 type Api_func_search_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`
@@ -89,7 +88,6 @@ func Api_func_search(config tool.Config, keyword string, num_str string, search_
 	return Api_func_search_result{Response: tool.Api_status_ok, Data: title_list, Has_next: has_next}
 }
 
-// Search_sql_title_list reads one chunk of search results from the database.
 func Search_sql_title_list(db *sql.DB, query string, pattern string, offset int, limit int) []string {
 	title_list := []string{}
 
@@ -110,10 +108,6 @@ func Search_sql_title_list(db *sql.DB, query string, pattern string, offset int,
 	return title_list
 }
 
-// Search_allowed_title_list collects search result titles the requester may
-// render. Restricted documents are skipped and later results are read instead,
-// so a page still fills up; the LIKE wildcards of the keyword are escaped so a
-// search cannot be used as a wildcard oracle against restricted bodies.
 func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, search_type string, offset int, want int) ([]string, bool) {
 	name := keyword
 	query := "select title from data where data collate nocase like ? escape '!' order by title limit ?, ?"
@@ -122,7 +116,6 @@ func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, s
 		query = "select title from data where replace(title, ' ', '') collate nocase like ? escape '!' order by title limit ?, ?"
 	}
 
-	// Move_all_like_escape는 이동 기능과 같은 LIKE escape 규칙(!)을 쓴다.
 	pattern := "%" + Move_all_like_escape(name) + "%"
 
 	allowed_list := []string{}
@@ -131,7 +124,6 @@ func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, s
 	source_decided := false
 	more := true
 
-	// 제목이 수백 개여도 권한 정보는 한 번만 조회한다.
 	auth_info := tool.Get_auth_info(db, config.IP)
 
 	for more && len(allowed_list) < want {
@@ -155,7 +147,7 @@ func Search_allowed_title_list(config tool.Config, db *sql.DB, keyword string, s
 			if ok {
 				batch_list = index_list
 			} else {
-				// 인덱스를 더 쓸 수 없으면 같은 위치부터 SQL로 이어서 읽는다.
+
 				use_index = false
 				batch_list = Search_sql_title_list(db, query, pattern, scan_offset, search_result_fetch_size)
 			}

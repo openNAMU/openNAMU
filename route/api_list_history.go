@@ -40,7 +40,6 @@ func Api_history_auth_from_info(auth_info map[string]bool) map[string]bool {
 	}
 }
 
-// Api_list_history_result는 문서 역사 목록 결과다.
 type Api_list_history_result struct {
 	Response tool.Api_status   `json:"response"`
 	Language map[string]string `json:"language,omitempty"`
@@ -52,7 +51,6 @@ func Api_list_history(config tool.Config, doc_name string, set_type string, num 
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	// 요청자 권한 정보는 한 번만 조회해 검사와 응답에 함께 쓴다.
 	auth_info := tool.Get_auth_info(db, config.IP)
 
 	if !tool.Check_permission_with_auth("history_view", auth_info) {

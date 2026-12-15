@@ -1,15 +1,5 @@
 package test
 
-// Focused regression for the Get_template() concurrent-render data race.
-//
-// Root cause (pre-fix): pongo2's (*TemplateSet).FromString writes the shared
-// DefaultSet.firstTemplateCreated bool without synchronization
-// (template_sets.go:198) - both racing stacks in the baseline log are writes
-// to that field. The fix wraps only the pongo2.FromString call in ui.go with
-// a mutex; Execute stays parallel.
-//
-// Under -race the direct test below must fail before the fix and pass after.
-
 import (
 	"fmt"
 	"net/http"
@@ -24,9 +14,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_template_concurrent_render_direct hits the FromString race site
-// directly: 32 goroutines (start-barrier synchronized) x 10 renders of the
-// real Get_template.
 func Test_template_concurrent_render_direct(t *testing.T) {
 	db := audit_setup(t, "sqlite")
 	audit_seed_auth(db, t)
@@ -69,8 +56,6 @@ func Test_template_concurrent_render_direct(t *testing.T) {
 	}
 }
 
-// Test_template_concurrent_render_http renders real pages (View_w -> Get_template)
-// through the actual route handlers with 16 concurrent clients.
 func Test_template_concurrent_render_http(t *testing.T) {
 	db := audit_setup(t, "sqlite")
 	audit_seed_auth(db, t)
@@ -112,10 +97,6 @@ func Test_template_concurrent_render_http(t *testing.T) {
 	}
 }
 
-// Test_template_concurrent_render_isolation proves per-request template
-// contexts never mix: 16 concurrent clients each render their own document
-// through the real route and every response must contain only that
-// document's own marker.
 func Test_template_concurrent_render_isolation(t *testing.T) {
 	db := audit_setup(t, "sqlite")
 	audit_seed_auth(db, t)
@@ -172,9 +153,6 @@ func Test_template_concurrent_render_isolation(t *testing.T) {
 	}
 }
 
-// Test_template_skin_dynamic_reflect proves the render path still reads the
-// skin file per request: edits to a test-only copy skin (under the test
-// working directory, never a repository skin) are reflected immediately.
 func Test_template_skin_dynamic_reflect(t *testing.T) {
 	db := audit_setup(t, "sqlite")
 	audit_seed_auth(db, t)

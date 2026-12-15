@@ -126,8 +126,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				return http_result{status: response.StatusCode, headers: response.Header, body: body}
 			}
 
-			// Anonymous HTTP requests cannot fetch the restricted original or thumbnail,
-			// even when the storage hash is already known.
 			for _, path := range []string{
 				"/image/" + restricted_storage,
 				"/thumbnail/8/" + restricted_storage,
@@ -138,8 +136,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				}
 			}
 
-			// Alternate encodings and the immutable cache suffix still resolve to the
-			// same file document and cannot bypass its ACL.
 			encoded_name := strings.Replace(restricted_storage, ".", "%2e", 1)
 			for _, path := range []string{
 				"/image/" + encoded_name,
@@ -153,8 +149,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				}
 			}
 
-			// A valid trusted identity still receives both the source bytes and a
-			// generated thumbnail through the actual Gin HTTP handlers.
 			original := request("/image/"+restricted_storage, owner_identity)
 			if original.status != http.StatusOK || !bytes.Equal(original.body, private_bytes) {
 				t.Fatalf("owner original response = (%d, %d bytes), want 200 and fixture bytes", original.status, len(original.body))
@@ -175,7 +169,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				t.Fatalf("anonymous cached-thumbnail response = (%d, %d bytes), want empty 403", response.status, len(response.body))
 			}
 
-			// An ordinary public attachment remains available on both routes.
 			public_original := request("/image/"+public_storage, "")
 			if public_original.status != http.StatusOK || !bytes.Equal(public_original.body, public_bytes) {
 				t.Fatalf("public original response = (%d, %d bytes), want 200 and fixture bytes", public_original.status, len(public_original.body))
@@ -192,7 +185,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				t.Fatalf("user without global image_view permission status = %d, want 403", response.status)
 			}
 
-			// Updating the file-document ACL immediately changes both media routes.
 			if _, err := db.Exec(`update acl set data = 'ip' where title = ? and type = 'view'`, restricted_document); err != nil {
 				t.Fatalf("change file ACL to IP: %v", err)
 			}
@@ -208,8 +200,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				t.Fatalf("restored owner ACL status = %d, want 403", response.status)
 			}
 
-			// A denied document view must not emit a usable media URL or attachment
-			// contents, even though the file document itself exists.
 			page_context, _ := gin.CreateTestContext(httptest.NewRecorder())
 			page_context.Request = httptest.NewRequest(http.MethodGet, "/w/"+restricted_document, nil)
 			page, page_status := route.View_w(page_context, tool.Config{IP: "127.0.0.1", Session: &emptySession{}}, restricted_document, "")
@@ -220,7 +210,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				t.Fatalf("denied file page leaked a usable URL or private file bytes")
 			}
 
-			// Orphaned storage and missing files fail safely; invalid names are rejected.
 			orphan_name := tool.File_name_to_dir("orphan-audit", "png")
 			if err := os.WriteFile(filepath.Join(image_dir, orphan_name), private_bytes, 0600); err != nil {
 				t.Fatalf("write orphan fixture: %v", err)
@@ -236,8 +225,6 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 				t.Fatalf("invalid image name status = %d, want 400", response.status)
 			}
 
-			// Distinct file documents that normalize to the same storage name are
-			// ambiguous and must never select the less restrictive document.
 			ambiguous_storage := Seed_security_file(t, db, image_dir, "file:ambiguous-audit.png", private_bytes)
 			if other_storage := Seed_security_file(t, db, image_dir, "file:ambiguous-audit.PNG", private_bytes); other_storage != ambiguous_storage {
 				t.Fatalf("case-normalized ambiguous storage names differ: %q != %q", ambiguous_storage, other_storage)

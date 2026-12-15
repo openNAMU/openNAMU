@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_pin_result는 고정 토글 결과다.
 type Api_bbs_pin_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data,omitempty"`

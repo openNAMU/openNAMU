@@ -236,8 +236,6 @@ func View_w_manual_category_data(db *sql.DB, config tool.Config, doc_name string
 	return data
 }
 
-// View_w_category_suggestion_data renders suggestions outside the real
-// category line, so suggested links are not mistaken for existing categories.
 func View_w_category_suggestion_data(db *sql.DB, config tool.Config, doc_name string) string {
 	if Related_is_namespace(doc_name) {
 		return ""
@@ -329,7 +327,7 @@ func View_w_file_data(db *sql.DB, doc_name string) string {
 			source_close = func() { _ = blob_reader.Close() }
 			file_size = blob_reader.Size()
 		} else {
-			// DB 저장 모드로 바꾸기 전에 저장된 로컬 파일은 그대로 표시한다.
+
 			local_path, found := File_local_path(db, doc_name)
 			if !found {
 				return ""
@@ -351,7 +349,7 @@ func View_w_file_data(db *sql.DB, doc_name string) string {
 		file_path := filepath.Join(tool.Get_file_main_dir(db), storage_name)
 		file_info, stat_err := os.Stat(file_path)
 		if stat_err != nil || file_info.IsDir() {
-			// 로컬로 되돌린 뒤에도 DB에 남아 있는 파일은 계속 표시한다.
+
 			blob_reader, open_err := tool.File_blob_open(db, doc_name)
 			if open_err != nil {
 				return ""

@@ -11,7 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_bbs_bulk_board creates one board with three posts owned by another user.
 func Setup_bbs_bulk_board(t *testing.T, db *sql.DB) {
 	t.Helper()
 
@@ -82,13 +81,12 @@ func Test_bbs_bulk_preview_and_run(t *testing.T) {
 			t.Fatalf("post %s prefix = %q", code, got)
 		}
 	}
-	// 이미 닫힌 글은 다시 실행해도 건너뛴다.
+
 	again, api_err := route.Api_bbs_bulk_post(config, options)
 	if api_err != nil || len(again.Changed) != 0 || len(again.Skipped) != 2 {
 		t.Fatalf("second run = %+v err %v", again, api_err)
 	}
 
-	// 열기
 	open_options := route.Bbs_bulk_options_parse("7", url.Values{"action": {"open"}, "code": {"1", "2"}})
 	if _, api_err := route.Api_bbs_bulk_post(config, open_options); api_err != nil {
 		t.Fatalf("open: %v", api_err)
@@ -157,7 +155,6 @@ func Test_bbs_bulk_delete_confirm_and_limits(t *testing.T) {
 	Setup_bbs_bulk_board(t, db)
 	config := Identifier_config("admin_ip")
 
-	// 확인 값 불일치 → 아무 것도 지우지 않는다.
 	bad := route.Bbs_bulk_options_parse("7", url.Values{"action": {"delete"}, "code": {"1", "2"}, "confirm": {"1"}})
 	if _, api_err := route.Api_bbs_bulk_post(config, bad); api_err == nil {
 		t.Fatalf("delete with wrong confirm must fail")
@@ -175,7 +172,6 @@ func Test_bbs_bulk_delete_confirm_and_limits(t *testing.T) {
 		t.Fatalf("delete result = %+v", result)
 	}
 
-	// 존재하지 않는 코드는 건너뛴다.
 	missing := route.Bbs_bulk_options_parse("7", url.Values{"action": {"close"}, "code": {"3", "99"}})
 	preview, api_err := route.Api_bbs_bulk_preview(config, missing)
 	if api_err != nil {
@@ -185,7 +181,6 @@ func Test_bbs_bulk_delete_confirm_and_limits(t *testing.T) {
 		t.Fatalf("missing preview = %+v", preview)
 	}
 
-	// 코드가 100개를 넘으면 거부한다.
 	too_many := map[string][]string{"action": {"close"}}
 	codes := []string{}
 	for index := 1; index <= 101; index++ {
@@ -202,7 +197,6 @@ func Test_bbs_bulk_permissions(t *testing.T) {
 	defer tool.DB_close(db)
 	Setup_bbs_bulk_board(t, db)
 
-	// history_view만 있는 사용자는 아무 동작도 할 수 없다.
 	regular := Identifier_config("regular_ip")
 	for _, action := range []string{"close", "rename", "pin", "blind", "delete"} {
 		values := url.Values{"action": {action}, "code": {"1"}, "confirm": {"1"}}
@@ -214,7 +208,6 @@ func Test_bbs_bulk_permissions(t *testing.T) {
 		}
 	}
 
-	// 권한이 없으면 선택 UI도 나오지 않는다.
 	if page := route.View_bbs_bulk(regular, "7", nil); page == "" || strings.Contains(page, `name="code"`) {
 		t.Fatalf("regular user must not see the bulk form")
 	}

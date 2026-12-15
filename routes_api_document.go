@@ -11,10 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Register_api_document_routes exposes the document write APIs (edit, delete,
-// move, revert, file maintenance, ACL, history maintenance) and the document
-// read APIs (history, diff) over HTTP, so an API client such as a bot key can
-// work without the web forms.
 func Register_api_document_routes(r *gin.Engine) {
 	document_name := func(c *gin.Context) string {
 		return strings.TrimPrefix(c.Param("doc_name"), "/")

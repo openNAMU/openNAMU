@@ -8,8 +8,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// 기존 map 응답과 JSON 형태(키/값)가 같은지 확인한다. 키 순서는 의미가 없으므로
-// map으로 다시 읽어 비교한다.
 func assert_json_equal(t *testing.T, got any, want string) {
 	t.Helper()
 

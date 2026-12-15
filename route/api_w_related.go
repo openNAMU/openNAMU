@@ -9,8 +9,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Related-document candidate policy lives in the API layer (§5): it is candidate filtering, not a
-// general Bleve search concern. Prefix constants are defined here in one place alongside their only use.
 const (
 	related_namespace_prefix_user     = "user:"
 	related_namespace_prefix_file     = "file:"
@@ -28,11 +26,6 @@ func Related_is_namespace(name string) bool {
 		strings.HasPrefix(name, related_namespace_prefix_category)
 }
 
-// Query_related_redirects reports which of the given candidate ids are redirect sources. It builds a single
-// `link in (?, ?, ...)` query over exactly len(ids) placeholders and runs at most one statement, so it never
-// loads the whole back table per page (§2). Empty id lists short-circuit before any SQL is built, avoiding a
-// degenerate IN clause on both SQLite and MySQL. Candidate ids are internal document identifiers coming from
-// Bleve hits (already stored in the DB), not user input, so positional binding keeps them injection-safe (§3).
 func Query_related_redirects(db tool.DB_runner, candidate_ids []string) (map[string]bool, error) {
 	redirect_set := map[string]bool{}
 	if len(candidate_ids) == 0 {
@@ -80,14 +73,13 @@ func Query_related_redirects(db tool.DB_runner, candidate_ids []string) (map[str
 	return redirect_set, nil
 }
 
-// Api_w_related_result는 관련 문서 목록 결과다.
 type Api_w_related_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`
 }
 
 func Api_w_related(config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
-	db := tool.DB_connect() // opened once; reused by the redirect-source check below and by later ACL/redirect queries (§6)
+	db := tool.DB_connect()
 	defer tool.DB_close(db)
 	if !Related_document_enabled(db) {
 		return Empty_related_result(), nil
@@ -95,10 +87,6 @@ func Api_w_related(config tool.Config, doc_name string, raw_data string) (return
 	return Api_w_related_core_with_db(db, config, doc_name, raw_data)
 }
 
-// Api_w_related_core runs the related-document pipeline without checking the
-// related_document_enabled setting. Callers that expose a separate switch (for
-// example category suggestions) can use the same search, redirect and ACL
-// filtering while keeping their own setting.
 func Api_w_related_core(config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -116,19 +104,14 @@ func Api_w_related_core_with_db(db *sql.DB, config tool.Config, doc_name string,
 		return Api_w_related_result{}, tool.Api_error_general("invalid document")
 	}
 
-	// Enforce the source ACL here so direct API callers do not rely on View_w or Api_w_raw to authorize the document.
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
 		return Api_w_related_result{}, tool.Api_error_require_auth("")
 	}
 
-	// These are successful no-result cases, not processing failures.
 	if raw_data == "" || Related_is_namespace(doc_name) {
 		return Empty_related_result(), nil
 	}
 
-	// §1 explicit redirect-source exclusion: a document that is (or looks like) a /w_from redirect source must not get
-	// related search even though status==200 && raw_data != "" there. Uses only the `link` column to avoid Get_back_redirect's
-	// title/target conflation (§1). View_w already redirects plain `/w/<source>` before this code, but /w_from/ reaches it.
 	redirect_source_set, err := Query_related_redirects(db, []string{doc_name})
 	if err != nil {
 		return Related_failure_result("redirect source lookup", err)
@@ -137,7 +120,7 @@ func Api_w_related_core_with_db(db *sql.DB, config tool.Config, doc_name string,
 		return Empty_related_result(), nil
 	}
 
-	candidates, err := tool.Search_index_related(doc_name, raw_data) // readiness + lock handled internally (§4)
+	candidates, err := tool.Search_index_related(doc_name, raw_data)
 	if err != nil {
 		return Related_failure_result("Bleve search", err)
 	}
@@ -147,7 +130,7 @@ func Api_w_related_core_with_db(db *sql.DB, config tool.Config, doc_name string,
 		related_ids = append(related_ids, candidate.ID)
 	}
 
-	redirect_set, err := Query_related_redirects(db, related_ids) // §6 redirect-source exclusion (§2 batch query)
+	redirect_set, err := Query_related_redirects(db, related_ids)
 	if err != nil {
 		return Related_failure_result("redirect candidate lookup", err)
 	}
@@ -159,8 +142,6 @@ func Api_w_related_core_with_db(db *sql.DB, config tool.Config, doc_name string,
 	return Api_w_related_result{Response: tool.Api_status_ok, Data: result}, nil
 }
 
-// Empty_related_result : consistent success shape for excluded sources — same response/data keys as the happy path,
-// so every caller validates uniformly. §16 never returns an unkeyed empty map.
 func Empty_related_result() Api_w_related_result {
 	return Api_w_related_result{Response: tool.Api_status_ok, Data: []string{}}
 }

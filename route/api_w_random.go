@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_random_result는 무작위 문서 결과다.
 type Api_w_random_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

@@ -18,8 +18,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// file_db_storage_setup 은 file_storage = db 모드의 위키를 만들고
-// 업로드/조회/삭제에 필요한 최소 권한을 심는다.
 func file_db_storage_setup(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -173,7 +171,6 @@ func Test_file_db_storage_chunk_and_seek(t *testing.T) {
 	}
 	defer reader.Close()
 
-	// http.ServeContent가 하는 것과 같은 방식으로 크기를 구한다.
 	size, err := reader.Seek(0, io.SeekEnd)
 	if err != nil {
 		t.Fatalf("seek end: %v", err)
@@ -351,7 +348,6 @@ func Test_file_db_storage_reads_legacy_local_files(t *testing.T) {
 		t.Fatalf("seed legacy document: %v", err)
 	}
 
-	// 저장 모드가 DB여도 예전 로컬 파일은 계속 읽을 수 있어야 한다.
 	if exist := route.Api_image_exist(storage_name); !exist.Exists() {
 		t.Fatalf("legacy local file not reported: %v", exist)
 	}
@@ -369,7 +365,6 @@ func Test_file_db_storage_reads_legacy_local_files(t *testing.T) {
 func Test_file_db_storage_allows_files_over_16mb(t *testing.T) {
 	db := file_db_storage_setup(t)
 
-	// DB 저장 모드에는 별도 상한이 없고 관리자 업로드 한도만 적용된다.
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('upload','20','')"); err != nil {
 		t.Fatalf("seed upload limit: %v", err)
 	}
@@ -406,7 +401,6 @@ func Test_file_first_init_defaults_to_db_storage(t *testing.T) {
 		t.Fatalf("storage type after First_init = %q, want db", got)
 	}
 
-	// 관리자가 로컬을 명시적으로 고른 상태에서 다시 실행해도 덮어쓰지 않는다.
 	if _, err := db.Exec("update other set data = '' where name = 'file_storage'"); err != nil {
 		t.Fatalf("set local storage: %v", err)
 	}
@@ -424,7 +418,6 @@ func Test_file_db_storage_local_mode_reads_db_blobs(t *testing.T) {
 		t.Fatal("upload failed")
 	}
 
-	// 로컬 모드로 되돌려도 DB에 남아 있는 파일은 계속 읽혀야 한다.
 	if _, err := db.Exec("update other set data = '' where name = 'file_storage'"); err != nil {
 		t.Fatalf("switch to local: %v", err)
 	}

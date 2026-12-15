@@ -10,17 +10,10 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_v5_sqlite_read_during_write runs the V5 external-host read paths while a
-// write transaction holds the lock, and asserts the reads complete within a
-// bounded time with a valid response. WAL read/write concurrency means the read
-// path must not stall on the write lock; a hang or a panic (a 500-style
-// failure) indicates a regression.
 func Test_v5_sqlite_read_during_write(t *testing.T) {
 	db := Setup_query_api_db(t)
 	defer tool.DB_close(db)
 
-	// Bind admin_ip to the owner group (grants setting_backlink, needed by
-	// route.Api_external_all_hosts) — mirrors the existing query-API tests.
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed %v: %v", q, err)
@@ -36,7 +29,6 @@ func Test_v5_sqlite_read_during_write(t *testing.T) {
 	var panicCount int64
 	start := time.Now()
 
-	// Concurrent writer: hold a write transaction for `hold`.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -50,8 +42,6 @@ func Test_v5_sqlite_read_during_write(t *testing.T) {
 		time.Sleep(hold)
 	}()
 
-	// V5 read paths race the writer. Each read opens its own DB connection,
-	// mirroring the HTTP handler path.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -60,7 +50,7 @@ func Test_v5_sqlite_read_during_write(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		// exact-host + case normalization (V5 fix 1-2).
+
 		r := route.Api_external_docs_for_host(anon, "1", "https://example.com/Page")
 		if r.Response != tool.Api_status_ok {
 			t.Errorf("docs_for_host response=%v (want ok)", r)
@@ -69,7 +59,7 @@ func Test_v5_sqlite_read_during_write(t *testing.T) {
 		if r.Response != tool.Api_status_ok {
 			t.Errorf("docs_for_host case response=%v (want ok)", r.Response)
 		}
-		// all-hosts / batched IN paging (V5 fix 4; requires setting_backlink).
+
 		r = route.Api_external_all_hosts(admin, "1")
 		if r.Response != tool.Api_status_ok {
 			t.Errorf("all_hosts response=%v (want ok)", r.Response)

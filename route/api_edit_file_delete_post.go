@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_file_delete_result는 파일 삭제 성공 결과다(추가 data 없음).
 type Api_file_delete_result struct {
 	Response tool.Api_status `json:"response"`
 }

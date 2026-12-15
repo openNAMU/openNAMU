@@ -61,8 +61,6 @@ func Macromark_is_escaped_source[T ~string | ~[]byte](data T, index int) bool {
 	return backslash_count%2 == 1
 }
 
-// Macromark_call_end reports the end offset of a macro call that starts at
-// index, or -1 when the text there is not a call.
 func Macromark_call_end(data string, index int) int {
 	call := Macromark_parse_call_at(data, index)
 	if call == nil {

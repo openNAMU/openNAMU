@@ -8,7 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Api_w_render_result는 렌더 결과다.
 type Api_w_render_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`
@@ -46,7 +45,6 @@ func Api_w_render(config tool.Config, doc_name string, raw_data string, render_t
 		raw_data = saved_data
 	}
 
-	// Keep the server-derived requester separate from the client option map.
 	data := markup.Get_render_with_requester(db, doc_name, raw_data, render_type, parameter_data, config.IP)
 	if render_type != "backlink" {
 		rendered_data := data["data"]

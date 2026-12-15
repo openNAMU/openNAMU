@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// Test_Normalize_external_host covers the V5 hostname rules: http/https only,
-// hostname extracted (scheme/path/query/fragment/port dropped), lowercased,
-// trailing DNS dot stripped, userinfo/invalid/IPv4/IPv6/localhost rejected.
 func Test_Normalize_external_host(t *testing.T) {
 	total253 := strings.Join([]string{
 		strings.Repeat("a", 63),
@@ -29,7 +26,7 @@ func Test_Normalize_external_host(t *testing.T) {
 		in   string
 		want string
 	}{
-		// V5 spec table (hostname, not full URL).
+
 		{"canonical hostname", "https://EXAMPLE.COM/Article", "example.com"},
 		{"http query fragment path", "http://EXAMPLE.com/path?query=1#frag", "example.com"},
 		{"path case ignored", "https://Example.Com/path", "example.com"},
@@ -45,14 +42,14 @@ func Test_Normalize_external_host(t *testing.T) {
 		{"bad port (99999)", "http://example.com:99999/...", ""},
 		{"bad port (0)", "http://example.com:0/a", ""},
 		{"bad port (65536)", "http://example.com:65536/a", ""},
-		// DNS-only: IP addresses and localhost are not domains.
+
 		{"ipv4 excluded", "https://192.168.1.1/a", ""},
 		{"ipv4 private excluded", "https://10.0.0.1/a", ""},
 		{"ipv6 excluded", "https://[::1]/a", ""},
 		{"ipv6 excluded 2", "https://[2001:db8::1]/a", ""},
 		{"localhost excluded", "https://localhost/a", ""},
 		{"valid two-label domain", "http://example.net/a", "example.net"},
-		// Invalid DNS shape.
+
 		{"leading hyphen excluded", "https://-example.com/a", ""},
 		{"trailing hyphen label excluded", "https://example-.com/a", ""},
 		{"consecutive dots excluded", "https://example..com/a", ""},
@@ -64,18 +61,15 @@ func Test_Normalize_external_host(t *testing.T) {
 		{"non http scheme mailto excluded", "mailto:user@example.com", ""},
 		{"empty string excluded", "", ""},
 		{"percent encoded host invalid", "https://exam%2Ecom/a", ""},
-		// IDN is normalized to Punycode (golang.org/x/net/idna.ToASCII),
-		// not rejected. Mixed case is lower-cased.
+
 		{"idn normalized to punycode", "https://예.커/a", "xn--2j5b.xn--ve7b"},
 		{"idn multi-label normalized to punycode", "https://한국어.도메인.kr/a", "xn--3e0bk47br7k.xn--hq1bm8jm9l.kr"},
 		{"idn mixed case lowercased", "https://예.커.KR/a", "xn--2j5b.xn--ve7b.kr"},
-		// Multi-level public suffixes are stored as the full hostname (no
-		// eTLD+1 reduction; publicsuffix is not used for storage).
+
 		{"co.kr stored as full hostname", "https://example.co.kr/a", "example.co.kr"},
 		{"co.uk stored as full hostname", "https://example.co.uk/a", "example.co.uk"},
 		{"subdomain of co.uk stored as full hostname", "https://sub.example.co.uk/a", "sub.example.co.uk"},
-		// DNS length limits (checked on the ASCII/Punycode host): total 253,
-		// per-label 63.
+
 		{"label 64 too long", "https://" + strings.Repeat("a", 64) + ".com/a", ""},
 		{"label 63 ok", "https://" + strings.Repeat("a", 63) + ".com/a", strings.Repeat("a", 63) + ".com"},
 		{"total 253 ok", "https://" + total253 + "/a", total253},
@@ -88,8 +82,6 @@ func Test_Normalize_external_host(t *testing.T) {
 	}
 }
 
-// Test_Normalize_external_host_www_distinct verifies that a host with and
-// without "www" are distinct (no public-suffix stripping).
 func Test_Normalize_external_host_www_distinct(t *testing.T) {
 	if got := backlink.Normalize_external_host("https://www.example.com/"); got != "www.example.com" {
 		t.Errorf("www example = %q, want %q", got, "www.example.com")
@@ -99,9 +91,6 @@ func Test_Normalize_external_host_www_distinct(t *testing.T) {
 	}
 }
 
-// Test_Get_backlink_markdown covers markdown bracketed and autolink external
-// links (now hostname-based) plus code-block exclusion and the V4 "s"
-// autolink regex bug fix.
 func Test_Get_backlink_markdown(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -431,8 +420,7 @@ func Test_Normalize_link_internal(t *testing.T) {
 		{"plain internal", "RealTarget", "RealTarget"},
 		{"category", "category:Main", "category:Main"},
 		{"category korean", "분류:Main", "category:Main"},
-		// backlink.Normalize_link does not strip relative paths; that is
-		// backlink.Normalize_markdown_link's job.
+
 		{"relative kept by backlink.Normalize_link", "./foo", "./foo"},
 		{"internal path", "sub/dir", "sub/dir"},
 		{"external http not internal", "https://example.com/a", ""},
@@ -445,8 +433,6 @@ func Test_Normalize_link_internal(t *testing.T) {
 	}
 }
 
-// Test_Normalize_markdown_link verifies markdown relative-path stripping,
-// which is separate from backlink.Normalize_link.
 func Test_Normalize_markdown_link(t *testing.T) {
 	cases := []struct {
 		name string

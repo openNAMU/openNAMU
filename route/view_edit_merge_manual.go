@@ -4,8 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// View_edit_merge_manual opens the normal editor with the merge preview text
-// loaded, so the user can edit it manually before saving.
 func View_edit_merge_manual(config tool.Config, doc_name string, data string, send string, merge_note string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

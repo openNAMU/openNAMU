@@ -12,12 +12,9 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_sitemap_xml_db seeds documents whose titles contain XML special
-// characters and returns the working directory holding the generated files.
 func Setup_sitemap_xml_db(t *testing.T) *sql.DB {
 	t.Helper()
 
-	// Make_sitemap writes the sitemap files into the working directory.
 	t.Chdir(t.TempDir())
 
 	db_dir := filepath.Join(t.TempDir(), "db")
@@ -53,7 +50,6 @@ func Setup_sitemap_xml_db(t *testing.T) *sql.DB {
 	return db
 }
 
-// Sitemap_xml_parse walks the document and returns the first parse error.
 func Sitemap_xml_parse(t *testing.T, data string) error {
 	t.Helper()
 
@@ -69,8 +65,6 @@ func Sitemap_xml_parse(t *testing.T, data string) error {
 	}
 }
 
-// Test_sitemap_escapes_xml_special_characters locks the fix for the generated
-// sitemap XML that broke on document titles containing "&".
 func Test_sitemap_escapes_xml_special_characters(t *testing.T) {
 	db := Setup_sitemap_xml_db(t)
 	defer tool.DB_close(db)
@@ -104,15 +98,12 @@ func Test_sitemap_escapes_xml_special_characters(t *testing.T) {
 		}
 	}
 
-	// 이스케이프되지 않은 & 가 다시 들어가면 XML 파싱이 실패해야 한다.
 	broken := strings.Replace(part, "AT&amp;T", "AT&T", 1)
 	if err := Sitemap_xml_parse(t, broken); err == nil {
 		t.Fatalf("expected a parse error for an unescaped &")
 	}
 }
 
-// Test_sitemap_without_domain_stays_valid covers the relative URL mode used
-// when the domain setting is excluded from the sitemap.
 func Test_sitemap_without_domain_stays_valid(t *testing.T) {
 	db := Setup_sitemap_xml_db(t)
 	defer tool.DB_close(db)

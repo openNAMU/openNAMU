@@ -8,7 +8,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_history_report_result는 리비전 신고 결과다.
 type Api_history_report_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data,omitempty"`

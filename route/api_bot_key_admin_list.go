@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bot_key_admin_list returns every bot key for the owner admin page.
 func Api_bot_key_admin_list(config tool.Config) Api_bot_key_list_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

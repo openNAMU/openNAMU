@@ -14,8 +14,6 @@ import (
 const thread_secret_marker = "THREAD-MARKER-771"
 const thread_public_marker = "PUBLIC-THREAD-551"
 
-// Setup_thread_document_acl_db builds a wiki with a public and a view-restricted
-// document, each with one discussion thread.
 func Setup_thread_document_acl_db(t *testing.T) (*sql.DB, string, string) {
 	t.Helper()
 
@@ -77,7 +75,6 @@ func Setup_thread_document_acl_db(t *testing.T) (*sql.DB, string, string) {
 	return db, thread_code("SecretDoc"), thread_code("PublicDoc")
 }
 
-// Thread_result_text flattens an API payload for substring checks.
 func Thread_topic_api_data(config tool.Config, topic_num string) any {
 	result, _ := route.Api_topic(config, "", topic_num, "", "")
 	return result
@@ -106,9 +103,6 @@ func Contains_text(text string, needle string) bool {
 	return false
 }
 
-// Test_thread_reads_require_document_view_permission locks the fix for the
-// discussion readers that only checked the board permission and exposed
-// threads of view-restricted documents.
 func Test_thread_reads_require_document_view_permission(t *testing.T) {
 	db, secret_code, public_code := Setup_thread_document_acl_db(t)
 	defer tool.DB_close(db)
@@ -129,7 +123,7 @@ func Test_thread_reads_require_document_view_permission(t *testing.T) {
 		{name: "owner", config: owner, can_view_doc: true},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
-			// 스레드 본문/댓글을 그대로 돌려주는 경로
+
 			content_reads := []struct {
 				name   string
 				secret any
@@ -168,7 +162,6 @@ func Test_thread_reads_require_document_view_permission(t *testing.T) {
 				}
 			}
 
-			// 스레드 메타데이터(문서/제목)를 돌려주는 경로
 			meta_reads := []struct {
 				name   string
 				secret any
@@ -197,7 +190,6 @@ func Test_thread_reads_require_document_view_permission(t *testing.T) {
 				}
 			}
 
-			// 목록 계열
 			list_reads := map[string]string{
 				"board list":     Thread_result_text(t, route.Api_bbs(test_case.config, "-1", "1", "").Data),
 				"recent discuss": Thread_result_text(t, route.Api_list_recent_discuss(test_case.config, "50", "1", "normal").Data),

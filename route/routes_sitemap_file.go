@@ -18,10 +18,6 @@ func Register_sitemap_file_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "application/xml; charset=utf-8", []byte(data))
 	})
 
-	// gin v1.12 interprets a param name up to the end of the segment, so the
-	// pattern "/sitemap_:num.xml" makes the param name "num.xml" and
-	// c.Param("num") always stays empty. The pattern must end with ":num" and
-	// the ".xml" suffix is validated in the handler instead.
 	r.GET("/sitemap_:num", func(c *gin.Context) {
 		num_data := c.Param("num")
 		if !strings.HasSuffix(num_data, ".xml") {

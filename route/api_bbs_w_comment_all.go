@@ -49,7 +49,6 @@ func Bbs_comment_page_data(db *sql.DB, config tool.Config, sub_code string, alre
 	}
 }
 
-// Api_bbs_comment_list_result는 댓글 목록 결과다.
 type Api_bbs_comment_list_result struct {
 	Response tool.Api_status     `json:"response"`
 	Data     []map[string]string `json:"data"`

@@ -7,9 +7,6 @@ import (
 	"encoding/hex"
 )
 
-// Vote_is_secret reports whether the vote type stores voter identities only as
-// salted hashes. Existing public and private vote types keep their old
-// behaviour.
 func Vote_is_secret(vote_type string) bool {
 	return vote_type == "secret_open" || vote_type == "secret_close"
 }
@@ -37,8 +34,6 @@ func Vote_user_exists(db *sql.DB, id string, vote_type string, identity string) 
 	)
 }
 
-// Vote_owner_matches checks the hashed owner for new secret votes and falls
-// back to the legacy raw open_user row for existing votes.
 func Vote_owner_matches(db *sql.DB, id string, identity string) bool {
 	owner_hash := Get_vote_value(db, id, "open_user_hash")
 	if owner_hash != "" {

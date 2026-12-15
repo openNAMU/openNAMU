@@ -13,8 +13,6 @@ import (
 
 const file_replace_acl_doc = "file:Logo.png"
 
-// Setup_file_replace_acl_db builds a wiki with a file page whose edit ACL is
-// limited to the owner group, and returns the stored file path.
 func Setup_file_replace_acl_db(t *testing.T) (*sql.DB, string) {
 	t.Helper()
 
@@ -38,7 +36,6 @@ func Setup_file_replace_acl_db(t *testing.T) (*sql.DB, string) {
 		}
 	}
 
-	// 기본 설치와 같은 익명 권한과 관리자 그룹
 	exec("insert into alist (name, acl) values ('ip','document')")
 	exec("insert into alist (name, acl) values ('ip','upload')")
 	exec("insert into alist (name, acl) values ('ip','captcha_pass')")
@@ -52,7 +49,6 @@ func Setup_file_replace_acl_db(t *testing.T) (*sql.DB, string) {
 	return db, image_dir
 }
 
-// File_replace_acl_seed_page seeds the file page and the stored bytes.
 func File_replace_acl_seed_page(t *testing.T, db *sql.DB, image_dir string, page_exists bool) string {
 	t.Helper()
 
@@ -106,9 +102,6 @@ func File_replace_acl_upload(t *testing.T, ip string, data []byte, replace bool)
 	return result, api_err
 }
 
-// Test_file_replace_requires_page_edit_permission locks the fix for the upload
-// overwrite path that replaced page files without the page edit permission and
-// without writing any history.
 func Test_file_replace_requires_page_edit_permission(t *testing.T) {
 	db, image_dir := Setup_file_replace_acl_db(t)
 	defer tool.DB_close(db)
@@ -116,7 +109,6 @@ func Test_file_replace_requires_page_edit_permission(t *testing.T) {
 	stored_path := File_replace_acl_seed_page(t, db, image_dir, true)
 	attacker_bytes := []byte("ATTACKER-REPLACED-BYTES")
 
-	// 1. 익명 사용자는 페이지 편집 권한이 없으므로 교체할 수 없다.
 	_, api_err := File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, true)
 	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
 		t.Fatalf("anonymous replace error = %v, want require auth", api_err)
@@ -128,13 +120,11 @@ func Test_file_replace_requires_page_edit_permission(t *testing.T) {
 		t.Fatalf("history rows after blocked replace = %d, want 0", got)
 	}
 
-	// 2. replace를 쓰지 않은 기존 동작은 그대로다.
 	_, api_err = File_replace_acl_upload(t, "1.2.3.4", attacker_bytes, false)
 	if api_err == nil || api_err.Code != "already exist" {
 		t.Fatalf("replace=false error = %v, want already exist", api_err)
 	}
 
-	// 3. 관리자는 교체할 수 있고, 교체 기록이 남는다.
 	_, api_err = File_replace_acl_upload(t, "owner_ip", attacker_bytes, true)
 	if api_err != nil {
 		t.Fatalf("owner replace error = %v, want ok", api_err)
@@ -155,15 +145,12 @@ func Test_file_replace_requires_page_edit_permission(t *testing.T) {
 	}
 }
 
-// Test_file_replace_allows_page_editor keeps the overwrite option usable for
-// requesters that may edit the file page.
 func Test_file_replace_allows_page_editor(t *testing.T) {
 	db, image_dir := Setup_file_replace_acl_db(t)
 	defer tool.DB_close(db)
 
 	stored_path := File_replace_acl_seed_page(t, db, image_dir, true)
 
-	// 페이지 편집 ACL을 두지 않으면 일반 사용자도 편집 권한 범위에서 교체할 수 있다.
 	if _, err := db.Exec("delete from acl where title = ? and type = 'decu'", file_replace_acl_doc); err != nil {
 		t.Fatalf("delete acl: %v", err)
 	}
@@ -181,9 +168,6 @@ func Test_file_replace_allows_page_editor(t *testing.T) {
 	}
 }
 
-// Test_file_replace_orphan_file_needs_delete_permission covers a stored file
-// whose page is gone: replacing it destroys untracked bytes, so it needs the
-// file delete permission.
 func Test_file_replace_orphan_file_needs_delete_permission(t *testing.T) {
 	db, image_dir := Setup_file_replace_acl_db(t)
 	defer tool.DB_close(db)

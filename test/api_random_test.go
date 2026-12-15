@@ -9,16 +9,12 @@ import (
 	"opennamu/route/tool"
 )
 
-// seed_general_doc inserts a non-redirect document into data.
 func seed_general_doc(db *sql.DB, t *testing.T, title string) {
 	if _, err := db.Exec(`insert into data (title, data, type) values (?, '', '')`, title); err != nil {
 		t.Fatalf("seed data %q: %v", title, err)
 	}
 }
 
-// seed_redirect_doc inserts a redirect document: a data row plus a back row
-// of type 'redirect' whose link points at the document, matching
-// Get_document_is_redirect / Get_back_title.
 func seed_redirect_doc(db *sql.DB, t *testing.T, doc, target string) {
 	seed_general_doc(db, t, doc)
 	if _, err := db.Exec(`insert into back (title, link, type, data) values (?, ?, 'redirect', '')`, target, doc); err != nil {
@@ -44,8 +40,6 @@ func Test_api_w_random(t *testing.T) {
 		}
 	})
 
-	// A redirect document must never be selected. With one general doc the
-	// result is deterministic: always the general doc, never the redirect.
 	t.Run("redirects_excluded", func(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
@@ -66,7 +60,6 @@ func Test_api_w_random(t *testing.T) {
 		}
 	})
 
-	// No selectable documents -> clear failure state, not an arbitrary name.
 	t.Run("empty_not_exist", func(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
@@ -80,7 +73,6 @@ func Test_api_w_random(t *testing.T) {
 		}
 	})
 
-	// All docs are redirects -> nothing selectable -> not exist.
 	t.Run("only_redirects_not_exist", func(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
@@ -117,7 +109,6 @@ func Test_api_list_random(t *testing.T) {
 		}
 	})
 
-	// Redirects must be excluded from the list.
 	t.Run("redirects_excluded", func(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
@@ -137,7 +128,6 @@ func Test_api_list_random(t *testing.T) {
 		}
 	})
 
-	// No docs -> empty list.
 	t.Run("empty_list", func(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
@@ -152,8 +142,6 @@ func Test_api_list_random(t *testing.T) {
 	})
 }
 
-// View_w_random reuses the existing error-page path for the no-document case
-// instead of redirecting to an arbitrary name.
 func Test_view_w_random(t *testing.T) {
 	t.Run("found_redirects_to_doc", func(t *testing.T) {
 		db := Setup_rss_db(t, false)
@@ -171,7 +159,6 @@ func Test_view_w_random(t *testing.T) {
 		}
 	})
 
-	// No selectable docs -> error page (not a redirect to "Test").
 	t.Run("empty_error_page", func(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)

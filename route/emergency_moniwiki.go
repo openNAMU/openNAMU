@@ -13,14 +13,11 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// moniwiki_import_skip keeps MoniWiki configuration files out of the wiki.
 var moniwiki_import_skip = map[string]bool{
 	"InterMap":  true,
 	"InterWiki": true,
 }
 
-// moniwiki_import_pragma lists the page instructions MoniWiki reads at the very
-// top of a page. They have no NamuMark equivalent, so they are stripped.
 var moniwiki_import_pragma = []string{
 	"#title", "#action", "#notitle", "#keywords", "#noindex", "#format",
 	"#filter", "#postfilter", "#twinpages", "#notwins", "#nocomment",
@@ -28,10 +25,6 @@ var moniwiki_import_pragma = []string{
 	"#nocache", "#alias", "#linenum", "#nolinenum", "#pragma",
 }
 
-// Emergency_import_moniwiki imports a MoniWiki data directory. Each page is
-// converted from MoniMark to NamuMark and stored through the document backup
-// import path, so history, backlinks, and the search index are handled in one
-// place. When output_path is given the backup JSON is written instead.
 func Emergency_import_moniwiki(db *sql.DB, reader *bufio.Reader, source_path string, output_path string) error {
 	text_dir := strings.TrimSpace(source_path)
 	if text_dir == "" {
@@ -127,8 +120,6 @@ func Emergency_import_moniwiki(db *sql.DB, reader *bufio.Reader, source_path str
 	return nil
 }
 
-// Moniwiki_import_body removes the page instructions at the top of a MoniWiki
-// page and returns the body plus a redirect target when the page is a redirect.
 func Moniwiki_import_body(raw string) (string, string) {
 	raw = strings.TrimPrefix(raw, "\ufeff")
 	raw = strings.ReplaceAll(raw, "\r\n", "\n")

@@ -5,7 +5,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Api_list_markup_result는 문법 목록 결과다.
 type Api_list_markup_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`

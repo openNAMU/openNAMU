@@ -9,13 +9,10 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Setup_macromark_features_db builds a database with MacroMark documents used by
-// the new macro features: [include], [if], [dark]/[white] and [div(class=/tag=)].
 func Setup_macromark_features_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db := Setup_namumark_db(t)
-	// Fresh test databases have no default grants; give the ip group view so
-	// Check_acl("render") behaves like a normal wiki.
+
 	tool.First_init(db)
 	if _, err := db.Exec("insert into alist (name, acl) values ('ip', 'view')"); err != nil {
 		t.Fatalf("seed alist: %v", err)
@@ -41,7 +38,6 @@ func Setup_macromark_features_db(t *testing.T) *sql.DB {
 	return db
 }
 
-// Test_macromark_div_class_and_tag verifies the #!wiki style options on [div].
 func Test_macromark_div_class_and_tag(t *testing.T) {
 	db := Setup_macromark_features_db(t)
 	defer tool.DB_close(db)
@@ -91,8 +87,6 @@ func Test_macromark_div_class_and_tag(t *testing.T) {
 	}
 }
 
-// Test_macromark_if_macro verifies [if(식, 참, 거짓)] uses the documented
-// expression language.
 func Test_macromark_if_macro(t *testing.T) {
 	db := Setup_macromark_features_db(t)
 	defer tool.DB_close(db)
@@ -129,7 +123,6 @@ func Test_macromark_if_macro(t *testing.T) {
 	}
 }
 
-// Test_macromark_theme_blocks verifies [dark]/[white] follow the theme setting.
 func Test_macromark_theme_blocks(t *testing.T) {
 	db := Setup_macromark_features_db(t)
 	defer tool.DB_close(db)
@@ -158,9 +151,6 @@ func Test_macromark_theme_blocks(t *testing.T) {
 	}
 }
 
-// Test_macromark_include_macro verifies [include] inside a MacroMark document:
-// the child is rendered, parameters are substituted, missing documents become
-// links, self includes stop, and the include budget is enforced.
 func Test_macromark_include_macro(t *testing.T) {
 	db := Setup_macromark_features_db(t)
 	defer tool.DB_close(db)

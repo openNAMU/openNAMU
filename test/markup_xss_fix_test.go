@@ -96,8 +96,7 @@ func Test_markup_retirement_legacy_rendering_and_surfaces(t *testing.T) {
 				rendered := markup.Get_render_direct(db, "SafeMarkup", markup_xss_payload, safe_markup, "test", "view")["data"]
 				Markup_xss_assert_escaped(t, "safe renderer "+safe_markup, rendered)
 			}
-			// custom stays retired and fail-closed; html is selectable again for the
-			// trusted phrase surfaces owned by setting_phrase admins and owners.
+
 			if got := route.Setting_markup_normalize("custom"); got != "raw" {
 				t.Errorf("legacy setting markup %q normalized to %q, want raw", "custom", got)
 			}
@@ -112,7 +111,7 @@ func Test_markup_retirement_legacy_rendering_and_surfaces(t *testing.T) {
 				t.Errorf("trusted setting markup html did not pass through: %q", rendered)
 			}
 			Markup_xss_assert_escaped(t, "editor top markup", route.Document_editor_top_render(db, "TrustedHtmlTop"))
-			// Test the document-top setting separately after removing editor-top content.
+
 			seed(`delete from data_set where doc_name = 'TrustedHtmlTop' and set_name = 'document_editor_top'`)
 			if rendered := route.Document_editor_top_render(db, "TrustedHtmlTop"); rendered != markup_xss_payload {
 				t.Errorf("trusted document top markup html did not pass through: %q", rendered)
@@ -220,7 +219,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 			exec(`insert into acl (title, data, type) values ('MarkupWriteTarget', 'prior reason', 'why')`)
 
 			admin_config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
-			// document body markup keeps rejecting the retired values.
+
 			for _, retired := range []string{"html", "custom"} {
 				Markup_xss_api_error(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", "document_markup", retired), "error")
 				got := tool.Get_document_setting_value(db, "MarkupWriteTarget", "document_markup", "")
@@ -239,7 +238,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 					t.Errorf("rejected ACL markup %q partially changed why to %q", retired, got)
 				}
 			}
-			// custom stays rejected on the owner-controlled top markups, html is stored.
+
 			for _, set_name := range []string{"document_top_markup", "document_editor_top_markup"} {
 				Markup_xss_api_error(t, route.Api_w_set_put(admin_config, "MarkupWriteTarget", set_name, "custom"), "error")
 				got := tool.Get_document_setting_value(db, "MarkupWriteTarget", set_name, "")
@@ -316,7 +315,7 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 					t.Errorf("rejected phrase markup %q partially changed bottom body setting: %q, %v", retired, bottom_body_setting, err)
 				}
 			}
-			// phrase admins may select raw html for the global top/bottom phrases.
+
 			phrase_html_result := route.Api_setting_phrase_post(tool.Config{IP: "phrase_admin_ip", Session: &emptySession{}}, map[string]string{
 				"body":               "NEW_BODY_HTML_SETTING",
 				"body_markup":        "html",

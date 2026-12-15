@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_escaped_braces_inside_middles locks the seed behaviour where a colour or
-// size middle may show literal braces through escapes, while a plain code span
-// still closes at the first "}}}".
 func Test_escaped_braces_inside_middles(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -35,7 +32,7 @@ func Test_escaped_braces_inside_middles(t *testing.T) {
 			want:    `<span style="color:red">{{{X</span>`,
 			notWant: []string{"{{{#red \\"},
 		},
-		// 일반 코드 스팬은 escape와 무관하게 첫 }}}에서 닫힌다.
+
 		{
 			source: `{{{\}}}`,
 			want:   `<code>\</code>`,

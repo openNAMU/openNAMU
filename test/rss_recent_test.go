@@ -13,7 +13,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// parse_rss_feed is a struct used to unmarshal and assert on the generated RSS.
 type parse_rss struct {
 	Channel parse_channel `xml:"channel"`
 }
@@ -60,10 +59,6 @@ func contains_str(list []string, target string) bool {
 	return false
 }
 
-// Setup_rss_db builds an in-memory sqlite wiki with the base schema and the
-// permission groups + wiki settings this task relies on. withDomain seeds the
-// wiki "domain" setting (wiki.example.com) when true; when false the feed must
-// fall back to the request host.
 func Setup_rss_db(t *testing.T, withDomain bool) *sql.DB {
 	t.Helper()
 
@@ -86,13 +81,11 @@ func Setup_rss_db(t *testing.T, withDomain bool) *sql.DB {
 		}
 	}
 
-	// permission groups (checked by acl resolution)
 	exec("insert into alist (name, acl) values ('owner', 'owner')")
 	exec("insert into alist (name, acl) values ('admin', 'admin')")
 	exec("insert into alist (name, acl) values ('user', 'user')")
 	exec("insert into alist (name, acl) values ('ip', 'ip')")
 
-	// wiki settings
 	exec(`insert into other (name, data, coverage) values ('name', 'TestWiki', '')`)
 	exec(`insert into other (name, data, coverage) values ('language', 'ko-KR', '')`)
 	exec(`insert into other (name, data, coverage) values ('http_select', 'http', '')`)
@@ -103,10 +96,6 @@ func Setup_rss_db(t *testing.T, withDomain bool) *sql.DB {
 	return db
 }
 
-// seed_change inserts one recent change: a history row (type ” = normal edit)
-// plus the matching rc row (type ” so it is picked up by the default
-// recent-change view, which reads set_type ”). hide is the hide flag ("1" =
-// hidden, "" = public).
 func seed_change(db *sql.DB, t *testing.T, id, title, date, hide string) {
 	_, err := db.Exec(
 		`insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, ?, '')`,
@@ -121,20 +110,14 @@ func seed_change(db *sql.DB, t *testing.T, id, title, date, hide string) {
 	}
 }
 
-// seed_admin creates the "rss_admin" user that the permission resolver maps to
-// the "admin" acl group (via user_set acl=admin + acl_group admin->admin).
 func seed_admin(db *sql.DB, t *testing.T) {
-	// The "admin" group is already seeded in Setup_rss_db; this adds the
-	// "rss_admin" user, mapped to the "admin" group via user_set (id, name='acl', data='admin').
+
 	_, err := db.Exec(`insert into user_set (id, name, data) values ('rss_admin', 'acl', 'admin')`)
 	if err != nil {
 		t.Fatalf("seed admin: %v", err)
 	}
 }
 
-// Test_rss_recent_parsing verifies the feed is valid XML with the expected
-// channel fields and that item titles, links, guids, and pubDate are correct,
-// including Korean and special characters that must survive XML escaping.
 func Test_rss_recent_parsing(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
@@ -181,7 +164,7 @@ func Test_rss_recent_parsing(t *testing.T) {
 		if item.PubDate == "" {
 			t.Fatalf("item %d pubDate empty", i)
 		}
-		// pubDate must be a valid RFC 822 date.
+
 		if !strings.HasPrefix(item.PubDate, "Mon, ") && !strings.HasPrefix(item.PubDate, "Tue, ") &&
 			!strings.HasPrefix(item.PubDate, "Wed, ") && !strings.HasPrefix(item.PubDate, "Thu, ") &&
 			!strings.HasPrefix(item.PubDate, "Fri, ") && !strings.HasPrefix(item.PubDate, "Sat, ") &&
@@ -190,13 +173,11 @@ func Test_rss_recent_parsing(t *testing.T) {
 		}
 	}
 
-	// channel link is the recent change page.
 	if feed.Channel.Link != "http://wiki.example.com/recent_change" {
 		t.Errorf("channel link = %q, want http://wiki.example.com/recent_change", feed.Channel.Link)
 	}
 }
 
-// Test_rss_recent_max_20 verifies the feed never exceeds 20 items.
 func Test_rss_recent_max_20(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
@@ -217,9 +198,6 @@ func Test_rss_recent_max_20(t *testing.T) {
 	}
 }
 
-// Test_rss_recent_hidden_excluded_normal verifies hidden changes are not shown
-// to a normal (non-admin) viewer. For a non-admin, the API returns a hidden
-// row as a placeholder (empty title); the view must still skip it.
 func Test_rss_recent_hidden_excluded_normal(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
@@ -238,15 +216,12 @@ func Test_rss_recent_hidden_excluded_normal(t *testing.T) {
 	if contains_str(titles, "Hidden Doc") {
 		t.Fatalf("hidden doc leaked to non-admin: %v", titles)
 	}
-	// raw-xml check: the hidden title must not appear anywhere.
+
 	if strings.Contains(xml_out, "Hidden Doc") {
 		t.Fatalf("raw xml contains hidden doc title")
 	}
 }
 
-// Test_rss_recent_hidden_excluded_admin is the stronger case: an admin gets
-// the full hidden row (non-empty title, hide='1') from the API. The view must
-// filter it out using the hide flag, not an empty-title heuristic.
 func Test_rss_recent_hidden_excluded_admin(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
@@ -256,8 +231,6 @@ func Test_rss_recent_hidden_excluded_admin(t *testing.T) {
 	seed_change(db, t, "1", "Visible Doc", "2026-10-19 12:00:00", "")
 	seed_change(db, t, "2", "Hidden Doc", "2026-10-19 11:00:00", "1")
 
-	// "rss_admin" resolves to the "admin" acl group, which grants the
-	// hidden-records permission, so the API returns the hidden row with full data.
 	config := tool.Config{IP: "rss_admin"}
 	xml_out := route.View_rss_recent(config, "ignored.local")
 	feed := parse_rss_xml(t, xml_out)
@@ -274,8 +247,6 @@ func Test_rss_recent_hidden_excluded_admin(t *testing.T) {
 	}
 }
 
-// Test_rss_recent_empty verifies a feed with zero changes is still valid XML
-// and has no items.
 func Test_rss_recent_empty(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
@@ -293,9 +264,6 @@ func Test_rss_recent_empty(t *testing.T) {
 	}
 }
 
-// Test_rss_recent_domain_fallback verifies that when the wiki domain setting is
-// unset, the feed uses the request Host (as an absolute URL) instead of a
-// proxy header.
 func Test_rss_recent_domain_fallback(t *testing.T) {
 	db := Setup_rss_db(t, false)
 	defer tool.DB_close(db)

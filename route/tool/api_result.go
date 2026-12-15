@@ -1,8 +1,5 @@
 package tool
 
-// API가 map[string]any를 반환하는 동안, 호출부에서 타입 단언을 직접 쓰지 않도록
-// 값과 성공 여부를 함께 돌려주는 접근자들이다. 실패 시 zero value와 false를 준다.
-
 func Get_api_result_response(result map[string]any) (string, bool) {
 	return Get_api_result_string(result, "response")
 }

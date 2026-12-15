@@ -82,7 +82,6 @@ func Test_User_register_post_keeps_invite_requirement_for_others(t *testing.T) {
 		t.Fatalf("missing invite resolve = (%q, %q), want invite error", error_name, resolved_hash)
 	}
 
-	// Bypass CAPTCHA so the invite requirement itself is exercised.
 	if _, err := db.Exec("insert into alist (name, acl) values ('ip', 'admin_default_feature')"); err != nil {
 		t.Fatalf("grant captcha bypass: %v", err)
 	}

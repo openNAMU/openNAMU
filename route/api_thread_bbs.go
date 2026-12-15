@@ -8,7 +8,6 @@ import (
 
 const thread_bbs_id = "-1"
 
-// Api_thread_bbs reads discussion comments from the thread BBS.
 func Api_thread_bbs(config tool.Config, tool_name string, topic_num string, s_num string, e_num string) (Api_bbs_comment_list_result, *tool.Api_error) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -85,7 +84,6 @@ func Thread_bbs_root_exists(db *sql.DB, topic_num string) bool {
 	)
 }
 
-// Api_thread_bbs_length_result는 토론 댓글 수 결과다.
 type Api_thread_bbs_length_result struct {
 	Response tool.Api_status `json:"response"`
 	Comment  string          `json:"comment"`
@@ -93,21 +91,16 @@ type Api_thread_bbs_length_result struct {
 	Data     int             `json:"data"`
 }
 
-// Api_thread_bbs_not_exist_result preserves the legacy thread not-exist shape.
 type Api_thread_bbs_not_exist_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`
 }
 
-// Api_thread_bbs_length_blocked carries the legacy pre-length early responses.
 type Api_thread_bbs_length_blocked struct {
 	Denied  *Api_bbs_comment_list_result
 	Missing *Api_thread_bbs_not_exist_result
 }
 
-// Api_thread_bbs_length_check preserves the legacy pre-length early returns of
-// Api_thread_bbs: not-exist carries data "thread", authorization failures carry
-// an empty comment list.
 func Api_thread_bbs_length_check(config tool.Config, topic_num string) (Api_thread_bbs_length_blocked, bool) {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

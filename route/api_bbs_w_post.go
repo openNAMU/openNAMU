@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_post_result는 게시판 글/댓글 쓰기 결과다.
 type Api_bbs_post_result struct {
 	Response            tool.Api_status `json:"response"`
 	Data                string          `json:"data,omitempty"`

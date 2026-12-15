@@ -78,8 +78,6 @@ func Test_Scss_compile_and_import_cache(t *testing.T) {
 		t.Fatalf("cached CSS = %q (ok=%v), want the first compile", cached, ok)
 	}
 
-	// Changing an imported partial must invalidate the cache even when the entry
-	// stylesheet itself is untouched.
 	partial_path := write_scss_view(t, "scss_compile_test/css/_vars.scss", "$accent: #123456;\n")
 	future := time.Now().Add(2 * time.Second)
 	if err := os.Chtimes(partial_path, future, future); err != nil {
@@ -235,7 +233,6 @@ func Test_Scss_error_retry_after_source_change(t *testing.T) {
 		t.Fatal("broken SCSS unexpectedly compiled")
 	}
 
-	// A fixed source must be retried immediately, not after the error TTL.
 	file_path := write_scss_view(t, view_path, `.a { color: red; }`)
 	future := time.Now().Add(2 * time.Second)
 	if err := os.Chtimes(file_path, future, future); err != nil {

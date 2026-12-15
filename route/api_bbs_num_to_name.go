@@ -5,7 +5,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_num_to_name_result는 게시판 이름 결과다.
 type Api_bbs_num_to_name_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

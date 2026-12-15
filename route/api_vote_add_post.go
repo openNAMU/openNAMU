@@ -11,7 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_vote_add_result는 투표 생성 결과다.
 type Api_vote_add_result struct {
 	Response tool.Api_status `json:"response"`
 	Id       string          `json:"data,omitempty"`

@@ -7,9 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_issue_2038_point_grant_and_recover covers the remaining item of
-// issue #2038: admins may grant points and recover them with a negative
-// amount, while the stored balance never drops below zero.
 func Test_issue_2038_point_grant_and_recover(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)

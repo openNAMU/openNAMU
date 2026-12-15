@@ -20,21 +20,17 @@ import (
 	"opennamu/route/tool"
 )
 
-// ---- measurement config ----
-
 type measureConfig struct {
 	name          string
 	keeper        bool
 	writers       int
 	readers       int
 	iters         int
-	churn         bool // true=per-iteration DB (prod-like); false=per-worker pool
-	journal       bool // true=per-conn _pragma=journal_mode(WAL); false=C2 (busy_timeout only)
-	serviceWriter bool // true=model service write APIs: panic(err) on DB_transaction error
-	growWAL       bool // write a batch of rows before the loop to grow the WAL
+	churn         bool
+	journal       bool
+	serviceWriter bool
+	growWAL       bool
 }
-
-// ---- event record (one line of JSONL per failure) ----
 
 type event struct {
 	RunID      string `json:"run_id"`
@@ -67,14 +63,11 @@ type event struct {
 	WaitCount  int    `json:"wait_count"`
 }
 
-// ---- measurement state ----
-
 var (
 	mu      sync.Mutex
 	mEvents []string
 )
 
-// envInfo returns the environment metadata recorded per run.
 func envInfo() map[string]string {
 	return map[string]string{
 		"go":     runtime.Version(),
@@ -84,8 +77,6 @@ func envInfo() map[string]string {
 	}
 }
 
-// sqliteCode returns (code, msg) using errors.As to *sqlite.Error, with a
-// numeric fallback. 5=SQLITE_BUSY, 261=SQLITE_BUSY_RECOVERY, 517=SNAPSHOT.
 func sqliteCode(err any) (int, string) {
 	msg := fmt.Sprintf("%v", err)
 	var se *sqlite.Error
@@ -102,8 +93,6 @@ func sqliteCode(err any) (int, string) {
 	return -1, msg
 }
 
-// framesToPhase walks the current frames and returns (phase, fn, file, line,
-// stackString) for the frame relevant to a failure.
 func framesToPhase(skip int) (string, string, string, int, string) {
 	pc := make([]uintptr, 128)
 	n := runtime.Callers(skip, pc)
@@ -165,7 +154,6 @@ func maxInt(a, b int) int {
 	return b
 }
 
-// walInfo reads the WAL file size and PRAGMAs for the given db file.
 func walInfo(dbFile string) (bytes int64, pageSize int64, autochk int) {
 	if st, err := os.Stat(dbFile + "-wal"); err == nil {
 		bytes = st.Size()
@@ -188,14 +176,11 @@ func walInfo(dbFile string) (bytes int64, pageSize int64, autochk int) {
 	return
 }
 
-// connStats returns the pool stats for a *sql.DB.
 func connStats(db *sql.DB) (int, int, int, int) {
 	s := db.Stats()
 	return s.OpenConnections, s.InUse, s.Idle, int(s.WaitCount)
 }
 
-// runMeasure drives the per-request churn scenario and writes raw JSONL events to
-// ../tmp/ (project root). Returns the output path.
 func runMeasure(t *testing.T, o measureConfig) string {
 	outPath := filepath.Join("../tmp", fmt.Sprintf("residual_round2_%s_%d.jsonl",
 		sanitize(o.name), time.Now().UnixNano()%100000))
@@ -331,8 +316,6 @@ func runMeasure(t *testing.T, o measureConfig) string {
 	}
 	wg.Wait()
 
-	// data-integrity invariant: the DB must be whole after the churn
-	// (no partial writes, no corruption).
 	var integ string
 	dbCheck := tool.DB_connect()
 	defer tool.DB_close(dbCheck)
@@ -388,8 +371,6 @@ func writeEvent(f *os.File, ev event) {
 	mu.Unlock()
 	_, _ = f.WriteString(line)
 }
-
-// ---- scenario tests ----
 
 func Test_measure_A_original_4w4r_keeper_on(t *testing.T) {
 	if !gated() {
@@ -464,9 +445,6 @@ func Test_measure_D_gomphigh(t *testing.T) {
 	runMeasure(t, measureConfig{name: "D_gomphigh", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
-// Test_residual_diag_positive_control: verifies the diagnostic pipeline by creating
-// a REAL, controlled busy (hold a write lock; second conn with busy_timeout=0 fails
-// with SQLITE_BUSY). This is a DELIBERATE contention, not evidence of the residual.
 func Test_residual_diag_positive_control(t *testing.T) {
 	dir := t.TempDir()
 	dbFile := filepath.Join(dir, "control.db")
@@ -506,7 +484,6 @@ func Test_residual_diag_positive_control(t *testing.T) {
 	}
 }
 
-// Test_measure_A_large_4w4r: larger faithful sample (100 iters) for confidence.
 func Test_measure_A_large_4w4r(t *testing.T) {
 	if !gated() {
 		t.Skip("gated")
@@ -517,15 +494,10 @@ func Test_measure_A_large_4w4r(t *testing.T) {
 	})
 }
 
-// gated() lets us run the faithful 30-run re-execution only when explicitly
-// requested (env BUSY_ROUND2_RUN=1) to avoid bloating the default suite.
 func gated() bool {
 	return os.Getenv("BUSY_ROUND2_RUN") == "1"
 }
 
-// openWithDSN opens a raw *sql.DB for the file using the prod DSN (journal_mode(WAL)
-// + busy_timeout=5000) or the experimental DSN (busy_timeout=5000 only, WAL
-// pre-initialized by ensureWAL).
 func openWithDSN(dbFile string, journal bool) *sql.DB {
 	dsn := dbFile + "?_pragma=busy_timeout=5000"
 	if journal {
@@ -538,7 +510,6 @@ func openWithDSN(dbFile string, journal bool) *sql.DB {
 	return db
 }
 
-// ensureWAL puts the file into WAL mode and creates the initial schema.
 func ensureWAL(dbFile string) error {
 	db, err := sql.Open("sqlite", dbFile+"?")
 	if err != nil {

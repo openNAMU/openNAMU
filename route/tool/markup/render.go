@@ -32,8 +32,6 @@ func Get_render(db *sql.DB, doc_name string, data string, render_type string, pa
 	return Get_render_with_requester(db, doc_name, data, render_type, parameter_data, "")
 }
 
-// Get_render_with_requester keeps the authorization identity separate from
-// renderer parameters, which may include client-controlled values.
 func Get_render_with_requester(db *sql.DB, doc_name string, data string, render_type string, parameter_data map[string]any, requester string) map[string]string {
 	markup := tool.Get_document_markup(db, doc_name, "")
 	if render_type == "normal" || render_type == "api_view" || render_type == "api_from" || render_type == "api_include" || render_type == "backlink" {
@@ -53,14 +51,10 @@ func Get_render_direct(db *sql.DB, doc_name string, data string, markup string, 
 	return Get_render_direct_with_requester(db, doc_name, data, markup, render_name, render_type, parameter_data, "")
 }
 
-// Get_render_direct_with_requester passes a server-derived requester to markup
-// features that must authorize document reads. The value is never read from
-// parameter_data.
 func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, markup string, render_name string, render_type string, parameter_data map[string]any, requester string) map[string]string {
 	markup = tool.Normalize_document_markup(markup)
 	if markup == "monimark" {
-		// MoniMark documents are converted to NamuMark and rendered by the NamuMark
-		// renderer, so both markups share one (tested) implementation.
+
 		data = Monimark(data)
 		markup = "namumark"
 	}
@@ -96,8 +90,6 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 		"include":     include,
 	}
 
-	// Include context: the MacroMark-based renderers keep the recursion budget
-	// and the requester in their parameters so nested renders share them.
 	if _, ok := parameter_data[macro.Macromark_include_state_key]; !ok {
 		state_parameter := map[string]any{}
 		for key, value := range parameter_data {
@@ -127,7 +119,7 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 			"include":       include,
 		}, "html", parameter_data).Main()
 		rendered_data := rendered.Data
-		// Block elements keep no break before a closing folding tag.
+
 		rendered_data = strings.ReplaceAll(rendered_data, "</div><br></div></details>", "</div></div></details>")
 
 		if render_type == "setting" {
@@ -238,8 +230,7 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 	}
 
 	rendered_html := render_data.Data
-	// Included fragments are linked by the enclosing page pass, so one page
-	// keeps one link budget and one link per target.
+
 	if !backlink_mode && render_type != "include" {
 		rendered_html = shared.Auto_link_html(db, requester, doc_name, rendered_html)
 	}
@@ -250,23 +241,15 @@ func Get_render_direct_with_requester(db *sql.DB, doc_name string, data string, 
 	}
 }
 
-// Render_namumark_backlink persists NamuMark backlinks through the generic
-// backlink path. Collection rules live in the backlink package so the renderer
-// and the collector stay independent.
 func Render_namumark_backlink(db *sql.DB, doc_name string, data string) map[string]string {
 	return Get_render_direct(db, doc_name, data, "namumark", "", "backlink")
 }
 
-// Init: the MacroMark engine asks this package to render included documents, so
-// the macro package never imports the dispatcher.
 func init() {
 	macro.Macromark_include_resolver = resolve_macromark_include
 	namumark.Namumark_include_render_hook = render_include_other_markup
 }
 
-// resolve_macromark_include renders [include(...)] for the MacroMark and
-// Markdown documents: it normalizes the target, enforces the include budget,
-// checks read permission, and renders the child document as a fragment.
 func resolve_macromark_include(db *sql.DB, doc_name string, requester string, target string, parameters map[string]any, depth int, counts map[string]int) (string, bool) {
 	if db == nil || target == "" {
 		return "", false
@@ -310,8 +293,7 @@ func resolve_macromark_include(db *sql.DB, doc_name string, requester string, ta
 	}
 	child_markup := tool.Normalize_document_markup(tool.Get_document_markup(db, actual, "document"))
 	if child_markup != "namumark" && child_markup != "namumark_beta" {
-		// Only the NamuMark renderer expands @parameter@ itself; other markups
-		// receive the substituted text here.
+
 		include_data = shared.Namumark_render_parameter_data(include_data, child_parameter)
 	}
 	rendered := Get_render_direct_with_requester(db, actual, include_data, child_markup, "", "include", child_parameter, requester)
@@ -322,9 +304,6 @@ func resolve_macromark_include(db *sql.DB, doc_name string, requester string, ta
 	return rendered_data, true
 }
 
-// render_include_other_markup renders an included document that uses another
-// markup (MacroMark, Markdown, ...). The NamuMark renderer calls it through a
-// hook to avoid importing the dispatcher.
 func render_include_other_markup(db *sql.DB, doc_name string, requester string, actual string, parameter map[string]any, depth int, counts map[string]int) (string, bool) {
 	if db == nil || depth >= 8 {
 		return "", false

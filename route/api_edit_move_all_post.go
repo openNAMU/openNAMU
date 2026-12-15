@@ -30,7 +30,6 @@ func Move_bbs_index_update(db *sql.DB, doc_name string) {
 	}
 }
 
-// Api_edit_move_all_result는 문서 일괄 이동 결과다.
 type Api_edit_move_all_result struct {
 	Response    tool.Api_status `json:"response"`
 	Moved_count int             `json:"data"`

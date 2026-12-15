@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// View_w_blame renders the per line attribution of a document.
 func View_w_blame(config tool.Config, doc_name string, rev string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

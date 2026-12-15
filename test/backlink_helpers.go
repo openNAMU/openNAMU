@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// hasBacklink reports whether the back table holds a row for the given link
-// whose title matches the given title. On SQLite the test DB's BINARY collation
-// makes the comparison byte-exact.
 func hasBacklink(db *sql.DB, link, title string, t *testing.T) bool {
 	var c int
 	if err := db.QueryRow(

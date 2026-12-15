@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_w_result는 게시글 데이터 결과다.
 type Api_bbs_w_result struct {
 	Response tool.Api_status   `json:"response"`
 	Data     map[string]string `json:"data"`

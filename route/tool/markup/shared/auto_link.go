@@ -11,10 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Auto_link links plain text to documents that already exist. It is opt-in: the
-// site setting "auto_link" must be on, and the requester must be allowed to view
-// the target document.
-
 const (
 	auto_link_default_text_limit = 100000
 	auto_link_default_max_count  = 10
@@ -24,7 +20,6 @@ const (
 	auto_link_cache_ttl          = 60 * time.Second
 )
 
-// Auto_link_exclude_prefix keeps namespace documents out of the candidate set.
 var Auto_link_exclude_prefix = []string{
 	"file:", "파일:",
 	"category:", "분류:",
@@ -32,7 +27,6 @@ var Auto_link_exclude_prefix = []string{
 	"template:", "틀:",
 }
 
-// Auto_link_setting is the resolved configuration of one render.
 type Auto_link_setting struct {
 	Enabled   bool
 	TextLimit int
@@ -41,7 +35,6 @@ type Auto_link_setting struct {
 	SkipOver  int
 }
 
-// Auto_link_setting_get reads the auto link settings with one query.
 func Auto_link_setting_get(db *sql.DB) Auto_link_setting {
 	setting := Auto_link_setting{
 		TextLimit: auto_link_default_text_limit,
@@ -76,8 +69,6 @@ func auto_link_setting_number(value string, default_value int, min_value int, ma
 	return number
 }
 
-// ---- matcher cache ----
-
 type auto_link_matcher struct {
 	patterns []string
 	nodes    []auto_link_node
@@ -94,7 +85,6 @@ var auto_link_cache_matcher *auto_link_matcher
 var auto_link_cache_key string
 var auto_link_cache_time time.Time
 
-// Auto_link_cache_reset drops the cached matcher (tests and setting changes).
 func Auto_link_cache_reset() {
 	auto_link_cache_mutex.Lock()
 	defer auto_link_cache_mutex.Unlock()
@@ -126,7 +116,6 @@ func auto_link_matcher_get(db *sql.DB, setting Auto_link_setting) *auto_link_mat
 	return built
 }
 
-// auto_link_matcher_build reads the candidate titles and builds the automaton.
 func auto_link_matcher_build(db *sql.DB, setting Auto_link_setting) *auto_link_matcher {
 	rows := tool.Query_DB(db, "select title from data order by title limit ?", auto_link_title_limit)
 	defer rows.Close()
@@ -186,7 +175,6 @@ func auto_link_matcher_build(db *sql.DB, setting Auto_link_setting) *auto_link_m
 	return matcher
 }
 
-// Auto_link_title_candidate reports whether a title may be auto linked.
 func Auto_link_title_candidate(title string, min_length int) bool {
 	title = strings.TrimSpace(title)
 	if title == "" || !utf8_length_at_least(title, min_length) {
@@ -200,7 +188,6 @@ func Auto_link_title_candidate(title string, min_length int) bool {
 		}
 	}
 
-	// A title made only of digits and punctuation is too generic to link.
 	has_letter := false
 	for _, letter := range title {
 		if (letter >= '0' && letter <= '9') || letter == ' ' || letter == '.' || letter == '-' || letter == '_' || letter == ',' || letter == '·' {
@@ -247,7 +234,6 @@ type auto_link_match struct {
 	pattern int
 }
 
-// matches returns non overlapping matches, longest first at each position.
 func (matcher *auto_link_matcher) matches(text []rune) []auto_link_match {
 	folded := auto_link_fold(text)
 	found := make([]auto_link_match, 0, 8)
@@ -302,9 +288,6 @@ func (matcher *auto_link_matcher) matches(text []rune) []auto_link_match {
 	return result
 }
 
-// ---- per render state ----
-
-// Auto_link_state tracks the link budget of one document render.
 type Auto_link_state struct {
 	setting   Auto_link_setting
 	matcher   *auto_link_matcher
@@ -319,8 +302,6 @@ type Auto_link_state struct {
 	skip    bool
 }
 
-// New_auto_link_state returns nil when auto linking is off for this render, so
-// the caller can skip the work entirely.
 func New_auto_link_state(db *sql.DB, requester string, page_name string) *Auto_link_state {
 	if db == nil || requester == "" || requester == tool.Invalid_remote_address {
 		return nil
@@ -340,13 +321,10 @@ func New_auto_link_state(db *sql.DB, requester string, page_name string) *Auto_l
 	}
 }
 
-// Auto_link_skip reports whether the document is too large for auto linking.
 func (state *Auto_link_state) Skip_document(length int) bool {
 	return state != nil && state.setting.SkipOver > 0 && length > state.setting.SkipOver
 }
 
-// Segment links documents inside one already HTML-escaped text segment. The
-// empty result means nothing was linked.
 func (state *Auto_link_state) Segment(data string) string {
 	if state == nil || state.skip || data == "" {
 		return ""
@@ -409,8 +387,6 @@ func (state *Auto_link_state) Segment(data string) string {
 	return builder.String()
 }
 
-// auto_link_entity_spans marks the HTML entity ranges in one text segment, so a
-// match never starts or ends inside "&amp;".
 func auto_link_entity_spans(runes []rune) [][2]int {
 	spans := make([][2]int, 0, 4)
 	for index := 0; index < len(runes); index++ {
@@ -440,8 +416,6 @@ func auto_link_span_overlaps(start int, end int, spans [][2]int) bool {
 	return false
 }
 
-// allowed checks the render permission of the target document. The auth info is
-// resolved once per render, and only for candidates that actually link.
 func (state *Auto_link_state) allowed(title string) bool {
 	if state.auth_info == nil {
 		state.auth_info = tool.Get_auth_info(state.db, state.requester)
@@ -450,9 +424,6 @@ func (state *Auto_link_state) allowed(title string) bool {
 	return tool.Check_acl_with_auth(state.db, title, "", "render", state.requester, state.auth_info)
 }
 
-// Auto_link_html applies auto linking to the finished HTML of a render, so every
-// markup (NamuMark, MacroMark, Markdown, ...) shares one implementation.
-// Text inside links, code, preformatted blocks and attributes is never touched.
 func Auto_link_html(db *sql.DB, requester string, page_name string, html string) string {
 	state := New_auto_link_state(db, requester, page_name)
 	if state == nil || html == "" {
@@ -484,7 +455,6 @@ func Auto_link_html(db *sql.DB, requester string, page_name string, html string)
 		}
 		next += index
 
-		// Flush the text in front of the tag.
 		if next > text_start {
 			segment := html[text_start:next]
 			if in_skip() {
@@ -498,7 +468,7 @@ func Auto_link_html(db *sql.DB, requester string, page_name string, html string)
 
 		tag_end := auto_link_tag_end(html, next)
 		if tag_end < 0 {
-			// Not a tag: treat the rest as text.
+
 			builder.WriteString(html[text_start:])
 			text_start = len(html)
 			break
@@ -536,7 +506,6 @@ func Auto_link_html(db *sql.DB, requester string, page_name string, html string)
 	return builder.String()
 }
 
-// auto_link_skip_tag lists the elements whose text must stay literal.
 func auto_link_skip_tag(name string) bool {
 	switch name {
 	case "a", "code", "pre", "syntax", "textarea", "script", "style", "option", "title",
@@ -548,7 +517,6 @@ func auto_link_skip_tag(name string) bool {
 	return false
 }
 
-// auto_link_tag_end returns the index after the tag that starts at start.
 func auto_link_tag_end(html string, start int) int {
 	if strings.HasPrefix(html[start:], "<!--") {
 		if end := strings.Index(html[start:], "-->"); end >= 0 {
@@ -577,7 +545,6 @@ func auto_link_tag_end(html string, start int) int {
 	return -1
 }
 
-// auto_link_tag_name reads the tag name and direction of one tag.
 func auto_link_tag_name(tag string) (string, bool, bool) {
 	body := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(tag, "<"), ">"))
 	closing := strings.HasPrefix(body, "/")

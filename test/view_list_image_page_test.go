@@ -9,7 +9,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// runImageList seeds N image file docs and renders the first image-list page.
 func runImageList(t *testing.T, n int, page string) string {
 	t.Helper()
 	db := Setup_rebuild_db(t)
@@ -24,20 +23,14 @@ func runImageList(t *testing.T, n int, page string) string {
 	return route.View_list_image_page(config, page)
 }
 
-// listImageCount counts list image cells (only rendered images have alt="file:image...").
 func listImageCount(s string) int {
 	return strings.Count(s, `alt="file:image`)
 }
 
-// fileLinkCount counts file-document link cells (href="/w/file%3A...").
 func fileLinkCount(s string) int {
 	return strings.Count(s, `href="/w/file%3A`)
 }
 
-// Test_view_list_image_page_last_row_file_links verifies that the file-document
-// links for the last row are rendered (previously the trailing sub_data was not
-// flushed into render_data), while preserving the existing 4-per-row layout,
-// the 50-per-page pagination, and the "no data" notice.
 func Test_view_list_image_page_last_row_file_links(t *testing.T) {
 	cases := []struct {
 		name       string

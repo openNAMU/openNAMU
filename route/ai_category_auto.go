@@ -13,8 +13,6 @@ import (
 )
 
 const (
-	// Deliberately slow defaults: one document per cycle, with long pauses, so
-	// background classification stays a low-priority maintenance task.
 	ai_category_auto_batch_size    = 1
 	ai_category_auto_add_limit     = 2
 	ai_category_auto_scan_limit    = 500
@@ -26,9 +24,6 @@ const (
 	ai_category_auto_history_actor = "tool:ai_category"
 )
 
-// Start_ai_category_auto starts the optional background classifier. It uses its
-// own lock and goroutine so Ollama calls never block backups, maintenance, or
-// request handling.
 func Start_ai_category_auto() {
 	state_dir, err := tool.Auto_state_dir()
 	if err != nil {
@@ -42,8 +37,6 @@ func Start_ai_category_auto() {
 func ai_category_auto_loop(state_dir string) {
 	lock_path := filepath.Join(state_dir, ".opennamu_ai_category_lock")
 
-	// Do not compete with startup work. The first automatic cycle is intentionally
-	// delayed even when the setting is already enabled.
 	time.Sleep(ai_category_auto_start_delay)
 
 	for {
@@ -97,8 +90,6 @@ func Ai_category_auto_batch(db *sql.DB) (int, error) {
 	return Ai_category_auto_batch_at(db, ollama_default_url)
 }
 
-// Ai_category_auto_batch_at processes a small number of documents without
-// categories. The URL is explicit so tests can use a local fake Ollama server.
 func Ai_category_auto_batch_at(db *sql.DB, ollama_url string) (int, error) {
 	if db == nil || !Ai_enabled(db) || !Ai_category_auto_enabled(db) || Ai_provider(db) != "ollama" {
 		return 0, nil
@@ -162,8 +153,6 @@ func Ai_category_auto_batch_at(db *sql.DB, ollama_url string) (int, error) {
 	return processed, nil
 }
 
-// Ai_category_auto_candidates scans the existing no-category list and skips
-// documents already attempted for their current revision.
 func Ai_category_auto_candidates(db *sql.DB, limit int) []string {
 	candidates := []string{}
 	if db == nil || limit <= 0 {
@@ -293,9 +282,6 @@ func Ai_category_auto_mark_checked(db *sql.DB, doc_name string, revision string)
 	})
 }
 
-// Ai_category_auto_apply adds at most two validated categories. It refuses to
-// write if the document changed or already gained a category while the model
-// was running.
 func Ai_category_auto_apply(db *sql.DB, doc_name string, expected_revision string, suggestions []Category_suggestion) (bool, error) {
 	if len(suggestions) > ai_category_auto_add_limit {
 		suggestions = suggestions[:ai_category_auto_add_limit]

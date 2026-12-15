@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_Api_user_rankup_result_shape locks the JSON shape of the rankup
-// condition API: group keys are fixed (trust_a..trust_d) and only configured
-// groups/conditions appear, preserving zero values.
 func Test_Api_user_rankup_result_shape(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
@@ -40,7 +37,6 @@ func Test_Api_user_rankup_result_shape(t *testing.T) {
 		t.Fatalf("rankup JSON = %s, want %s", encoded, want)
 	}
 
-	// Every group the write path accepts must have a result slot.
 	for _, group := range tool.Rankup_group_list() {
 		if route.Rankup_result_slot(&result, group) == nil {
 			t.Fatalf("rankup group %q has no result slot", group)
@@ -48,7 +44,6 @@ func Test_Api_user_rankup_result_shape(t *testing.T) {
 	}
 }
 
-// Test_Api_user_rankup_result_requires_login locks the unauthenticated shape.
 func Test_Api_user_rankup_result_requires_login(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)

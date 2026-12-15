@@ -929,8 +929,7 @@ func Test_scheduler_failed_maintenance_does_not_record_success(t *testing.T) {
 	db := new_test_db(t, db_path)
 	set_test_setting(db, t, "back_up", "")
 	set_test_setting(db, t, "sitemap_auto_make", "1")
-	// A configured domain lets the sitemap task reach the document query, so the
-	// dropped `data` table below is what makes maintenance fail here.
+
 	set_test_setting(db, t, "domain", "wiki.example.org")
 	if _, err := db.Exec(`drop table data`); err != nil {
 		t.Fatalf("inject sitemap query failure: %v", err)
@@ -2557,8 +2556,7 @@ func Test_Api_setting_sitemap_post_preserves_file_error(t *testing.T) {
 	if _, err := db.Exec(`insert into data (title, data, type) values ('Doc', 'content', 'd')`); err != nil {
 		t.Fatal(err)
 	}
-	// Make_sitemap requires a configured domain before writing files; this
-	// test only covers the file write error contract.
+
 	if _, err := db.Exec(`insert into other (name, data, coverage) values ('domain', 'wiki.example.org', '')`); err != nil {
 		t.Fatal(err)
 	}

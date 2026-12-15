@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_func_auth_result는 사용자 인증 정보 결과다.
 type Api_func_auth_result struct {
 	Response tool.Api_status `json:"response"`
 	Name     string          `json:"name"`

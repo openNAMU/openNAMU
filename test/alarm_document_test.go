@@ -30,7 +30,6 @@ func Setup_alarm_document_db(t *testing.T) *sql.DB {
 		}
 	}
 
-	// 관리자(owner) + 등록 사용자
 	exec("insert into user_set (name, id, data) values ('acl', ?, 'owner')", alarm_document_admin_ip)
 	for _, name := range []string{"Alice", "Bob", "Carol", "SettingUser"} {
 		exec("insert into user_set (name, id, data) values ('pw', ?, 'hash')", name)
@@ -124,13 +123,11 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 		t.Fatalf("preview total = %v, want 8", result.Total)
 	}
 
-	// 최근 범위 옵션
 	result = route.Api_alarm_document_preview(config, "DocA", "<b>hello</b>", "recent", 30)
 	if result.Count != 3 {
 		t.Fatalf("recent preview count = %v, want 3", result.Count)
 	}
 
-	// 삭제 문서(history만 존재)
 	result = route.Api_alarm_document_preview(config, "DeletedDoc", "deleted", "all", 0)
 	if result.Response != tool.Api_status("ok") {
 		t.Fatalf("deleted doc preview response = %v", result.Response)
@@ -139,7 +136,6 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 		t.Fatal("deleted document was reported as existing")
 	}
 
-	// 메시지 검증
 	if got := route.Api_alarm_document_preview(config, "DocA", "", "all", 0).Response; got != tool.Api_status("invalid") {
 		t.Fatalf("empty message response = %v", got)
 	}
@@ -147,7 +143,6 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 		t.Fatalf("long message response = %v", got)
 	}
 
-	// 상한
 	previous_cap := tool.Alarm_document_recipient_cap
 	tool.Alarm_document_recipient_cap = 2
 	result = route.Api_alarm_document_preview(config, "DocA", "<b>hello</b>", "all", 0)
@@ -159,7 +154,6 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 		t.Fatalf("over-cap count = %v, want 4", result.Count)
 	}
 
-	// 권한 없음
 	if got := route.Api_alarm_document_preview(alarm_document_config("1.2.3.4"), "DocA", "x", "all", 0).Response; got != tool.Api_status("require auth") {
 		t.Fatalf("non-admin response = %v", got)
 	}
@@ -253,26 +247,22 @@ func Test_View_alarm_document_flow(t *testing.T) {
 
 	config := alarm_document_config(alarm_document_admin_ip)
 
-	// 문서명 입력
 	output := route.View_alarm_document(config, "", nil)
 	if !strings.Contains(output, `name="doc_name"`) {
 		t.Fatal("document name form is missing")
 	}
 
-	// 메시지 입력 폼
 	output = route.View_alarm_document(config, "DocA", nil)
 	if !strings.Contains(output, `name="scope"`) || !strings.Contains(output, "/alarm_document/DocA") {
 		t.Fatal("message form is missing")
 	}
 
-	// 확인 단계
 	values := url.Values{"data": {"<b>view</b>"}, "scope": {"all"}}
 	output = route.View_alarm_document(config, "DocA", values)
 	if !strings.Contains(output, `name="confirm"`) || !strings.Contains(output, "Alice") {
 		t.Fatal("confirmation form is missing recipients")
 	}
 
-	// 전송 단계
 	values.Set("confirm", "1")
 	output = route.View_alarm_document(config, "DocA", values)
 	if !strings.Contains(output, tool.Get_language(db, "alarm_send_queued", true)) {
@@ -280,7 +270,6 @@ func Test_View_alarm_document_flow(t *testing.T) {
 	}
 	wait_alarm_document_notices(t, db, []string{"Alice", "Bob", "Carol", "SettingUser"}, "DocA", "<b>view</b>")
 
-	// 비관리자
 	output = route.View_alarm_document(alarm_document_config("1.2.3.4"), "DocA", nil)
 	if !strings.Contains(output, tool.Get_language(db, "authority_error", true)) {
 		t.Fatal("non-admin did not get an authorization error")

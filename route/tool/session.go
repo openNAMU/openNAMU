@@ -50,11 +50,6 @@ func Session_options(secure bool) sessions.Options {
 	}
 }
 
-// Is_https checks if the client is connecting over HTTPS. TLS at the
-// application level always means HTTPS. A forwarded X-Forwarded-Proto: https
-// header is only trusted when the immediate TCP peer is a configured trusted
-// proxy (the same policy used for IP resolution), so an untrusted client
-// cannot force the Secure flag on session cookies.
 func Is_https(c *gin.Context) bool {
 	if c.Request.TLS != nil {
 		return true

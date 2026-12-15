@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_monimark_conversion locks the MoniMark -> NamuMark rewrites. The expected
-// strings were checked against a locally running MoniWiki 1.1.x (php -S) with the
-// same snippets.
 func Test_monimark_conversion(t *testing.T) {
 	type conv_case struct {
 		name string
@@ -198,8 +195,6 @@ func Test_monimark_conversion(t *testing.T) {
 	}
 }
 
-// Test_monimark_render locks the renderer wiring: a document stored as monimark
-// is rendered through the NamuMark renderer after conversion.
 func Test_monimark_render(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -218,7 +213,6 @@ func Test_monimark_render(t *testing.T) {
 		}
 	}
 
-	// The same text stored as namumark keeps its own behaviour.
 	plain := markup.Get_render_direct_with_requester(db, "NamuDoc", "`코드`", "namumark", "test", "view", map[string]any{}, "1.2.3.4")["data"]
 	if !strings.Contains(plain, "`코드`") {
 		t.Fatalf("namumark behaviour changed: %s", plain)

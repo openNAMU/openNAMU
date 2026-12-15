@@ -165,7 +165,6 @@ func bbs_watch_merged_count(db *sql.DB, name string) int {
 	return count
 }
 
-// Api_user_watch_list_result는 사용자 감시 목록 결과다.
 type Api_user_watch_list_result struct {
 	Response tool.Api_status   `json:"response"`
 	Data     []User_watch_item `json:"data"`

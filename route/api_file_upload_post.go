@@ -17,9 +17,6 @@ func Api_file_upload_make_document(db *sql.DB, doc_name string, doc_data string,
 		return false
 	}
 
-	// The document creation (content commit) and its backlink index update are
-	// one critical section. The common mutex keeps a concurrent edit from
-	// committing between saving content and writing backlinks.
 	backlink_mutex.Lock()
 	defer backlink_mutex.Unlock()
 
@@ -56,8 +53,6 @@ func File_upload_document_data(db *sql.DB, doc_name string, license string, lice
 	return doc_data
 }
 
-// File_upload_store_db 는 file_storage = db 모드에서 파일 바이트와 문서 기록을
-// 한 트랜잭션으로 저장한다. 로컬 백엔드와 달리 보상 삭제가 필요한 중간 상태가 없다.
 func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_reader io.Reader, file_max_bytes int64, old_doc_exists bool, replace bool, license string, license_text string) (Api_file_upload_result, *tool.Api_error) {
 	var return_value Api_file_upload_result
 
@@ -65,7 +60,7 @@ func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_
 	if blob_exists && !replace {
 		return return_value, tool.Api_error_general("already exist")
 	} else if blob_exists && !old_doc_exists && !tool.Check_permission(db, "file_delete", config.IP) {
-		// 페이지가 없이 남은 파일을 덮어쓰면 되돌릴 기록이 없으므로 삭제 권한을 요구한다.
+
 		return return_value, tool.Api_error_require_auth("")
 	}
 
@@ -75,8 +70,7 @@ func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_
 	}
 
 	store_err := func() error {
-		// The document creation (content commit) and its backlink index update are
-		// one critical section, like the local backend.
+
 		backlink_mutex.Lock()
 		defer backlink_mutex.Unlock()
 
@@ -91,7 +85,7 @@ func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_
 			}
 
 			if old_doc_exists {
-				// 파일만 교체되어 페이지 본문이 그대로여도 누가 언제 바꿨는지 기록한다.
+
 				old_doc_data := ""
 				tool.QueryRow_DB(tx, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
 				tool.Do_add_history(tx, doc_name, old_doc_data, tool.Get_time(), config.IP, "", "0", "upload", "")
@@ -125,7 +119,6 @@ func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_
 	return return_value, nil
 }
 
-// Api_file_upload_result는 업로드 성공 결과다. JSON에서는 data 키로 문서명이 나간다.
 type Api_file_upload_result struct {
 	Response tool.Api_status `json:"response"`
 	Doc_name string          `json:"data"`
@@ -170,7 +163,7 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 	if old_doc_exists && !replace {
 		return return_value, tool.Api_error_general("already exist")
 	} else if old_doc_exists && !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
-		// 기존 파일 페이지의 파일을 덮어쓰는 것은 그 페이지를 편집하는 것과 같다.
+
 		return return_value, tool.Api_error_require_auth("")
 	}
 
@@ -189,7 +182,7 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 		if !replace {
 			return return_value, tool.Api_error_general("already exist")
 		} else if !old_doc_exists && !tool.Check_permission(db, "file_delete", config.IP) {
-			// 페이지가 없이 남은 파일을 덮어쓰면 되돌릴 기록이 없으므로 삭제 권한을 요구한다.
+
 			return return_value, tool.Api_error_require_auth("")
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -243,7 +236,7 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 	temp_removed = false
 
 	if old_doc_exists {
-		// 파일만 교체되어 페이지 본문이 그대로여도 누가 언제 바꿨는지 기록한다.
+
 		old_doc_data := ""
 		tool.QueryRow_DB(db, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
 		tool.Do_add_history(db, doc_name, old_doc_data, tool.Get_time(), config.IP, "", "0", "upload", "")

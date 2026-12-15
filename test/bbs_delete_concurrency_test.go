@@ -13,25 +13,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// -----------------------------------------------------------------------------
-// Whole-board deletion vs concurrent BBS writes.
-//
-// Pre-fix audit: Api_bbs_delete used a plain transaction with no identifier lock
-// scope, while comment/new-post writes performed existence checks outside their
-// transaction. A pre-fix SQLite/Turso race reproduced a writer panic when the
-// deletion removed its lock anchor; no pre-fix orphan row was observed. The
-// regression cases below verify the shared-lock fix leaves no rows after delete.
-//
-// Invariants asserted after each race:
-//   - a successfully deleted board leaves NO bbs_set/bbs_data rows for it;
-//   - no orphaned content (set_id in the deleted board's namespace) remains;
-//   - unrelated boards are not blocked by the delete;
-//   - board recreation reuses the numeric ID and starts empty (no old content).
-// -----------------------------------------------------------------------------
-
-// Bbs_delete_test_setup returns a DB for the deletion-race tests plus seeds the
-// required ACL grants: 'owner' (bbs_create/bbs_delete/bbs_comment_manage and the
-// admin slow_edit_pass exemption) and 'ip' (bbs_use -> bbs_comment/bbs_view).
 func Bbs_delete_test_setup(t *testing.T, backend string) *sql.DB {
 	t.Helper()
 	var db *sql.DB
@@ -50,7 +31,7 @@ func Bbs_delete_test_setup(t *testing.T, backend string) *sql.DB {
 			t.Fatalf("seed %q: %v", q, err)
 		}
 	}
-	// admin_ip: owner (delete/create/manage + slow exemption) + ip (comment/view).
+
 	execute(`insert into user_set (name, id, data) values ('acl','admin_ip','owner')`)
 	execute(`insert into user_set (name, id, data) values ('acl','admin_ip','ip')`)
 
@@ -60,7 +41,7 @@ func Bbs_delete_test_setup(t *testing.T, backend string) *sql.DB {
 			t.Fatalf("seed other.ver anchor: %v", err)
 		}
 	}
-	// reserved boards 0/-1/-2 (so positive IDs are deletable and reusable).
+
 	for _, board := range [][3]string{{"0", "document_comment", "comment"}, {"-1", "thread", "thread"}, {"-2", "report_bbs", "comment"}} {
 		execute(`insert into bbs_set (set_name,set_code,set_id,set_data) values (?,?,?,?)`, "bbs_name", "", board[0], board[1])
 		execute(`insert into bbs_set (set_name,set_code,set_id,set_data) values (?,?,?,?)`, "bbs_type", "", board[0], board[2])
@@ -68,7 +49,6 @@ func Bbs_delete_test_setup(t *testing.T, backend string) *sql.DB {
 	return db
 }
 
-// Bbs_delete_create_board makes a deletable board and returns its numeric ID.
 func Bbs_delete_create_board(t *testing.T, db *sql.DB, board_name, board_type string) string {
 	t.Helper()
 	if response := route.Api_bbs_make(Identifier_config("admin_ip"), board_name, board_type); response != nil {
@@ -81,9 +61,6 @@ func Bbs_delete_create_board(t *testing.T, db *sql.DB, board_name, board_type st
 	return created_board_id
 }
 
-// Bbs_delete_seed_post_and_comment adds a top-level post and one comment to the
-// given board so a concurrent comment has an existing post to attach to. Returns
-// the seed post code and the seed comment code.
 func Bbs_delete_seed_post_and_comment(t *testing.T, db *sql.DB, board_id string) (post_code, comment_code string) {
 	t.Helper()
 	edit_response := route.Api_bbs_w_edit_post(Identifier_config("admin_ip"), board_id, "", "", "", "seed post body", "", "", "")
@@ -99,7 +76,7 @@ func Bbs_delete_seed_post_and_comment(t *testing.T, db *sql.DB, board_id string)
 	if comment_response.Response != "ok" {
 		t.Fatalf("seeded comment %q: response=%v", board_id, comment_response)
 	}
-	// derive the seed comment code.
+
 	var comment_code_from_db string
 	if err := db.QueryRow("select set_code from bbs_data where set_name='comment' and set_id=? limit 1", board_id+"-"+post_code).Scan(&comment_code_from_db); err != nil {
 		t.Fatalf("read seed comment code for %q-%s: %v", board_id, post_code, err)
@@ -108,8 +85,6 @@ func Bbs_delete_seed_post_and_comment(t *testing.T, db *sql.DB, board_id string)
 	return
 }
 
-// Bbs_board_content counts all bbs_set and bbs_data rows for a
-// board. Returns 0 only when the board namespace is fully empty.
 func Bbs_board_content(db *sql.DB, board_id string) (int, error) {
 	var board_rows int
 	if err := db.QueryRow(`select count(*) from bbs_set where set_id = ?`, board_id).Scan(&board_rows); err != nil {
@@ -122,7 +97,6 @@ func Bbs_board_content(db *sql.DB, board_id string) (int, error) {
 	return board_rows + content, nil
 }
 
-// Bbs_board_data_count returns the number of content rows in a board namespace.
 func Bbs_board_data_count(db *sql.DB, board_id string) (int, error) {
 	var count int
 	if err := db.QueryRow(`select count(*) from bbs_data where set_id = ? or set_id like ?`, board_id, board_id+"-%").Scan(&count); err != nil {
@@ -131,7 +105,6 @@ func Bbs_board_data_count(db *sql.DB, board_id string) (int, error) {
 	return count, nil
 }
 
-// Bbs_board_has_seed_post reports whether the board still has its top-level post.
 func Bbs_board_has_seed_post(db *sql.DB, board_id string) (bool, error) {
 	var post_count int
 	if err := db.QueryRow("select count(*) from bbs_data where set_name='title' and set_id=?", board_id).Scan(&post_count); err != nil {
@@ -140,9 +113,6 @@ func Bbs_board_has_seed_post(db *sql.DB, board_id string) (bool, error) {
 	return post_count > 0, nil
 }
 
-// Bbs_check_goroutine_panic drains panic reports after all workers have exited.
-// The nonblocking default is the termination condition because the channel is
-// intentionally left open for the lifetime of the race.
 func Bbs_check_goroutine_panic(t *testing.T, panic_ch chan error) {
 	t.Helper()
 	for {
@@ -158,18 +128,8 @@ func Bbs_check_goroutine_panic(t *testing.T, panic_ch chan error) {
 	}
 }
 
-// bbs_race_timeout bounds each race so a hung worker cannot block the test.
 const bbs_race_timeout = 30 * time.Second
 
-// Bbs_delete_race runs the deletion race: one thread deletes board_id while the
-// other performs a concurrent write. mode "comment" -> Api_bbs_w_comment_post on
-// the seed post; mode "post" -> a new top-level post. Returns the delete result,
-// remaining board rows, and the writer response.
-//
-// Workers report their response (or a recovered panic) through shared,
-// mutex-guarded state. The caller always returns once all workers have
-// completed or the race times out, so a hung or panicking worker never blocks
-// the test main goroutine on a channel receive.
 func Bbs_delete_race(t *testing.T, db *sql.DB, board_id, post_code, write_mode string) (delete_ok bool, orphan_count int, writer_response string) {
 	t.Helper()
 	start := make(chan struct{})
@@ -243,9 +203,6 @@ func Bbs_delete_race(t *testing.T, db *sql.DB, board_id, post_code, write_mode s
 	return
 }
 
-// -----------------------------------------------------------------------------
-// Scenario A: delete vs new comment; assert no post-delete orphan remains.
-// -----------------------------------------------------------------------------
 func Test_Bss_delete_vs_comment_orphan(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
@@ -270,7 +227,6 @@ func Test_Bss_delete_vs_comment_orphan(t *testing.T) {
 	}
 }
 
-// Scenario B: delete vs new top-level post; assert no post-delete orphan remains.
 func Test_Bss_delete_vs_new_post_orphan(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
@@ -295,22 +251,18 @@ func Test_Bss_delete_vs_new_post_orphan(t *testing.T) {
 	}
 }
 
-// Scenario F: board recreation + numeric ID reuse. The new board must start
-// empty (no content from the old board) and the ID must be reusable.
 func Test_Bss_delete_recreate_id_reuse(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
 			db := Bbs_delete_test_setup(t, backend)
 			admin := Identifier_config("admin_ip")
 
-			// old board with content.
 			old_id := Bbs_delete_create_board(t, db, "reuse_old", "comment")
 			Bbs_delete_seed_post_and_comment(t, db, old_id)
 			if content_count, _ := Bbs_board_content(db, old_id); content_count == 0 {
 				t.Fatalf("seeded old board %q has no content", old_id)
 			}
 
-			// delete it.
 			if response := route.Api_bbs_delete(admin, old_id); response != nil {
 				t.Fatalf("delete old board %q: error=%v", old_id, response)
 			}
@@ -318,7 +270,6 @@ func Test_Bss_delete_recreate_id_reuse(t *testing.T) {
 				t.Fatalf("old board %q not fully removed: content=%d", old_id, remaining_content)
 			}
 
-			// recreate; the ID should be reusable and the new board starts empty.
 			new_id := Bbs_delete_create_board(t, db, "reuse_new", "comment")
 			if new_id != old_id {
 				t.Fatalf("ID reuse: expected recreated board to reuse %q, got %q", old_id, new_id)
@@ -327,14 +278,11 @@ func Test_Bss_delete_recreate_id_reuse(t *testing.T) {
 				t.Fatalf("recreated board %q not empty: stale_content=%d", new_id, remaining_content)
 			}
 
-			// A legitimate write to the recreated board must produce content.
 			Bbs_delete_seed_post_and_comment(t, db, new_id)
 		})
 	}
 }
 
-// Scenario G: unrelated-board independence. Deleting board A must not block or
-// corrupt writes to board B.
 func Test_Bss_delete_unrelated_board_independent(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
@@ -392,8 +340,6 @@ func Test_Bss_delete_unrelated_board_independent(t *testing.T) {
 	}
 }
 
-// Scenario C: delete vs post/comment edit and deletion. These operations only
-// touch existing content and must not leave orphaned rows.
 func Test_Bss_delete_vs_comment_edit_or_delete(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
@@ -459,8 +405,6 @@ func Test_Bss_delete_vs_comment_edit_or_delete(t *testing.T) {
 	}
 }
 
-// Scenario H: delete vs concurrent second delete. Must converge to a fully
-// empty board with no partial state.
 func Test_Bss_delete_vs_delete(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
@@ -523,9 +467,6 @@ func Bbs_error_status(api_err *tool.Api_error) string {
 	return string(api_err.Status)
 }
 
-// Scenario I: lock lifecycle on MariaDB. A deletion transaction holds the board
-// lock; while it is held, an unrelated board must still be writable (independence),
-// and once the transaction completes the board lock must be released.
 func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 	if os.Getenv("MYSQL_AUDIT_DSN") == "" {
 		t.Skip("MYSQL_AUDIT_DSN is not configured")
@@ -553,7 +494,6 @@ func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 	}
 	defer observer.Close()
 
-	// Create two boards: deletion target A and unrelated board B.
 	a_id := Bbs_delete_create_board(t, db, "lock_lifecycle_a", "comment")
 	Bbs_delete_seed_post_and_comment(t, db, a_id)
 	b_id := Bbs_delete_create_board(t, db, "lock_lifecycle_b", "comment")
@@ -565,8 +505,6 @@ func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 		t.Fatalf("boards A(%q) and B(%q) share a lock scope: %q", a_id, b_id, a_lock)
 	}
 
-	// While a board-A write transaction holds the board lock, deletion of A
-	// must wait, while an unrelated board B write must still proceed.
 	held := make(chan struct{})
 	release := make(chan struct{})
 	transaction_done := make(chan error, 1)
@@ -648,6 +586,5 @@ func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 		t.Fatalf("board A remains after deletion: content=%d err=%v", content, err)
 	}
 
-	// After the transaction completed, board A's lock must be released.
 	Assert_bbs_mariadb_lock_acquirable(t, observer, a_lock)
 }

@@ -11,8 +11,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Setup_recent_change_acl_db builds a wiki with a public and a view-restricted
-// document that both appear in the recent change feed.
 func Setup_recent_change_acl_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -45,7 +43,6 @@ func Setup_recent_change_acl_db(t *testing.T) *sql.DB {
 	exec("insert into data (title, data) values ('SecretDoc', 'secret body')")
 	exec("insert into acl (title, type, data) values ('SecretDoc', 'view', 'owner')")
 
-	// rc/최근 변경 피드에 두 문서를 모두 올린다.
 	now := tool.Get_time()
 	for _, title := range []string{"PublicDoc", "SecretDoc"} {
 		exec("insert into history (id, title, data, date, ip, send, leng, hide, type) values ('1', ?, 'body', ?, '1.2.3.4', 'reason', '9', '', '')", title, now)
@@ -89,8 +86,6 @@ func Recent_change_contains(title_list []string, want string) bool {
 	return false
 }
 
-// Test_recent_change_skips_unviewable_documents locks the fix for the public
-// feed that exposed the title, editor and edit size of view-restricted pages.
 func Test_recent_change_skips_unviewable_documents(t *testing.T) {
 	db := Setup_recent_change_acl_db(t)
 	defer tool.DB_close(db)
@@ -117,7 +112,6 @@ func Test_recent_change_skips_unviewable_documents(t *testing.T) {
 		})
 	}
 
-	// history 테이블에서만 채워지는 구간도 같은 규칙을 따른다.
 	if _, err := db.Exec("delete from rc where title = 'SecretDoc'"); err != nil {
 		t.Fatalf("delete rc: %v", err)
 	}
@@ -126,8 +120,6 @@ func Test_recent_change_skips_unviewable_documents(t *testing.T) {
 	}
 }
 
-// Test_recent_change_page_fills_after_skipping checks that a page still fills
-// when the newest rows belong to documents the requester cannot view.
 func Test_recent_change_page_fills_after_skipping(t *testing.T) {
 	db := Setup_recent_change_acl_db(t)
 	defer tool.DB_close(db)
@@ -138,7 +130,6 @@ func Test_recent_change_page_fills_after_skipping(t *testing.T) {
 		}
 	}
 
-	// 가장 최근 60건을 모두 열람 불가 문서로 채운다.
 	for i := 0; i < 60; i++ {
 		title := fmt.Sprintf("Restricted%02d", i)
 		exec("insert into data (title, data) values (?, 'secret body')", title)
@@ -147,7 +138,6 @@ func Test_recent_change_page_fills_after_skipping(t *testing.T) {
 	}
 	exec("update rc set date = '2030-01-02 00:00:00' where title in ('PublicDoc', 'SecretDoc')")
 
-	// 그 아래에 공개 문서 50건을 둔다.
 	for i := 0; i < 49; i++ {
 		title := fmt.Sprintf("OpenDoc%02d", i)
 		exec("insert into data (title, data) values (?, 'open body')", title)

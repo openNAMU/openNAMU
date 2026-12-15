@@ -9,23 +9,13 @@ import (
 	"unicode/utf8"
 )
 
-// condition.go implements the expression language that the
-// namuwiki grammar help documents for {{{#!if ...}}} and <rowif=...>.
-//
-// The legacy renderer only recognises "=="/"!=" conditions, which cannot
-// express the truthiness, assignment, logical, arithmetic, and bitwise
-// operators the grammar help describes. This evaluator follows the documented
-// operators instead of executing JavaScript.
-
 type namu_expr_token struct {
-	kind   string // "num", "str", "ident", "op", "eof"
+	kind   string
 	text   string
 	number float64
 	str    string
 }
 
-// namu_ast_tokenize splits an expression into tokens. It reports false when the
-// input contains something the expression language does not define.
 func namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
 	tokens := []namu_expr_token{}
 	index := 0
@@ -42,7 +32,7 @@ func namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
 			continue
 		}
 		if char == ';' {
-			// Statement separators are implicit in the token stream.
+
 			index++
 			continue
 		}
@@ -114,7 +104,6 @@ func namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
 	return tokens, true
 }
 
-// is_namu_hex_digit reports whether a byte is a hexadecimal digit.
 func is_namu_hex_digit(char byte) bool {
 	return char >= '0' && char <= '9' || char >= 'a' && char <= 'f' || char >= 'A' && char <= 'F'
 }
@@ -142,8 +131,6 @@ func (parser *namu_expr_parser) expect(text string) bool {
 	return parser.accept(text)
 }
 
-// Namumark_eval_expression evaluates a documented namumark condition. It
-// returns ok=false for input the expression language cannot parse or evaluate.
 func Namumark_eval_expression(source string, scope map[string]any, parameter map[string]any) (any, bool) {
 	tokens, ok := namu_ast_tokenize(source)
 	if !ok || len(tokens) == 1 {
@@ -157,8 +144,6 @@ func Namumark_eval_expression(source string, scope map[string]any, parameter map
 	return value, true
 }
 
-// parse_statements evaluates a sequence of ";" separated statements and returns
-// the value of the last one, like a JavaScript program does.
 func (parser *namu_expr_parser) parse_statements() (any, bool) {
 	var value any = false
 	seen := false
@@ -248,7 +233,6 @@ func (parser *namu_expr_parser) parse_ternary() (any, bool) {
 	return on_false, true
 }
 
-// namu_ast_precedence lists binary operators from lowest to highest binding.
 var namu_ast_precedence = [][]string{
 	{"||"},
 	{"&&"},
@@ -276,7 +260,7 @@ func (parser *namu_expr_parser) parse_binary(level int) (any, bool) {
 		}
 		operator := parser.peek().text
 		parser.index++
-		// Logical operators short-circuit so guarded member access stays safe.
+
 		if operator == "&&" && !Namumark_truthy(left) {
 			left = false
 			for parser.peek().kind == "op" && namu_ast_includes(namu_ast_precedence[level], parser.peek().text) {
@@ -358,7 +342,7 @@ func (parser *namu_expr_parser) parse_postfix() (any, bool) {
 			if parser.scope != nil {
 				parser.scope[name] = result
 			}
-			value = number // postfix yields the value before the change
+			value = number
 			continue
 		}
 		if parser.accept(".") {
@@ -413,8 +397,7 @@ func (parser *namu_expr_parser) parse_primary() (any, bool) {
 		case "Infinity":
 			return math.Inf(1), true
 		}
-		// The name is kept even when unset so it can be an assignment target;
-		// reading an unset variable behaves like null.
+
 		value, _ := parser.lookup(token.text)
 		return &namu_expr_name{name: token.text, value: value}, true
 	case "op":
@@ -430,8 +413,6 @@ func (parser *namu_expr_parser) parse_primary() (any, bool) {
 	return nil, false
 }
 
-// namu_expr_name keeps both the identifier and its current value so an
-// assignment target can be written back into the scope.
 type namu_expr_name struct {
 	name  string
 	value any
@@ -539,7 +520,7 @@ func namu_ast_unary(operator string, operand any, parser *namu_expr_parser) (any
 }
 
 func namu_ast_binary(operator string, left any, right any) (any, bool) {
-	// Identifier values carry their name for assignment targets.
+
 	if name, ok := left.(*namu_expr_name); ok && operator != "+" {
 		left = name.value
 	}
@@ -660,15 +641,13 @@ func namu_ast_to_string(value any) string {
 	return ""
 }
 
-// namu_ast_member reads a property such as .length from a value.
 func namu_ast_member(value any, name string) (any, bool) {
 	switch typed := value.(type) {
 	case *namu_expr_name:
 		return namu_ast_member(typed.value, name)
 	case string:
 		if name == "length" {
-			// The grammar help defines .length in UTF-16 code units, not bytes
-			// or code points, so astral characters count as two.
+
 			units := 0
 			for _, char := range typed {
 				units += utf16.RuneLen(char)
@@ -681,8 +660,6 @@ func namu_ast_member(value any, name string) (any, bool) {
 	return nil, false
 }
 
-// namu_ast_index reads an array or string index from a value. String indexing
-// follows the documented UTF-16 code unit semantics used by .length.
 func namu_ast_index(value any, index any) (any, bool) {
 	switch typed := value.(type) {
 	case *namu_expr_name:
@@ -697,7 +674,7 @@ func namu_ast_index(value any, index any) (any, bool) {
 			units = append(units, char)
 		}
 		if position < 0 || position >= float64(len(units)) {
-			// Out of range indexing behaves like an unset value.
+
 			return nil, true
 		}
 		return string(units[int(position)]), true

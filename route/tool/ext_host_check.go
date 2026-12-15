@@ -33,17 +33,12 @@ const (
 	ext_host_check_user_agent     = "openNAMU-link-checker"
 )
 
-// err_ext_host_check_blocked is returned by the dialer control when a host
-// resolves to an address that must not be contacted (SSRF protection).
 var err_ext_host_check_blocked = errors.New("external host check blocked a non-public address")
 
-// ext_host_check_blocked_prefixes lists non-public ranges that must not be
-// reachable from the link checker even though they are not covered by
-// netip.Addr.IsPrivate.
 var ext_host_check_blocked_prefixes = []netip.Prefix{
-	netip.MustParsePrefix("100.64.0.0/10"), // CGNAT shared address space
-	netip.MustParsePrefix("192.0.0.0/24"),  // IETF protocol assignments
-	netip.MustParsePrefix("198.18.0.0/15"), // benchmarking
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
 }
 
 type Ext_host_check_probe_result struct {
@@ -57,13 +52,10 @@ type ext_host_check_outcome struct {
 	result Ext_host_check_probe_result
 }
 
-// Ext_host_check_is_blocked reports whether err came from the SSRF dial guard.
 func Ext_host_check_is_blocked(err error) bool {
 	return errors.Is(err, err_ext_host_check_blocked)
 }
 
-// Ext_host_check_public_addr reports whether addr may be contacted by the link
-// checker. Only globally routable unicast addresses are allowed.
 func Ext_host_check_public_addr(addr netip.Addr) bool {
 	if !addr.IsValid() {
 		return false
@@ -86,9 +78,6 @@ func Ext_host_check_public_addr(addr netip.Addr) bool {
 	return true
 }
 
-// Ext_host_check_dial_control rejects connections whose resolved address is not
-// public, so a document link cannot turn the checker into an internal network
-// scanner (including DNS-rebinding style names).
 func Ext_host_check_dial_control(_ string, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
@@ -104,10 +93,6 @@ func Ext_host_check_dial_control(_ string, address string, _ syscall.RawConn) er
 	return nil
 }
 
-// Ext_host_check_client builds the outbound client used by the checker.
-// Redirects are not followed (the response itself proves the host is alive),
-// proxies from the environment are ignored, and dial targets are validated by
-// Ext_host_check_dial_control.
 func Ext_host_check_client() *http.Client {
 	dialer := &net.Dialer{
 		Timeout:   5 * time.Second,
@@ -170,9 +155,6 @@ func Ext_host_check_error_code(err error) string {
 	return "connect"
 }
 
-// Ext_host_check_probe sends one HEAD request and treats any HTTP response as
-// proof that the host is reachable. Servers that reject HEAD with 405/501 get a
-// single GET fallback.
 func Ext_host_check_probe(ctx context.Context, client *http.Client, base_url string) Ext_host_check_probe_result {
 	result, retry := ext_host_check_probe_method(ctx, client, base_url, http.MethodHead)
 	if !retry {
@@ -210,9 +192,6 @@ func ext_host_check_probe_method(ctx context.Context, client *http.Client, base_
 	return Ext_host_check_probe_result{Alive: true, Code: code}, false
 }
 
-// Ext_host_check_valid_host accepts the lowercase DNS host form stored in the
-// external backlink index. It rejects anything that could alter the request URL
-// (legacy or manually inserted rows included).
 func Ext_host_check_valid_host(host string) bool {
 	if host == "" || len(host) > 253 {
 		return false
@@ -235,9 +214,6 @@ func Ext_host_check_valid_host(host string) bool {
 	return true
 }
 
-// Ext_host_check_one probes https first and falls back to http. Blocked hosts
-// are reported immediately so the second attempt cannot repeat the same SSRF
-// check.
 func Ext_host_check_one(ctx context.Context, client *http.Client, host string) Ext_host_check_probe_result {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if !Ext_host_check_valid_host(host) {
@@ -260,8 +236,6 @@ func Ext_host_check_one(ctx context.Context, client *http.Client, host string) E
 	return last
 }
 
-// Ext_host_check_next_status applies the consecutive-failure rule. A host is
-// only marked dead after it has failed continuously for dead_days.
 func Ext_host_check_next_status(prev_fail_since string, result_status string, now time.Time, dead_days int) (string, string) {
 	switch result_status {
 	case "alive":
@@ -280,8 +254,6 @@ func Ext_host_check_next_status(prev_fail_since string, result_status string, no
 	return "fail", fail_since
 }
 
-// Ext_host_check_dead_since reports whether fail_since is at least dead_days
-// before now.
 func Ext_host_check_dead_since(fail_since string, now time.Time, dead_days int) bool {
 	if dead_days < 1 {
 		dead_days = 1
@@ -377,10 +349,6 @@ func Ext_host_check_candidates(db *sql.DB, now time.Time, limit int) ([]string, 
 	return hosts, nil
 }
 
-// Ext_host_check_batch checks at most ext_host_check_batch_size hosts that were
-// never checked, or last checked more than ext_host_check_interval ago. It is
-// bounded by ext_host_check_batch_budget so the maintenance lock is not held
-// for long.
 func Ext_host_check_batch(db *sql.DB, client *http.Client) (int, error) {
 	now := time.Now()
 	hosts, err := Ext_host_check_candidates(db, now, ext_host_check_batch_size)
@@ -441,8 +409,6 @@ func Ext_host_check_batch(db *sql.DB, client *http.Client) (int, error) {
 	return len(outcomes), nil
 }
 
-// Ext_host_check_cleanup removes status rows for hosts that no longer appear in
-// the external backlink index. It is bounded per call.
 func Ext_host_check_cleanup(db *sql.DB) (int, error) {
 	if !DB_column_exists(db, "external_host_check", "host") {
 		return 0, nil
@@ -486,10 +452,6 @@ func Ext_host_check_cleanup(db *sql.DB) (int, error) {
 	return len(hosts), nil
 }
 
-// Start_ext_host_check starts the asynchronous external host checker. It is
-// intentionally separate from Start_auto_backup_and_maintenance so scheduler
-// tests and builds that only need backup/maintenance do not open extra DB
-// connections or make outbound requests.
 func Start_ext_host_check() {
 	state_dir, err := Auto_state_dir()
 	if err != nil {
@@ -500,9 +462,6 @@ func Start_ext_host_check() {
 	start_ext_host_check_loop(state_dir)
 }
 
-// start_ext_host_check_loop runs the host checker asynchronously so it never
-// blocks requests, backups, or daily maintenance. A separate lock file keeps
-// multiple processes from checking the same hosts at once.
 func start_ext_host_check_loop(state_dir string) {
 	lock_path := filepath.Join(state_dir, ".opennamu_ext_host_check_lock")
 

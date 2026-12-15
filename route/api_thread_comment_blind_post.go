@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_thread_comment_blind_result는 댓글 숨김 토글 결과다.
 type Api_thread_comment_blind_result struct {
 	Response tool.Api_status `json:"response"`
 	Blind    string          `json:"data,omitempty"`

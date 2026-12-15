@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_raw_result는 문서 원문 결과다.
 type Api_w_raw_result struct {
 	Response tool.Api_status `json:"response"`
 	Exist    *bool           `json:"exist,omitempty"`
@@ -12,7 +11,6 @@ type Api_w_raw_result struct {
 	Data     *string         `json:"data,omitempty"`
 }
 
-// Data_string은 원문 문자열을 반환한다(없으면 빈 문자열).
 func (result Api_w_raw_result) Data_string() string {
 	if result.Data == nil {
 		return ""

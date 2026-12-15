@@ -10,12 +10,8 @@ import (
 	backlink_parser "opennamu/route/tool/markup/backlink"
 )
 
-// external_doc_in_batch bounds the placeholder count of the existing-doc IN
-// query so a large doc set stays within SQLite/MySQL statement limits.
 const external_doc_in_batch = 500
 
-// Get_existing_doc_names returns the subset of names that exist as rows in the
-// data table, checking existence with bounded IN batches.
 func Get_existing_doc_names(db *sql.DB, names []string) map[string]bool {
 	existing := make(map[string]bool, len(names))
 	for start := 0; start < len(names); start += external_doc_in_batch {
@@ -87,19 +83,16 @@ func Viewable_external_doc_names(db *sql.DB, config tool.Config, normalized_host
 	return result
 }
 
-// Api_external_docs_result는 호스트별 문서 목록 결과다.
 type Api_external_docs_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`
 }
 
-// Api_external_hosts_result는 문서별 호스트 목록 결과다.
 type Api_external_hosts_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     []string        `json:"data"`
 }
 
-// Api_external_count_result는 호스트별 링크 수 결과다.
 type Api_external_count_result struct {
 	Response tool.Api_status `json:"response"`
 	Count    int             `json:"count"`
@@ -204,9 +197,6 @@ func Api_external_all_hosts(config tool.Config, page_str string) Api_external_do
 		return return_data
 	}
 
-	// Count per host against the set of docs that actually exist in `data`,
-	// case-sensitively. This excludes deleted docs and keeps case-sibling
-	// names (Page / page) distinct, matching the per-host detailed view.
 	candidates := tool.Query_DB(
 		db,
 		"select title, link from back where type = 'external' and title != '' and link != ''",

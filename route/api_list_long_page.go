@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_list_long_page_result는 긴 문서 목록 결과다.
 type Api_list_long_page_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`

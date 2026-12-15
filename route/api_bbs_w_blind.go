@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bbs_blind_result는 숨김 토글 결과다.
 type Api_bbs_blind_result struct {
 	Response tool.Api_status `json:"response"`
 	Blind    *string         `json:"data,omitempty"`

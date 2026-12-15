@@ -6,9 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_bot_key_admin_post revokes a bot key of any user. The requester must be
-// an owner. An empty prefix revokes every key of the user.
-// Api_bot_key_admin_result는 봇 키 관리 폐기 결과다.
 type Api_bot_key_admin_result struct {
 	Response tool.Api_status `json:"response"`
 	Removed  int             `json:"removed,omitempty"`

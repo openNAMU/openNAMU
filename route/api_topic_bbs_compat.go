@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_topic_bbs_comment는 토픽 댓글 정보다.
 type Api_topic_bbs_comment struct {
 	Id        string `json:"id"`
 	Data      string `json:"data"`
@@ -12,13 +11,11 @@ type Api_topic_bbs_comment struct {
 	Blind     string `json:"blind"`
 }
 
-// Api_topic_bbs_language는 토픽 UI 언어 문자열이다.
 type Api_topic_bbs_language struct {
 	Tool   string `json:"tool"`
 	Render string `json:"render"`
 }
 
-// Api_topic_bbs_result는 토픽 조회 결과다.
 type Api_topic_bbs_result struct {
 	Response tool.Api_status         `json:"response"`
 	Length   string                  `json:"length,omitempty"`

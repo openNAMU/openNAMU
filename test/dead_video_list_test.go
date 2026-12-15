@@ -12,9 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Test_dead_video_notice_lives_in_dead_link_list locks the UI placement:
-// unavailable YouTube videos are listed on the external-link dead list and are
-// no longer injected into the document body.
 func Test_dead_video_notice_lives_in_dead_link_list(t *testing.T) {
 	db := Setup_raw_test_db(t)
 	defer tool.DB_close(db)

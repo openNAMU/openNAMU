@@ -66,8 +66,6 @@ func Test_Bbs_board_creation_empty_namespace_defaults(t *testing.T) {
 			Bbs_assert_board_creation_response(t, route.Api_bbs_make(Identifier_config("admin_ip"), "empty_namespace_make", "thread"))
 			Bbs_assert_board_id_and_type(t, db, "empty_namespace_make", "2", "thread")
 
-			// Test the other legacy default independently while retaining the
-			// same initialized local lock anchor (`other.ver`).
 			if _, err := db.Exec("delete from bbs_set"); err != nil {
 				t.Fatal(err)
 			}
@@ -210,8 +208,6 @@ func Test_Bbs_board_id_allocation_mariadb_lock_lifecycle_and_scope(t *testing.T)
 	}
 	Assert_bbs_mariadb_lock_acquirable(t, observer_connection, allocation_lock_name)
 
-	// A post on reserved board 0 uses a different lock and must be able to enter
-	// while the dedicated namespace-allocation lock is held.
 	allocation_entered := make(chan struct{})
 	allocation_release := make(chan struct{})
 	allocation_done := make(chan error, 1)

@@ -9,9 +9,6 @@ import (
 
 const post_slow_mode_name = "post_slow_mode_seconds"
 
-// Api_bbs_w_post_slow_mode returns the current post-level slow-mode interval
-// for a post. The value is empty when no post-level slow mode is set.
-// Api_bbs_w_post_slow_mode_result는 글 단위 슬로우 모드 결과다.
 type Api_bbs_w_post_slow_mode_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`
@@ -28,9 +25,6 @@ func Api_bbs_w_post_slow_mode(config tool.Config, set_id string, set_code string
 	return Api_bbs_w_post_slow_mode_result{Response: tool.Api_status_ok, Data: value}
 }
 
-// Api_bbs_w_post_slow_mode_put validates and stores the post-level slow-mode
-// interval. It requires bbs_post_manage permission and rejects any value that
-// is not an integer in [0, 86400]. On failure the previous value is kept.
 func Api_bbs_w_post_slow_mode_put(config tool.Config, set_id string, set_code string, data string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

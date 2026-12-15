@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_bbs_w_page_view_result는 게시글 조회수 결과다.
 type Api_bbs_w_page_view_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     int             `json:"data"`

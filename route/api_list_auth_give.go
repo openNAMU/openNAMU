@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_list_auth_give_result는 권한 부여 목록 결과다.
 type Api_list_auth_give_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`

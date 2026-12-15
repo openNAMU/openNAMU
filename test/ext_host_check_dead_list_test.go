@@ -103,7 +103,6 @@ func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
 		t.Fatalf("ext_link_check_dead_days = %q, want 7", got)
 	}
 
-	// Invalid values are rejected and the previous setting is preserved.
 	for _, invalid := range []string{"", "0", "366", "abc"} {
 		api_err = route.Api_setting_ext_link_post(admin, map[string]string{
 			"ext_link_check_dead_days": invalid,
@@ -116,7 +115,6 @@ func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
 		t.Fatalf("ext_link_check_dead_days after invalid = %q, want 7", got)
 	}
 
-	// Unchecked box clears the setting.
 	api_err = route.Api_setting_ext_link_post(admin, map[string]string{
 		"ext_link_check_dead_days": "10",
 	})

@@ -160,10 +160,6 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 		return return_data
 	}
 
-	// Slow mode: both the board-level and this post's level apply to the
-	// write. The board scope keys on the board only; the post scope keys on
-	// the root post and is independent of comment_select (nested replies
-	// share the root post's cooldown and never touch another post's).
 	board_interval := tool.Bbs_board_slow_interval(db, set_id)
 	post_interval := tool.Bbs_post_slow_interval(db, set_id, set_code)
 
@@ -171,7 +167,7 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 	date := tool.Get_time()
 	retry_after := 0
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
-		// 잠금을 얻은 뒤(그 사이 글이 다른 게시판으로 이동했을 수 있음) 다시 확인한다.
+
 		if !tool.QueryRow_DB(
 			tx,
 			"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ? limit 1",
@@ -233,7 +229,7 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 			return return_data
 		}
 		if errors.Is(err, err_bbs_post_moved) {
-			// 잠금 대기 사이 글이 다른 게시판으로 이동했다.
+
 			return_data.Response = tool.Api_status("not exist")
 			return_data.Data = "post"
 			return return_data

@@ -27,7 +27,6 @@ func Setting_list() map[string]string {
 	return setting_acl
 }
 
-// Api_setting_result는 설정 값 조회 결과다.
 type Api_setting_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data,omitempty"`

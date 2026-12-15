@@ -1085,7 +1085,6 @@ func Test_namumark_macromark_link_escaping(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
 
-	// A label with quotes and angle brackets must not break out of the anchor.
 	result := macro.Macromark_new(db, map[string]string{"data": `[a(Target,label=<b>"x")]`, "doc_name": "Doc"}, "html").Main().Data
 	if strings.Contains(result, "<b>") {
 		t.Fatalf("label markup was not escaped: %q", result)
@@ -1094,7 +1093,6 @@ func Test_namumark_macromark_link_escaping(t *testing.T) {
 		t.Fatalf("label escaping missing: %q", result)
 	}
 
-	// Non http(s) external targets must not become anchors.
 	blocked := macro.Macromark_new(db, map[string]string{"data": `[ex(javascript:alert(1),label=x)]`, "doc_name": "Doc"}, "html").Main().Data
 	if strings.Contains(blocked, "javascript:") {
 		t.Fatalf("unsafe scheme reached the output: %q", blocked)
@@ -1178,7 +1176,6 @@ func Test_namumark_macromark_folding_collect_only(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
 
-	// The collect-only pass exposes the body so links inside folding are indexed.
 	result := markup.Get_render_direct(db, "FoldDoc", "{{{#!folding t\n[[Target]]}}}", "namumark", "n", "backlink")
 	got := result["data"]
 	if !strings.Contains(got, "opennamu_render_complete") {
@@ -1642,8 +1639,7 @@ func Test_namumark_macromark_macro_aliases_round_trip(t *testing.T) {
 }
 
 func Test_namumark_renderer_accepts_all_documents(t *testing.T) {
-	// The AST renderer is the only NamuMark renderer, so every construct must
-	// render instead of falling back to a second pipeline.
+
 	for _, input := range []string{
 		"'''bold'''", "[[Target]]", "* item", "||a||b||",
 		"= heading =\ntext", "[include(Doc)]", "[[분류:Cat]]",

@@ -17,11 +17,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Test_backlink_reset_http_under_write holds a write transaction and issues a
-// real HTTP POST to the /setting/backlink_reset route (via the real view + API
-// path), asserting the request completes within a bounded window (no hang) and
-// the handler does not panic. This exercises the full HTTP -> view -> API ->
-// DB path under a concurrent write, the outermost layer of the rebuild.
 func Test_backlink_reset_http_under_write(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -43,8 +38,7 @@ func Test_backlink_reset_http_under_write(t *testing.T) {
 			t.Fatalf("seed %v: %v", q, err)
 		}
 	}
-	// Default permission groups + bind admin_ip to owner (grants
-	// setting_backlink), mirroring the other backlink tests.
+
 	exec("insert into alist (name, acl) values ('owner','owner')")
 	exec("insert into alist (name, acl) values ('admin','admin')")
 	exec("insert into alist (name, acl) values ('user','user')")
@@ -53,9 +47,6 @@ func Test_backlink_reset_http_under_write(t *testing.T) {
 	exec("insert into data (title, data) values ('Alpha','content')")
 	exec("insert into data (title, data) values ('Beta','content')")
 
-	// Minimal router with the real backlink-reset POST route. The handler
-	// mirrors routes_setting.go but supplies the config/form directly (the
-	// DB concurrency path is identical to the production handler).
 	r := gin.New()
 	r.POST("/setting/backlink_reset", func(c *gin.Context) {
 		config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
@@ -73,7 +64,6 @@ func Test_backlink_reset_http_under_write(t *testing.T) {
 	var postErr string
 	var elapsed time.Duration
 
-	// Concurrent writer: hold a write transaction for `hold`.
 	hold := 2 * time.Second
 	wg.Add(1)
 	go func() {
@@ -88,7 +78,6 @@ func Test_backlink_reset_http_under_write(t *testing.T) {
 		time.Sleep(hold)
 	}()
 
-	// Issue the rebuild over HTTP while the writer holds the lock.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

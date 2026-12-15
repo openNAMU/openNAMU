@@ -41,23 +41,16 @@ var (
 	scss_compile_mu sync.Mutex
 )
 
-// Scss_compile_view compiles one external view stylesheet (SCSS or indented
-// Sass) under views/ and returns the CSS. Imports are restricted to the skin
-// directory that owns the stylesheet.
 func Scss_compile_view(view_path string) ([]byte, error) {
 	css, _, _, err := scss_compile_view(view_path)
 	return css, err
 }
 
-// Scss_cached_css returns the compiled CSS for a view stylesheet, recompiling
-// only when the source or one of its imports changed.
 func Scss_cached_css(view_path string) ([]byte, bool) {
 	css, ok, _ := scss_cached_css(view_path)
 	return css, ok
 }
 
-// Scss_css_fallback maps a missing CSS view path to a sibling SCSS/Sass source.
-// Existing .css files always win; this is only consulted when the CSS is absent.
 func Scss_css_fallback(css_view_path string) (string, bool) {
 	css_view_path = Clean_view_path(css_view_path)
 	if !strings.HasSuffix(strings.ToLower(css_view_path), ".css") {
@@ -80,8 +73,6 @@ func Scss_css_fallback(css_view_path string) (string, bool) {
 	return "", false
 }
 
-// Scss_precompile_views compiles every non-partial SCSS/Sass file under the
-// external views directory that does not already have a sibling CSS file.
 func Scss_precompile_views() (int, []error) {
 	views_abs, err := filepath.Abs("views")
 	if err != nil {

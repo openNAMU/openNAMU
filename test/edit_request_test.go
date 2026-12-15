@@ -43,7 +43,7 @@ func Test_Edit_request_flow(t *testing.T) {
 
 	base_rev := tool.Get_document_revision(db, "ReqDoc")
 	if base_rev == "" || base_rev == "0" {
-		// Ensure a history row exists for the seeded document.
+
 		if api_err := route.Api_edit_post(admin, "ReqDoc", "a\nb\nc\nd", "", "", ""); api_err != nil {
 			t.Fatalf("create base revision: %v", api_err)
 		}
@@ -63,7 +63,6 @@ func Test_Edit_request_flow(t *testing.T) {
 		t.Fatalf("stored request = %+v", request)
 	}
 
-	// Editing is blocked while a request is pending.
 	if api_err := route.Api_edit_post(admin, "ReqDoc", "blocked edit", "", "", ""); api_err == nil || api_err.Code != "edit request pending" {
 		t.Fatalf("edit while pending error = %v, want edit request pending", api_err)
 	}
@@ -71,7 +70,6 @@ func Test_Edit_request_flow(t *testing.T) {
 		t.Fatalf("second request error = %v, want already requested", api_err)
 	}
 
-	// Reviewer approves the request.
 	result, api_err := route.Api_edit_request_manage(admin, "ReqDoc", true, "ok")
 	if api_err != nil || !result.Saved {
 		t.Fatalf("approve = %+v, err %v", result, api_err)
@@ -121,7 +119,6 @@ func Test_Edit_request_decline_and_new_document(t *testing.T) {
 		t.Fatalf("decline result = %q/%q exists=%v", status, reason, exists)
 	}
 
-	// A new document request can be approved and creates the document.
 	if api_err := route.Api_edit_request_create(requester, "NewReqDoc2", "created content", "create", "", "0"); api_err != nil {
 		t.Fatalf("second new document request: %v", api_err)
 	}
@@ -224,25 +221,21 @@ func Test_Edit_request_views(t *testing.T) {
 
 	base_rev := tool.Get_document_revision(db, "ReqDoc")
 
-	// Requester sees the request editor instead of the normal editor.
 	output := route.View_edit(requester, "ReqDoc", "")
 	if !strings.Contains(output, `name="request"`) {
 		t.Fatal("request editor did not include the request marker")
 	}
 
-	// Submitting the editor creates a request.
 	output = route.View_edit_post(requester, "ReqDoc", "a\nb\nc\nD", "view request", "", "", base_rev, "")
 	if !strings.Contains(output, "/edit_request_from/ReqDoc") {
 		t.Fatalf("request redirect = %q", output)
 	}
 
-	// Editing is blocked and redirected to the request status page.
 	output = route.View_edit(admin, "ReqDoc", "")
 	if !strings.Contains(output, "/edit_request_from/ReqDoc") {
 		t.Fatalf("pending edit redirect = %q", output)
 	}
 
-	// Reviewer page and requester status page.
 	output = route.View_edit_request(admin, "ReqDoc", nil)
 	if !strings.Contains(output, "approve") || !strings.Contains(output, "decline") {
 		t.Fatal("review page is missing approve/decline")
@@ -252,7 +245,6 @@ func Test_Edit_request_views(t *testing.T) {
 		t.Fatal("requester status page does not show the request")
 	}
 
-	// Recent list (manager_view permission).
 	output = route.View_recent_edit_request(admin)
 	if !strings.Contains(output, "ReqDoc") {
 		t.Fatal("recent request list does not show the pending request")

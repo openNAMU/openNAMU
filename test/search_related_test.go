@@ -15,9 +15,6 @@ import (
 
 const search_related_child_env = "OPENNAMU_SEARCH_RELATED_CHILD"
 
-// Test_Search_related_composes_related_document_pipeline runs the search-page
-// related-document check in a child process because it installs a temporary
-// Bleve index into the package-level search index state.
 func Test_Search_related_composes_related_document_pipeline(t *testing.T) {
 	command := exec.Command(os.Args[0], "-test.run=^Test_Search_related_child$")
 	command.Env = append(os.Environ(), search_related_child_env+"=1")
@@ -45,7 +42,6 @@ func Test_Search_related_child(t *testing.T) {
 	exec(`insert into other (name, data, coverage) values ('language', 'ko-KR', '')`)
 	exec(`insert into other (name, data, coverage) values ('http_select', 'http', '')`)
 
-	// 후보는 모두 같은 marker를 가져 점수가 동일하다. 필터 결과 RelatedDoc 하나만 남아야 한다.
 	exec(`insert into data (title, data) values ('SourceDoc', 'searchrelatedmarker alpha')`)
 	exec(`insert into data (title, data) values ('RelatedDoc', 'searchrelatedmarker beta')`)
 	exec(`insert into data (title, data) values ('user:Someone', 'searchrelatedmarker gamma')`)
@@ -106,33 +102,28 @@ func Test_Search_related_child(t *testing.T) {
 		return result.Data
 	}
 
-	// 자기 자신, 네임스페이스, redirect source, 열람 불가 후보가 모두 제외된다.
 	got := related_names("SourceDoc")
 	if len(got) != 1 || got[0] != "RelatedDoc" {
 		t.Fatalf("related documents = %v, want [RelatedDoc]", got)
 	}
 
-	// 설정이 꺼져 있으면 ok + 빈 목록이다.
 	exec(`insert into other (name, data, coverage) values ('related_document_enabled', '0', '')`)
 	if got := related_names("SourceDoc"); len(got) != 0 {
 		t.Fatalf("disabled related documents = %v, want empty", got)
 	}
 	exec(`update other set data = '1' where name = 'related_document_enabled'`)
 
-	// 기준 문서 열람 권한이 없으면 require auth를 유지한다.
 	_, api_err := route.Api_func_search_related(anon, "SecretSource")
 	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
 		t.Fatalf("restricted source error = %v, want require auth", api_err)
 	}
 
-	// 빈 이름/공백/없는 문서는 성공적인 빈 결과다.
 	for _, doc_name := range []string{"", "   ", "NoSuchDoc"} {
 		if got := related_names(doc_name); len(got) != 0 {
 			t.Fatalf("Api_func_search_related(%q) = %v, want empty", doc_name, got)
 		}
 	}
 
-	// 검색 페이지 View가 같은 결과를 관련 문서 영역으로 렌더링한다.
 	out := route.View_main_search(anon, "SourceDoc", "1", "title")
 	if !strings.Contains(out, tool.Get_language(db, "related_document", true)) ||
 		!strings.Contains(out, `href="/w/RelatedDoc"`) {

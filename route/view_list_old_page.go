@@ -29,11 +29,11 @@ func View_list_old_page(config tool.Config, num string, set_type string, filter 
 
 		var all_url, normal_url string
 		if filter == "normal" {
-			// normal 탭 활성: pagination은 현재 num 유지; 전체로 전환(필터 변경)이면 1페이지 초기화
+
 			all_url = "/list/document/" + set_type + "/" + "1"
 			normal_url = "/list/document/" + set_type + "/" + num + "/normal"
 		} else {
-			// all 탭 활성: pagination은 현재 num 유지; 일반으로 전환(필터 변경)이면 1페이지 초기화
+
 			all_url = "/list/document/" + set_type + "/" + num
 			normal_url = "/list/document/" + set_type + "/" + "1" + "/normal"
 		}

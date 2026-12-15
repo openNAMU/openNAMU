@@ -124,7 +124,6 @@ func Test_Ext_video_check_candidates_and_api(t *testing.T) {
 		t.Fatalf("dead video ids = %v, want [dQw4w9WgXcQ]", video_ids)
 	}
 
-	// 최근 검사한 영상은 후보에서 제외된다.
 	candidates, err := tool.Ext_video_check_candidates(db, time.Now(), 10)
 	if err != nil {
 		t.Fatalf("candidates: %v", err)
@@ -176,7 +175,6 @@ func Test_Ext_video_check_cleanup_guards_host_cleanup(t *testing.T) {
 		t.Fatal("host cleanup removed a video status row")
 	}
 
-	// 영상 링크가 사라지면 영상 정리가 해당 상태 행만 지운다.
 	if _, err := db.Exec("delete from back where type = 'external_video'"); err != nil {
 		t.Fatalf("delete video backlink: %v", err)
 	}

@@ -7,7 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_calendar_event_month_result는 일정 수정/삭제 결과다.
 type Api_calendar_event_month_result struct {
 	Response tool.Api_status `json:"response"`
 	Month    string          `json:"month,omitempty"`

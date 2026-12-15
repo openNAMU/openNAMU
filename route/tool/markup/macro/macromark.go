@@ -1,5 +1,3 @@
-// Package macro renders the MacroMark family: the MacroMark engine together
-// with its Markdown translator, which both produce MacroMark source.
 package macro
 
 import (
@@ -41,19 +39,14 @@ type macromark_toc_item struct {
 	text   string
 }
 
-// Macromark_include_state_key carries the include context through renderer
-// parameters, so nested renders keep the recursion budget without a global.
 const Macromark_include_state_key = "__opennamu_include_state"
 
-// Macromark_include_state is the per-render include budget.
 type Macromark_include_state struct {
 	Requester string
 	Depth     int
 	Counts    map[string]int
 }
 
-// Macromark_include_resolver renders an included document. The markup package
-// installs it so the macro engine never imports the renderer dispatcher.
 var Macromark_include_resolver func(db *sql.DB, doc_name string, requester string, target string, parameters map[string]any, depth int, counts map[string]int) (string, bool)
 
 type macromark struct {
@@ -93,9 +86,6 @@ type macromark struct {
 	defer_footnotes   bool
 }
 
-// Macromark_new_escaped builds a renderer from source that is already
-// HTML-escaped (for example a NamuMark translation). Unlike Macromark_new it
-// does not escape the data again, so translated macro source passes through.
 func Macromark_new_escaped(db *sql.DB, data map[string]string, result_markup string, parameters ...map[string]any) *macromark {
 	class := Macromark_new(db, data, result_markup, parameters...)
 	class.render_data = data["data"]
@@ -107,7 +97,7 @@ func Macromark_new(db *sql.DB, data map[string]string, result_markup string, par
 	data_string := data["data"]
 	footnote_seed := data["data"]
 	if seed, ok := data["footnote_seed"]; ok && seed != "" {
-		// Translated source must keep the footnote ids of the original document.
+
 		footnote_seed = seed
 	}
 	footnote_prefix := "open_namu_fn_" + tool.Sha224(data["doc_name"] + footnote_seed)[:12]
@@ -168,7 +158,6 @@ func Macromark_new(db *sql.DB, data map[string]string, result_markup string, par
 	}
 }
 
-// macromark_temp_prefix marks the placeholders saved by Func_temp_save.
 const macromark_temp_prefix = "<temp_save_"
 
 func (class *macromark) Func_temp_save(data string, data_raw string) string {
@@ -191,8 +180,7 @@ func (class macromark) Func_temp_restore(data string, to_raw bool) string {
 	if len(list) == 0 || !strings.Contains(string_data, macromark_temp_prefix) {
 		return string_data
 	}
-	// Only the tokens that actually appear need a replacement pass. Without this
-	// filter a document with many macros pays one full scan per token.
+
 	present := map[string]bool{}
 	mark_present := func(text string) {
 		for offset := 0; offset < len(text); {
@@ -215,14 +203,13 @@ func (class macromark) Func_temp_restore(data string, to_raw bool) string {
 			continue
 		}
 		string_data = strings.Replace(string_data, list[for_a][0], list[for_a][1], 1)
-		// A replacement may bring in further tokens, which stay replaceable.
+
 		mark_present(list[for_a][1])
 	}
 
 	return string_data
 }
 
-// Get_render_setting mirrors the NamuMark NamuMark translator setting lookup.
 func (class *macromark) Get_render_setting(name string) string {
 	if setting, ok := class.parameter["__opennamu_skin_set"].(map[string]string); ok {
 		if value := setting[name]; value != "" {
@@ -237,12 +224,10 @@ func (class *macromark) Get_render_setting(name string) string {
 	return "default"
 }
 
-// Is_view reports whether the current render is a full document view.
 func (class *macromark) Is_view() bool {
 	return class.data["include"] != "1" && (class.data["render_type"] == "normal" || class.data["render_type"] == "view" || class.data["render_type"] == "from")
 }
 
-// Is_limited_render reports whether heading folding and extra UI are disabled.
 func (class *macromark) Is_limited_render() bool {
 	return class.data["render_type"] == "thread" || class.data["render_type"] == "bbs"
 }
@@ -263,12 +248,9 @@ var heading_html = func(class *macromark, macro_name string, macro_data string, 
 	heading_level := tool.Str_to_int(macro_name[1:])
 	arguments := class.Macromark_parse_arguments(macro_name, macro_data)
 	rendered_heading := Macromark_join_positional(arguments)
-	// The heading text feeds the id and the visible title, so the literal
-	// backslash sentinel has to become a backslash here instead of at the end.
+
 	rendered_heading = strings.ReplaceAll(rendered_heading, shared.Macromark_literal_backslash, "\\")
 
-	// Defer numbering: macros resolve right-to-left, so headings are numbered
-	// in document order once the whole render data is known.
 	sentinel := "\x00OpenNamuHeadingPending" + strconv.Itoa(len(class.pending_headings)) + "\x00"
 	class.pending_headings = append(class.pending_headings, macromark_pending_heading{
 		token:  sentinel,
@@ -279,7 +261,6 @@ var heading_html = func(class *macromark, macro_name string, macro_data string, 
 	class.render_data = strings.Replace(class.render_data, m_string, sentinel, 1)
 }
 
-// toc_number_text builds the dotted heading number for a level.
 func (class *macromark) toc_number_text(level int) string {
 	parts := []string{}
 	for index := 0; index < level; index++ {
@@ -290,16 +271,11 @@ func (class *macromark) toc_number_text(level int) string {
 	return strings.Join(parts, ".")
 }
 
-// Resolve_pending_headings numbers headings in document order and replaces
-// their placeholders. MacroMark processes macros right-to-left, so numbering is
-// deferred until the final layout is known.
 func (class *macromark) Resolve_pending_headings() {
 	if len(class.pending_headings) == 0 {
 		return
 	}
 
-	// Expand placeholders first: nested block macros keep their body in temp
-	// tokens, so the heading sentinels must be visible to be positioned.
 	class.render_data = class.Func_temp_restore(class.render_data, false)
 
 	order := make([]int, len(class.pending_headings))
@@ -358,7 +334,7 @@ func (class *macromark) Resolve_pending_headings() {
 		}
 		folded_heading += `><summary><` + macro_name + ` id="` + heading_id_text + `"><a href="#toc" id="s-` + shared.Namumark_html_escape(number) + `">` + number + `.</a> ` + body_text + ` ` + heading_edit + `</` + macro_name + `></summary><div class="opennamu_folding"><back_br>`
 		if previous_close != "" {
-			// The previous heading body must not leave a break before its close.
+
 			for {
 				token_index := strings.Index(class.render_data, heading.token)
 				if token_index < 0 {
@@ -392,8 +368,6 @@ func (class *macromark) Resolve_pending_headings() {
 	class.pending_headings = nil
 }
 
-// Macromark_render_simple renders allowlisted simple tags honoring the
-// bold/strike skin settings (main_css_bold, main_css_strike).
 func Macromark_render_simple(class *macromark, macro_name string, macro_data string, m_string string) {
 	body := Macromark_unescape_argument(macro_data)
 	setting := ""
@@ -537,8 +511,7 @@ func Macromark_render_direct_link_with_title(class *macromark, target string, la
 
 func Macromark_render_ref(class *macromark, macro_name string, macro_data string, m_string string) {
 	if class.defer_footnotes {
-		// A nested inline render leaves footnote references for the document
-		// renderer so numbering stays global.
+
 		temp_name := class.Func_temp_save(m_string, m_string)
 		class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 		return
@@ -597,7 +570,7 @@ func (class *macromark) Render_footnote_references() {
 				block_index++
 			}
 		}
-		// Every NamuMark [각주] marker consumes one footnote number.
+
 		for marker_passed < block_index {
 			class.footnote_count++
 			marker_passed++
@@ -622,8 +595,7 @@ func (class *macromark) Render_footnote_references() {
 		if note_index < 0 {
 			note_text := reference.text
 			if reference.name != "" && note_text == "" {
-				// A bare named reference takes its text from the later
-				// definition, like the NamuMark renderer.
+
 				for _, later := range class.footnote_references {
 					if later.name == reference.name && later.text != "" {
 						note_text = later.text
@@ -658,7 +630,7 @@ func (class *macromark) Render_footnote_references() {
 		}
 		ref_id := class.footnote_prefix + "rfn_" + number_text
 		footnote_id := class.footnote_prefix + "fn_" + strconv.Itoa(first_number)
-		// NamuMark derives the reference title from the footnote body text.
+
 		title_text := shared.Namumark_escape_value(regexp.MustCompile(`<[^<>]*>`).ReplaceAllString(footnote.text, ""))
 		reference_html := `<sup><a title="` + title_text + `" id="` + ref_id + `" href="#` + footnote_id + `">(` + shared.Namumark_escape_value(label_text) + `)</a></sup>`
 		switch class.Get_render_setting("main_css_footnote_set") {
@@ -675,7 +647,6 @@ func (class *macromark) Render_footnotes() string {
 	return class.Render_footnote_block(0)
 }
 
-// Render_footnote_block renders the footnotes assigned to one marker position.
 func (class *macromark) Render_footnote_block(block_index int) string {
 	notes := []macromark_footnote{}
 	for _, note := range class.footnotes {
@@ -727,7 +698,6 @@ func Macromark_render_checkbox(class *macromark, _ string, macro_data string, m_
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_simple_html renders an allowlisted MacroMark simple-tag body.
 func Macromark_render_simple_html(macro_name string, macro_data string) string {
 	switch macro_name {
 	case "b", "i", "u", "s", "mark", "sup", "sub":
@@ -737,17 +707,14 @@ func Macromark_render_simple_html(macro_name string, macro_data string) string {
 	}
 }
 
-// Macromark_render_horizontal_rule_html returns the shared horizontal-rule fragment.
 func Macromark_render_horizontal_rule_html() string {
 	return "<hr>"
 }
 
-// Macromark_render_unordered_list_html wraps already-rendered list items in a ul element.
 func Macromark_render_unordered_list_html(body string) string {
 	return "<ul>" + body + "</ul>"
 }
 
-// Macromark_list_item_class returns the NamuMark li class for a nesting depth.
 func Macromark_list_item_class(depth int, ordered bool) string {
 	if ordered {
 		return "opennamu_list_none"
@@ -759,10 +726,6 @@ func Macromark_list_item_class(depth int, ordered bool) string {
 	return "opennamu_list_" + strconv.Itoa(level)
 }
 
-// Macromark_flatten_list_body rewrites a rendered MacroMark list body into the
-// flat li sequence used by the NamuMark renderer. Margins and classes are
-// recomputed from the nesting depth and ordered bodies get NamuMark number
-// prefixes. Bodies that do not scan as a balanced list stay unchanged.
 func Macromark_flatten_list_body(body string, ordered bool, start int) string {
 	if ordered && start < 1 {
 		start = 1
@@ -778,8 +741,7 @@ func Macromark_flatten_list_body(body string, ordered bool, start int) string {
 	index := 0
 	for index < len(body) && balanced {
 		if end := Macromark_list_container_end(body, index); end > index {
-			// A block element keeps its own markup. Its inner lists still get the
-			// NamuMark classes, so the container content is flattened on its own.
+
 			container := body[index:end]
 			result.WriteString(Macromark_flatten_document_lists(container))
 			index = end
@@ -829,7 +791,7 @@ func Macromark_flatten_list_body(body string, ordered bool, start int) string {
 				}
 			}
 			if existing_margin >= depth*20 && !(ordered && depth == 0) {
-				// Already rendered at this depth or deeper: keep its structure.
+
 				result.WriteString(open_tag)
 				index += tag_end + 1
 				break
@@ -860,12 +822,8 @@ func Macromark_flatten_list_body(body string, ordered bool, start int) string {
 	return result.String()
 }
 
-// Macromark_list_containers lists the block elements whose content must not be
-// flattened by the list pass (a folding or wiki block keeps its own lists).
 var Macromark_list_containers = []string{"details", "div", "pre", "code", "table", "blockquote", "syntax"}
 
-// Macromark_list_container_end returns the end offset of a block container that
-// starts at index, or -1 when the text at index is not a container.
 func Macromark_list_container_end(body string, index int) int {
 	if index >= len(body) || body[index] != '<' {
 		return -1
@@ -916,7 +874,6 @@ func Macromark_list_container_end(body string, index int) int {
 	return -1
 }
 
-// Macromark_render_list_item_html wraps already-rendered content in a li element.
 func Macromark_render_list_item_html(body string, style string, class_name string) string {
 	attributes := ""
 	if style != "" {
@@ -928,11 +885,8 @@ func Macromark_render_list_item_html(body string, style string, class_name strin
 	return "<li" + attributes + ">" + body + "</li>"
 }
 
-// Macromark_prefix_ordered_body adds NamuMark number prefixes and the
-// opennamu_list_none class to the plain top-level items of an ordered body.
-// Deeper items stay untouched so the final list pass keeps their structure.
 func Macromark_prefix_ordered_body(body string, start int, raw bool) string {
-	// Markdown ordered lists may start at 0.
+
 	if start < 0 {
 		start = 0
 	}
@@ -955,9 +909,6 @@ func Macromark_prefix_ordered_body(body string, start int, raw bool) string {
 	return result.String()
 }
 
-// Macromark_flatten_document_lists applies the NamuMark flat list structure to
-// every balanced ul region of the final render data in one pass so nesting
-// depth is counted from the complete tree.
 func Macromark_flatten_document_lists(data string) string {
 	var result strings.Builder
 	index := 0
@@ -994,20 +945,16 @@ func Macromark_flatten_document_lists(data string) string {
 	return result.String()
 }
 
-// Macromark_render_quote_html builds the NamuMark-style quote wrapper.
 func Macromark_render_quote_html(body string) string {
 	return `<hr class="mini_hr"><blockquote><div>` + body + `</div></blockquote><hr class="mini_hr">`
 }
 
-// Macromark_render_quote renders q/blockquote bodies with the NamuMark quote
-// wrapper. Nested quotes keep the NamuMark flow without a leading break.
 func Macromark_render_quote(class *macromark, _ string, macro_data string, m_string string) {
 	body := class.Func_temp_restore(Macromark_unescape_argument(macro_data), false)
 	temp_name := class.Func_temp_save(Macromark_render_quote_html(body)+"<back_br>", m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_math_html_escaped builds math markup from already escaped expressions.
 func Macromark_math_html_escaped(expression string, data_expression string, display_math bool) string {
 	tag_name := "code"
 	class_name := "opennamu_math"
@@ -1043,7 +990,6 @@ func Macromark_render_math(class *macromark, _ string, macro_data string, m_stri
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_anchor renders the NamuMark [anchor(id)] span.
 func Macromark_render_anchor(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("anchor", macro_data)
 	if !arguments.valid || len(arguments.positional) == 0 {
@@ -1059,14 +1005,12 @@ func Macromark_render_anchor(class *macromark, _ string, macro_data string, m_st
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_joke renders the NamuMark [joke(...)] span.
 func Macromark_render_joke(class *macromark, _ string, macro_data string, m_string string) {
 	body := Macromark_unescape_argument(macro_data)
 	temp_name := class.Func_temp_save(`<span class="opennamu_joke">`+body+`</span>`, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_ruby renders the NamuMark [ruby(main,ruby=...,color=...)] structure.
 func Macromark_render_ruby(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("ruby", macro_data)
 	if !arguments.valid {
@@ -1080,8 +1024,7 @@ func Macromark_render_ruby(class *macromark, _ string, macro_data string, m_stri
 	}
 	ruby_text := arguments.attributes["ruby"]
 	if ruby_text == "" && len(arguments.positional) > 1 {
-		// [ruby(원문, 루비)] is a common shorthand; the documented form uses
-		// ruby= but falling back to the second positional keeps both working.
+
 		ruby_text = strings.TrimSpace(arguments.positional[1])
 	}
 	color := shared.Namumark_middle_style(arguments.attributes["color"])
@@ -1100,8 +1043,6 @@ func Macromark_render_ruby(class *macromark, _ string, macro_data string, m_stri
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_color renders the NamuMark text-color middle syntax. When a
-// dark value is present it follows the main_css_darkmode setting.
 func Macromark_render_color(class *macromark, macro_name string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments(macro_name, macro_data)
 	if !arguments.valid {
@@ -1125,7 +1066,6 @@ func Macromark_render_color(class *macromark, macro_name string, macro_data stri
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_size renders the NamuMark font-size middle syntax.
 func Macromark_render_size(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("size", macro_data)
 	if !arguments.valid {
@@ -1146,14 +1086,11 @@ func Macromark_render_size(class *macromark, _ string, macro_data string, m_stri
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_media_macro_names lists the NamuMark media macros that MacroMark
-// renders natively so both markups share one source syntax.
 var Macromark_media_macro_names = []string{
 	"youtube", "nicovideo", "navertv", "kakaotv", "vimeo",
 	"instagram", "twitter", "tiktok", "facebook",
 }
 
-// Macromark_is_media_macro reports whether name is a promoted media macro.
 func Macromark_is_media_macro(name string) bool {
 	for _, media_name := range Macromark_media_macro_names {
 		if media_name == name {
@@ -1163,9 +1100,6 @@ func Macromark_is_media_macro(name string) bool {
 	return false
 }
 
-// Macromark_render_media_macro renders the NamuMark iframe media macros. URL
-// resolution and validation mirror the NamuMark NamuMark translator so the
-// promoted syntax keeps byte-identical output.
 func Macromark_render_media_macro(class *macromark, macro_name string, macro_data string, m_string string) {
 	literal := func() {
 		temp_name := class.Func_temp_save(m_string, m_string)
@@ -1326,19 +1260,16 @@ func Macromark_render_media_macro(class *macromark, macro_name string, macro_dat
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_clearfix renders the NamuMark [clearfix] macro.
 func Macromark_render_clearfix(class *macromark, _ string, _ string, m_string string) {
 	temp_name := class.Func_temp_save(`<div style="clear: both;"></div>`, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_now renders the NamuMark [date]/[datetime] macros.
 func Macromark_render_now(class *macromark, _ string, _ string, m_string string) {
 	temp_name := class.Func_temp_save(tool.Get_time(), m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_toc renders the NamuMark table-of-contents placeholders.
 func Macromark_render_toc(class *macromark, _ string, _ string, m_string string) {
 	if class.Is_limited_render() {
 		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
@@ -1348,15 +1279,13 @@ func Macromark_render_toc(class *macromark, _ string, _ string, m_string string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_pagecount renders the total document count. Both the bare and
-// argument forms share the same output.
 func Macromark_render_pagecount(class *macromark, _ string, macro_data string, m_string string) {
 	if class.Is_limited_render() {
 		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
 		return
 	}
 	count := "0"
-	// NamuMark only counts the whole wiki; a namespace argument renders 0.
+
 	if class.db != nil && strings.TrimSpace(Macromark_unescape_argument(macro_data)) == "" {
 		tool.QueryRow_DB(class.db, "select data from other where name = 'count_all_title'", []any{&count})
 	}
@@ -1364,8 +1293,6 @@ func Macromark_render_pagecount(class *macromark, _ string, macro_data string, m
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_vote renders the document macro [vote(id)] as a card that
-// links to the vote page, so a document can embed a vote without a manual link.
 func Macromark_render_vote(class *macromark, _ string, macro_data string, m_string string) {
 	id := strings.TrimSpace(tool.HTML_unescape(Macromark_unescape_argument(macro_data)))
 	html := tool.Vote_macro_html(class.db, id)
@@ -1378,14 +1305,12 @@ func Macromark_render_vote(class *macromark, _ string, macro_data string, m_stri
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_date_macro renders the NamuMark age/dday/dmonth/dyear macros.
 func Macromark_render_date_macro(class *macromark, macro_name string, macro_data string, m_string string) {
 	result := shared.Namumark_macro_date(tool.HTML_unescape(Macromark_unescape_argument(macro_data)), strings.ToLower(macro_name))
 	temp_name := class.Func_temp_save(result, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_timeif renders the NamuMark [timeif(date,before=..,after=..)] macro.
 func Macromark_render_timeif(class *macromark, _ string, macro_data string, m_string string) {
 	main_data := ""
 	before_data := ""
@@ -1414,7 +1339,6 @@ func Macromark_render_timeif(class *macromark, _ string, macro_data string, m_st
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_username renders the NamuMark [username(...)] macro.
 func Macromark_render_username(class *macromark, _ string, macro_data string, m_string string) {
 	data := Macromark_unescape_argument(macro_data)
 	if strings.TrimSpace(data) == "" {
@@ -1450,9 +1374,6 @@ func Macromark_render_username(class *macromark, _ string, macro_data string, m_
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_lastedit renders the NamuMark [lastedit(doc,view=full)] macro.
-// Macromark_split_escaped_args splits macro arguments on unescaped commas so a
-// document title may contain "\," (or "\\,") and stay one argument.
 func Macromark_split_escaped_args(data string) []string {
 	parts := []string{}
 	var current strings.Builder
@@ -1517,7 +1438,6 @@ func Macromark_render_lastedit(class *macromark, _ string, macro_data string, m_
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_category_count renders the NamuMark [category_count(category)] macro.
 func Macromark_render_category_count(class *macromark, _ string, macro_data string, m_string string) {
 	result := "0"
 	if class.db != nil {
@@ -1538,26 +1458,15 @@ func Macromark_render_category_count(class *macromark, _ string, macro_data stri
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// shared.Macromark_literal_newline marks a newline that must survive the presentation
-// pass as a literal character (used for raw HTML blocks).
-
-// shared.Macromark_literal_backslash keeps an escaped backslash from being consumed by
-// the argument unescaper.
-
-// Macromark_render_html renders sanitized raw HTML. The allowlist comes from
-// the same NamuMark sanitizer the translator uses, so promoted and translated
-// documents share one security boundary.
 func Macromark_render_html(class *macromark, _ string, macro_data string, m_string string) {
 	body := tool.HTML_unescape(Macromark_unescape_argument(macro_data))
 	sanitized := shared.Namumark_sanitize_html(body, shared.Namumark_html_allowed_tags(class.db))
-	// Newlines inside raw HTML stay literal like the NamuMark output; the final
-	// presentation pass would otherwise turn them into <br>.
+
 	sanitized = strings.ReplaceAll(sanitized, "\n", shared.Macromark_literal_newline)
 	temp_name := class.Func_temp_save(sanitized, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_file renders a NamuMark file or external image reference.
 func Macromark_render_file(class *macromark, macro_name string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments(macro_name, macro_data)
 	if !arguments.valid || len(arguments.positional) == 0 {
@@ -1576,8 +1485,6 @@ func Macromark_render_file(class *macromark, macro_name string, macro_data strin
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_file_media renders the NamuMark [video]/[audio] macros after
-// validating the file extension.
 func Macromark_render_file_media(class *macromark, macro_name string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments(macro_name, macro_data)
 	if !arguments.valid || len(arguments.positional) == 0 {
@@ -1598,7 +1505,7 @@ func Macromark_render_file_media(class *macromark, macro_name string, macro_data
 		extension = strings.ToLower(file_name[dot_index+1:])
 	}
 	if (macro_name == "audio" && !tool.Is_audio_extension(extension)) || (macro_name == "video" && !tool.Is_video_extension(extension)) {
-		// Invalid media type keeps the original macro text, like the translator.
+
 		temp_name := class.Func_temp_save(m_string, m_string)
 		class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 		return
@@ -1616,8 +1523,6 @@ func Macromark_render_file_media(class *macromark, macro_name string, macro_data
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_folding renders the NamuMark [folding(body,title=..)] block.
-// The body is already rendered by the translator, so it is inserted verbatim.
 func Macromark_render_folding(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("folding", macro_data)
 	if !arguments.valid {
@@ -1632,7 +1537,7 @@ func Macromark_render_folding(class *macromark, _ string, macro_data string, m_s
 	}
 	title_html := class.Func_temp_restore(title, false)
 	if strings.Contains(title_html, "<") {
-		// Already-rendered nested markup (for example [color(...)]) is HTML.
+
 		title = title_html
 	} else {
 		title = shared.Namumark_escape_value(title)
@@ -1642,9 +1547,6 @@ func Macromark_render_folding(class *macromark, _ string, macro_data string, m_s
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_div renders the NamuMark [div(body,style=..)] wrapper used by
-// the #!wiki middle block. The style value is re-validated here so a direct
-// MacroMark call cannot bypass the NamuMark style filter.
 func Macromark_render_div(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("div", macro_data)
 	if !arguments.valid {
@@ -1654,8 +1556,7 @@ func Macromark_render_div(class *macromark, _ string, macro_data string, m_strin
 
 	body := class.Func_temp_restore(Macromark_join_positional(arguments), false)
 	style := shared.Namumark_middle_style(arguments.attributes["style"])
-	// class= and tag= mirror the NamuMark #!wiki options; only container tags are
-	// accepted so a document cannot replace the element with arbitrary markup.
+
 	tag := "div"
 	if value := strings.TrimSpace(arguments.attributes["tag"]); value != "" {
 		if shared.Namumark_wiki_tag_allowed(value) {
@@ -1671,16 +1572,13 @@ func Macromark_render_div(class *macromark, _ string, macro_data string, m_strin
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_conditional renders [if(식, 참, 거짓)] using the expression
-// language the NamuMark grammar help documents for {{{#!if}}}.
 func Macromark_render_conditional(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("if", macro_data)
 	if !arguments.valid || len(arguments.positional) == 0 {
 		class.render_data = strings.Replace(class.render_data, m_string, Macromark_unescape_argument(macro_data), 1)
 		return
 	}
-	// The source arrives HTML-escaped, so comparison operators must be decoded
-	// before the expression parser sees them.
+
 	expression := tool.HTML_unescape(Macromark_unescape_argument(arguments.positional[0]))
 	value, ok := shared.Namumark_eval_expression(strings.TrimSpace(expression), map[string]any{}, class.parameter)
 	if !ok {
@@ -1700,18 +1598,13 @@ func Macromark_render_conditional(class *macromark, _ string, macro_data string,
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// macromark_is_dark_mode reports whether the theme should take the dark branch.
 func (class *macromark) macromark_is_dark_mode() bool {
 	darkmode := class.Get_render_setting("main_css_darkmode")
 	return darkmode == "1"
 }
 
-// Macromark_render_include renders [include(문서, key=value)] by asking the
-// renderer for the target document, so ACL checks and recursion limits live in
-// one place.
 func Macromark_render_include(class *macromark, _ string, macro_data string, m_string string) {
-	// Include macros cannot be nested ("틀 속의 틀"), so an included fragment
-	// drops its own include calls like the NamuMark renderer does.
+
 	if class.data["render_type"] == "include" || class.data["include"] == "1" {
 		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
 		return
@@ -1751,8 +1644,6 @@ func Macromark_render_include(class *macromark, _ string, macro_data string, m_s
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_theme_block renders [dark(본문)] or [white(본문)] only for the
-// matching theme, mirroring the {{{#!dark}}} and {{{#!white}}} blocks.
 func Macromark_render_theme_block(class *macromark, macro_name string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments(macro_name, macro_data)
 	if !arguments.valid {
@@ -1769,7 +1660,6 @@ func Macromark_render_theme_block(class *macromark, macro_name string, macro_dat
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_fnblock marks where the accumulated footnote block belongs.
 func Macromark_render_fnblock(class *macromark, _ string, _ string, m_string string) {
 	marker := fmt.Sprintf("OpenNamuFootnoteBlockMarker%06d", len(class.footnote_markers))
 	class.footnote_markers = append(class.footnote_markers, marker)
@@ -1777,14 +1667,12 @@ func Macromark_render_fnblock(class *macromark, _ string, _ string, m_string str
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_paragraph renders paragraph bodies as plain text flow like the NamuMark renderer.
 func Macromark_render_paragraph(class *macromark, _ string, macro_data string, m_string string) {
 	macro_data = Macromark_unescape_argument(macro_data)
 	temp_name := class.Func_temp_save(macro_data, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_table wraps rendered rows in the NamuMark table_safe structure.
 func Macromark_render_table(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("table", macro_data)
 	if !arguments.valid {
@@ -1792,8 +1680,7 @@ func Macromark_render_table(class *macromark, _ string, macro_data string, m_str
 		return
 	}
 	body := class.Func_temp_restore(Macromark_join_positional(arguments), false)
-	// Style values come from user documents, so they go through the same style
-	// filter as #!wiki: no url()/position/javascript and no CSS image functions.
+
 	table_style := shared.Namumark_middle_style(arguments.attributes["style"])
 	wrapper_style := shared.Namumark_middle_style(arguments.attributes["wrapper_style"])
 	table_html := `<div class="table_safe" style="` + shared.Namumark_html_escape(wrapper_style) + `"><table class="` + shared.Namumark_html_escape(arguments.attributes["class"]) + `" style="` + shared.Namumark_html_escape(table_style) + `">`
@@ -1805,7 +1692,6 @@ func Macromark_render_table(class *macromark, _ string, macro_data string, m_str
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_table_row renders a NamuMark-style table row.
 func Macromark_render_table_row(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("tr", macro_data)
 	if !arguments.valid {
@@ -1840,7 +1726,7 @@ func Macromark_render_table_cell(class *macromark, macro_name string, macro_data
 		}
 		cell_style = "text-align: " + align + ";"
 	}
-	// Markdown header rows use the same cell renderer with a th tag.
+
 	cell_tag := "td"
 	if strings.EqualFold(macro_name, "th") {
 		cell_tag = "th"
@@ -1914,8 +1800,6 @@ var internal_html = func(class *macromark, macro_name string, macro_data string,
 	Macromark_render_direct_link_with_title(class, target, label, title, m_string)
 }
 
-// Macromark_link_label_html sanitizes translator-generated label markup and
-// escapes plain user labels.
 func Macromark_link_label_html(label string) string {
 	if strings.HasPrefix(label, shared.Macromark_rendered_label_start) && strings.HasSuffix(label, shared.Macromark_rendered_label_end) {
 		inner := strings.TrimSuffix(strings.TrimPrefix(label, shared.Macromark_rendered_label_start), shared.Macromark_rendered_label_end)
@@ -1935,8 +1819,7 @@ func Macromark_render_a(class *macromark, macro_data string, m_string string) {
 	label := arguments.attributes["label"]
 	hash := arguments.attributes["hash"]
 	has_label := label != ""
-	// Legacy form keeps the target in the first positional argument and the
-	// label after it; the named form keeps the label in the first positional.
+
 	label_index := 0
 	if target == "" && len(arguments.positional) > 0 {
 		target = arguments.positional[0]
@@ -1962,7 +1845,6 @@ func Macromark_render_a(class *macromark, macro_data string, m_string string) {
 		label = target
 	}
 
-	// Anchor-only links keep the NamuMark shape and skip document resolution.
 	forced_document := strings.HasPrefix(target, "\x06")
 	if forced_document {
 		target = strings.TrimPrefix(target, "\x06")
@@ -2059,7 +1941,6 @@ func Macromark_render_ex(class *macromark, macro_data string, m_string string) {
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Macromark_render_inter renders an interwiki link from html_filter settings.
 func Macromark_render_inter(class *macromark, _ string, macro_data string, m_string string) {
 	arguments := class.Macromark_parse_arguments("inter", macro_data)
 	if !arguments.valid || len(arguments.positional) == 0 {
@@ -2104,7 +1985,6 @@ func Macromark_render_inter(class *macromark, _ string, macro_data string, m_str
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-// Find_namumark_document_in_db resolves a stored title and reports existence.
 var macro_transform_map = map[string]macro_data{
 	"namumark": {},
 	"markdown": {
@@ -2272,8 +2152,6 @@ var macro_transform_map = map[string]macro_data{
 	},
 }
 
-// Close_open_folding closes a pending NamuMark heading folding block. The
-// translator renders fragments individually, so it flushes the close itself.
 func (class *macromark) Close_open_folding() string {
 	if !class.open_folding {
 		return ""
@@ -2287,8 +2165,6 @@ func (class *macromark) Render_last() {
 
 	string_data = class.Func_temp_restore(string_data, false)
 
-	// NamuMark keeps leading and trailing blank lines as <br>, so translated
-	// source must not be trimmed.
 	if !class.translated_source {
 		trim_tail := regexp.MustCompile(`(\n| )+$`)
 		string_data = trim_tail.ReplaceAllString(string_data, "")
@@ -2302,8 +2178,6 @@ func (class *macromark) Render_last() {
 	r = regexp.MustCompile(`<back_br>\n?`)
 	string_data = r.ReplaceAllString(string_data, "")
 
-	// The NamuMark renderer keeps plain text directly adjacent to list, rule
-	// and quote blocks, so drop the presentation breaks before them.
 	string_data = strings.ReplaceAll(string_data, "\n<hr>", "<hr>")
 	string_data = strings.ReplaceAll(string_data, "\n<hr class=\"mini_hr\">", `<hr class="mini_hr">`)
 	list_break := regexp.MustCompile(`([^>\n])\n<ul>`)
@@ -2353,8 +2227,7 @@ func (class *macromark) Render_last() {
 	string_data = strings.ReplaceAll(string_data, "<br></div></details>", "</div></details>")
 
 	if class.open_folding {
-		// The heading body must not leave a break before its close, matching the
-		// translated source that trims trailing newlines.
+
 		string_data = strings.TrimRight(string_data, "\n")
 		for strings.HasSuffix(string_data, "<br>") {
 			string_data = strings.TrimSuffix(string_data, "<br>")
@@ -2390,8 +2263,7 @@ func (class *macromark) Render_last() {
 	string_data += late_blocks
 
 	if len(class.footnote_markers) > 0 {
-		// Markers are created in render order, which is not document order, so
-		// pair them with footnote blocks by their position in the document.
+
 		type positioned_marker struct {
 			marker   string
 			position int
@@ -2417,8 +2289,6 @@ func (class *macromark) Render_last() {
 		string_data += Macromark_flatten_document_lists(footnotes)
 	}
 
-	// MacroMark processes macros right-to-left, so renumber syntax ids in
-	// document order like the NamuMark renderer does.
 	syntax_id_regex := regexp.MustCompile(`opennamu_syntax_[0-9]+`)
 	syntax_id_order := map[string]string{}
 	string_data = syntax_id_regex.ReplaceAllStringFunc(string_data, func(syntax_id string) string {
@@ -2429,8 +2299,7 @@ func (class *macromark) Render_last() {
 	})
 
 	if class.translated_source {
-		// Code blocks keep their literal newlines; the presentation breaks are
-		// applied first so they are not converted to <br>.
+
 		string_data = strings.ReplaceAll(string_data, "\n", "<br>")
 		string_data = strings.ReplaceAll(string_data, `<div class="opennamu_folding"><br></div>`, `<div class="opennamu_folding"></div>`)
 		string_data = strings.ReplaceAll(string_data, "&#10;", "\n")
@@ -2444,8 +2313,7 @@ func (class *macromark) Render_last() {
 	} else {
 		string_data = strings.Replace(string_data, "\n", "<br>", -1)
 		string_data = strings.ReplaceAll(string_data, shared.Macromark_literal_newline, "\n")
-		// Both paths must restore the literal backslash sentinel: a heading id
-		// and title are built before this point.
+
 		string_data = strings.ReplaceAll(string_data, shared.Macromark_literal_backslash, "\\")
 		string_data = strings.ReplaceAll(string_data, "&lt;opennamu_literal_backslash_1c7d&gt;", "\\")
 	}
@@ -2453,7 +2321,6 @@ func (class *macromark) Render_last() {
 	class.render_data = string_data
 }
 
-// Render_result는 렌더러 출력이다.
 type Render_result struct {
 	Data       string
 	Js_data    string
@@ -2473,8 +2340,6 @@ func (class macromark) Main() Render_result {
 	}
 }
 
-// Macromark_macro_aliases maps the short spellings MacroMark documents use to
-// the historical handler names. Both spellings stay available.
 var Macromark_macro_aliases = map[string]string{
 	"iw":   "inter",
 	"fold": "folding",

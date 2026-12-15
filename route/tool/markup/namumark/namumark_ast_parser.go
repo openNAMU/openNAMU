@@ -11,8 +11,6 @@ import (
 	"opennamu/route/tool/markup/shared"
 )
 
-// namu_inline_parser turns inline NamuMark text into AST nodes. Escapes are
-// resolved here exactly once; sources produced later are final.
 type namu_inline_parser struct {
 	darkmode string
 }
@@ -20,9 +18,6 @@ type namu_inline_parser struct {
 var namu_ast_heading_regex = regexp.MustCompile(`^(={1,6})\s*(.*?)\s*(={1,6})\s*$`)
 var namu_ast_rule_regex = regexp.MustCompile(`^\s*-{4,9}\s*$`)
 
-// namu_ast_category_line reads a line that consists only of category links,
-// so "[[분류:a]] [[분류:b]]" declares two categories instead of a paragraph with
-// two invisible links.
 func namu_ast_category_line(line string) ([]namu_category_name, string, bool) {
 	rest := strings.TrimSpace(line)
 	names := []namu_category_name{}
@@ -48,7 +43,7 @@ func namu_ast_category_line(line string) ([]namu_category_name, string, bool) {
 				continue
 			}
 			entry := namu_category_name{name: name}
-			// #blur is a display option, not part of the category name.
+
 			if strings.HasSuffix(strings.ToLower(entry.name), "#blur") {
 				entry.name = entry.name[:len(entry.name)-len("#blur")]
 				entry.blur = true
@@ -60,8 +55,7 @@ func namu_ast_category_line(line string) ([]namu_category_name, string, bool) {
 		if trimmed == "" {
 			break
 		}
-		// The space between two category links stays visible, like the legacy
-		// renderer that only removes the link text itself.
+
 		if strings.HasPrefix(trimmed, "[[") {
 			gap += rest[:len(rest)-len(trimmed)]
 		}
@@ -95,8 +89,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 		if strings.HasPrefix(rest, "\x02") {
 			if end := namu_ast_raw_html_end(rest, 0); end >= 0 {
 				flush()
-				// Newlines inside the region were hidden while the block parser
-				// ran, so they come back here.
+
 				source := strings.ReplaceAll(rest[1:end], "\x04", "\n")
 				result = append(result, &namu_inline_html{source: source})
 				index += end + 1
@@ -104,8 +97,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if data[index] == '\\' && index+1 < len(data) {
-			// Backslash escapes the next character literally. The escaped
-			// character may be multi-byte, so consume a whole rune.
+
 			if data[index+1] == '\\' {
 				text.WriteString(`\`)
 				index += 2
@@ -117,8 +109,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			continue
 		}
 		if rest[0] == '{' {
-			// A run of four or five braces keeps the extra braces as text and opens
-			// the literal with the last three: "{{{{{x}}}}}" -> "{{" + code + "}}".
+
 			brace_run := 0
 			for brace_run < len(rest) && rest[brace_run] == '{' {
 				brace_run++
@@ -136,8 +127,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 					end = escaped_end
 				}
 			}
-			// A shebang group may span lines in the middle of a text line
-			// (seed templates wrap an inline #!if across two lines).
+
 			if end >= 0 && (!strings.Contains(rest[3:3+end], "\n") || namu_inline_multiline_shebang(rest[3:3+end])) {
 				inner := rest[3 : 3+end]
 				name := inner
@@ -160,26 +150,22 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 				}
 				flush()
 				if strings.HasPrefix(inner, "\\") && len(inner) > 1 {
-					// A leading escaped backslash is restored as literal text by
-					// the legacy renderer instead of becoming a code span.
+
 					result = append(result, &namu_text{value: inner})
 					index += 3 + end + 3
 					continue
 				}
 				if strings.Contains(inner, "{{{") && !(strings.HasPrefix(inner, "#!") && strings.Contains(inner, "\n")) {
-					// A nested literal is not a code span; the text stays literal.
-					// A multi-line shebang group is content, not a nested code span.
+
 					result = append(result, &namu_text{value: inner})
 				} else if strings.HasPrefix(inner, "#!") {
 					kind, attrs := parse_namu_middle_header("{{{" + inner)
 					switch {
 					case kind == "html":
-						// An inline #!html group renders its raw HTML like the block
-						// form does, so bold text around it keeps working.
+
 						result = append(result, &namu_inline_literal{kind: kind, attrs: attrs, raw: attrs})
 					case kind == "if" || kind == "dark" || kind == "white" || kind == "folding":
-						// Inline shebang groups keep the header line (condition, style,
-						// title) apart from the body that follows the first newline.
+
 						raw_header := rest[3 : 3+end]
 						header_line := raw_header
 						body_raw := ""
@@ -190,8 +176,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 						inline_kind, inline_attrs := parse_namu_middle_header("{{{" + header_line)
 						result = append(result, &namu_inline_literal{kind: inline_kind, attrs: inline_attrs, raw: body_raw})
 					case kind == "wiki":
-						// A multi-line group keeps its options on the header line and the
-						// body below it, so the body is parsed as block content.
+
 						raw_header := rest[3 : 3+end]
 						header_line := raw_header
 						body_raw := ""
@@ -204,7 +189,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 							result = append(result, &namu_inline_literal{kind: "wiki", attrs: wiki_attrs, raw: body_raw})
 							break
 						}
-						// The single-line form carries its content after the options.
+
 						style, class_value, tag_value, rest := namu_ast_split_style(attrs, parser.darkmode)
 						tag := "div"
 						if tag_value != "" && shared.Namumark_wiki_tag_allowed(tag_value) {
@@ -218,8 +203,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 						result = append(result, parser.parse(rest)...)
 						result = append(result, &namu_inline_html{source: "</" + tag + ">"})
 					default:
-						// An unrecognised shebang is shown as literal code, never as raw
-						// NamuMark syntax.
+
 						result = append(result, &namu_inline_code{value: inner})
 					}
 				} else {
@@ -232,9 +216,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 				inner := rest[3 : 3+end]
 				name := inner
 				body := ""
-				// The header ends at the earliest blank or line ending, so a body
-				// that starts on the next line may itself contain spaces
-				// ("{{{#red\nB }}}").
+
 				cut := strings.IndexAny(inner, " \t\n")
 				if cut >= 0 {
 					name = inner[:cut]
@@ -277,12 +259,10 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "[*") {
-			// "\[*]" is an empty footnote reference, while a whitespace-only body
-			// ("\[* ]") stays text, like the legacy renderer.
+
 			if end := namu_footnote_end(rest); end >= 2 && (end == 2 || strings.TrimSpace(rest[2:end]) != "") {
 				flush()
-				// The note body keeps its trailing spaces; only the name separator
-				// space is consumed.
+
 				raw_body := rest[2:end]
 				name := ""
 				body := raw_body
@@ -301,7 +281,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "'''") {
-			// An empty body is not emphasis: "''''''" stays literal text.
+
 			if end := namu_ast_closing_quote_run(rest[3:], 3); end > 0 {
 				flush()
 				inner := rest[3 : 3+end]
@@ -320,8 +300,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "--") {
-			// The closing run must leave a non-empty body, so "----" keeps one
-			// dash visible and "---x---" opens at the first two dashes.
+
 			if end := namu_ast_closing_marker(rest[2:], "--"); end > 0 {
 				flush()
 				inner := rest[2 : 2+end]
@@ -408,8 +387,6 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 	return result
 }
 
-// namu_middle_end returns the offset of the closing }}} for a middle block,
-// honouring nested {{{...}}} groups.
 func namu_middle_end(data string) int {
 	depth := 0
 	for index := 0; index+2 < len(data)+2; index++ {
@@ -429,17 +406,12 @@ func namu_middle_end(data string) int {
 	return -1
 }
 
-// namu_ast_is_literal_block reports whether a line opens a multi-line plain
-// literal block. A literal that closes on the same line is inline syntax.
 func namu_ast_is_literal_block(line string) bool {
 	if !strings.HasPrefix(line, "{{{") || strings.HasPrefix(line, "{{{#!") {
 		return false
 	}
 	return namu_middle_end(line[3:]) < 0
 }
-
-// namu_ast_is_style_middle reports whether a line opens a size or colour middle
-// literal, which may span lines and stays inline syntax.
 
 func namu_ast_is_style_middle(line string) bool {
 	if !strings.HasPrefix(line, "{{{") {
@@ -460,9 +432,6 @@ func namu_ast_is_style_middle(line string) bool {
 	return strings.HasPrefix(lower_name, "#") || strings.HasPrefix(lower_name, "@")
 }
 
-// namu_literal_line_split consumes one line of a literal block. It returns the
-// text before the closing }}} that brings the depth back to zero, the remaining
-// tail after that close, the depth after the line, and whether the block closed.
 func namu_literal_line_split(line string, depth int) (string, string, int, bool) {
 	for index := 0; index < len(line); index++ {
 		if strings.HasPrefix(line[index:], "{{{") {
@@ -481,19 +450,15 @@ func namu_literal_line_split(line string, depth int) (string, string, int, bool)
 	return line, "", depth, false
 }
 
-// namu_footnote_end finds the closing bracket of [* ...] while ignoring
-// brackets that belong to nested [[links]].
 func namu_footnote_end(data string) int {
 	for index := 2; index < len(data); index++ {
-		// A nested link or macro owns its own brackets, so its closing bracket
-		// must not end the footnote body.
+
 		if strings.HasPrefix(data[index:], "[[") {
 			if end := namu_ast_link_end(data[index:]); end >= 0 {
 				index += end + 1
 				continue
 			}
-			// An unclosed link does not swallow the footnote: the legacy
-			// renderer keeps the rest as the note body.
+
 			index++
 			continue
 		}
@@ -519,8 +484,6 @@ func namu_footnote_end(data string) int {
 	return -1
 }
 
-// namu_ast_is_macro reports whether a bracketed run is a NamuMark macro.
-// Anything else stays plain text so characters such as ['x'] are escaped.
 func namu_ast_is_macro(raw string) bool {
 	if len(raw) < 3 || raw[0] != '[' || raw[len(raw)-1] != ']' {
 		return false
@@ -537,9 +500,6 @@ func namu_ast_is_macro(raw string) bool {
 	return namu_ast_known_macro[name]
 }
 
-// namu_ast_known_macro lists the macro names the NamuMark renderer evaluates.
-// Any other bracket text stays visible, so a document that writes [b(x)] keeps
-// showing [b(x)] instead of turning into bold markup.
 var namu_ast_known_macro = map[string]bool{
 	"br": true, "clearfix": true, "date": true, "datetime": true,
 	"pagecount": true, "toc": true, "목차": true, "tableofcontents": true,
@@ -553,7 +513,6 @@ var namu_ast_known_macro = map[string]bool{
 	"vote": true,
 }
 
-// find_macro_end returns the length of a bracket macro at the start of data.
 func (parser *namu_inline_parser) find_macro_end(data string) int {
 	if !strings.HasPrefix(data, "[") {
 		return 0
@@ -587,7 +546,7 @@ func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
 		label = body[pipe+1:]
 		has_label = true
 	}
-	// Escapes are resolved after the anchor split: "\#" belongs to the name.
+
 	target = strings.TrimSpace(target)
 	if target == "" {
 		return nil, 0
@@ -618,8 +577,7 @@ func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
 		}
 		return node, end + 2
 	}
-	// Escapes survive until the anchor is split, so "S\\#ARP" stays a document
-	// name with a literal # instead of turning into a page anchor.
+
 	escaped_target := target
 	if strings.HasPrefix(escaped_target, "#") {
 		anchor_target := namu_ast_unescape_backslashes(escaped_target)
@@ -636,13 +594,11 @@ func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
 	return node, end + 2
 }
 
-// parse_document builds the block AST for the raw document text.
 func (class *namu_ast) parse_document(data string) *namu_document {
 	document := &namu_document{}
 	lines := strings.Split(data, "\n")
 	index := 0
-	// pending_join marks the next block as starting mid-line, so no separator is
-	// emitted before it.
+
 	pending_join := false
 	append_blocks := func(blocks []namu_node) {
 		if pending_join && len(blocks) > 0 {
@@ -655,13 +611,13 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 		line := lines[index]
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
-			// Whitespace-only lines keep their spaces, like the legacy renderer.
+
 			document.blocks = append(document.blocks, &namu_raw_block{source: strings.TrimSuffix(line, "\r")})
 			index++
 			continue
 		}
 		if namu_ast_is_literal_block(trimmed) && !namu_ast_is_style_middle(trimmed) {
-			// Literal block; nested {{{...}}} is not interpreted.
+
 			suffix := ""
 			join_next := false
 			body, tail, depth, closed := namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1)
@@ -676,7 +632,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					if tail == "" {
 						index++
 					} else if strings.TrimSpace(tail) == "" {
-						// Whitespace after the close stays on the same line.
+
 						suffix = tail
 						index++
 					} else {
@@ -694,9 +650,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			}
 			continue
 		}
-		// A shebang literal that opens and closes on this line with trailing text
-		// stays inline, so later groups on the same line are still parsed
-		// ("{{{#!html A}}}{{{#red B}}}").
+
 		inline_shebang := false
 		if strings.HasPrefix(trimmed, "{{{#!") {
 			if _, tail, _, closed := namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1); closed && strings.TrimSpace(tail) != "" {
@@ -709,8 +663,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			suffix := ""
 			join_next := false
 			body := ""
-			// A body that opens and closes on the header line continues right after
-			// the closing braces, so its header text and tail join without a break.
+
 			body_same_line := closed
 			if closed && header_tail != "" {
 				body = header_tail
@@ -744,19 +697,18 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			node.source += "}}}"
 			switch kind {
 			case "if", "dark", "white":
-				// The remainder is an option; the body is block content.
+
 				class.folding_depth++
 				node.blocks = class.parse_document(node.raw).blocks
 				class.folding_depth--
 			case "syntax":
-				// The header remainder is the language option.
+
 			case "wiki", "folding":
-				// The header holds a style attribute (wiki) or the title (folding).
+
 				if kind == "wiki" {
 					style, class_value, tag_value, remainder := namu_ast_split_style(node.attrs, class.get_render_setting("main_css_darkmode"))
 					node.attrs = style
-					// class= and tag= are documented #!wiki options; consuming
-					// them keeps them out of the rendered body text.
+
 					node.class, node.tag = class_value, tag_value
 					if remainder != "" {
 						node.raw = remainder + "\n" + node.raw
@@ -784,7 +736,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			continue
 		}
 		if strings.HasPrefix(line, "##") && len(line) > 2 {
-			// NamuMark drops "#"-style heading lines that start with two hashes.
+
 			index++
 			continue
 		}
@@ -811,13 +763,11 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				if len(namu_ast_quote_regex.FindStringSubmatch(lines[index])) != 3 {
 					break
 				}
-				// Only one ">" is consumed per line so nested quotes survive,
-				// exactly like the legacy renderer.
+
 				quote_line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[index]), ">"))
 				index++
 				quote_lines = append(quote_lines, quote_line)
-				// A middle literal opened on the quote line owns the following
-				// lines even when they do not repeat the quote marker.
+
 				depth := namu_ast_brace_delta(quote_line)
 				for depth > 0 && index < len(lines) {
 					continuation := strings.TrimSuffix(lines[index], "\r")
@@ -826,22 +776,18 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					index++
 				}
 			}
-			// The quote body is parsed as blocks so lists, rules, and nested
-			// quotes inside it render like the document body does. A heading line
-			// inside a quote keeps its literal text.
+
 			class.quote_depth++
 			quote.blocks = class.parse_document(strings.Join(quote_lines, "\n")).blocks
 			class.quote_depth--
-			// The quote block consumes the following blank line and carries its
-			// own trailing newline unless a list follows.
+
 			if index < len(lines) && strings.TrimSpace(lines[index]) == "" {
 				next_content := index + 1
 				for next_content < len(lines) && strings.TrimSpace(lines[next_content]) == "" {
 					next_content++
 				}
 				if next_content >= len(lines) || !namumark_list_regex.MatchString(lines[next_content]) {
-					// MacroMark consumes a newline after the quote marker, so the
-					// separator is written as an explicit break.
+
 					quote.suffix = "<br>"
 					index++
 				}
@@ -858,7 +804,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			table := &namu_table{}
 			first_row := true
 			for index < len(lines) {
-				// Keep trailing spaces: they decide a cell's alignment.
+
 				row_line := strings.TrimLeft(strings.TrimSuffix(lines[index], "\r"), " \t")
 				if first_row {
 					if caption, rest, ok := namu_ast_table_caption(row_line); ok {
@@ -877,14 +823,11 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				if !strings.HasPrefix(row_line, "||") {
 					break
 				}
-				// A row continues while its text does not end with || outside a
-				// literal: the legacy renderer replaces {{{...}}} blocks with single
-				// line tokens before splitting rows, so an open literal keeps the
-				// row open and only the text after the last close decides.
+
 				row_open := !namu_ast_row_closed(row_line)
 				if strings.TrimSpace(row_line) == "||" && index+1 < len(lines) &&
 					!strings.HasPrefix(strings.TrimSpace(lines[index+1]), "||") {
-					// A lone || line with following content opens the row.
+
 					row_open = true
 				}
 				for row_open && index+1 < len(lines) {
@@ -893,8 +836,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					row_open = !namu_ast_row_closed(row_line)
 				}
 				table.rows = append(table.rows, class.parse_table_row(row_line))
-				// Table options may appear on any row; the legacy renderer collects
-				// them into the table itself instead of the row.
+
 				class.apply_table_options(table, row_line)
 				first_row = false
 				index++
@@ -903,8 +845,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			continue
 		}
 		list_allowed := namumark_list_regex.MatchString(line)
-		// A single ordered item stays text but keeps the line, so the paragraph
-		// path below must not stop on it.
+
 		list_text_line := false
 		if list_allowed {
 			list_start := index
@@ -945,9 +886,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					inlines: class.parse_list_item_body(body, lines, &index),
 				})
 			}
-			// A single ordered item is not a list in NamuMark; it stays text. The
-			// line falls through to the paragraph path so an unclosed middle group
-			// on that line still continues over the following lines.
+
 			if !list.ordered || len(list.items) >= 2 {
 				append_blocks([]namu_node{list})
 				continue
@@ -955,8 +894,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			index = list_start
 			list_text_line = true
 		}
-		// Paragraph: consume until a blank line or a block starter. Lines inside
-		// an open middle literal belong to that literal and never start a block.
+
 		paragraph := []string{}
 		paragraph_depth := 0
 		for index < len(lines) {
@@ -1003,12 +941,6 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 	return document
 }
 
-// parse_namu_ast_heading mirrors the legacy heading rules: leading "=" marks
-// the level, an optional "#" on both sides marks a folded heading, and the
-// remaining text is the title.
-// namu_ast_split_style peels leading style, dark-style, class and tag
-// attributes off a wiki literal header in any order. It returns the accumulated
-// style, class and tag with the remaining body text.
 func namu_ast_split_style(data string, darkmode string) (string, string, string, string) {
 	style := ""
 	class_value := ""
@@ -1016,7 +948,7 @@ func namu_ast_split_style(data string, darkmode string) (string, string, string,
 	for {
 		trimmed := strings.TrimLeft(data, " \t")
 		if trimmed == data && style != "" {
-			// Preserve a single separating space for the body remainder.
+
 			data = trimmed
 			break
 		}
@@ -1087,8 +1019,6 @@ func namu_ast_split_style(data string, darkmode string) (string, string, string,
 	return style, class_value, tag_value, strings.TrimSpace(data)
 }
 
-// namu_ast_take_quoted_value reads `value` or value forms of a wiki option and
-// returns the value with the text that follows it.
 func namu_ast_take_quoted_value(rest string) (string, string, bool) {
 	rest = strings.TrimLeft(rest, " \t")
 	if rest == "" {
@@ -1109,8 +1039,6 @@ func namu_ast_take_quoted_value(rest string) (string, string, bool) {
 	return rest[:end], rest[end:], true
 }
 
-// namu_ast_label_pipe returns the offset of the label separator, skipping pipes
-// escaped with a backslash.
 func namu_ast_label_pipe(body string) int {
 	for index := 0; index < len(body); index++ {
 		if body[index] == '\\' {
@@ -1124,12 +1052,6 @@ func namu_ast_label_pipe(body string) int {
 	return -1
 }
 
-// namu_ast_brace_delta returns the change in {{{...}}} nesting for a line.
-// parse_list_item_body parses one list item body. A body that opens a multi-line
-// {{{ block keeps consuming the following lines until the block closes, so
-// "* {{{#!folding title" ... "}}}" stays inside the item (the legacy renderer
-// does the same). Text before the block and after its closing braces stays part
-// of the item.
 func (class *namu_ast) parse_list_item_body(body string, lines []string, index *int) []namu_inline {
 	open_index := strings.Index(body, "{{{")
 	if open_index < 0 || namu_ast_brace_delta(body) <= 0 {
@@ -1145,7 +1067,7 @@ func (class *namu_ast) parse_list_item_body(body string, lines []string, index *
 		*index++
 	}
 	if depth > 0 {
-		// A block that never closes stays literal text.
+
 		return class.parse_inlines(body)
 	}
 
@@ -1196,10 +1118,6 @@ func namu_ast_brace_delta(line string) int {
 	return delta
 }
 
-// namu_ast_macro_end returns the end offset of a macro call that starts at
-// index, or -1. Table lexing must not split on the || that live inside a macro
-// argument: the grammar help documents macro arguments as consuming their
-// range before cells are delimited.
 func namu_ast_macro_end(data string, index int) int {
 	if index >= len(data) || data[index] != '[' {
 		return -1
@@ -1207,8 +1125,6 @@ func namu_ast_macro_end(data string, index int) int {
 	return macro.Macromark_call_end(data, index)
 }
 
-// namu_ast_row_closed reports whether accumulated table row text ends with a
-// || outside any literal, which completes the row.
 func namu_ast_row_closed(row_line string) bool {
 	depth := 0
 	outer_start := 0
@@ -1243,8 +1159,6 @@ func namu_ast_row_closed(row_line string) bool {
 	return strings.HasSuffix(strings.TrimSpace(row_line[outer_start:]), "||")
 }
 
-// namu_ast_is_table_start reports whether a line opens a table, either with a
-// || row or with a |caption| header.
 func namu_ast_is_table_start(line string) bool {
 	if strings.HasPrefix(line, "||") {
 		return true
@@ -1253,8 +1167,6 @@ func namu_ast_is_table_start(line string) bool {
 	return ok
 }
 
-// namu_ast_table_caption extracts the caption of a |caption| header line and
-// returns the caption with the rest of the line rewritten as a || row.
 func namu_ast_table_caption(line string) (string, string, bool) {
 	if !strings.HasPrefix(line, "|") || strings.HasPrefix(line, "||") {
 		return "", line, false
@@ -1270,8 +1182,6 @@ func namu_ast_table_caption(line string) (string, string, bool) {
 	return strings.TrimSpace(line[1:caption_end]), "||" + rest, true
 }
 
-// namu_ast_table_caption_end returns the index of the caption's closing "|".
-// An escaped pipe (\|) belongs to the caption text, so it is skipped.
 func namu_ast_table_caption_end(line string) int {
 	for index := 1; index < len(line); index++ {
 		if line[index] == '\\' && index+1 < len(line) {
@@ -1286,8 +1196,6 @@ func namu_ast_table_caption_end(line string) int {
 	return -1
 }
 
-// namu_ast_table_caption_only accepts a caption line without a row on the same
-// line ("|caption|" followed by || rows on the next lines).
 func namu_ast_table_caption_only(line string) (string, bool) {
 	if !strings.HasPrefix(line, "|") || strings.HasPrefix(line, "||") {
 		return "", false
@@ -1301,8 +1209,6 @@ func namu_ast_table_caption_only(line string) (string, bool) {
 	return caption, caption != ""
 }
 
-// namu_ast_unescape_backslashes resolves \X escapes the way the legacy
-// renderer's slash pass does: the backslash is consumed with the next character.
 func namu_ast_unescape_backslashes(data string) string {
 	var builder strings.Builder
 	builder.Grow(len(data))
@@ -1318,9 +1224,6 @@ func namu_ast_unescape_backslashes(data string) string {
 	return builder.String()
 }
 
-// namu_ast_raw_html_end returns the offset of the \x03 that closes the raw HTML
-// region opened at start, counting nested regions. Includes carry their own
-// generated source, so the first \x03 is not always the right one.
 func namu_ast_raw_html_end(data string, start int) int {
 	depth := 0
 	for index := start; index < len(data); index++ {
@@ -1337,8 +1240,6 @@ func namu_ast_raw_html_end(data string, start int) int {
 	return -1
 }
 
-// namu_ast_split_anchor_escaped splits the page part from "#anchor" while
-// honouring backslash escapes: "\#" belongs to the document name.
 func namu_ast_split_anchor_escaped(target string) (string, string) {
 	hash_index := -1
 	for index := 0; index < len(target); index++ {
@@ -1361,20 +1262,12 @@ func namu_ast_split_anchor_escaped(target string) (string, string) {
 	return main_target, "#" + shared.Namumark_url_parser(namu_ast_unescape_backslashes(anchor_text))
 }
 
-// namu_ast_link_end returns the offset of the ]] that closes a link, honouring
-// nested [[...]] groups inside the label.
-// namu_ast_closing_italic finds the offset of a closing two-character quote run
-// that is not the start of a three-character run, so "”a”'b”'c”" keeps the
-// bold inside the italic instead of closing the italic early.
 func namu_ast_closing_italic(data string) int {
-	// Bold is resolved before italic, so a triple quote run that will pair with a
-	// later triple quote stays inside the italic text. A run without a partner
-	// closes the italic with its first two quotes, like the legacy renderer
-	// ("''x'''" -> italic(x) + "'").
+
 	bold_depth := 0
 	for offset := 0; offset+1 < len(data); offset++ {
 		if data[offset] == '\\' {
-			// An escaped character is literal, so it never closes the emphasis.
+
 			offset++
 			continue
 		}
@@ -1398,7 +1291,7 @@ func namu_ast_closing_italic(data string) int {
 			return offset
 		}
 		if bold_depth > 0 {
-			// This run closes the bold pair the scanner already skipped.
+
 			bold_depth = 0
 			offset = run_end - 1
 			continue
@@ -1413,17 +1306,10 @@ func namu_ast_closing_italic(data string) int {
 	return -1
 }
 
-// namu_ast_link_end returns the offset of the ]] that closes a link.
-//
-// The target before the first unescaped | is a subgrammar that cannot contain
-// nested [[...]] links, so the first ]] closes the link there. This matches the
-// seed: [[안녕[[하세요]]히히]] renders as the link "안녕[[하세요" followed by the
-// text "히히]]". Once a | starts the label, the label is NamuMark and may
-// contain nested [[links]], so its closing ]] is matched with a depth counter.
 func namu_ast_link_end(data string) int {
 	pipe := -1
 	for index := 2; index+1 < len(data); index++ {
-		// An escaped character is literal, including \] and \[.
+
 		if data[index] == '\\' {
 			index++
 			continue
@@ -1460,8 +1346,7 @@ func namu_ast_link_end(data string) int {
 			continue
 		}
 		if data[index] == '[' {
-			// A macro inside a label owns its brackets, so skip the whole group
-			// instead of reading its closing bracket as the end of the link.
+
 			nested := 0
 			for ; index < len(data); index++ {
 				if data[index] == '[' {
@@ -1479,8 +1364,6 @@ func namu_ast_link_end(data string) int {
 	return -1
 }
 
-// namu_ast_trim_label_colon drops the leading ":" used to link to a category or
-// file page instead of declaring it.
 func namu_ast_trim_label_colon(label string) string {
 	trimmed := strings.TrimSpace(label)
 	lower := strings.ToLower(trimmed)
@@ -1492,7 +1375,6 @@ func namu_ast_trim_label_colon(label string) string {
 	return label
 }
 
-// namu_ast_int parses a decimal integer, returning 0 for invalid input.
 func namu_ast_int(value string) int {
 	parsed, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil {
@@ -1539,8 +1421,7 @@ func parse_namu_middle_header(line string) (string, string) {
 	body := strings.TrimPrefix(line, "{{{")
 	body = strings.TrimPrefix(body, "!")
 	body = strings.TrimPrefix(body, "#!")
-	// The header name ends at the first blank or at a tag, so "#!html<span>" keeps
-	// "html" as its kind and the tag as its body.
+
 	if space := strings.IndexAny(body, " \t\n<"); space >= 0 {
 		return strings.ToLower(body[:space]), strings.TrimSpace(body[space:])
 	}
@@ -1583,8 +1464,7 @@ func (class *namu_ast) apply_table_options(table *namu_table, line string) {
 				case "tabletextalign":
 					table.style += "text-align:" + shared.Namumark_middle_style(value) + ";"
 				case "tablebgcolor":
-					// A light/dark pair is resolved and the value is filtered like
-					// every other style, so a document cannot inject declarations.
+
 					if color := namu_ast_color_value(value, class.get_render_setting("main_css_darkmode")); color != "" {
 						table.style += "background:" + color + ";"
 					}
@@ -1593,8 +1473,7 @@ func (class *namu_ast) apply_table_options(table *namu_table, line string) {
 						table.style += "color:" + color + ";"
 					}
 				case "tablebordercolor":
-					// A light/dark pair must be resolved before it becomes a CSS
-					// shorthand value; keeping both channels produces invalid CSS.
+
 					if color := namu_ast_color_value(value, class.get_render_setting("main_css_darkmode")); color != "" {
 						table.style += "border:2px solid " + color + ";"
 					}
@@ -1604,10 +1483,6 @@ func (class *namu_ast) apply_table_options(table *namu_table, line string) {
 	}
 }
 
-// namu_ast_color_value mirrors the legacy table colour handling.
-// namu_ast_color_value resolves a light/dark color pair. A single value is used
-// in both modes; with two values the active theme picks its own channel, like
-// the grammar help describes.
 func namu_ast_color_value(value string, darkmode string) string {
 	value = shared.Namumark_middle_style(value)
 	if value == "" {
@@ -1628,13 +1503,9 @@ var namu_ast_html_tag_names = map[string]bool{
 	"strong": true, "sub": true, "sup": true, "u": true,
 }
 
-// namu_ast_table_parameter applies one <...> table parameter. It reports
-// whether the parameter was understood, matching the legacy renderer so that
-// unknown tags stay part of the cell content.
 func namu_ast_table_parameter(parameter string, row_style *string, cell_style *string, col_style *string, colspan *string, rowspan *string, align *string, row_condition *string, darkmode string) bool {
 	recognized := false
-	// The caller already passes a single <...> group, so the value may itself
-	// contain "<" (rowif comparisons) and must not be split again.
+
 	for _, item := range []string{parameter} {
 		item = strings.TrimSuffix(strings.TrimSpace(item), ">")
 		if item == "" {
@@ -1691,8 +1562,7 @@ func namu_ast_table_parameter(parameter string, row_style *string, cell_style *s
 			*cell_style += "word-break:keep-all !important;"
 			recognized = true
 		case "rowif":
-			// <rowif=expression> guards the whole row; the expression grammar is
-			// the same one used by {{{#!if}}}.
+
 			if row_condition != nil && option != "" {
 				*row_condition = option
 			}
@@ -1772,8 +1642,7 @@ func (class *namu_ast) parse_table_row(line string) namu_table_row {
 				break
 			}
 			attribute := trimmed[1:end]
-			// Keep the text after the attribute as-is: a newline there is the
-			// cell's trailing break, exactly like the legacy renderer.
+
 			trimmed = trimmed[end+1:]
 			if !namu_ast_table_parameter(attribute, &row.style, &cell_style, &col_style, &colspan, &rowspan, &align, &row.condition, class.get_render_setting("main_css_darkmode")) {
 				trimmed = "<" + attribute + ">" + trimmed
@@ -1812,27 +1681,24 @@ func (class *namu_ast) parse_table_row(line string) namu_table_row {
 	return row
 }
 
-// split_namu_table_cells splits on || while ignoring separators inside literal
-// blocks so cell content keeps its literal text.
 func split_namu_table_cells(data string) []string {
 	parts := []string{}
 	current := strings.Builder{}
 	depth := 0
 	for index := 0; index < len(data); index++ {
-		// An escaped character (\X) is hidden by the legacy renderer before it
-		// splits cells, so it never forms a || separator or a brace.
+
 		if data[index] == '\\' && index+1 < len(data) {
 			current.WriteString(data[index : index+2])
 			index++
 			continue
 		}
-		// Macro arguments are consumed before cells, so their || never splits.
+
 		if macro_end := namu_ast_macro_end(data, index); macro_end > index {
 			current.WriteString(data[index:macro_end])
 			index = macro_end - 1
 			continue
 		}
-		// Expanded include output is opaque raw HTML: its || belongs to content.
+
 		if data[index] == '\x02' {
 			if close := namu_ast_raw_html_end(data, index); close > index {
 				current.WriteString(data[index : close+1])
@@ -1864,9 +1730,6 @@ func split_namu_table_cells(data string) []string {
 	return parts
 }
 
-// namu_inline_multiline_shebang reports whether a shebang group may span lines
-// in the middle of a text line. #!wiki keeps its block form so tables, rules
-// and lists inside its body still render as blocks.
 func namu_inline_multiline_shebang(header string) bool {
 	lower := strings.ToLower(strings.TrimSpace(header))
 
@@ -1879,10 +1742,6 @@ func namu_inline_multiline_shebang(header string) bool {
 	return false
 }
 
-// namu_ast_closing_quote_run finds the offset of a closing quote run of the
-// given length. Links and escaped characters are skipped the way the legacy
-// renderer resolves them first, so "”'[[문서|{{{#fff ”'굵게”' }}}]]”'" keeps
-// the label intact.
 func namu_ast_closing_quote_run(data string, size int) int {
 	closing := strings.Repeat("'", size)
 	for offset := 0; offset+size <= len(data); offset++ {
@@ -1891,8 +1750,7 @@ func namu_ast_closing_quote_run(data string, size int) int {
 			continue
 		}
 		if skipped, ok := namu_ast_skip_inline_atom(data, offset); ok {
-			// Links, footnotes and middle groups own their own emphasis, like the
-			// legacy renderer which resolves them before text emphasis.
+
 			offset += skipped - 1
 			continue
 		}
@@ -1903,8 +1761,6 @@ func namu_ast_closing_quote_run(data string, size int) int {
 	return -1
 }
 
-// namu_ast_skip_inline_atom returns the length of an inline construct that owns
-// its own emphasis: a link, a footnote or a middle group.
 func namu_ast_skip_inline_atom(data string, offset int) (int, bool) {
 	rest := data[offset:]
 	switch {
@@ -1924,10 +1780,6 @@ func namu_ast_skip_inline_atom(data string, offset int) (int, bool) {
 	return 0, false
 }
 
-// namu_middle_end_escaped finds the closing brace run while skipping escaped
-// characters. Colour and size middles ("{{{#blue \{{{ \}}}}}") show literal
-// braces through escapes, while a plain code span closes at the first "}}}" even
-// when a backslash precedes it.
 func namu_middle_end_escaped(data string) int {
 	depth := 0
 	for index := 0; index < len(data); index++ {
@@ -1951,8 +1803,6 @@ func namu_middle_end_escaped(data string) int {
 	return -1
 }
 
-// namu_middle_style_header reports whether the text after "{{{" starts a colour,
-// size, superscript or subscript middle group.
 func namu_middle_style_header(data string) bool {
 	trimmed := strings.TrimLeft(data, " \t")
 	if trimmed == "" {
@@ -1962,10 +1812,6 @@ func namu_middle_style_header(data string) bool {
 	return strings.ContainsRune("#+-.,", rune(trimmed[0]))
 }
 
-// namu_ast_closing_marker finds the closing marker of an inline pair. The body
-// may not cross a raw newline (the legacy renderer applies these markers to a
-// single text line) but may contain links, footnotes and middle groups, which it
-// resolves first.
 func namu_ast_closing_marker(data string, marker string) int {
 	for offset := 0; offset+len(marker) <= len(data); offset++ {
 		if data[offset] == '\\' {

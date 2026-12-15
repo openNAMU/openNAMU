@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_calendar_event_result는 일정 조회 결과다.
 type Api_calendar_event_result struct {
 	Response tool.Api_status   `json:"response"`
 	Data     map[string]string `json:"data,omitempty"`

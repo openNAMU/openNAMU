@@ -136,8 +136,6 @@ func Test_Api_category_suggest_requires_permissions(t *testing.T) {
 	}
 }
 
-// Test_Api_category_suggest_end_to_end installs a temporary Bleve index into
-// the package-level search state, so it runs in a child process.
 func Test_Api_category_suggest_end_to_end(t *testing.T) {
 	command := exec.Command(os.Args[0], "-test.run=^Test_Api_category_suggest_child$")
 	command.Env = append(os.Environ(), category_suggest_child_env+"=1")
@@ -189,8 +187,6 @@ func Test_Api_category_suggest_child(t *testing.T) {
 		t.Fatalf("suggestions = %+v, want category:공통 first", suggestions)
 	}
 
-	// Suggested categories can be turned off while the related-document
-	// section stays enabled.
 	Category_suggest_set_setting(t, db, "related_document_enabled", "1")
 	Category_suggest_set_setting(t, db, "category_suggestion_enabled", "0")
 	out, suggestion_err = route.Api_category_suggest(config, "Target")
@@ -201,7 +197,6 @@ func Test_Api_category_suggest_child(t *testing.T) {
 		t.Fatalf("disabled suggestion rendered %q", view)
 	}
 
-	// The related-document section can be off while suggestions stay enabled.
 	Category_suggest_set_setting(t, db, "related_document_enabled", "0")
 	Category_suggest_set_setting(t, db, "category_suggestion_enabled", "1")
 	out, suggestion_err = route.Api_category_suggest(config, "Target")
@@ -212,7 +207,6 @@ func Test_Api_category_suggest_child(t *testing.T) {
 		t.Fatalf("decoupled suggestion view = %q", view)
 	}
 
-	// Both disabled.
 	Category_suggest_set_setting(t, db, "category_suggestion_enabled", "0")
 	out, suggestion_err = route.Api_category_suggest(config, "Target")
 	if suggestion_err != nil || len(out.Data) != 0 {

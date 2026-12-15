@@ -8,9 +8,6 @@ import (
 	"opennamu/route/tool/markup"
 )
 
-// Test_multiline_inline_wiki locks the seed behaviour where a #!wiki group that
-// starts in the middle of a line and closes on a following line renders as a
-// block, including when the line looks like an ordered list item.
 func Test_multiline_inline_wiki(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
@@ -45,7 +42,7 @@ func Test_multiline_inline_wiki(t *testing.T) {
 			want:    `<div style="y">B</div>`,
 			notWant: []string{"{{{#!wiki"},
 		},
-		// 목록 표식처럼 보이는 줄에서 시작해도 아래 줄로 이어진다.
+
 		{
 			source:  "A. {{{#!wiki style=\"y\"\nB}}}Z",
 			want:    "A. ",
@@ -66,8 +63,6 @@ func Test_multiline_inline_wiki(t *testing.T) {
 	}
 }
 
-// Test_single_ordered_item_keeps_following_lines locks that a lone ordered item
-// stays text without dropping the continuation lines of an open middle group.
 func Test_single_ordered_item_keeps_following_lines(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)

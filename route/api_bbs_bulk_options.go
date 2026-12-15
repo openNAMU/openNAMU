@@ -13,7 +13,6 @@ const (
 	bbs_bulk_closed_prefix = "닫힘"
 )
 
-// Bbs_bulk_options is the request of the board bulk management tool.
 type Bbs_bulk_options struct {
 	Set_id    string
 	Codes     []string
@@ -28,7 +27,6 @@ type Bbs_bulk_options struct {
 	Ack       bool
 }
 
-// Bbs_bulk_options_parse reads one request and normalizes the code list.
 func Bbs_bulk_options_parse(set_id string, values url.Values) Bbs_bulk_options {
 	options := Bbs_bulk_options{
 		Set_id:    set_id,
@@ -56,7 +54,6 @@ func Bbs_bulk_options_parse(set_id string, values url.Values) Bbs_bulk_options {
 	return options
 }
 
-// Bbs_bulk_code_valid accepts post codes only (comments are handled with a post).
 func Bbs_bulk_code_valid(code string) bool {
 	if code == "" || len(code) > 18 {
 		return false
@@ -70,7 +67,6 @@ func Bbs_bulk_code_valid(code string) bool {
 	return code[0] != '0'
 }
 
-// Bbs_bulk_options_validate enforces the action specific inputs.
 func Bbs_bulk_options_validate(db tool.DB_runner, options Bbs_bulk_options) *tool.Api_error {
 	switch options.Action {
 	case "close", "open", "pin", "unpin", "blind", "unblind", "delete", "move":
@@ -106,8 +102,6 @@ func Bbs_bulk_options_validate(db tool.DB_runner, options Bbs_bulk_options) *too
 	return nil
 }
 
-// Bbs_bulk_selected_codes expands the selection, applying the board filter when
-// the operator selected every post of the board.
 func Bbs_bulk_selected_codes(db tool.DB_runner, options Bbs_bulk_options) []string {
 	if !options.SelectAll {
 		return options.Codes
@@ -134,7 +128,6 @@ func Bbs_bulk_selected_codes(db tool.DB_runner, options Bbs_bulk_options) []stri
 	return codes
 }
 
-// Bbs_bulk_replace_title applies the rename mode to one title.
 func Bbs_bulk_replace_title(title string, options Bbs_bulk_options) string {
 	if options.From != "" || options.To != "" {
 		if options.From == "" {
@@ -146,7 +139,6 @@ func Bbs_bulk_replace_title(title string, options Bbs_bulk_options) string {
 	return options.Prefix + title + options.Suffix
 }
 
-// Bbs_bulk_confirm_text is the value the operator must retype before deleting.
 func Bbs_bulk_confirm_text(count int) string {
 	return strconv.Itoa(count)
 }

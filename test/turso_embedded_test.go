@@ -13,9 +13,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Turso_setup_db boots the full openNAMU schema on the turso embedded driver
-// inside a temp directory and returns a connected pool. It exercises the real
-// boot path (DB_boot -> DB_connect_init -> DB_make), including the mvcc pragma.
 func Turso_setup_db(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -30,18 +27,12 @@ func Turso_setup_db(t *testing.T) *sql.DB {
 	return tool.DB_connect()
 }
 
-// Test_turso_platform_supported asserts the platform gate reports supported on
-// the platform the tests run on (CI/dev run on linux; the gate only rejects
-// windows/arm64, which cannot be executed in this environment).
 func Test_turso_platform_supported(t *testing.T) {
 	if !tool.Turso_platform_supported() {
 		t.Fatalf("turso should be supported on %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
 }
 
-// Test_turso_embedded_basic verifies the turso embedded driver end to end:
-// boot with mvcc journal mode, CRUD through the tool helpers, transaction
-// commit and rollback, and persistence across a reconnect.
 func Test_turso_embedded_basic(t *testing.T) {
 	db := Turso_setup_db(t)
 	defer tool.DB_close(db)
@@ -79,7 +70,6 @@ func Test_turso_embedded_basic(t *testing.T) {
 		t.Fatalf("names = %v, want [turso_test]", names)
 	}
 
-	// commit path (DB_transaction owns Begin/Commit)
 	err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		_, e := tx.Exec(`insert into other (name, data, coverage) values ('turso_tx', 'committed', '')`)
 		return e
@@ -88,7 +78,6 @@ func Test_turso_embedded_basic(t *testing.T) {
 		t.Fatalf("commit tx: %v", err)
 	}
 
-	// rollback path
 	err = tool.DB_transaction(db, func(tx *sql.Tx) error {
 		if _, e := tx.Exec(`insert into other (name, data, coverage) values ('turso_tx', 'rolledback', '')`); e != nil {
 			return e
@@ -112,7 +101,6 @@ func Test_turso_embedded_basic(t *testing.T) {
 		t.Fatalf("committed data = %q", committed)
 	}
 
-	// persistence across reconnect
 	tool.DB_close(db)
 	db2 := tool.DB_connect()
 	defer tool.DB_close(db2)
@@ -126,9 +114,6 @@ func Test_turso_embedded_basic(t *testing.T) {
 	}
 }
 
-// Test_turso_embedded_concurrent_writes writes through two independent
-// connection pools at the same time. MVCC journal mode must let concurrent
-// writers proceed without busy errors, and every write must be durable.
 func Test_turso_embedded_concurrent_writes(t *testing.T) {
 	db := Turso_setup_db(t)
 	defer tool.DB_close(db)

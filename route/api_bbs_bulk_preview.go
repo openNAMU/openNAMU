@@ -8,7 +8,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Bbs_bulk_row is one post of the bulk preview.
 type Bbs_bulk_row struct {
 	Code      string
 	Title     string
@@ -23,7 +22,6 @@ type Bbs_bulk_row struct {
 	Document  string
 }
 
-// Bbs_bulk_preview_result is the read-only bulk preview.
 type Bbs_bulk_preview_result struct {
 	Rows      []Bbs_bulk_row
 	Runnable  int
@@ -32,7 +30,6 @@ type Bbs_bulk_preview_result struct {
 	Truncated bool
 }
 
-// Api_bbs_bulk_preview lists what the bulk action would change. It writes nothing.
 func Api_bbs_bulk_preview(config tool.Config, options Bbs_bulk_options) (Bbs_bulk_preview_result, *tool.Api_error) {
 	return_data := Bbs_bulk_preview_result{Rows: []Bbs_bulk_row{}, Action: options.Action}
 
@@ -80,7 +77,6 @@ func Api_bbs_bulk_preview(config tool.Config, options Bbs_bulk_options) (Bbs_bul
 	return return_data, nil
 }
 
-// Bbs_bulk_permission_error checks the permission of one bulk action.
 func Bbs_bulk_permission_error(db *sql.DB, config tool.Config, action string, set_id string) *tool.Api_error {
 	switch action {
 	case "move", "close", "open", "rename", "blind", "unblind":
@@ -106,7 +102,6 @@ func Bbs_bulk_permission_error(db *sql.DB, config tool.Config, action string, se
 	return nil
 }
 
-// Bbs_bulk_assign_move computes target post numbers and move warnings.
 func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_options, rows []Bbs_bulk_row) []Bbs_bulk_row {
 	next_code := 1
 	last_code := "0"
@@ -173,7 +168,6 @@ func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_optio
 			row.Warnings = append(row.Warnings, "bbs bulk warn target acl")
 		}
 
-		// 경고가 있으면 bbs_manage 권한 + 경고 확인 체크가 필요하다.
 		if len(row.Warnings) > 0 && (!tool.Check_permission(db, "bbs_manage", config.IP) || !options.Ack) {
 			row.Reason = "warning"
 		}
@@ -182,7 +176,6 @@ func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_optio
 	return rows
 }
 
-// Bbs_bulk_prefix_allowed reports whether prefix exists in a board prefix list.
 func Bbs_bulk_prefix_allowed(prefix_list []string, prefix string) bool {
 	for _, item := range prefix_list {
 		if strings.TrimSpace(item) == prefix {
@@ -193,7 +186,6 @@ func Bbs_bulk_prefix_allowed(prefix_list []string, prefix string) bool {
 	return false
 }
 
-// Bbs_bulk_row_make evaluates one post without changing it.
 func Bbs_bulk_row_make(db *sql.DB, config tool.Config, options Bbs_bulk_options, code string) Bbs_bulk_row {
 	row := Bbs_bulk_row{Code: code}
 
@@ -262,7 +254,6 @@ func Bbs_bulk_row_make(db *sql.DB, config tool.Config, options Bbs_bulk_options,
 	return row
 }
 
-// Bbs_bulk_value_exists reports whether a flag row (pinned/blind) is set.
 func Bbs_bulk_value_exists(db *sql.DB, set_id string, code string, name string) bool {
 	value := ""
 	exists := tool.QueryRow_DB(

@@ -7,10 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_get_template_og_meta verifies that Get_template emits og:title and
-// og:description meta tags (reusing the existing page title and description)
-// in the rendered head, while preserving the existing og:image tag and
-// HTML-escaping values.
 func Test_get_template_og_meta(t *testing.T) {
 	db := Setup_rss_db(t, false)
 	defer tool.DB_close(db)
@@ -41,9 +37,6 @@ func Test_get_template_og_meta(t *testing.T) {
 	}
 }
 
-// Test_get_template_og_meta_no_description verifies that when there is no
-// description, no og:description tag is emitted (empty description is skipped),
-// while og:title is still emitted.
 func Test_get_template_og_meta_no_description(t *testing.T) {
 	db := Setup_rss_db(t, false)
 	defer tool.DB_close(db)

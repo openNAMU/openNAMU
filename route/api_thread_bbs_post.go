@@ -9,7 +9,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_thread_bbs_post_result는 토론 글/댓글 작성 결과다.
 type Api_thread_bbs_post_result struct {
 	Response            tool.Api_status `json:"response"`
 	Topic_num           string          `json:"topic_num,omitempty"`
@@ -108,9 +107,7 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 	}
 
 	if topic_num == "0" {
-		// Board-level slow mode applies to new discussion topics. The check and
-		// the insert share one transaction so a denied write records no cooldown
-		// and no content.
+
 		board_interval := tool.Bbs_board_slow_interval(db, thread_bbs_id)
 		retry_after := 0
 
@@ -153,9 +150,6 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 		date := tool.Get_time()
 		comment_set_id := thread_bbs_id + "-" + topic_num
 
-		// Board-level and this topic's post-level slow mode both apply to a
-		// comment/reply. The post scope keys on the root topic; nested replies
-		// share that cooldown and never touch another topic's.
 		board_interval := tool.Bbs_board_slow_interval(db, thread_bbs_id)
 		post_interval := tool.Bbs_post_slow_interval(db, thread_bbs_id, topic_num)
 		retry_after := 0
@@ -245,8 +239,6 @@ func Thread_bbs_next_comment(db tool.DB_runner, topic_num string) string {
 	return strconv.Itoa(tool.Str_to_int(last_code) + 1)
 }
 
-// Thread_bbs_insert_post inserts a new topic post and its first comment in its
-// own transaction, preserving the existing helper interface.
 func Thread_bbs_insert_post(db *sql.DB, topic_num string, name string, sub string, data string, user_id string) error {
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		return Thread_bbs_insert_post_tx(tx, topic_num, name, sub, data, user_id)
@@ -258,8 +250,6 @@ func Thread_bbs_insert_post(db *sql.DB, topic_num string, name string, sub strin
 	return nil
 }
 
-// Thread_bbs_insert_post_tx inserts a new topic post and its first comment into
-// a caller-owned transaction. The caller owns Begin/Commit/rollback.
 func Thread_bbs_insert_post_tx(tx *sql.Tx, topic_num string, name string, sub string, data string, user_id string) error {
 	date := tool.Get_time()
 	for _, value := range [][]string{

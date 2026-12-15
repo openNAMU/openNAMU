@@ -6,9 +6,6 @@ import (
 	"strings"
 )
 
-// TLS 설정은 환경 변수를 우선으로 읽으며 data/set.json을 폴백으로 사용합니다.
-// 파일 경로만 저장하고 private key 내용을 절대 저장하지 않습니다.
-
 func Tls_set_path() string {
 	return filepath.Join("data", "set.json")
 }
@@ -29,9 +26,6 @@ func Tls_read_set_value(key string) (string, bool) {
 	return strings.TrimSpace(v), ok
 }
 
-// TLS_setting reads NAMU_TLS_<KEY>. The actual environment variable name is case-sensitive and upper-case,
-// e.g. NAMU_TLS_CERT_FILE; only the internal key passed here is normalized case-insensitively (so both
-// "cert_file" and "CERT_FILE" map to the same lookup). It falls back to data/set.json then default_value.
 func TLS_setting(key string, default_value string) string {
 	env_v := os.Getenv(strings.ToUpper("NAMU_TLS_" + strings.ToLower(key)))
 	if strings.TrimSpace(env_v) == "" {
@@ -58,14 +52,10 @@ func IsValid_tls_mode(mode string) bool {
 	}
 }
 
-// TLS_has_positional_override reports whether an arg is a positional port override.
-// Flags --localhost and dev are skipped; any other arg counts as an explicit port override.
 func TLS_has_positional_override(arg string) bool {
 	return arg != "--localhost" && arg != "dev"
 }
 
-// TLS_bind_addr resolves the server bind address for off/file modes from CLI args.
-// It is the single place that decides a port; auto uses fixed ports 80/443 (see run_tls).
 func TLS_bind_addr(mode string, host string, cliArgs []string) string {
 	var port string
 	switch mode {
@@ -77,14 +67,13 @@ func TLS_bind_addr(mode string, host string, cliArgs []string) string {
 
 	for _, arg := range cliArgs {
 		if TLS_has_positional_override(arg) {
-			return host + ":" + arg // positional override (off/file only)
+			return host + ":" + arg
 		}
 	}
 
 	return host + ":" + port
 }
 
-// Split_tls_domain parses a comma-separated domain allow-list and drops empties.
 func Split_tls_domain(raw string) []string {
 	parts := strings.Split(raw, ",")
 	out := make([]string, 0, len(parts))

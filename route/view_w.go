@@ -140,7 +140,6 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 	body := tool.Get_setting_value(db, "body", "", "")
 	render_data = Setting_render_markup_with_requester(db, body, Setting_markup_value(db, "body"), config.IP) + render_data
 
-	// §3 related documents render after body and before bottom_body (category was merged earlier at line 116).
 	if status == http.StatusOK && Related_document_enabled(db) {
 		related_api, related_err := Api_w_related(config, doc_name, raw_data)
 		if related_err == nil && len(related_api.Data) > 0 {

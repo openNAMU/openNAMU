@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_user_setting_editor_result는 편집기 목록 결과다.
 type Api_user_setting_editor_result struct {
 	Response tool.Api_status    `json:"response"`
 	Data     *[]string          `json:"data,omitempty"`

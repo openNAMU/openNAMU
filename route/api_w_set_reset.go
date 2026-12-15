@@ -6,7 +6,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_w_set_reset_result는 문서 설정 초기화 결과다.
 type Api_w_set_reset_result struct {
 	Response tool.Api_status   `json:"response"`
 	Language map[string]string `json:"language"`

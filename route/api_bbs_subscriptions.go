@@ -85,8 +85,6 @@ func Bbs_tag_watch_transaction(db *sql.DB, user_id string, tag string, callback 
 	})
 }
 
-// MySQL identifier comparisons can be case-insensitive, so use the stored user ID
-// to make differently-cased sessions for one account share the same lock scope.
 func Bbs_tag_watch_lock_user_id(db *sql.DB, user_id string) (string, error) {
 	var canonical_user_id string
 	err := db.QueryRow(
@@ -122,8 +120,6 @@ func Bbs_local_tag_watch_write_lock(tx *sql.Tx, user_id string) error {
 		return err
 	}
 
-	// A normal authenticated account has a stable per-user ACL row. Keep the
-	// initialized global anchor as a safe fallback for older or incomplete data.
 	return Bbs_local_board_write_lock(tx, report_bbs_id)
 }
 
@@ -190,7 +186,6 @@ func Api_bbs_bookmark_post(config tool.Config, set_id string, set_code string) *
 	return nil
 }
 
-// Api_bbs_subscription_view_result는 게시판 감시 상태 결과다.
 type Api_bbs_subscription_view_result struct {
 	Response tool.Api_status   `json:"response"`
 	Data     map[string]string `json:"data,omitempty"`

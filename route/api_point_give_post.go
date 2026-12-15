@@ -7,13 +7,11 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_point_give_data는 포인트 지급 결과 데이터다.
 type Api_point_give_data struct {
 	User_name string `json:"user_name"`
 	Point     int    `json:"point"`
 }
 
-// Api_point_give_result는 포인트 지급 결과다.
 type Api_point_give_result struct {
 	Response tool.Api_status     `json:"response"`
 	Data     Api_point_give_data `json:"data"`
@@ -40,8 +38,7 @@ func Api_point_give_post(config tool.Config, user_name string, amount string) (A
 	}
 
 	tool.Change_user_point(db, user_name, point_amount)
-	// Set_user_point clamps negative balances to zero, so read the stored value
-	// instead of the raw sum returned by Change_user_point.
+
 	new_point := tool.Get_user_point(db, user_name)
 	return_data.Response = tool.Api_status_ok
 	return_data.Data = Api_point_give_data{User_name: user_name, Point: new_point}

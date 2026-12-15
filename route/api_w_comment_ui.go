@@ -2,7 +2,6 @@ package route
 
 import "opennamu/route/tool"
 
-// Api_w_comment_ui_result는 문서 댓글 UI 결과다.
 type Api_w_comment_ui_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     string          `json:"data"`

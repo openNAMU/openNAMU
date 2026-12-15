@@ -16,7 +16,6 @@ const (
 	alarm_document_recipient_step = 100
 )
 
-// Alarm_document_normalize_scope validates the recipient range option.
 func Alarm_document_normalize_scope(scope string, recent_days int) (string, int, bool) {
 	scope = strings.ToLower(strings.TrimSpace(scope))
 	switch scope {
@@ -32,9 +31,6 @@ func Alarm_document_normalize_scope(scope string, recent_days int) (string, int,
 	}
 }
 
-// Alarm_document_resolve_title resolves the stored title using the same
-// case-insensitive link rule as document reads. A missing document (for
-// example a deleted page that still has history) keeps the requested name.
 func Alarm_document_resolve_title(db *sql.DB, doc_name string) (string, bool) {
 	title := strings.TrimSpace(doc_name)
 	if title == "" {
@@ -58,7 +54,6 @@ func Alarm_document_resolve_title(db *sql.DB, doc_name string) (string, bool) {
 	return title, exists
 }
 
-// Alarm_document_message normalizes the administrator-authored content.
 func Alarm_document_message(data string) (string, bool) {
 	message := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(data, "\r\n", "\n"), "\r", "\n"))
 	if message == "" || tool.Get_len(message) > alarm_document_message_limit {
@@ -67,9 +62,6 @@ func Alarm_document_message(data string) (string, bool) {
 	return message, true
 }
 
-// Alarm_document_recipients collects the registered contributors of a
-// document. IP users, system actors, hidden revisions and the sender are
-// excluded; banned users are still included.
 func Alarm_document_recipients(db *sql.DB, title string, sender string, scope string, recent_days int) ([]string, int, error) {
 	if scope != "all" && scope != "recent" {
 		return nil, 0, errors.New("invalid scope")
@@ -162,7 +154,6 @@ func Alarm_document_recipients(db *sql.DB, title string, sender string, scope st
 	return recipients, total, nil
 }
 
-// Alarm_document_prepare_result는 문서 알림 준비 결과다.
 type Alarm_document_prepare_result struct {
 	Response    tool.Api_status `json:"response"`
 	Exists      bool            `json:"exists,omitempty"`
@@ -176,7 +167,6 @@ type Alarm_document_prepare_result struct {
 	Skipped     int             `json:"skipped,omitempty"`
 }
 
-// Alarm_document_prepare validates the request and collects the recipients.
 func Alarm_document_prepare(db *sql.DB, config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
 	result := Alarm_document_prepare_result{Response: tool.Api_status_error}
 	if !tool.Check_permission(db, "alarm_send", config.IP) {
@@ -229,7 +219,6 @@ func Alarm_document_prepare(db *sql.DB, config tool.Config, doc_name string, dat
 	return result
 }
 
-// Api_alarm_document_preview returns the recipients for the confirmation step.
 func Api_alarm_document_preview(config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -237,7 +226,6 @@ func Api_alarm_document_preview(config tool.Config, doc_name string, data string
 	return Alarm_document_prepare(db, config, doc_name, data, scope, recent_days)
 }
 
-// Api_alarm_document_send validates again and enqueues the background send.
 func Api_alarm_document_send(config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)

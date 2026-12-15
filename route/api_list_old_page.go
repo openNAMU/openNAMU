@@ -4,7 +4,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Api_list_old_page_result는 오래된 문서 목록 결과다.
 type Api_list_old_page_result struct {
 	Response tool.Api_status `json:"response"`
 	Data     [][]string      `json:"data"`
@@ -14,7 +13,6 @@ func Api_list_old_page(config tool.Config, num string, set_type string, filter s
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
-	// invalid filter는 DB 조회 전에 명시적으로 오류 반환 (API 입력 검증)
 	if filter != "" && filter != "normal" {
 		return Api_list_old_page_result{
 			Response: tool.Api_status_error,

@@ -13,24 +13,16 @@ const (
 	category_suggestion_enabled_setting = "category_suggestion_enabled"
 )
 
-// Category_suggestion_enabled reports whether related-document category
-// suggestions are enabled. It is independent from related_document_enabled.
 func Category_suggestion_enabled(db *sql.DB) bool {
 	return tool.Get_setting_value_exact(db, category_suggestion_enabled_setting, "", "1") != "0"
 }
 
-// Category_suggestion is a category inferred from documents related to the
-// current document. Count is the number of related documents that use it.
 type Category_suggestion struct {
 	Name  string `json:"name"`
 	Label string `json:"label"`
 	Count int    `json:"count"`
 }
 
-// Api_category_suggest recommends categories from related documents. It reuses
-// the existing related-document pipeline for search, ACL, redirect and
-// namespace filtering, then aggregates the related documents' categories.
-// Api_category_suggest_result는 관련 문서 기반 분류 추천 결과다.
 type Api_category_suggest_result struct {
 	Response tool.Api_status       `json:"response"`
 	Data     []Category_suggestion `json:"data"`
@@ -85,9 +77,6 @@ func Api_category_suggest(config tool.Config, doc_name string) (return_data Api_
 	return return_data, nil
 }
 
-// Category_suggest_from_names aggregates categories from the given related
-// documents. It excludes the document itself, namespaces, unreadable documents
-// and categories already attached to the document.
 func Category_suggest_from_names(db *sql.DB, config tool.Config, doc_name string, related_names []string) []Category_suggestion {
 	suggestions := []Category_suggestion{}
 	if db == nil {

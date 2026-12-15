@@ -7,14 +7,6 @@ import (
 	"opennamu/route/tool"
 )
 
-// Test_view_w_watch_list_add_post verifies the post-redirect target after a
-// watchlist/star-list add/remove:
-//   - name_from requests (watchlist_from / star_doc_from) redirect to the
-//     original document, and the document name must be URL-encoded via
-//     tool.Url_parser (the pre-fix bug left special characters unescaped).
-//   - non-from requests still redirect to /watch_list and /star_doc.
-//   - an anonymous user is redirected to /login.
-//   - the user_set toggle is still written (API untouched by this fix).
 func Test_view_w_watch_list_add_post(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
@@ -22,7 +14,6 @@ func Test_view_w_watch_list_add_post(t *testing.T) {
 	user := tool.Config{IP: "user1", Session: &emptySession{}}
 	anon := tool.Config{IP: "10.0.0.1", Session: &emptySession{}}
 
-	// redirectTarget returns the target extracted from a Get_redirect() marker.
 	redirectTarget := func(name, doType string, cfg tool.Config) (string, bool) {
 		out := route.View_w_watch_list_add_post(cfg, name, doType)
 		return tool.Get_redirect_target(out)

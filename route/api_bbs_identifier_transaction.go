@@ -23,18 +23,11 @@ var err_bbs_post_moved = errors.New("bbs post moved while commenting")
 
 const bbs_board_id_allocation_anchor_board_id = "0"
 
-// Bbs_identifier_lock_name returns a bounded MariaDB advisory-lock name for a
-// database and logical BBS write scope. MariaDB limits lock names to 64 bytes.
 func Bbs_identifier_lock_name(database_name string, scope string) string {
 	digest := sha256.Sum256([]byte(database_name + "\x00" + scope))
 	return "onamu:bbs:" + hex.EncodeToString(digest[:27])
 }
 
-// Bbs_identifier_transaction serializes BBS identifier allocation and the
-// associated write until commit. Top-level posts use a board lock; comment
-// writes use a post lock and may also request the board lock when board Slow
-// Mode is enabled. SQLite/Turso use existing EAV/config rows as transaction
-// write anchors; MySQL/MariaDB use connection-owned named locks.
 func Bbs_identifier_transaction(db *sql.DB, board_id string, post_code string, lock_board bool, callback func(*sql.Tx) error) error {
 	lock_scopes := []string{}
 	if lock_board {
@@ -66,8 +59,6 @@ func Bbs_identifier_transaction(db *sql.DB, board_id string, post_code string, l
 	})
 }
 
-// Bbs_board_write_transaction serializes a board mutation with whole-board
-// deletion and verifies the board still exists after acquiring that lock.
 func Bbs_board_write_transaction(db *sql.DB, board_id string, post_code string, callback func(*sql.Tx) error) error {
 	err := Bbs_identifier_transaction(db, board_id, post_code, true, func(tx *sql.Tx) error {
 		if !Bbs_is_special_board(board_id) {
@@ -89,9 +80,6 @@ func Bbs_board_write_transaction(db *sql.DB, board_id string, post_code string, 
 	return err
 }
 
-// Bbs_board_id_allocation_transaction serializes allocation across all user
-// boards without reusing an existing board/post scope. Local backends anchor
-// the transaction on reserved board 0 (or its existing special-board fallback).
 func Bbs_board_id_allocation_transaction(db *sql.DB, callback func(*sql.Tx) error) error {
 	if tool.Get_DB_type() == "mysql" {
 		return Bbs_mysql_identifier_transaction(db, []string{bbs_board_id_allocation_lock_scope}, callback)
@@ -105,8 +93,7 @@ func Bbs_board_id_allocation_transaction(db *sql.DB, callback func(*sql.Tx) erro
 }
 
 func Bbs_local_board_write_lock(tx *sql.Tx, board_id string) error {
-	// Temporarily change and restore one character so drivers that optimize a
-	// no-op UPDATE still establish a write lock for this existing row.
+
 	result, err := tx.Exec(
 		tool.DB_change("update bbs_set set set_data = set_data || char(1) where set_name = 'bbs_name' and set_id = ?"),
 		board_id,
@@ -126,9 +113,6 @@ func Bbs_local_board_write_lock(tx *sql.Tx, board_id string) error {
 		return err
 	}
 
-	// Special internal boards such as set_id 0 and the report board may lack
-	// a bbs_name row. `other.ver` is initialized during application startup and
-	// gives only those scopes a stable anchor without adding EAV state.
 	if !Bbs_is_special_board(board_id) {
 		return bbs_identifier_lock_anchor_missing_error
 	}
@@ -171,8 +155,7 @@ func Bbs_local_post_write_lock(tx *sql.Tx, board_id string, post_code string, bo
 	if board_locked {
 		return nil
 	}
-	// A legacy post may lack comment_count. Fall back to its board anchor so
-	// it still receives a stable lock without creating persistent metadata.
+
 	return Bbs_local_board_write_lock(tx, board_id)
 }
 
@@ -228,9 +211,7 @@ func Bbs_mysql_identifier_transaction(db *sql.DB, lock_scopes []string, callback
 			lock_name,
 			bbs_identifier_lock_timeout_seconds,
 		).Scan(&acquired); err != nil {
-			// The server may have acquired the lock before the response failed.
-			// Discard this session rather than returning a potentially locked
-			// connection to database/sql's pool.
+
 			physical_connection_bad = true
 			return err
 		}

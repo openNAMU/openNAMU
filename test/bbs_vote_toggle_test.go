@@ -152,12 +152,12 @@ func Bbs_vote_test_assert_state(t *testing.T, db *sql.DB, set_id string, set_cod
 	up_values := Bbs_vote_test_counter_values(t, db, "tabom_count", set_id, set_code)
 	down_values := Bbs_vote_test_counter_values(t, db, "tabom_down_count", set_id, set_code)
 	if up_count == 0 && len(up_values) == 0 {
-		// Keeping a missing zero-valued legacy counter is valid.
+
 	} else if len(up_values) == 0 || up_values[0] != fmt.Sprint(up_count) {
 		t.Fatalf("up counter values at %s/%s = %v, want %d", set_id, set_code, up_values, up_count)
 	}
 	if down_count == 0 && len(down_values) == 0 {
-		// Keeping a missing zero-valued legacy counter is valid.
+
 	} else if len(down_values) == 0 || down_values[0] != fmt.Sprint(down_count) {
 		t.Fatalf("down counter values at %s/%s = %v, want %d", set_id, set_code, down_values, down_count)
 	}
@@ -621,10 +621,6 @@ func Test_bbs_vote_revalidates_delete_and_blind_state_under_lock(t *testing.T) {
 				}
 			}
 
-			// The existing local transaction lock changes comment_count before
-			// invoking the callback. The trigger simulates a concurrent delete or
-			// blind operation that committed after the API's early check but before
-			// the locked target revalidation.
 			trigger_sql := `create trigger mutate_vote_target after update of set_data on bbs_data when NEW.set_name = 'comment_count' and NEW.set_id = '84' and NEW.set_code = '1' and NEW.set_data = '0' || char(1) begin ` + scenario.mutation_sql + `; end`
 			if _, err := db.Exec(trigger_sql); err != nil {
 				t.Fatalf("install target mutation trigger: %v", err)
