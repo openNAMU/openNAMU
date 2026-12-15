@@ -31,10 +31,10 @@ func Start_ai_category_auto() {
 		return
 	}
 
-	go ai_category_auto_loop(state_dir)
+	go Ai_category_auto_loop(state_dir)
 }
 
-func ai_category_auto_loop(state_dir string) {
+func Ai_category_auto_loop(state_dir string) {
 	lock_path := filepath.Join(state_dir, ".opennamu_ai_category_lock")
 
 	time.Sleep(ai_category_auto_start_delay)
@@ -251,7 +251,7 @@ func Ai_category_auto_checked_map(db *sql.DB, doc_names []string, revisions map[
 
 func Ai_category_auto_checked(db *sql.DB, doc_name string, revision string) bool {
 	count := 0
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select count(*) from data_set where doc_name = ? and set_name = ? and doc_rev = ?",
 		[]any{&count},

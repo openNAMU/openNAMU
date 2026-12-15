@@ -763,7 +763,7 @@ func Test_macromark_ref_macro_renders_numbered_footnotes(t *testing.T) {
 }
 
 func Test_macromark_named_internal_link_keeps_legacy_call_compatibility(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 	if _, err := db.Exec(`insert into data (title, data, type) values ('Target, One', 'body', '')`); err != nil {
 		t.Fatalf("seed document: %v", err)
 	}
@@ -939,7 +939,7 @@ func Test_markdown_html_uses_generated_macromark_code_macro(t *testing.T) {
 }
 
 func Test_markdown_compatibility_blocks_render_as_expected(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 	for _, test_case := range []struct {
 		name  string
 		input string

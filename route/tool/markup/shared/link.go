@@ -61,7 +61,7 @@ func Namumark_outer_link_data(db *sql.DB, target string, label string) (string, 
 	domain := strings.ToLower(parsed.Host)
 	link_name := ""
 	icon := ""
-	if !tool.QueryRow_DB(db, "select html, plus_t from html_filter where kind = 'outer_link' and plus = ?", []any{&link_name, &icon}, domain) {
+	if !tool.Query_row_DB(db, "select html, plus_t from html_filter where kind = 'outer_link' and plus = ?", []any{&link_name, &icon}, domain) {
 		return "", "", false
 	}
 
@@ -83,13 +83,13 @@ func Namumark_interwiki_link(db *sql.DB, name string, page string, anchor string
 	}
 	plus := ""
 	icon := ""
-	if !tool.QueryRow_DB(db, "select plus, plus_t from html_filter where kind = 'inter_wiki' and html = ?", []any{&plus, &icon}, name) {
+	if !tool.Query_row_DB(db, "select plus, plus_t from html_filter where kind = 'inter_wiki' and html = ?", []any{&plus, &icon}, name) {
 		return "", false
 	}
 
 	link := plus + Namumark_url_parser(page) + anchor
 	inter_sub_mode := ""
-	tool.QueryRow_DB(db, "select plus_t from html_filter where kind = 'inter_wiki_sub' and html = ?", []any{&inter_sub_mode}, name)
+	tool.Query_row_DB(db, "select plus_t from html_filter where kind = 'inter_wiki_sub' and html = ?", []any{&inter_sub_mode}, name)
 	if inter_sub_mode == "under_bar" {
 		link = strings.ReplaceAll(link, "%20", "_")
 	}

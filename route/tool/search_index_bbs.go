@@ -97,7 +97,7 @@ func Search_bbs_index_open() {
 	if ready {
 		return
 	}
-	bbs_search_index_recovery.schedule("BBS index", "startup or explicit open", Search_bbs_index_open_attempt)
+	bbs_search_index_recovery.Schedule("BBS index", "startup or explicit open", Search_bbs_index_open_attempt)
 }
 
 func Search_bbs_index_mark_rebuild() error {
@@ -110,7 +110,7 @@ func Search_bbs_index_request_rebuild(reason string, cause error) error {
 	bbs_search_index_recovery.started.Store(true)
 	bbs_search_index_recovery.force_rebuild.Store(true)
 	bbs_search_index_recovery.rebuild_generation.Add(1)
-	marker_err := search_index_invalidate_version(bbs_search_index_version_file)
+	marker_err := Search_index_invalidate_version(bbs_search_index_version_file)
 	if marker_err != nil {
 		cause = errors.Join(cause, marker_err)
 	}
@@ -197,13 +197,13 @@ func Search_bbs_index_set_ready(index bleve.Index) {
 			bbs_search_index_update_lock.Unlock()
 			log.Printf("[SEARCH] pending BBS update failed for %q: %v", key, err)
 			if bbs_search_index_recovery.started.Load() {
-				bbs_search_index_recovery.schedule("BBS index", "pending update replay failed", Search_bbs_index_open_attempt)
+				bbs_search_index_recovery.Schedule("BBS index", "pending update replay failed", Search_bbs_index_open_attempt)
 			}
 			return
 		}
 	}
 	if bbs_search_index != nil && bbs_search_index != index {
-		close_err, close_panicked := search_index_close(bbs_search_index)
+		close_err, close_panicked := Search_index_close(bbs_search_index)
 		if close_err != nil && !errors.Is(close_err, bleve.ErrorIndexClosed) {
 			if !close_panicked {
 				bbs_search_index_ready = false
@@ -228,7 +228,7 @@ func Search_bbs_index_set_ready(index bleve.Index) {
 }
 
 func Search_bbs_index_open_attempt() error {
-	if err := search_index_restore_previous(bbs_search_index_directory, bbs_search_index_version_file); err != nil {
+	if err := Search_index_restore_previous(bbs_search_index_directory, bbs_search_index_version_file); err != nil {
 		return fmt.Errorf("restore interrupted BBS index installation: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(bbs_search_index_directory), 0o755); err != nil {
@@ -238,17 +238,17 @@ func Search_bbs_index_open_attempt() error {
 		return Search_bbs_index_rebuild_from_database()
 	}
 
-	index, err := search_index_open(bbs_search_index_directory)
+	index, err := Search_index_open_path(bbs_search_index_directory)
 	if err == nil {
-		version_valid, version_err := search_index_version_matches(bbs_search_index_version_file, bbs_search_index_version)
+		version_valid, version_err := Search_index_version_matches(bbs_search_index_version_file, bbs_search_index_version)
 		if version_err != nil {
 			close_err := index.Close()
 			return errors.Join(fmt.Errorf("read BBS index version: %w", version_err), close_err)
 		}
 		if version_valid {
-			if err := search_index_validate(index); err != nil {
+			if err := Search_index_validate(index); err != nil {
 				close_err := index.Close()
-				if !search_index_missing_or_corrupt(err) {
+				if !Search_index_missing_or_corrupt(err) {
 					return errors.Join(fmt.Errorf("validate BBS index: %w", err), close_err)
 				}
 				log.Printf("[SEARCH] BBS index is corrupt: %v", err)
@@ -258,13 +258,13 @@ func Search_bbs_index_open_attempt() error {
 					return errors.Join(fmt.Errorf("activate BBS index: %w", err), close_err)
 				}
 				staging_directory := filepath.Join(filepath.Dir(bbs_search_index_directory), filepath.Base(bbs_search_index_directory)+".tmp")
-				if err := search_index_cleanup_staging(staging_directory); err != nil {
+				if err := Search_index_cleanup_staging(staging_directory); err != nil {
 					return err
 				}
-				if err := search_index_cleanup_version_staging(bbs_search_index_version_file); err != nil {
+				if err := Search_index_cleanup_version_staging(bbs_search_index_version_file); err != nil {
 					return err
 				}
-				search_index_cleanup_previous(bbs_search_index_directory)
+				Search_index_cleanup_previous(bbs_search_index_directory)
 				log.Printf("[SEARCH] BBS index opened")
 				return nil
 			}
@@ -274,7 +274,7 @@ func Search_bbs_index_open_attempt() error {
 			}
 			log.Printf("[SEARCH] BBS index version is missing or invalid; rebuilding")
 		}
-	} else if !search_index_missing_or_corrupt(err) {
+	} else if !Search_index_missing_or_corrupt(err) {
 		return fmt.Errorf("open BBS index: %w", err)
 	} else {
 		log.Printf("[SEARCH] BBS index is missing or has corrupt metadata: %v", err)
@@ -292,7 +292,7 @@ func Search_bbs_index_rebuild_from_database() (return_err error) {
 	}()
 
 	temporary_directory := filepath.Join(filepath.Dir(bbs_search_index_directory), filepath.Base(bbs_search_index_directory)+".tmp")
-	if err := search_index_cleanup_staging(temporary_directory); err != nil {
+	if err := Search_index_cleanup_staging(temporary_directory); err != nil {
 		return err
 	}
 	index, err := bleve.New(temporary_directory, Bbs_search_index_mapping())
@@ -392,7 +392,7 @@ func Search_bbs_index_rebuild_from_database() (return_err error) {
 	}
 	index_closed = true
 
-	candidate, err := search_index_open_valid(temporary_directory)
+	candidate, err := Search_index_open_valid(temporary_directory)
 	if err != nil {
 		return fmt.Errorf("verify BBS staging index: %w", err)
 	}
@@ -420,7 +420,7 @@ func Search_bbs_index_rebuild_from_database() (return_err error) {
 			return fmt.Errorf("replay pending BBS change for %q: %w", key, err)
 		}
 	}
-	if err := search_index_validate(candidate); err != nil {
+	if err := Search_index_validate(candidate); err != nil {
 		return fmt.Errorf("validate BBS index after pending replay: %w", err)
 	}
 	if err := candidate.Close(); err != nil {
@@ -432,7 +432,7 @@ func Search_bbs_index_rebuild_from_database() (return_err error) {
 	bbs_search_index_lock.Lock()
 	defer bbs_search_index_lock.Unlock()
 	if bbs_search_index != nil {
-		close_err, close_panicked := search_index_close(bbs_search_index)
+		close_err, close_panicked := Search_index_close(bbs_search_index)
 		if close_err != nil && !errors.Is(close_err, bleve.ErrorIndexClosed) && !close_panicked {
 			bbs_search_index_ready = false
 			return fmt.Errorf("close active BBS index before replacement: %w", close_err)
@@ -442,7 +442,7 @@ func Search_bbs_index_rebuild_from_database() (return_err error) {
 		}
 		bbs_search_index = nil
 	}
-	installed_index, err := search_index_install(bbs_search_index_directory, bbs_search_index_version_file, temporary_directory, bbs_search_index_version)
+	installed_index, err := Search_index_install(bbs_search_index_directory, bbs_search_index_version_file, temporary_directory, bbs_search_index_version)
 	if err != nil {
 		restored_index, restore_err := Search_bbs_index_restore_active()
 		if restore_err != nil {
@@ -470,11 +470,11 @@ func Search_bbs_index_rebuild_from_database() (return_err error) {
 }
 
 func Search_bbs_index_restore_active() (bleve.Index, error) {
-	index, err := search_index_open_valid(bbs_search_index_directory)
+	index, err := Search_index_open_valid(bbs_search_index_directory)
 	if err != nil {
 		return nil, err
 	}
-	version_valid, version_err := search_index_version_matches(bbs_search_index_version_file, bbs_search_index_version)
+	version_valid, version_err := Search_index_version_matches(bbs_search_index_version_file, bbs_search_index_version)
 	if version_err != nil {
 		close_err := index.Close()
 		return nil, errors.Join(version_err, close_err)
@@ -489,7 +489,7 @@ func Search_bbs_index_restore_active() (bleve.Index, error) {
 			return nil, errors.Join(fmt.Errorf("replay pending BBS change for %q on restored index: %w", key, err), close_err)
 		}
 	}
-	if err := search_index_validate(index); err != nil {
+	if err := Search_index_validate(index); err != nil {
 		close_err := index.Close()
 		return nil, errors.Join(err, close_err)
 	}
@@ -511,11 +511,11 @@ func Search_bbs_index_activate(index bleve.Index, managed bool) error {
 			return fmt.Errorf("replay pending BBS change for %q: %w", key, err)
 		}
 	}
-	if err := search_index_validate(index); err != nil {
+	if err := Search_index_validate(index); err != nil {
 		return fmt.Errorf("validate active BBS index: %w", err)
 	}
 	if bbs_search_index != nil && bbs_search_index != index {
-		close_err, close_panicked := search_index_close(bbs_search_index)
+		close_err, close_panicked := Search_index_close(bbs_search_index)
 		if close_err != nil && !errors.Is(close_err, bleve.ErrorIndexClosed) && !close_panicked {
 			return fmt.Errorf("close previous BBS index: %w", close_err)
 		}
@@ -558,7 +558,7 @@ func Search_bbs_index_mark_unavailable(reason string, err error) {
 	bbs_search_index_lock.Unlock()
 	log.Printf("[SEARCH] BBS index unavailable (%s): %v", reason, err)
 	if bbs_search_index_recovery.started.Load() {
-		bbs_search_index_recovery.schedule("BBS index", reason, Search_bbs_index_open_attempt)
+		bbs_search_index_recovery.Schedule("BBS index", reason, Search_bbs_index_open_attempt)
 	}
 }
 
@@ -680,7 +680,7 @@ func Search_bbs_index_rebuild_comments(db *sql.DB, index bleve.Index) error {
 	return nil
 }
 
-func search_bbs_index_comment_document(db *sql.DB, set_id string, set_code string, comment_code string) (Bbs_search_document, bool, error) {
+func Search_bbs_index_comment_document(db *sql.DB, set_id string, set_code string, comment_code string) (Bbs_search_document, bool, error) {
 	parts := strings.Split(comment_code, "-")
 	if len(parts) == 0 || parts[len(parts)-1] == "" {
 		return Bbs_search_document{}, false, nil
@@ -728,7 +728,7 @@ func Search_bbs_index_update_comment(db *sql.DB, set_id string, set_code string,
 	}
 
 	bbs_search_index_update_lock.Lock()
-	document, exists, err := search_bbs_index_comment_document(db, set_id, set_code, comment_code)
+	document, exists, err := Search_bbs_index_comment_document(db, set_id, set_code, comment_code)
 	if err != nil {
 		bbs_search_index_update_lock.Unlock()
 		Search_bbs_index_request_rebuild("BBS comment source read failed", err)
@@ -757,7 +757,7 @@ func Search_bbs_index_delete_comment(set_id string, set_code string, comment_cod
 	}
 }
 
-func search_bbs_index_document(db *sql.DB, set_id string, set_code string) (Bbs_search_document, bool, error) {
+func Search_bbs_index_document(db *sql.DB, set_id string, set_code string) (Bbs_search_document, bool, error) {
 	document := Bbs_search_document{Set_id: strings.ToLower(set_id)}
 	rows, err := db.Query(DB_change("select set_name, set_data from bbs_data where set_id = ? and set_code = ? and set_name in ('title', 'prefix', 'tag', 'data', 'date')"), set_id, set_code)
 	if err != nil {
@@ -796,7 +796,7 @@ func Search_bbs_index_update(db *sql.DB, set_id string, set_code string) {
 		return
 	}
 	bbs_search_index_update_lock.Lock()
-	document, exists, err := search_bbs_index_document(db, set_id, set_code)
+	document, exists, err := Search_bbs_index_document(db, set_id, set_code)
 	if err != nil {
 		bbs_search_index_update_lock.Unlock()
 		Search_bbs_index_request_rebuild("BBS source read failed", err)

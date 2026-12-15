@@ -57,7 +57,7 @@ func Api_bbs_w_comment_length(config tool.Config, sub_code string) Api_bbs_w_com
 	}
 
 	comment_length := "0"
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select count(*) from bbs_data where set_name = 'comment_date' and set_id = ? order by set_code + 0 desc",
 		[]any{&comment_length},
@@ -65,7 +65,7 @@ func Api_bbs_w_comment_length(config tool.Config, sub_code string) Api_bbs_w_com
 	)
 
 	reply_length := "0"
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select count(*) from bbs_data where set_name = 'comment_date' and set_id like ? order by set_code + 0 desc",
 		[]any{&reply_length},

@@ -46,7 +46,7 @@ func Setup_history_tool_db(t *testing.T) *sql.DB {
 	return db
 }
 
-func seed_revisions(db *sql.DB, t *testing.T, doc string, revs []histRev) {
+func Seed_revisions(db *sql.DB, t *testing.T, doc string, revs []histRev) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed: %v", err)
@@ -60,12 +60,12 @@ func seed_revisions(db *sql.DB, t *testing.T, doc string, revs []histRev) {
 	}
 }
 
-func viewTool(db *sql.DB, user, doc, rev string) string {
+func View_tool(db *sql.DB, user, doc, rev string) string {
 	session := &emptySession{}
 	return route.View_history_tool(tool.Config{IP: user, Session: session}, doc, rev)
 }
 
-func wantPrev(t *testing.T, out string, previous, revision, doc string) {
+func Want_prev(t *testing.T, out string, previous, revision, doc string) {
 	diff := "/diff/" + previous + "/" + revision + "/" + doc + "\""
 	if !strings.Contains(out, diff) {
 		t.Fatalf("want diff link %q, got: %q", diff, out[:500])
@@ -76,7 +76,7 @@ func wantPrev(t *testing.T, out string, previous, revision, doc string) {
 	}
 }
 
-func wantNoPrev(t *testing.T, out string, doc string) {
+func Want_no_prev(t *testing.T, out string, doc string) {
 	if strings.Contains(out, "/diff/") {
 		t.Fatalf("want no previous/diff links for %s, got: %q", doc, out[:500])
 	}
@@ -90,52 +90,52 @@ func Test_view_history_tool_previous_revision(t *testing.T) {
 	db := Setup_history_tool_db(t)
 	defer tool.DB_close(db)
 
-	seed_revisions(db, t, "PrevDoc", []histRev{
+	Seed_revisions(db, t, "PrevDoc", []histRev{
 		{"1", "a", ""},
 		{"2", "b", ""},
 		{"3", "c", ""},
 	})
-	out := viewTool(db, "regular_user", "PrevDoc", "3")
-	wantPrev(t, out, "2", "3", "PrevDoc")
+	out := View_tool(db, "regular_user", "PrevDoc", "3")
+	Want_prev(t, out, "2", "3", "PrevDoc")
 
-	seed_revisions(db, t, "GapDoc", []histRev{
+	Seed_revisions(db, t, "GapDoc", []histRev{
 		{"1", "a", ""},
 		{"3", "c", ""},
 	})
-	out = viewTool(db, "regular_user", "GapDoc", "3")
-	wantPrev(t, out, "1", "3", "GapDoc")
+	out = View_tool(db, "regular_user", "GapDoc", "3")
+	Want_prev(t, out, "1", "3", "GapDoc")
 
-	seed_revisions(db, t, "FirstDoc", []histRev{
+	Seed_revisions(db, t, "FirstDoc", []histRev{
 		{"1", "a", ""},
 	})
-	out = viewTool(db, "regular_user", "FirstDoc", "1")
-	wantNoPrev(t, out, "FirstDoc")
+	out = View_tool(db, "regular_user", "FirstDoc", "1")
+	Want_no_prev(t, out, "FirstDoc")
 
-	seed_revisions(db, t, "OnlyRev5", []histRev{
+	Seed_revisions(db, t, "OnlyRev5", []histRev{
 		{"5", "e", ""},
 	})
-	out = viewTool(db, "regular_user", "OnlyRev5", "5")
-	wantNoPrev(t, out, "OnlyRev5")
+	out = View_tool(db, "regular_user", "OnlyRev5", "5")
+	Want_no_prev(t, out, "OnlyRev5")
 
-	seed_revisions(db, t, "HideDoc", []histRev{
+	Seed_revisions(db, t, "HideDoc", []histRev{
 		{"1", "a", "O"},
 		{"3", "c", ""},
 	})
-	out = viewTool(db, "regular_user", "HideDoc", "3")
-	wantNoPrev(t, out, "HideDoc")
+	out = View_tool(db, "regular_user", "HideDoc", "3")
+	Want_no_prev(t, out, "HideDoc")
 
-	out = viewTool(db, "trusted_user", "HideDoc", "3")
-	wantPrev(t, out, "1", "3", "HideDoc")
+	out = View_tool(db, "trusted_user", "HideDoc", "3")
+	Want_prev(t, out, "1", "3", "HideDoc")
 
-	seed_revisions(db, t, "MixDoc", []histRev{
+	Seed_revisions(db, t, "MixDoc", []histRev{
 		{"1", "a", ""},
 		{"2", "b", "O"},
 		{"3", "c", ""},
 	})
-	out = viewTool(db, "regular_user", "MixDoc", "3")
+	out = View_tool(db, "regular_user", "MixDoc", "3")
 
-	wantPrev(t, out, "1", "3", "MixDoc")
-	out = viewTool(db, "trusted_user", "MixDoc", "3")
+	Want_prev(t, out, "1", "3", "MixDoc")
+	out = View_tool(db, "trusted_user", "MixDoc", "3")
 
-	wantPrev(t, out, "2", "3", "MixDoc")
+	Want_prev(t, out, "2", "3", "MixDoc")
 }

@@ -8,8 +8,8 @@ import (
 )
 
 func Test_calendar_permission_groups(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	exec := func(query string, values ...any) {
 		t.Helper()
@@ -32,11 +32,11 @@ func Test_calendar_permission_groups(t *testing.T) {
 		exec(`insert into user_set (name, id, data) values ('acl', ?, ?)`, user, group)
 	}
 
-	admin := calendar_test_config("admin_ip")
-	normal := calendar_test_config("normal_user")
-	writer := calendar_test_config("writer_user")
-	manager := calendar_test_config("manager_user")
-	limited := calendar_test_config("limited_user")
+	admin := Calendar_test_config("admin_ip")
+	normal := Calendar_test_config("normal_user")
+	writer := Calendar_test_config("writer_user")
+	manager := Calendar_test_config("manager_user")
+	limited := Calendar_test_config("limited_user")
 
 	if !tool.Check_permission(db, "calendar_create", normal.IP) || tool.Check_permission(db, "calendar_manage", normal.IP) {
 		t.Fatalf("default user calendar permissions are wrong: create=%v manage=%v",

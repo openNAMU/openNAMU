@@ -29,13 +29,13 @@ func Test_Reset_rebuilds_backlinks(t *testing.T) {
 		t.Fatalf("reset response = %v, want ok", out)
 	}
 
-	if !hasBacklink(db, "bl_src_a", "bl_dst_b", t) {
+	if !Has_backlink(db, "bl_src_a", "bl_dst_b", t) {
 		t.Fatalf("src_a does not backlink to bl_dst_b after reset")
 	}
-	if hasBacklink(db, "bl_src_a", "bl_nolink", t) {
+	if Has_backlink(db, "bl_src_a", "bl_nolink", t) {
 		t.Fatalf("src_a unexpectedly backlinks to bl_nolink")
 	}
-	if hasBacklink(db, "bl_nolink", "bl_dst_b", t) {
+	if Has_backlink(db, "bl_nolink", "bl_dst_b", t) {
 		t.Fatalf("bl_nolink unexpectedly backlinks to bl_dst_b")
 	}
 }
@@ -63,7 +63,7 @@ func Test_Reset_does_not_restore_deleted_doc(t *testing.T) {
 		t.Fatalf("reset response = %v, want ok (deleted doc must not be restored)", out)
 	}
 
-	if hasBacklink(db, "bl_del_a", "bl_dst_b", t) {
+	if Has_backlink(db, "bl_del_a", "bl_dst_b", t) {
 		t.Fatalf("deleted doc bl_del_a was incorrectly restored (backlink to bl_dst_b)")
 	}
 }
@@ -89,7 +89,7 @@ func Test_Restore_backlink_backup(t *testing.T) {
 		t.Fatalf("Take_backlink_backup: %v", err)
 	}
 
-	if hasBacklink(db, doc, "orig_target", t) {
+	if Has_backlink(db, doc, "orig_target", t) {
 		t.Fatalf("backlink still present after Take_backlink_backup wipe")
 	}
 
@@ -100,13 +100,13 @@ func Test_Restore_backlink_backup(t *testing.T) {
 		t.Fatalf("Restore_backlink_backup: %v", err)
 	}
 
-	if !hasBacklink(db, doc, "orig_target", t) {
+	if !Has_backlink(db, doc, "orig_target", t) {
 		t.Fatalf("orig_target missing after restore")
 	}
-	if !hasBacklink(db, doc, "orig_target2", t) {
+	if !Has_backlink(db, doc, "orig_target2", t) {
 		t.Fatalf("orig_target2 (redirect) missing after restore")
 	}
-	if hasBacklink(db, doc, "wrong_target", t) {
+	if Has_backlink(db, doc, "wrong_target", t) {
 		t.Fatalf("wrong_target present after restore (should be replaced)")
 	}
 }

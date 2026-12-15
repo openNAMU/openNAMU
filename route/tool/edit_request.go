@@ -56,9 +56,9 @@ func Edit_request_pending_exists(db *sql.DB, doc_name string) bool {
 	return true
 }
 
-func edit_request_value(db *sql.DB, doc_name string, base_rev string, set_name string) string {
+func Edit_request_value(db *sql.DB, doc_name string, base_rev string, set_name string) string {
 	value := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select set_data from data_set where doc_name = ? and doc_rev = ? and set_name = ? limit 1",
 		[]any{&value},
@@ -73,7 +73,7 @@ func Edit_request_get(db *sql.DB, doc_name string) (Edit_request_data, bool) {
 	request := Edit_request_data{Doc_name: doc_name}
 
 	base_rev := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select doc_rev from data_set where doc_name = ? and set_name = 'edit_request_data' limit 1",
 		[]any{&base_rev},
@@ -84,11 +84,11 @@ func Edit_request_get(db *sql.DB, doc_name string) (Edit_request_data, bool) {
 	}
 
 	request.Base_rev = base_rev
-	request.Data = edit_request_value(db, doc_name, base_rev, "edit_request_data")
-	request.User = edit_request_value(db, doc_name, base_rev, "edit_request_user")
-	request.Date = edit_request_value(db, doc_name, base_rev, "edit_request_date")
-	request.Send = edit_request_value(db, doc_name, base_rev, "edit_request_send")
-	request.Leng = edit_request_value(db, doc_name, base_rev, "edit_request_leng")
+	request.Data = Edit_request_value(db, doc_name, base_rev, "edit_request_data")
+	request.User = Edit_request_value(db, doc_name, base_rev, "edit_request_user")
+	request.Date = Edit_request_value(db, doc_name, base_rev, "edit_request_date")
+	request.Send = Edit_request_value(db, doc_name, base_rev, "edit_request_send")
+	request.Leng = Edit_request_value(db, doc_name, base_rev, "edit_request_leng")
 
 	return request, true
 }
@@ -168,15 +168,15 @@ func Edit_request_result_save(db *sql.DB, doc_name string, result string, reason
 }
 
 func Edit_request_result_get(db *sql.DB, doc_name string) (string, string, string, string, string, bool) {
-	result := edit_request_value(db, doc_name, "", "edit_request_result")
+	result := Edit_request_value(db, doc_name, "", "edit_request_result")
 	if result == "" {
 		return "", "", "", "", "", false
 	}
 	return result,
-		edit_request_value(db, doc_name, "", "edit_request_result_date"),
-		edit_request_value(db, doc_name, "", "edit_request_result_reason"),
-		edit_request_value(db, doc_name, "", "edit_request_result_reviewer"),
-		edit_request_value(db, doc_name, "", "edit_request_result_requester"),
+		Edit_request_value(db, doc_name, "", "edit_request_result_date"),
+		Edit_request_value(db, doc_name, "", "edit_request_result_reason"),
+		Edit_request_value(db, doc_name, "", "edit_request_result_reviewer"),
+		Edit_request_value(db, doc_name, "", "edit_request_result_requester"),
 		true
 }
 

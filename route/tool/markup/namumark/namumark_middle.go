@@ -84,7 +84,7 @@ func Namumark_list_fragment_source(list_name string, raw bool, items []namumark_
 			open_tags = open_tags[:len(open_tags)-1]
 		}
 
-		source += "[li(" + namu_ast_escape_argument_commas(item.body)
+		source += "[li(" + Namu_ast_escape_argument_commas(item.body)
 		open_tags = append(open_tags, open_tag{"li", target_depth})
 	}
 	if len(open_tags) == 1 {

@@ -18,32 +18,32 @@ const (
 
 func Start_servers(handler http.Handler, host string, cliArgs []string) error {
 	mode := tool.TLS_mode()
-	if !tool.IsValid_tls_mode(mode) {
+	if !tool.Is_valid_tls_mode(mode) {
 		return fmt.Errorf("invalid TLS mode: %q (allowed: off, file, auto)", mode)
 	}
 
 	switch mode {
 	case "file":
-		return run_file_tls(handler, host, cliArgs)
+		return Run_file_tls(handler, host, cliArgs)
 	case "auto":
-		return run_auto_tls(handler, host, cliArgs)
+		return Run_auto_tls(handler, host, cliArgs)
 	default:
-		return run_off_http(handler, host, cliArgs)
+		return Run_off_http(handler, host, cliArgs)
 	}
 }
 
-func run_off_http(handler http.Handler, host string, cliArgs []string) error {
+func Run_off_http(handler http.Handler, host string, cliArgs []string) error {
 	addr := tool.TLS_bind_addr("off", host, cliArgs)
 	log.Printf("Run in http://%s", addr)
 
-	if err := serveOff(addr, handler); err != nil {
+	if err := Serve_off(addr, handler); err != nil {
 		return fmt.Errorf("server failed: %w", err)
 	}
 
 	return nil
 }
 
-func run_file_tls(handler http.Handler, host string, cliArgs []string) error {
+func Run_file_tls(handler http.Handler, host string, cliArgs []string) error {
 	certFile := tool.TLS_setting("cert_file", "")
 	keyFile := tool.TLS_setting("key_file", "")
 
@@ -65,14 +65,14 @@ func run_file_tls(handler http.Handler, host string, cliArgs []string) error {
 	log.Printf("Run in https://%s (manual PEM)", addr)
 
 	srv := &http.Server{Addr: addr, Handler: handler}
-	if err := serveTLS(srv, certFile, keyFile); err != nil {
+	if err := Serve_tls(srv, certFile, keyFile); err != nil {
 		return fmt.Errorf("server failed: %w", err)
 	}
 
 	return nil
 }
 
-func run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
+func Run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
 	domains := tool.Split_tls_domain(tool.TLS_setting("domain", ""))
 	if len(domains) == 0 {
 		return fmt.Errorf("TLS_MODE=auto requires NAMU_TLS_DOMAIN (comma-separated list of allowed domains)")
@@ -112,7 +112,7 @@ func run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
 	go func() {
 		var err error
 		srv := &http.Server{Addr: host + ":" + tls_auto_https, Handler: handler, TLSConfig: manager.TLSConfig()}
-		if err = serveTLS(srv, "", ""); !errors.Is(err, http.ErrServerClosed) {
+		if err = Serve_tls(srv, "", ""); !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("error: https server failed: %v", err)
 		}
 
@@ -122,7 +122,7 @@ func run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
 	go func() {
 		var err error
 		challengeAddr := host + ":" + tls_auto_challenge
-		if err = serveHTTPChallenge(challengeAddr, manager); !errors.Is(err, http.ErrServerClosed) {
+		if err = Serve_http_challenge(challengeAddr, manager); !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("error: http server failed: %v", err)
 		}
 
@@ -140,16 +140,16 @@ func run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
 
 }
 
-func serveOff(addr string, handler http.Handler) error {
+func Serve_off(addr string, handler http.Handler) error {
 	srv := &http.Server{Addr: addr, Handler: handler}
 	return srv.ListenAndServe()
 }
 
-func serveHTTPChallenge(addr string, manager *autocert.Manager) error {
+func Serve_http_challenge(addr string, manager *autocert.Manager) error {
 	srv := &http.Server{Addr: addr, Handler: manager.HTTPHandler(nil)}
 	return srv.ListenAndServe()
 }
 
-func serveTLS(srv *http.Server, certFile, keyFile string) error {
+func Serve_tls(srv *http.Server, certFile, keyFile string) error {
 	return srv.ListenAndServeTLS(certFile, keyFile)
 }

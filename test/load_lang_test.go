@@ -15,14 +15,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func load_lang_setup(t *testing.T, backend string) *sql.DB {
+func Load_lang_setup(t *testing.T, backend string) *sql.DB {
 	t.Helper()
-	db := audit_setup(t, backend)
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, backend)
+	Audit_seed_auth(db, t)
 	return db
 }
 
-func set_other_language(db *sql.DB, language string) {
+func Set_other_language(db *sql.DB, language string) {
 	if _, err := db.Exec(`delete from other where name = 'language'`); err != nil {
 		panic(err)
 	}
@@ -32,13 +32,13 @@ func set_other_language(db *sql.DB, language string) {
 }
 
 func Test_load_lang_language_switch_immediate(t *testing.T) {
-	db := load_lang_setup(t, "sqlite")
+	db := Load_lang_setup(t, "sqlite")
 
 	if got := tool.Get_language(tool.Get_lang_db(), "language_tag", false); got != "ko-KR" {
 		t.Fatalf("default language = %q, want ko-KR", got)
 	}
 
-	set_other_language(db, "en-US")
+	Set_other_language(db, "en-US")
 	if got := tool.Get_language(tool.Get_lang_db(), "language_tag", false); got != "en-US" {
 		t.Fatalf("after switch language = %q, want en-US (immediate reflection broken)", got)
 	}
@@ -49,7 +49,7 @@ func Test_load_lang_language_switch_immediate(t *testing.T) {
 		t.Fatalf("rendered page did not reflect en-US immediately")
 	}
 
-	set_other_language(db, "ko-KR")
+	Set_other_language(db, "ko-KR")
 	if got := tool.Get_language(tool.Get_lang_db(), "language_tag", false); got != "ko-KR" {
 		t.Fatalf("after switch-back language = %q, want ko-KR", got)
 	}
@@ -61,9 +61,9 @@ func Test_load_lang_language_switch_immediate(t *testing.T) {
 }
 
 func Test_load_lang_db_switch_no_stale_language(t *testing.T) {
-	db_a := load_lang_setup(t, "sqlite")
+	db_a := Load_lang_setup(t, "sqlite")
 
-	set_other_language(db_a, "en-US")
+	Set_other_language(db_a, "en-US")
 	if got := tool.Get_language(tool.Get_lang_db(), "language_tag", false); got != "en-US" {
 		t.Fatalf("DB A language = %q, want en-US", got)
 	}
@@ -77,7 +77,7 @@ func Test_load_lang_db_switch_no_stale_language(t *testing.T) {
 }
 
 func Test_load_lang_missing_key_and_escape(t *testing.T) {
-	load_lang_setup(t, "sqlite")
+	Load_lang_setup(t, "sqlite")
 	shared := tool.Get_lang_db()
 
 	got := tool.Get_language(shared, "definitely_missing_key_zzz", false)
@@ -99,11 +99,11 @@ func Test_load_lang_missing_key_and_escape(t *testing.T) {
 }
 
 func Test_load_lang_concurrent_render_race(t *testing.T) {
-	db := load_lang_setup(t, "sqlite")
-	audit_seed_docs(db, t, 4)
+	db := Load_lang_setup(t, "sqlite")
+	Audit_seed_docs(db, t, 4)
 
 	panic_cnt := atomic.Int64{}
-	ts := audit_http_server(t, &panic_cnt)
+	ts := Audit_http_server(t, &panic_cnt)
 
 	const clients = 16
 	const iters = 5
@@ -124,7 +124,7 @@ func Test_load_lang_concurrent_render_race(t *testing.T) {
 				if got := tool.Get_language(tool.Get_lang_db(), "language_tag", false); got != "ko-KR" {
 					mismatches.Add(1)
 				}
-				resp, err := client.Get(ts.URL + "/w/" + doc_label(doc))
+				resp, err := client.Get(ts.URL + "/w/" + Doc_label(doc))
 				if err != nil {
 					mismatches.Add(1)
 					continue
@@ -163,11 +163,11 @@ func Test_load_lang_stress_optin(t *testing.T) {
 		t.Skip("stress: set LOAD_LANG_STRESS=1 to run")
 	}
 
-	db := load_lang_setup(t, "turso")
-	audit_seed_docs(db, t, 8)
+	db := Load_lang_setup(t, "turso")
+	Audit_seed_docs(db, t, 8)
 
 	panic_cnt := atomic.Int64{}
-	ts := audit_http_server(t, &panic_cnt)
+	ts := Audit_http_server(t, &panic_cnt)
 
 	var wg sync.WaitGroup
 	var bad atomic.Int64
@@ -182,7 +182,7 @@ func Test_load_lang_stress_optin(t *testing.T) {
 			tool.Exec_DB(db, `insert into data (title, data) values (?, ?)`, doc, own)
 			<-start
 			for i := 0; i < 20; i++ {
-				resp, err := client.Get(ts.URL + "/w/" + doc_label(doc))
+				resp, err := client.Get(ts.URL + "/w/" + Doc_label(doc))
 				if err != nil {
 					bad.Add(1)
 					continue

@@ -73,7 +73,7 @@ func Api_vote_add_post(config tool.Config, data string) (Api_vote_add_result, *t
 
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		last_id := "0"
-		tool.QueryRow_DB(tx, "select id from vote where type != 'option' order by id + 0 desc limit 1", []any{&last_id})
+		tool.Query_row_DB(tx, "select id from vote where type != 'option' order by id + 0 desc limit 1", []any{&last_id})
 		id = strconv.Itoa(tool.Str_to_int(last_id) + 1)
 
 		if _, err := tx.Exec(

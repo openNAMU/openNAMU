@@ -11,7 +11,7 @@ var add_user_invite_error = errors.New("invite error")
 
 func Add_user_hash_tx(tx *sql.Tx, id string, password_hash string, email string, encode string, invite_hash string) error {
 	temp := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		tx,
 		`select id from user_set limit 1`,
 		[]any{&temp},

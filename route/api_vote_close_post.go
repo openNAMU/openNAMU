@@ -18,7 +18,7 @@ func Api_vote_close_post(config tool.Config, id string) (Api_vote_close_result, 
 	return_data := Api_vote_close_result{}
 
 	type_data := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select type from vote where id = ? and user = ''",
 		[]any{&type_data},

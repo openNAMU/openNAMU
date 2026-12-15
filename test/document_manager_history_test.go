@@ -11,7 +11,7 @@ import (
 func Test_Do_add_history_id_assignment_modes(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
+			db := Audit_setup(t, backend)
 			defer tool.DB_close(db)
 
 			for _, mode := range []string{"add", "setting"} {

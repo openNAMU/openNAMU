@@ -11,7 +11,7 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) *tool.
 	defer tool.DB_close(db)
 
 	bbs_name := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 		[]any{&bbs_name},
@@ -21,7 +21,7 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) *tool.
 	}
 
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -32,7 +32,7 @@ func Api_bbs_w_delete(config tool.Config, set_id string, set_code string) *tool.
 	}
 
 	user_id := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?",
 		[]any{&user_id},

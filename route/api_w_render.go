@@ -39,7 +39,7 @@ func Api_w_render(config tool.Config, doc_name string, raw_data string, render_t
 		defer backlink_mutex.Unlock()
 
 		saved_data := ""
-		if !tool.QueryRow_DB(db, "select data from data where "+tool.Exact_binary_eq("title"), []any{&saved_data}, doc_name) {
+		if !tool.Query_row_DB(db, "select data from data where "+tool.Exact_binary_eq("title"), []any{&saved_data}, doc_name) {
 			return Api_w_render_result{}, tool.Api_error_not_exist("")
 		}
 		raw_data = saved_data

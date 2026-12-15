@@ -11,7 +11,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func bbs_best_comment_vote(db *sql.DB, t *testing.T, set_id string, set_code string, up string, down string) {
+func Bbs_best_comment_vote(db *sql.DB, t *testing.T, set_id string, set_code string, up string, down string) {
 	t.Helper()
 	for _, value := range []struct {
 		name string
@@ -32,7 +32,7 @@ func bbs_best_comment_vote(db *sql.DB, t *testing.T, set_id string, set_code str
 	}
 }
 
-func bbs_best_comment_set_value(db *sql.DB, t *testing.T, set_id string, set_name string, value string) {
+func Bbs_best_comment_set_value(db *sql.DB, t *testing.T, set_id string, set_name string, value string) {
 	t.Helper()
 	if _, err := db.Exec(
 		`insert into bbs_set (set_name, set_code, set_id, set_data) values (?, '', ?, ?)`,
@@ -47,13 +47,13 @@ func bbs_best_comment_set_value(db *sql.DB, t *testing.T, set_id string, set_nam
 func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 
 			const board_id = "71"
-			bbs_comment_seed_board(db, t, board_id, "1", "BEST topic", "admin_ip")
+			Bbs_comment_seed_board(db, t, board_id, "1", "BEST topic", "admin_ip")
 			for _, comment_code := range []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"} {
-				bbs_comment_seed_parent(db, t, board_id, "1", comment_code, "commenter")
+				Bbs_comment_seed_parent(db, t, board_id, "1", comment_code, "commenter")
 			}
 			for _, vote := range []struct {
 				code string
@@ -72,7 +72,7 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 				{code: "10", up: "100", down: "0"},
 				{code: "11", up: "100", down: "0"},
 			} {
-				bbs_best_comment_vote(db, t, board_id+"-1", vote.code, vote.up, vote.down)
+				Bbs_best_comment_vote(db, t, board_id+"-1", vote.code, vote.up, vote.down)
 			}
 			for _, code := range []string{"3", "4"} {
 				if _, err := db.Exec(
@@ -201,7 +201,7 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 				t.Errorf("unauthorized BEST setting write error = %v, want require auth", response)
 			}
 
-			bbs_best_comment_set_value(db, t, board_id, "bbs_only_my_data_view_acl", "owner")
+			Bbs_best_comment_set_value(db, t, board_id, "bbs_only_my_data_view_acl", "owner")
 			private_result := route.Api_bbs_w_comment_best(viewer, board_id, "1")
 			if private_result.Response != "require auth" {
 				t.Errorf("private post BEST response = %v, want require auth", private_result.Response)
@@ -212,7 +212,7 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 			); err != nil {
 				t.Fatalf("restore public post visibility: %v", err)
 			}
-			bbs_best_comment_set_value(db, t, board_id, "bbs_view_acl", "owner")
+			Bbs_best_comment_set_value(db, t, board_id, "bbs_view_acl", "owner")
 			board_acl_result := route.Api_bbs_w_comment_best(viewer, board_id, "1")
 			if board_acl_result.Response != "require auth" {
 				t.Errorf("board-ACL-protected BEST response = %v, want require auth", board_acl_result.Response)
@@ -224,13 +224,13 @@ func Test_Api_bbs_w_comment_best_selection_settings_and_privacy(t *testing.T) {
 func Test_bbs_best_comment_page_link_and_rendering(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 
 			const board_id = "72"
-			bbs_comment_seed_board(db, t, board_id, "1", "Page navigation", "admin_ip")
+			Bbs_comment_seed_board(db, t, board_id, "1", "Page navigation", "admin_ip")
 			for comment_number := 1; comment_number <= 48; comment_number++ {
-				bbs_comment_seed_parent(db, t, board_id, "1", strconv.Itoa(comment_number), "commenter")
+				Bbs_comment_seed_parent(db, t, board_id, "1", strconv.Itoa(comment_number), "commenter")
 			}
 			if _, err := db.Exec(
 				`insert into bbs_data (set_name, set_code, set_id, set_data) values ('comment_date', '49', ?, '2026-01-01 00:00:00')`,
@@ -238,12 +238,12 @@ func Test_bbs_best_comment_page_link_and_rendering(t *testing.T) {
 			); err != nil {
 				t.Fatalf("seed metadata-only comment node 49: %v", err)
 			}
-			bbs_comment_seed_parent(db, t, board_id+"-1", "49", "1", "reply_author")
-			bbs_comment_seed_parent(db, t, board_id+"-1", "49", "2", "reply_author")
-			bbs_comment_seed_parent(db, t, board_id, "1", "50", "commenter")
-			bbs_best_comment_vote(db, t, board_id+"-1-49", "2", "30", "0")
-			bbs_best_comment_vote(db, t, board_id+"-1", "50", "20", "0")
-			bbs_best_comment_vote(db, t, board_id+"-1", "1", "40", "0")
+			Bbs_comment_seed_parent(db, t, board_id+"-1", "49", "1", "reply_author")
+			Bbs_comment_seed_parent(db, t, board_id+"-1", "49", "2", "reply_author")
+			Bbs_comment_seed_parent(db, t, board_id, "1", "50", "commenter")
+			Bbs_best_comment_vote(db, t, board_id+"-1-49", "2", "30", "0")
+			Bbs_best_comment_vote(db, t, board_id+"-1", "50", "20", "0")
+			Bbs_best_comment_vote(db, t, board_id+"-1", "1", "40", "0")
 			if _, err := db.Exec(
 				`insert into bbs_data (set_name, set_code, set_id, set_data) values ('pinned', '1', ?, '2026-01-01')`,
 				board_id+"-1",
@@ -328,14 +328,14 @@ func Test_bbs_best_comment_page_link_and_rendering(t *testing.T) {
 }
 
 func Test_bbs_best_comment_page_locator_ignores_unreachable_malformed_paths(t *testing.T) {
-	db := new_record_db(t, "sqlite")
+	db := New_record_db(t, "sqlite")
 	defer tool.DB_close(db)
 
 	const board_id = "73"
-	bbs_comment_seed_board(db, t, board_id, "1", "Malformed path", "admin_ip")
-	bbs_comment_seed_parent(db, t, board_id, "1", "1", "commenter")
-	bbs_comment_seed_parent(db, t, board_id+"-1-99", "1", "1", "orphan")
-	bbs_best_comment_vote(db, t, board_id+"-1-99", "1", "20", "0")
+	Bbs_comment_seed_board(db, t, board_id, "1", "Malformed path", "admin_ip")
+	Bbs_comment_seed_parent(db, t, board_id, "1", "1", "commenter")
+	Bbs_comment_seed_parent(db, t, board_id+"-1-99", "1", "1", "orphan")
+	Bbs_best_comment_vote(db, t, board_id+"-1-99", "1", "20", "0")
 
 	viewer := tool.Config{IP: "viewer_ip", Session: &emptySession{}}
 	result := route.Api_bbs_w_comment_best(viewer, board_id, "1")

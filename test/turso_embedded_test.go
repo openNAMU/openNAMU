@@ -48,7 +48,7 @@ func Test_turso_embedded_basic(t *testing.T) {
 	tool.Exec_DB(db, `insert into other (name, data, coverage) values ('turso_test', 'value1', '')`)
 
 	found := ""
-	if !tool.QueryRow_DB(db, `select data from other where name = 'turso_test'`, []any{&found}) {
+	if !tool.Query_row_DB(db, `select data from other where name = 'turso_test'`, []any{&found}) {
 		t.Fatalf("inserted row not found")
 	}
 	if found != "value1" {
@@ -89,12 +89,12 @@ func Test_turso_embedded_basic(t *testing.T) {
 	}
 
 	rolledback := ""
-	if tool.QueryRow_DB(db, `select data from other where name = 'turso_tx' and data = 'rolledback'`, []any{&rolledback}) {
+	if tool.Query_row_DB(db, `select data from other where name = 'turso_tx' and data = 'rolledback'`, []any{&rolledback}) {
 		t.Fatalf("rolledback row must not exist")
 	}
 
 	committed := ""
-	if !tool.QueryRow_DB(db, `select data from other where name = 'turso_tx'`, []any{&committed}) {
+	if !tool.Query_row_DB(db, `select data from other where name = 'turso_tx'`, []any{&committed}) {
 		t.Fatalf("committed row not found")
 	}
 	if committed != "committed" {
@@ -106,7 +106,7 @@ func Test_turso_embedded_basic(t *testing.T) {
 	defer tool.DB_close(db2)
 
 	again := ""
-	if !tool.QueryRow_DB(db2, `select data from other where name = 'turso_test'`, []any{&again}) {
+	if !tool.Query_row_DB(db2, `select data from other where name = 'turso_test'`, []any{&again}) {
 		t.Fatalf("row lost after reconnect")
 	}
 	if again != "value1" {
@@ -158,7 +158,7 @@ func Test_turso_embedded_concurrent_writes(t *testing.T) {
 	}
 
 	count := 0
-	if !tool.QueryRow_DB(db, `select count(*) from turso_conc_test`, []any{&count}) {
+	if !tool.Query_row_DB(db, `select count(*) from turso_conc_test`, []any{&count}) {
 		t.Fatalf("count query failed")
 	}
 	if count != writers*per_writer {

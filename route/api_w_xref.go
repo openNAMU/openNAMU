@@ -27,7 +27,7 @@ func Api_w_xref(config tool.Config, num_str string, doc_name string, do_type str
 	}
 
 	link_case_insensitive := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select data from other where name = 'link_case_insensitive'",
 		[]any{&link_case_insensitive},
@@ -66,7 +66,7 @@ func Api_w_xref(config tool.Config, num_str string, doc_name string, do_type str
 	}
 	for i, data := range data_list {
 		include_doc_name := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select title from back where title = ? and type = 'include' limit 1",
 			[]any{&include_doc_name},
@@ -77,7 +77,7 @@ func Api_w_xref(config tool.Config, num_str string, doc_name string, do_type str
 
 	if do_type != "1" {
 		link_count := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select set_data from data_set where doc_name = ? and set_name = 'link_count'",
 			[]any{&link_count},

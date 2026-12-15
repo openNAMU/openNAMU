@@ -9,14 +9,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func seed_general_doc(db *sql.DB, t *testing.T, title string) {
+func Seed_general_doc(db *sql.DB, t *testing.T, title string) {
 	if _, err := db.Exec(`insert into data (title, data, type) values (?, '', '')`, title); err != nil {
 		t.Fatalf("seed data %q: %v", title, err)
 	}
 }
 
-func seed_redirect_doc(db *sql.DB, t *testing.T, doc, target string) {
-	seed_general_doc(db, t, doc)
+func Seed_redirect_doc(db *sql.DB, t *testing.T, doc, target string) {
+	Seed_general_doc(db, t, doc)
 	if _, err := db.Exec(`insert into back (title, link, type, data) values (?, ?, 'redirect', '')`, target, doc); err != nil {
 		t.Fatalf("seed back redirect %q: %v", doc, err)
 	}
@@ -27,8 +27,8 @@ func Test_api_w_random(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
 
-		seed_general_doc(db, t, "Alpha")
-		seed_general_doc(db, t, "Beta")
+		Seed_general_doc(db, t, "Alpha")
+		Seed_general_doc(db, t, "Beta")
 
 		res := route.Api_w_random(tool.Config{})
 		if res.Response != "ok" {
@@ -44,9 +44,9 @@ func Test_api_w_random(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
 
-		seed_general_doc(db, t, "Alpha")
-		seed_redirect_doc(db, t, "RedirA", "Alpha")
-		seed_redirect_doc(db, t, "RedirB", "Alpha")
+		Seed_general_doc(db, t, "Alpha")
+		Seed_redirect_doc(db, t, "RedirA", "Alpha")
+		Seed_redirect_doc(db, t, "RedirB", "Alpha")
 
 		for i := 0; i < 20; i++ {
 			res := route.Api_w_random(tool.Config{})
@@ -77,7 +77,7 @@ func Test_api_w_random(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
 
-		seed_redirect_doc(db, t, "Redir1", "Target1")
+		Seed_redirect_doc(db, t, "Redir1", "Target1")
 
 		res := route.Api_w_random(tool.Config{})
 		if res.Response != "not exist" {
@@ -91,8 +91,8 @@ func Test_api_list_random(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
 
-		seed_general_doc(db, t, "Alpha")
-		seed_general_doc(db, t, "Beta")
+		Seed_general_doc(db, t, "Alpha")
+		Seed_general_doc(db, t, "Beta")
 
 		res := route.Api_list_random(tool.Config{}, 10)
 		if res.Response != "ok" {
@@ -113,8 +113,8 @@ func Test_api_list_random(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
 
-		seed_general_doc(db, t, "Alpha")
-		seed_redirect_doc(db, t, "RedirA", "Alpha")
+		Seed_general_doc(db, t, "Alpha")
+		Seed_redirect_doc(db, t, "RedirA", "Alpha")
 
 		res := route.Api_list_random(tool.Config{}, 10)
 		got := res.Data
@@ -147,7 +147,7 @@ func Test_view_w_random(t *testing.T) {
 		db := Setup_rss_db(t, false)
 		defer tool.DB_close(db)
 
-		seed_general_doc(db, t, "OnlyDoc")
+		Seed_general_doc(db, t, "OnlyDoc")
 
 		out := route.View_w_random(tool.Config{IP: "192.168.0.1", Session: &emptySession{}})
 		target, is_redirect := tool.Get_redirect_target(out)

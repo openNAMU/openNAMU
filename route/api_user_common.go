@@ -18,7 +18,7 @@ func User_save(db tool.DB_runner, id string, name string, value string) {
 	}
 
 	existing_id := ""
-	if tool.QueryRow_DB(db, "select id from user_set where id = ? and name = ?", []any{&existing_id}, id, name) {
+	if tool.Query_row_DB(db, "select id from user_set where id = ? and name = ?", []any{&existing_id}, id, name) {
 		tool.Exec_DB(db, "update user_set set data = ? where id = ? and name = ?", value, id, name)
 		return
 	}

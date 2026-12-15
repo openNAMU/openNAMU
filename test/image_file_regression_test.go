@@ -14,7 +14,7 @@ import (
 )
 
 func Test_Get_image_file_document_skips_null_type(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	image_dir := t.TempDir()
@@ -36,7 +36,7 @@ func Test_Get_image_file_document_skips_null_type(t *testing.T) {
 }
 
 func Test_view_image_file_missing_has_no_store_cache(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	image_dir := t.TempDir()

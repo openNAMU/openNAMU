@@ -36,7 +36,7 @@ func Api_bbs_bulk_board(config tool.Config, set_id string) (Api_bbs_bulk_board_r
 	}
 
 	board_name := ""
-	if !tool.QueryRow_DB(db, "select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'", []any{&board_name}, set_id) {
+	if !tool.Query_row_DB(db, "select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'", []any{&board_name}, set_id) {
 		return return_data, tool.Api_error_not_exist("")
 	}
 

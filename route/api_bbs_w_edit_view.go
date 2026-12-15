@@ -19,7 +19,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 	}
 
 	bbs_name := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 		[]any{&bbs_name},
@@ -67,7 +67,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 		}
 
 		comment := ""
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?",
 			[]any{&comment},
@@ -78,7 +78,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 		}
 
 		comment_user_id := ""
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? and set_code = ?",
 			[]any{&comment_user_id},
@@ -90,7 +90,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 
 		comment_manage := tool.Check_permission(db, "bbs_comment_manage", config.IP)
 		blind := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?",
 			[]any{&blind},
@@ -114,13 +114,13 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 
 	title := ""
 	content := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
 		set_id,
 		set_code,
-	) || !tool.QueryRow_DB(
+	) || !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'data' and set_id = ? and set_code = ?",
 		[]any{&content},
@@ -131,7 +131,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 	}
 
 	user_id := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?",
 		[]any{&user_id},
@@ -148,7 +148,7 @@ func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, com
 	data["title"] = title
 	data["data"] = content
 	prefix := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'prefix' and set_id = ? and set_code = ?",
 		[]any{&prefix},

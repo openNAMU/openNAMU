@@ -14,11 +14,11 @@ import (
 	"opennamu/route/tool"
 )
 
-func stressEnabled() bool {
+func Stress_enabled() bool {
 	return os.Getenv("SQLITE_BUSY_STRESS") == "1"
 }
 
-func setup_busy_env(t *testing.T) (string, string) {
+func Setup_busy_env(t *testing.T) (string, string) {
 	dir := filepath.Join(t.TempDir(), "db")
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatalf("mkdir db dir: %v", err)
@@ -32,7 +32,7 @@ func setup_busy_env(t *testing.T) (string, string) {
 	return dir, dbFile
 }
 
-func seed_auth(db *sql.DB, t *testing.T) {
+func Seed_auth(db *sql.DB, t *testing.T) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed %q: %v", q, err)
@@ -43,12 +43,12 @@ func seed_auth(db *sql.DB, t *testing.T) {
 	exec("insert into user_set (name, data) values ('acl','ip')")
 }
 
-func is_busy(s string) bool {
+func Is_busy(s string) bool {
 	le := strings.ToLower(s)
 	return strings.Contains(le, "busy") || strings.Contains(le, "database is locked") || strings.Contains(le, "snapshot")
 }
 
-func probe_stage(db *sql.DB, query string) (stage string, err string) {
+func Probe_stage(db *sql.DB, query string) (stage string, err string) {
 	stmt, perr := db.Prepare(query)
 	if perr != nil {
 		return "prepare", fmt.Sprintf("%v", perr)
@@ -61,7 +61,7 @@ func probe_stage(db *sql.DB, query string) (stage string, err string) {
 	return "ok", ""
 }
 
-func writerWork(db *sql.DB) (stage string, err string) {
+func Writer_work(db *sql.DB) (stage string, err string) {
 	var recVal string
 	defer func() {
 		if r := recover(); r != nil {
@@ -89,11 +89,11 @@ type churnResult struct {
 	mu                                          sync.Mutex
 }
 
-func (r *churnResult) record(stage string, err string) {
+func (r *churnResult) Record(stage string, err string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.total++
-	busy := is_busy(err)
+	busy := Is_busy(err)
 	switch stage {
 	case "ok", "auth":
 		r.ok++
@@ -141,7 +141,7 @@ func (r *churnResult) record(stage string, err string) {
 	}
 }
 
-func (r *churnResult) report(t *testing.T) {
+func (r *churnResult) Report(t *testing.T) {
 	t.Logf("total=%d ok=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
 		r.total, r.ok, r.busyPrep, r.busyScan, r.other, r.panic)
 	for _, m := range r.msgs {
@@ -149,7 +149,7 @@ func (r *churnResult) report(t *testing.T) {
 	}
 }
 
-func runChurn(t *testing.T, workers, iters, writerShare int, authMode bool) *churnResult {
+func Run_churn(t *testing.T, workers, iters, writerShare int, authMode bool) *churnResult {
 	r := new(churnResult)
 	start := time.Now()
 	var wg sync.WaitGroup
@@ -173,23 +173,23 @@ func runChurn(t *testing.T, workers, iters, writerShare int, authMode bool) *chu
 						stage = "auth"
 					}()
 				} else if isWriter {
-					stage, err = writerWork(db)
+					stage, err = Writer_work(db)
 				} else {
-					stage, err = probe_stage(db, "select 1")
+					stage, err = Probe_stage(db, "select 1")
 				}
 				tool.DB_close(db)
-				r.record(stage, err)
+				r.Record(stage, err)
 			}
 		}(w)
 	}
 	wg.Wait()
 	t.Logf("workers=%d iters=%d writerShare=%d authMode=%v elapsed=%v", workers, iters, writerShare, authMode, time.Since(start))
-	r.report(t)
+	r.Report(t)
 	return r
 }
 
 func Test_verify_wal_and_busy_timeout(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 	var journal, bt string
@@ -209,13 +209,13 @@ func Test_verify_wal_and_busy_timeout(t *testing.T) {
 }
 
 func Test_A_read_churn(t *testing.T) {
-	if !stressEnabled() {
+	if !Stress_enabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")
 	}
 	const workers, iters, repeats = 16, 2000, 3
 	start := time.Now()
-	base, patch := heavyAB(t, workers, iters, repeats, 0, false)
-	logAB(t, "HEAVY read-churn A/B", base, patch)
+	base, patch := Heavy_ab(t, workers, iters, repeats, 0, false)
+	Log_ab(t, "HEAVY read-churn A/B", base, patch)
 	t.Logf("HEAVY read-churn A/B elapsed=%s (%d x %d x %d)", time.Since(start), workers, iters, repeats)
 	if patch.panic != 0 {
 		t.Errorf("patched heavy read-churn panicked: %d", patch.panic)
@@ -223,13 +223,13 @@ func Test_A_read_churn(t *testing.T) {
 }
 
 func Test_B_read_write_mix(t *testing.T) {
-	if !stressEnabled() {
+	if !Stress_enabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")
 	}
 	const workers, iters, repeats = 16, 2000, 3
 	start := time.Now()
-	base, patch := heavyAB(t, workers, iters, repeats, 2, false)
-	logAB(t, "HEAVY read-write-mix A/B", base, patch)
+	base, patch := Heavy_ab(t, workers, iters, repeats, 2, false)
+	Log_ab(t, "HEAVY read-write-mix A/B", base, patch)
 	t.Logf("HEAVY read-write-mix A/B elapsed=%s (%d x %d x %d)", time.Since(start), workers, iters, repeats)
 	if patch.panic != 0 {
 		t.Errorf("patched heavy read-write-mix panicked: %d", patch.panic)
@@ -237,9 +237,9 @@ func Test_B_read_write_mix(t *testing.T) {
 }
 
 func Test_C_long_lived_shared(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 	seed_db := tool.DB_connect()
-	seed_auth(seed_db, t)
+	Seed_auth(seed_db, t)
 	defer tool.DB_close(seed_db)
 	db := seed_db
 	workers, iters := 16, 2000
@@ -252,11 +252,11 @@ func Test_C_long_lived_shared(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			for i := 0; i < iters; i++ {
-				stage, err := probe_stage(db, "select 1")
+				stage, err := Probe_stage(db, "select 1")
 				mu.Lock()
 				total++
 				if stage == "ok" {
-				} else if busy := is_busy(err); busy {
+				} else if busy := Is_busy(err); busy {
 					if stage == "prepare" {
 						busyPrep++
 					} else {
@@ -276,7 +276,7 @@ func Test_C_long_lived_shared(t *testing.T) {
 }
 
 func Test_D_exclusive_lock_prepare(t *testing.T) {
-	_, dbFile := setup_busy_env(t)
+	_, dbFile := Setup_busy_env(t)
 	exDB, err := sql.Open("sqlite", dbFile)
 	if err != nil {
 		t.Fatalf("open exclusive: %v", err)
@@ -320,13 +320,13 @@ func Test_D_exclusive_lock_prepare(t *testing.T) {
 }
 
 func Test_E_real_auth_path(t *testing.T) {
-	if !stressEnabled() {
+	if !Stress_enabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")
 	}
 	const workers, iters, repeats = 16, 2000, 3
 	start := time.Now()
-	base, patch := heavyAB(t, workers, iters, repeats, 0, true)
-	logAB(t, "HEAVY auth-churn A/B", base, patch)
+	base, patch := Heavy_ab(t, workers, iters, repeats, 0, true)
+	Log_ab(t, "HEAVY auth-churn A/B", base, patch)
 	t.Logf("HEAVY auth-churn A/B elapsed=%s (%d x %d x %d)", time.Since(start), workers, iters, repeats)
 	if patch.panic != 0 {
 		t.Errorf("patched heavy auth-churn panicked: %d", patch.panic)
@@ -340,12 +340,12 @@ func Test_E_real_auth_path(t *testing.T) {
 }
 
 func Test_timing_prepare_busy(t *testing.T) {
-	if !stressEnabled() {
+	if !Stress_enabled() {
 		t.Skip("SQLITE_BUSY_STRESS not set; heavy stress is opt-in")
 	}
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 	seed_db := tool.DB_connect()
-	seed_auth(seed_db, t)
+	Seed_auth(seed_db, t)
 	tool.DB_close(seed_db)
 	const workers, iters = 16, 2500
 	var busyTimes []time.Duration
@@ -362,7 +362,7 @@ func Test_timing_prepare_busy(t *testing.T) {
 				_, perr := db.Prepare("select 1")
 				elapsed := time.Since(pstart)
 				tool.DB_close(db)
-				if perr != nil && is_busy(fmt.Sprintf("%v", perr)) {
+				if perr != nil && Is_busy(fmt.Sprintf("%v", perr)) {
 					mu.Lock()
 					busyTimes = append(busyTimes, elapsed)
 					mu.Unlock()

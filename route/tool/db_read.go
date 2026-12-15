@@ -16,7 +16,7 @@ func Get_setting_value(db *sql.DB, name string, coverage string, default_value s
 
 func Get_setting_value_exact(db *sql.DB, name string, coverage string, default_value string) string {
 	data := ""
-	if !QueryRow_DB(
+	if !Query_row_DB(
 		db,
 		"select data from other where name = ? and coverage = ?",
 		[]any{&data},
@@ -38,7 +38,7 @@ func Get_document_setting_value(db *sql.DB, doc_name string, set_name string, do
 
 func Get_document_setting_value_exact(db *sql.DB, doc_name string, set_name string, doc_rev string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select set_data from data_set where doc_name = ? and doc_rev = ? and set_name = ? limit 1",
 		[]any{&data},
@@ -51,7 +51,7 @@ func Get_document_setting_value_exact(db *sql.DB, doc_name string, set_name stri
 
 func Get_user_set_data(db *sql.DB, id string, name string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = ?",
 		[]any{&data},
@@ -63,7 +63,7 @@ func Get_user_set_data(db *sql.DB, id string, name string) string {
 
 func Get_user_set_id(db *sql.DB, name string, data string) (string, bool) {
 	id := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select id from user_set where name = ? and data = ?",
 		[]any{&id},
@@ -75,7 +75,7 @@ func Get_user_set_id(db *sql.DB, name string, data string) (string, bool) {
 
 func Get_user_set_exists(db *sql.DB, id string, name string) bool {
 	value := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select id from user_set where id = ? and name = ?",
 		[]any{&value},
@@ -86,7 +86,7 @@ func Get_user_set_exists(db *sql.DB, id string, name string) bool {
 
 func Get_user_notice_count(db *sql.DB, id string) string {
 	count := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from user_notice where name = ?",
 		[]any{&count},
@@ -97,7 +97,7 @@ func Get_user_notice_count(db *sql.DB, id string) string {
 
 func Get_user_notice_unread_count(db *sql.DB, id string) string {
 	count := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from user_notice where name = ? and readme = ''",
 		[]any{&count},
@@ -108,7 +108,7 @@ func Get_user_notice_unread_count(db *sql.DB, id string) string {
 
 func Get_bbs_set_data(db *sql.DB, set_id string, set_name string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_id = ? and set_name = ? order by set_code + 0 desc limit 1",
 		[]any{&data},
@@ -120,7 +120,7 @@ func Get_bbs_set_data(db *sql.DB, set_id string, set_name string) string {
 
 func Get_bbs_set_first_data(db *sql.DB, set_id string, set_name string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_name = ? and set_id = ?",
 		[]any{&data},
@@ -132,7 +132,7 @@ func Get_bbs_set_first_data(db *sql.DB, set_id string, set_name string) string {
 
 func Get_bbs_data_value(db *sql.DB, set_id string, set_code string, set_name string) (string, bool) {
 	data := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = ? and set_id = ? and set_code = ? limit 1",
 		[]any{&data},
@@ -145,7 +145,7 @@ func Get_bbs_data_value(db *sql.DB, set_id string, set_code string, set_name str
 
 func Get_data_title(db *sql.DB, title string) (string, bool) {
 	data := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select title from data where title = ?",
 		[]any{&data},
@@ -156,7 +156,7 @@ func Get_data_title(db *sql.DB, title string) (string, bool) {
 
 func Get_data_content(db *sql.DB, title string) (string, bool) {
 	data := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select data from data where title = ?",
 		[]any{&data},
@@ -168,7 +168,7 @@ func Get_data_content(db *sql.DB, title string) (string, bool) {
 func Get_history_content(db *sql.DB, title string, revision string) (string, string, bool) {
 	data := ""
 	hide := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select data, hide from history where title = ? and id = ?",
 		[]any{&data, &hide},
@@ -180,7 +180,7 @@ func Get_history_content(db *sql.DB, title string, revision string) (string, str
 
 func Get_history_hide(db *sql.DB, title string, revision string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select hide from history where title = ? and id = ?",
 		[]any{&data},
@@ -192,7 +192,7 @@ func Get_history_hide(db *sql.DB, title string, revision string) string {
 
 func Get_history_revision_hide(db *sql.DB, title string, revision string) (string, bool) {
 	hide := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select coalesce(hide, '') from history where title = ? and id = ?",
 		[]any{&hide},
@@ -204,7 +204,7 @@ func Get_history_revision_hide(db *sql.DB, title string, revision string) (strin
 
 func Get_history_send(db *sql.DB, title string, revision string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select send from history where title = ? and id = ?",
 		[]any{&data},
@@ -216,7 +216,7 @@ func Get_history_send(db *sql.DB, title string, revision string) string {
 
 func Get_history_exists(db *sql.DB, title string) bool {
 	value := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select title from history where title = ? limit 1",
 		[]any{&value},
@@ -226,7 +226,7 @@ func Get_history_exists(db *sql.DB, title string) bool {
 
 func Get_history_last_revision(db *sql.DB, title string) string {
 	value := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select id from history where title = ? order by date desc limit 1",
 		[]any{&value},
@@ -242,13 +242,13 @@ func Get_previous_history_revision(db *sql.DB, title string, revision int, hidde
 		query += ` and coalesce(hide, '') = ''`
 	}
 	query += ` order by id + 0 desc limit 1`
-	QueryRow_DB(db, query, []any{&value}, title, revision)
+	Query_row_DB(db, query, []any{&value}, title, revision)
 	return value
 }
 
 func Get_acl_exists(db *sql.DB, title string) bool {
 	value := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select title from acl where title = ? limit 1",
 		[]any{&value},
@@ -258,7 +258,7 @@ func Get_acl_exists(db *sql.DB, title string) bool {
 
 func Get_back_link(db *sql.DB, title string, link_type string) (string, bool) {
 	value := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select link from back where title = ? and type = ? limit 1",
 		[]any{&value},
@@ -270,7 +270,7 @@ func Get_back_link(db *sql.DB, title string, link_type string) (string, bool) {
 
 func Get_back_title(db *sql.DB, link string, link_type string) (string, bool) {
 	value := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select title from back where link = ? and type = ? limit 1",
 		[]any{&value},
@@ -282,7 +282,7 @@ func Get_back_title(db *sql.DB, link string, link_type string) (string, bool) {
 
 func Get_html_filter_value(db *sql.DB, html string, kind string) []string {
 	data := []string{"", "", ""}
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select html, plus, plus_t from html_filter where html = ? and kind = ? limit 1",
 		[]any{&data[0], &data[1], &data[2]},
@@ -294,7 +294,7 @@ func Get_html_filter_value(db *sql.DB, html string, kind string) []string {
 
 func Get_back_redirect(db *sql.DB, value string) bool {
 	data := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select link from back where (title = ? or link = ?) and type = 'redirect' limit 1",
 		[]any{&data},
@@ -308,7 +308,7 @@ func Get_vote_data(db *sql.DB, id string) (map[string]string, bool) {
 	subject := ""
 	data := ""
 	type_data := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select name, subject, data, type from vote where id = ? and user = ''",
 		[]any{&name, &subject, &data, &type_data},
@@ -324,7 +324,7 @@ func Get_vote_data(db *sql.DB, id string) (map[string]string, bool) {
 
 func Get_vote_value(db *sql.DB, id string, name string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from vote where id = ? and name = ? and type = 'option'",
 		[]any{&data},
@@ -336,7 +336,7 @@ func Get_vote_value(db *sql.DB, id string, name string) string {
 
 func Get_user_set_data_match(db *sql.DB, id string, name string, data string) bool {
 	value := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = ? and data = ? limit 1",
 		[]any{&value},
@@ -349,7 +349,7 @@ func Get_user_set_data_match(db *sql.DB, id string, name string, data string) bo
 func Get_back_redirect_data(db *sql.DB, doc_name string) (string, string, bool) {
 	target := ""
 	anchor := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select title, data from back where link = ? and type = 'redirect' limit 1",
 		[]any{&target, &anchor},
@@ -388,7 +388,7 @@ func Get_redirect_not_exist_rows(db *sql.DB, offset int) *sql.Rows {
 
 func Get_data_title_like(db *sql.DB, title string) bool {
 	value := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select title from data where title like ? escape '!' limit 1",
 		[]any{&value},
@@ -398,7 +398,7 @@ func Get_data_title_like(db *sql.DB, title string) bool {
 
 func Get_history_date(db *sql.DB, title string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select date from history where title = ? order by id + 0 desc limit 1",
 		[]any{&data},
@@ -409,7 +409,7 @@ func Get_history_date(db *sql.DB, title string) string {
 
 func Get_vote_count(db *sql.DB, id string, data string) string {
 	count := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from vote where id = ? and user != '' and data = ?",
 		[]any{&count},
@@ -442,7 +442,7 @@ func Get_html_filter_plus_rows(db *sql.DB, kind string) *sql.Rows {
 
 func Get_html_filter_inter_wiki_sub(db *sql.DB, name string) string {
 	value := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select plus_t from html_filter where html = ? and kind = 'inter_wiki_sub'",
 		[]any{&value},
@@ -478,7 +478,7 @@ func Get_re_admin_page_rows(db *sql.DB, search string, offset int) *sql.Rows {
 
 func Get_re_admin_last_time(db *sql.DB, value string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select time from re_admin where what like ? order by time desc limit 1",
 		[]any{&data},
@@ -497,7 +497,7 @@ func Get_document_acl_rows(db *sql.DB, offset int) *sql.Rows {
 
 func Get_acl_why(db *sql.DB, title string) string {
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from acl where title = ? and type = 'why' limit 1",
 		[]any{&data},
@@ -544,7 +544,7 @@ func Get_data_rows(db *sql.DB, offset int) *sql.Rows {
 
 func Get_data_prefix_count(db *sql.DB, prefix string) string {
 	count := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from data where title like ?",
 		[]any{&count},
@@ -618,7 +618,7 @@ func Get_view_not_exist_rows(db *sql.DB, offset int) *sql.Rows {
 
 func Get_unlinked_document_page_rows(db *sql.DB, offset int) *sql.Rows {
 	link_case_insensitive := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = 'link_case_insensitive'",
 		[]any{&link_case_insensitive},
@@ -683,7 +683,7 @@ func Get_bbs_comment_record_rows(db *sql.DB, user_name string, offset int) *sql.
 
 func Get_bbs_last_comment_date(db *sql.DB, root_id string) string {
 	date := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'comment_date' and (set_id = ? or set_id like ?) order by set_data desc limit 1",
 		[]any{&date},
@@ -735,7 +735,7 @@ func Get_history_record_rows(db *sql.DB, user_name string, record_type string, o
 
 func Get_history_count(db *sql.DB, user_name string) string {
 	count := "0"
-	QueryRow_DB(db, "select count(*) from history where ip = ?", []any{&count}, user_name)
+	Query_row_DB(db, "select count(*) from history where ip = ?", []any{&count}, user_name)
 	return count
 }
 
@@ -758,13 +758,13 @@ func Get_statistics_count(db *sql.DB, count_type string) int {
 	}
 
 	count := 0
-	QueryRow_DB(db, query, []any{&count})
+	Query_row_DB(db, query, []any{&count})
 	return count
 }
 
 func Get_month_history_count(db *sql.DB, start string, end string) int {
 	count := 0
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from history where date >= ? and date < ?",
 		[]any{&count},
@@ -785,7 +785,7 @@ func Get_month_contributor_rows(db *sql.DB, start string, end string) *sql.Rows 
 
 func Get_topic_count(db *sql.DB, user_name string) string {
 	count := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from bbs_data where set_name = 'comment_user_id' and set_id like '-1-%' and set_data = ?",
 		[]any{&count},
@@ -796,7 +796,7 @@ func Get_topic_count(db *sql.DB, user_name string) string {
 
 func Get_bbs_comment_count(db *sql.DB, user_name string) string {
 	count := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from bbs_data where set_name = 'comment_user_id' and set_data = ?",
 		[]any{&count},
@@ -941,7 +941,7 @@ func Get_user_approval_data(db *sql.DB, id string) (string, string) {
 
 func Get_other_data(db *sql.DB, name string) string {
 	data := ""
-	QueryRow_DB(db, "select data from other where name = ?", []any{&data}, name)
+	Query_row_DB(db, "select data from other where name = ?", []any{&data}, name)
 	return data
 }
 
@@ -963,7 +963,7 @@ func Get_category_manual_document_rows(db *sql.DB, category_name string) *sql.Ro
 
 func Get_category_document_count(db *sql.DB, category_name string) int {
 	count := 0
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select count(*) from back where link = ? and (type = 'cat' or type = 'cat_manual' or type = '')",
 		[]any{&count},
@@ -982,7 +982,7 @@ func Get_markup_category_document_rows(db *sql.DB, offset int) *sql.Rows {
 
 func Get_category_meta(db *sql.DB, doc_name string, category_name string, meta_type string) (string, bool) {
 	data := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select data from back where title = ? and link = ? and type = ? limit 1",
 		[]any{&data},
@@ -995,7 +995,7 @@ func Get_category_meta(db *sql.DB, doc_name string, category_name string, meta_t
 
 func Get_rb_end(db *sql.DB, block string, band string) string {
 	end_date := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select end from rb where block = ? and band = ? and ongoing = '1' order by today desc limit 1",
 		[]any{&end_date},
@@ -1015,7 +1015,7 @@ func Get_email_filter_rows(db *sql.DB) *sql.Rows {
 
 func Get_history_author(db *sql.DB, title string, revision string) string {
 	author := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select ip from history where title = ? and id = ?",
 		[]any{&author},

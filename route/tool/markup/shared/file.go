@@ -109,12 +109,12 @@ func Namumark_external_image_allowed(db *sql.DB, target string) bool {
 	}
 
 	var domain_count int
-	if !tool.QueryRow_DB(db, "select count(*) from html_filter where kind = 'external_image'", []any{&domain_count}) || domain_count == 0 {
+	if !tool.Query_row_DB(db, "select count(*) from html_filter where kind = 'external_image'", []any{&domain_count}) || domain_count == 0 {
 		return true
 	}
 
 	domain := ""
-	return tool.QueryRow_DB(db, "select html from html_filter where kind = 'external_image' and html = ? limit 1", []any{&domain}, strings.ToLower(parsed.Hostname()))
+	return tool.Query_row_DB(db, "select html from html_filter where kind = 'external_image' and html = ? limit 1", []any{&domain}, strings.ToLower(parsed.Hostname()))
 }
 
 func Namumark_file_html(options Namumark_file_render_options) string {
@@ -176,7 +176,7 @@ func Namumark_file_html(options Namumark_file_render_options) string {
 
 	storage_name := tool.File_name_to_dir(base_name, extension)
 	rev := "1"
-	tool.QueryRow_DB(options.Db, "select id from history where title = ? order by date desc limit 1", []any{&rev}, file_target)
+	tool.Query_row_DB(options.Db, "select id from history where title = ? order by date desc limit 1", []any{&rev}, file_target)
 	image_url := "/image/" + Namumark_url_parser(storage_name) + ".cache_v" + Namumark_url_parser(rev)
 	file_url := "/w/file:" + Namumark_url_parser(file_name)
 	if tool.Is_audio_extension(extension) {

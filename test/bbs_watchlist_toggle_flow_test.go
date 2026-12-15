@@ -18,7 +18,7 @@ func Test_Api_bbs_watch_post_non_thread_toggle_and_authorization(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			Seed_watchlist_test_board(db, t)
 			owner_config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 
@@ -79,7 +79,7 @@ func Test_Api_bbs_watch_post_concurrent_toggles(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			Seed_watchlist_test_board(db, t)
 			config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 

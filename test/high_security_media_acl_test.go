@@ -56,16 +56,16 @@ func Seed_security_file(t *testing.T, db *sql.DB, image_dir string, document_nam
 func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			image_dir := filepath.Join(t.TempDir(), "images")
 			if err := os.MkdirAll(image_dir, 0700); err != nil {
 				t.Fatalf("create image fixture directory: %v", err)
 			}
-			loadSetting(t, db, "image_where", image_dir)
-			loadSetting(t, db, "load_ip_select", "default")
-			loadSetting(t, db, "trusted_proxies", "127.0.0.1")
+			Load_setting(t, db, "image_where", image_dir)
+			Load_setting(t, db, "load_ip_select", "default")
+			Load_setting(t, db, "trusted_proxies", "127.0.0.1")
 			tool.Get_ip_select(db)
 			tool.Get_trusted_proxies(db)
 
@@ -180,7 +180,7 @@ func Test_SEC03_media_handlers_enforce_file_document_acl(t *testing.T) {
 			if _, err := db.Exec(`insert into alist (name, acl) values ('no_image_view', 'site_view')`); err != nil {
 				t.Fatalf("seed site-view-only group: %v", err)
 			}
-			grant(t, db, "203.0.113.44", "no_image_view")
+			Grant(t, db, "203.0.113.44", "no_image_view")
 			if response := request("/image/"+public_storage, "203.0.113.44"); response.status != http.StatusForbidden {
 				t.Fatalf("user without global image_view permission status = %d, want 403", response.status)
 			}

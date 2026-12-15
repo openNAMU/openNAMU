@@ -36,7 +36,7 @@ func Try_start_rebuild() bool {
 	return true
 }
 
-func finish_rebuild() {
+func Finish_rebuild() {
 	rebuildStateLock.Lock()
 	defer rebuildStateLock.Unlock()
 	rebuildRunning = false
@@ -161,13 +161,13 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (
 	if !Try_start_rebuild() {
 		return Api_setting_backlink_reset_result{Response: tool.Api_status_partial_failure}, nil
 	}
-	defer finish_rebuild()
+	defer Finish_rebuild()
 
 	backlink_mutex.Lock()
 	defer backlink_mutex.Unlock()
 
 	total_count := 0
-	tool.QueryRow_DB(db, "select count(*) from data", []any{&total_count})
+	tool.Query_row_DB(db, "select count(*) from data", []any{&total_count})
 
 	all_titles := []string{}
 	page := 0
@@ -229,7 +229,7 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (
 
 	for _, doc_name := range failed_docs {
 		var exists int
-		tool.QueryRow_DB(db,
+		tool.Query_row_DB(db,
 			"select count(*) from data where title = ?",
 			[]any{&exists}, doc_name)
 		if exists == 0 {

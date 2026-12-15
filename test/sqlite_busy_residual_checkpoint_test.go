@@ -12,15 +12,15 @@ import (
 )
 
 func Test_measure_checkpoint(t *testing.T) {
-	_, dbFile := setup_busy_env(t)
+	_, dbFile := Setup_busy_env(t)
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	tool.DB_close(seedDB)
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("keeper: %v", err)
 	}
 	defer tool.Stop_keeper()
-	if err := ensureWAL(dbFile); err != nil {
+	if err := Ensure_wal(dbFile); err != nil {
 		t.Fatalf("ensureWAL: %v", err)
 	}
 
@@ -29,7 +29,7 @@ func Test_measure_checkpoint(t *testing.T) {
 	var checkpoint_calls, checkpoint_busy, checkpoint_errors, checkpointed_frames int64
 	go func() {
 		defer close(checkpoint_done)
-		ckDB := openWithDSN(dbFile, false)
+		ckDB := Open_with_dsn(dbFile, false)
 		defer ckDB.Close()
 		ticker := time.NewTicker(25 * time.Millisecond)
 		defer ticker.Stop()
@@ -59,7 +59,7 @@ func Test_measure_checkpoint(t *testing.T) {
 
 	work := func(wid, role int) {
 		for iter := 0; iter < iters; iter++ {
-			db := openWithDSN(dbFile, true)
+			db := Open_with_dsn(dbFile, true)
 			func() {
 				defer func() {
 					if rec := recover(); rec != nil {

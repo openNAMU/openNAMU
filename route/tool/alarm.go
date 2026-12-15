@@ -43,7 +43,7 @@ func Send_alarm_as(db DB_runner, display string, target string, data string) {
 	)
 
 	count := "1"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select id from user_notice where name = ? order by id + 0 desc limit 1",
 		[]any{&count},

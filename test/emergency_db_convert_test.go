@@ -95,7 +95,7 @@ func Convert_db_rows(t *testing.T, db_set map[string]string) map[string][]string
 				case nil:
 					parts[index] = "<nil>"
 				default:
-					parts[index] = strings.ReplaceAll(strings.TrimSpace(toString(typed)), "\r", "")
+					parts[index] = strings.ReplaceAll(strings.TrimSpace(To_string(typed)), "\r", "")
 				}
 			}
 			table_rows = append(table_rows, strings.Join(parts, "\x1f"))
@@ -112,7 +112,7 @@ func Convert_db_rows(t *testing.T, db_set map[string]string) map[string][]string
 	return result
 }
 
-func toString(value any) string {
+func To_string(value any) string {
 	switch typed := value.(type) {
 	case string:
 		return typed

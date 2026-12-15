@@ -33,7 +33,7 @@ func Normalize_thread_bbs_prefix(db *sql.DB) error {
 	changed := false
 	for _, code := range codes {
 		prefix := ""
-		prefix_exists := tool.QueryRow_DB(
+		prefix_exists := tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_id = ? and set_code = ? and set_name = 'prefix' limit 1",
 			[]any{&prefix},
@@ -45,7 +45,7 @@ func Normalize_thread_bbs_prefix(db *sql.DB) error {
 		}
 
 		stop := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_id = ? and set_code = ? and set_name = 'topic_stop' limit 1",
 			[]any{&stop},
@@ -166,7 +166,7 @@ func Migrate_thread_bbs_document_tags(db *sql.DB) error {
 func Migrate_thread_bbs_agree_prefix(db *sql.DB) error {
 	changed := false
 	prefix_data := ""
-	prefix_exists := tool.QueryRow_DB(
+	prefix_exists := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_id = ? and set_name = 'bbs_prefix' and set_code = ''",
 		[]any{&prefix_data},
@@ -220,7 +220,7 @@ func Migrate_thread_bbs_agree_prefix(db *sql.DB) error {
 
 	for _, code := range codes {
 		prefix := ""
-		if tool.QueryRow_DB(
+		if tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_id = ? and set_code = ? and set_name = 'prefix'",
 			[]any{&prefix},

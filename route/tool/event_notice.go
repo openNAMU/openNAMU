@@ -23,7 +23,7 @@ func Event_notice_language_key(kind string, count int) string {
 
 func Event_notice_set_flag_tx(tx DB_runner, user_name string, flag string) {
 	exists := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		tx,
 		"select id from user_set where id = ? and name = ?",
 		[]any{&exists},
@@ -44,7 +44,7 @@ func Event_notice_set_flag_tx(tx DB_runner, user_name string, flag string) {
 
 func Event_notice_send_tx(tx DB_runner, user_name string, message string, flag string) {
 	exists := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		tx,
 		"select id from user_set where id = ? and name = ?",
 		[]any{&exists},
@@ -138,14 +138,14 @@ func Event_notice_initialize(db *sql.DB, today string) {
 		user_list := Event_notice_account_list(db)
 		for _, user_name := range user_list {
 			edit_count := 0
-			QueryRow_DB(
+			Query_row_DB(
 				tx,
 				"select count(*) from history where ip = ?",
 				[]any{&edit_count},
 				user_name,
 			)
 			topic_count := 0
-			QueryRow_DB(
+			Query_row_DB(
 				tx,
 				"select count(*) from bbs_data where set_name = 'comment_user_id' and set_id like '-1-%' and set_data = ?",
 				[]any{&topic_count},
@@ -172,7 +172,7 @@ func Event_notice_initialize(db *sql.DB, today string) {
 		}
 
 		setting := ""
-		if !QueryRow_DB(
+		if !Query_row_DB(
 			tx,
 			"select data from other where name = ? and coverage = ?",
 			[]any{&setting},
@@ -215,7 +215,7 @@ func Maintenance_event_notice(db *sql.DB, today string) error {
 		}
 
 		edit_count := 0
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select count(*) from history where ip = ?",
 			[]any{&edit_count},
@@ -224,7 +224,7 @@ func Maintenance_event_notice(db *sql.DB, today string) error {
 		Event_notice_milestone(db, user_name, "edit", edit_count)
 
 		topic_count := 0
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select count(*) from bbs_data where set_name = 'comment_user_id' and set_id like '-1-%' and set_data = ?",
 			[]any{&topic_count},

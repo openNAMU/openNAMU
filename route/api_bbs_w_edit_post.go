@@ -20,7 +20,7 @@ func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, com
 	}
 
 	bbs_name := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 		[]any{&bbs_name},
@@ -147,7 +147,7 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 	}
 
 	comment := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?",
 		[]any{&comment},
@@ -158,7 +158,7 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 	}
 
 	comment_user_id := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? and set_code = ?",
 		[]any{&comment_user_id},
@@ -170,7 +170,7 @@ func Bbs_edit_comment_post(db *sql.DB, config tool.Config, set_id string, set_co
 
 	comment_manage := tool.Check_permission(db, "bbs_comment_manage", config.IP)
 	blind := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?",
 		[]any{&blind},
@@ -227,7 +227,7 @@ func Bbs_create_post(db *sql.DB, config tool.Config, set_id string, title string
 		}
 
 		last_code := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			tx,
 			"select set_code from bbs_data where set_name = 'title' and set_id = ? order by set_code + 0 desc",
 			[]any{&last_code},
@@ -284,13 +284,13 @@ func Bbs_create_post(db *sql.DB, config tool.Config, set_id string, title string
 func Bbs_update_post(db *sql.DB, config tool.Config, set_id string, set_code string, title string, data string, prefix string, tag_list []string) Api_bbs_post_result {
 	old_title := ""
 	old_data := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&old_title},
 		set_id,
 		set_code,
-	) || !tool.QueryRow_DB(
+	) || !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'data' and set_id = ? and set_code = ?",
 		[]any{&old_data},
@@ -301,7 +301,7 @@ func Bbs_update_post(db *sql.DB, config tool.Config, set_id string, set_code str
 	}
 
 	user_id := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?",
 		[]any{&user_id},

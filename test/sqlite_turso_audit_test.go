@@ -23,7 +23,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func audit_out_dir(t *testing.T) string {
+func Audit_out_dir(t *testing.T) string {
 	t.Helper()
 	dir := os.Getenv("AUDIT_OUT_DIR")
 	if dir == "" {
@@ -35,14 +35,14 @@ func audit_out_dir(t *testing.T) string {
 	return dir
 }
 
-func audit_record(t *testing.T, rec map[string]any) {
+func Audit_record(t *testing.T, rec map[string]any) {
 	t.Helper()
 	data, err := json.Marshal(rec)
 	if err != nil {
 		t.Logf("audit_record marshal: %v", err)
 		return
 	}
-	path := filepath.Join(audit_out_dir(t), "audit_results.jsonl")
+	path := filepath.Join(Audit_out_dir(t), "audit_results.jsonl")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		t.Logf("audit_record open: %v", err)
@@ -52,7 +52,7 @@ func audit_record(t *testing.T, rec map[string]any) {
 	_, _ = f.Write(append(data, '\n'))
 }
 
-func audit_classify(err error) (busy bool, label string) {
+func Audit_classify(err error) (busy bool, label string) {
 	if err == nil {
 		return false, ""
 	}
@@ -93,11 +93,11 @@ func audit_classify(err error) (busy bool, label string) {
 	case errors.Is(err, turso.ErrTursoGeneric):
 		return false, "TURSO_GENERIC"
 	default:
-		return false, "OTHER(" + first_line(err.Error()) + ")"
+		return false, "OTHER(" + First_line(err.Error()) + ")"
 	}
 }
 
-func first_line(s string) string {
+func First_line(s string) string {
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		s = s[:i]
 	}
@@ -107,16 +107,16 @@ func first_line(s string) string {
 	return s
 }
 
-func audit_restore_db_config(t *testing.T) {
+func Audit_restore_db_config(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
 		tool.DB_boot()
 	})
 }
 
-func audit_setup(t *testing.T, backend string) *sql.DB {
+func Audit_setup(t *testing.T, backend string) *sql.DB {
 	t.Helper()
-	audit_restore_db_config(t)
+	Audit_restore_db_config(t)
 
 	name := filepath.Join(t.TempDir(), "audit")
 	t.Setenv("NAMU_DB", name)
@@ -137,7 +137,7 @@ func audit_setup(t *testing.T, backend string) *sql.DB {
 	return db
 }
 
-func audit_seed_auth(db *sql.DB, t *testing.T) {
+func Audit_seed_auth(db *sql.DB, t *testing.T) {
 	t.Helper()
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
@@ -151,7 +151,7 @@ func audit_seed_auth(db *sql.DB, t *testing.T) {
 	exec(`insert into user_set (name, id, data) values ('acl','admin_ip','owner')`)
 }
 
-func audit_seed_docs(db *sql.DB, t *testing.T, n int) {
+func Audit_seed_docs(db *sql.DB, t *testing.T, n int) {
 	t.Helper()
 	for i := 0; i < n; i++ {
 		tool.Exec_DB(db,
@@ -168,10 +168,10 @@ type audit_stats struct {
 	lat             []float64
 }
 
-func (s *audit_stats) record(d time.Duration, err error) {
+func (s *audit_stats) Record(d time.Duration, err error) {
 	if err != nil {
 		s.errs.Add(1)
-		if busy, _ := audit_classify(err); busy {
+		if busy, _ := Audit_classify(err); busy {
 			s.busy.Add(1)
 		}
 		return
@@ -182,14 +182,14 @@ func (s *audit_stats) record(d time.Duration, err error) {
 	s.lat_mu.Unlock()
 }
 
-func (s *audit_stats) summary() (p50, p95, p99 float64) {
+func (s *audit_stats) Summary() (p50, p95, p99 float64) {
 	s.lat_mu.Lock()
 	defer s.lat_mu.Unlock()
 	sort.Float64s(s.lat)
-	return pct(s.lat, 50), pct(s.lat, 95), pct(s.lat, 99)
+	return Pct(s.lat, 50), Pct(s.lat, 95), Pct(s.lat, 99)
 }
 
-func pct(sorted []float64, p int) float64 {
+func Pct(sorted []float64, p int) float64 {
 	if len(sorted) == 0 {
 		return 0
 	}
@@ -200,22 +200,22 @@ func pct(sorted []float64, p int) float64 {
 	return sorted[i]
 }
 
-func audit_backend_version(t *testing.T, db *sql.DB, backend string) string {
+func Audit_backend_version(t *testing.T, db *sql.DB, backend string) string {
 	t.Helper()
 	ver := ""
 	if err := db.QueryRow(`select sqlite_version()`).Scan(&ver); err != nil {
-		ver = "unknown(" + first_line(err.Error()) + ")"
+		ver = "unknown(" + First_line(err.Error()) + ")"
 	}
 	return ver
 }
 
 func Test_audit_A_read_parallelism(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
-		audit_seed_docs(db, t, 50)
-		ver := audit_backend_version(t, db, backend)
-		audit_record(t, map[string]any{"type": "engine", "backend": backend, "sqlite_version_reported": ver})
+		db := Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
+		Audit_seed_docs(db, t, 50)
+		ver := Audit_backend_version(t, db, backend)
+		Audit_record(t, map[string]any{"type": "engine", "backend": backend, "sqlite_version_reported": ver})
 
 		for _, clients := range []int{1, 4, 8, 16, 32} {
 			stats := &audit_stats{}
@@ -237,14 +237,14 @@ func Test_audit_A_read_parallelism(t *testing.T) {
 						if err == nil && found == "" {
 							err = errors.New("stale read: empty content")
 						}
-						stats.record(time.Since(t0), err)
+						stats.Record(time.Since(t0), err)
 					}
 				}(c)
 			}
 			wg.Wait()
 
-			p50, p95, p99 := stats.summary()
-			audit_record(t, map[string]any{
+			p50, p95, p99 := stats.Summary()
+			Audit_record(t, map[string]any{
 				"type": "A", "backend": backend, "clients": clients,
 				"ops": stats.ops.Load(), "errs": stats.errs.Load(), "busy": stats.busy.Load(),
 				"p50": p50, "p95": p95, "p99": p99,
@@ -255,14 +255,14 @@ func Test_audit_A_read_parallelism(t *testing.T) {
 			t.Logf("A %s clients=%2d ops=%d errs=%d p50=%.4f p95=%.4f p99=%.4f",
 				backend, clients, stats.ops.Load(), stats.errs.Load(), p50, p95, p99)
 		}
-		audit_record(t, map[string]any{"type": "engine", "backend": backend, "sqlite_version_reported": ver})
+		Audit_record(t, map[string]any{"type": "engine", "backend": backend, "sqlite_version_reported": ver})
 	}
 }
 
 func Test_audit_B_write_distinct_docs(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
+		db := Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
 
 		for _, writers := range []int{2, 8, 32} {
 			docs_per_writer := 3
@@ -305,11 +305,11 @@ func Test_audit_B_write_distinct_docs(t *testing.T) {
 
 			total_docs := 0
 			doc_pattern := fmt.Sprintf("b_%02d_w%%", writers)
-			if !tool.QueryRow_DB(db, fmt.Sprintf(`select count(*) from data where title like '%s'`, doc_pattern), []any{&total_docs}) {
+			if !tool.Query_row_DB(db, fmt.Sprintf(`select count(*) from data where title like '%s'`, doc_pattern), []any{&total_docs}) {
 				t.Fatalf("B %s: count query failed", backend)
 			}
 			total_hist := 0
-			if !tool.QueryRow_DB(db, fmt.Sprintf(`select count(*) from history where title like '%s'`, doc_pattern), []any{&total_hist}) {
+			if !tool.Query_row_DB(db, fmt.Sprintf(`select count(*) from history where title like '%s'`, doc_pattern), []any{&total_hist}) {
 				t.Fatalf("B %s: count query failed", backend)
 			}
 			want_docs := writers * docs_per_writer
@@ -325,7 +325,7 @@ func Test_audit_B_write_distinct_docs(t *testing.T) {
 			}
 			rows.Close()
 
-			audit_record(t, map[string]any{
+			Audit_record(t, map[string]any{
 				"type": "B", "backend": backend, "writers": writers,
 				"want_docs": want_docs, "got_docs": total_docs,
 				"want_hist": want_hist, "got_hist": total_hist,
@@ -351,8 +351,8 @@ func Test_audit_B_write_distinct_docs(t *testing.T) {
 
 func Test_audit_C_same_doc_db_level(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
+		db := Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
 
 		workers, per := 8, 5
 		var wg sync.WaitGroup
@@ -378,10 +378,10 @@ func Test_audit_C_same_doc_db_level(t *testing.T) {
 		elapsed := time.Since(start)
 
 		got := 0
-		if !tool.QueryRow_DB(db, `select count(*) from history where title = 'audit_same_doc'`, []any{&got}) {
+		if !tool.Query_row_DB(db, `select count(*) from history where title = 'audit_same_doc'`, []any{&got}) {
 			t.Fatalf("C %s: count failed", backend)
 		}
-		audit_record(t, map[string]any{
+		Audit_record(t, map[string]any{
 			"type": "C", "backend": backend, "workers": workers,
 			"want": workers * per, "got": got, "errs": errs.Load(), "secs": elapsed.Seconds(),
 		})
@@ -392,7 +392,7 @@ func Test_audit_C_same_doc_db_level(t *testing.T) {
 	}
 }
 
-func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
+func Audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 	t.Helper()
 
 	type phase struct {
@@ -402,9 +402,9 @@ func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 	seconds := 1200 * time.Millisecond
 	repeats := 3
 
-	db := audit_setup(t, backend)
-	audit_seed_auth(db, t)
-	audit_seed_docs(db, t, 50)
+	db := Audit_setup(t, backend)
+	Audit_seed_auth(db, t)
+	Audit_seed_docs(db, t, 50)
 
 	for _, ph := range phases {
 		for rep := 0; rep < repeats; rep++ {
@@ -455,9 +455,9 @@ func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 						rows.Close()
 						if err != nil || n == 0 {
 							err = fmt.Errorf("read failed: %v (n=%d)", err, n)
-							stats.record(time.Since(t0), err)
+							stats.Record(time.Since(t0), err)
 						} else {
-							stats.record(time.Since(t0), nil)
+							stats.Record(time.Since(t0), nil)
 						}
 						if mode == "perreq" {
 							c.Close()
@@ -496,7 +496,7 @@ func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 						}
 						if err != nil {
 							w_errs.Add(1)
-							if busy, label := audit_classify(err); busy {
+							if busy, label := Audit_classify(err); busy {
 								stats.busy.Add(1)
 								_ = label
 							}
@@ -511,10 +511,10 @@ func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 			wg.Wait()
 
 			got := 0
-			_ = tool.QueryRow_DB(db, fmt.Sprintf(`select count(*) from history where id like '%s_%%'`, sig), []any{&got})
+			_ = tool.Query_row_DB(db, fmt.Sprintf(`select count(*) from history where id like '%s_%%'`, sig), []any{&got})
 			want := int(w_ops.Load())
-			p50, p95, p99 := stats.summary()
-			audit_record(t, map[string]any{
+			p50, p95, p99 := stats.Summary()
+			Audit_record(t, map[string]any{
 				"type": "D", "backend": backend, "mode": mode,
 				"readers": ph.readers, "writers": ph.writers, "rep": rep,
 				"reads_ok": stats.ops.Load(), "read_errs": stats.errs.Load(),
@@ -539,26 +539,26 @@ func audit_mixed_load_mode(t *testing.T, backend string, mode string) {
 }
 
 func Test_audit_D_mixed_load_sqlite_pooled(t *testing.T) {
-	audit_mixed_load_mode(t, "sqlite", "pooled")
+	Audit_mixed_load_mode(t, "sqlite", "pooled")
 }
 
 func Test_audit_D_mixed_load_sqlite_perreq(t *testing.T) {
-	audit_mixed_load_mode(t, "sqlite", "perreq")
+	Audit_mixed_load_mode(t, "sqlite", "perreq")
 }
 
 func Test_audit_D_mixed_load_turso_pooled(t *testing.T) {
-	audit_mixed_load_mode(t, "turso", "pooled")
+	Audit_mixed_load_mode(t, "turso", "pooled")
 }
 
 func Test_audit_D_mixed_load_turso_perreq(t *testing.T) {
-	audit_mixed_load_mode(t, "turso", "perreq")
+	Audit_mixed_load_mode(t, "turso", "perreq")
 }
 
-func audit_locks_and_transactions_backend(t *testing.T, backend string) {
+func Audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	t.Helper()
-	db := audit_setup(t, backend)
-	audit_seed_auth(db, t)
-	audit_seed_docs(db, t, 10)
+	db := Audit_setup(t, backend)
+	Audit_seed_auth(db, t)
+	Audit_seed_docs(db, t, 10)
 
 	rtx, err := db.Begin()
 	if err != nil {
@@ -575,9 +575,9 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	w_secs := time.Since(t0).Seconds()
 	_ = rtx.Rollback()
 	tool.DB_close(w_conn)
-	audit_record(t, map[string]any{
+	Audit_record(t, map[string]any{
 		"type": "E1_read_tx_vs_writer", "backend": backend,
-		"writer_ok": w_err == nil, "writer_secs": w_secs, "err": err_str(w_err),
+		"writer_ok": w_err == nil, "writer_secs": w_secs, "err": Err_str(w_err),
 	})
 	if w_err != nil {
 		t.Errorf("E1 %s: writer failed during read snapshot: %v", backend, w_err)
@@ -603,9 +603,9 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	e2_secs := time.Since(t0).Seconds()
 	tool.DB_close(c2)
 	<-hold_done
-	audit_record(t, map[string]any{
+	Audit_record(t, map[string]any{
 		"type": "E2_write_hold_2s", "backend": backend,
-		"second_ok": e2_err == nil, "second_secs": e2_secs, "err": err_str(e2_err),
+		"second_ok": e2_err == nil, "second_secs": e2_secs, "err": Err_str(e2_err),
 	})
 	if e2_err != nil {
 		t.Errorf("E2 %s: second writer failed while hold=2s (< busy_timeout 5s): %v (%.2fs)", backend, e2_err, e2_secs)
@@ -631,11 +631,11 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	e3_secs := time.Since(t0).Seconds()
 	tool.DB_close(c3)
 	<-hold8_done
-	busy3, label3 := audit_classify(e3_err)
-	audit_record(t, map[string]any{
+	busy3, label3 := Audit_classify(e3_err)
+	Audit_record(t, map[string]any{
 		"type": "E3_write_hold_8s", "backend": backend,
 		"second_failed": e3_err != nil, "busy": busy3, "label": label3,
-		"second_secs": e3_secs, "err": err_str(e3_err),
+		"second_secs": e3_secs, "err": Err_str(e3_err),
 	})
 	if e3_secs > 10 {
 		t.Errorf("E3 %s: second writer blocked %.1fs (must fail within busy_timeout window)", backend, e3_secs)
@@ -656,8 +656,8 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 		return errors.New("intentional rollback")
 	})
 	n := 0
-	_ = tool.QueryRow_DB(db, `select count(*) from history where title = 'audit_e4'`, []any{&n})
-	audit_record(t, map[string]any{"type": "E4_rollback", "backend": backend, "partial_rows": n})
+	_ = tool.Query_row_DB(db, `select count(*) from history where title = 'audit_e4'`, []any{&n})
+	Audit_record(t, map[string]any{"type": "E4_rollback", "backend": backend, "partial_rows": n})
 	if n != 0 {
 		t.Errorf("E4 %s: rollback left %d partial rows", backend, n)
 	}
@@ -670,9 +670,9 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 	var ping int
 	ping_err := c5.QueryRow(`select 1`).Scan(&ping)
 	tool.DB_close(c5)
-	audit_record(t, map[string]any{
+	Audit_record(t, map[string]any{
 		"type": "E5_cancel", "backend": backend,
-		"cancel_err": err_str(cancel_err), "conn_usable_after": ping_err == nil,
+		"cancel_err": Err_str(cancel_err), "conn_usable_after": ping_err == nil,
 	})
 	if ping_err != nil {
 		t.Errorf("E5 %s: connection unusable after canceled request: %v", backend, ping_err)
@@ -681,18 +681,18 @@ func audit_locks_and_transactions_backend(t *testing.T, backend string) {
 }
 
 func Test_audit_E_locks_and_transactions_sqlite(t *testing.T) {
-	audit_locks_and_transactions_backend(t, "sqlite")
+	Audit_locks_and_transactions_backend(t, "sqlite")
 }
 
 func Test_audit_E_locks_and_transactions_turso(t *testing.T) {
-	audit_locks_and_transactions_backend(t, "turso")
+	Audit_locks_and_transactions_backend(t, "turso")
 }
 
-func err_str(err error) string {
+func Err_str(err error) string {
 	if err == nil {
 		return ""
 	}
-	return first_line(err.Error())
+	return First_line(err.Error())
 }
 
 func Test_audit_F_keeper_churn(t *testing.T) {
@@ -708,7 +708,7 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 				conn := tool.DB_connect()
 				_ = tool.Get_user_auth(conn, "admin_ip")
 				tool.DB_close(conn)
-				stats.record(time.Since(t0), nil)
+				stats.Record(time.Since(t0), nil)
 			}()
 		}
 	}
@@ -717,17 +717,17 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 	repeats := 3
 
 	{
-		audit_setup(t, "turso")
+		Audit_setup(t, "turso")
 		seed := tool.DB_connect()
-		audit_seed_auth(seed, t)
+		Audit_seed_auth(seed, t)
 		tool.DB_close(seed)
 
 		for rep := 0; rep < repeats; rep++ {
 			stats := &audit_stats{}
 			start := time.Now()
 			churn(iters, stats)
-			p50, p95, p99 := stats.summary()
-			audit_record(t, map[string]any{
+			p50, p95, p99 := stats.Summary()
+			Audit_record(t, map[string]any{
 				"type": "F", "backend": "turso", "keeper": false, "rep": rep,
 				"iters": iters, "errs": stats.errs.Load(), "p50": p50, "p95": p95, "p99": p99,
 				"secs": time.Since(start).Seconds(),
@@ -737,9 +737,9 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 	}
 
 	{
-		audit_setup(t, "sqlite")
+		Audit_setup(t, "sqlite")
 		seed := tool.DB_connect()
-		audit_seed_auth(seed, t)
+		Audit_seed_auth(seed, t)
 		tool.DB_close(seed)
 
 		if err := tool.Start_keeper(); err != nil {
@@ -753,8 +753,8 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 			stats := &audit_stats{}
 			start := time.Now()
 			churn(iters, stats)
-			p50, p95, p99 := stats.summary()
-			audit_record(t, map[string]any{
+			p50, p95, p99 := stats.Summary()
+			Audit_record(t, map[string]any{
 				"type": "F", "backend": "sqlite", "keeper": true, "rep": rep,
 				"iters": iters, "errs": stats.errs.Load(), "p50": p50, "p95": p95, "p99": p99,
 				"secs": time.Since(start).Seconds(),
@@ -773,8 +773,8 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 			stats := &audit_stats{}
 			start := time.Now()
 			churn(iters, stats)
-			p50, p95, p99 := stats.summary()
-			audit_record(t, map[string]any{
+			p50, p95, p99 := stats.Summary()
+			Audit_record(t, map[string]any{
 				"type": "F", "backend": "sqlite", "keeper": false, "rep": rep,
 				"iters": iters, "errs": stats.errs.Load(), "p50": p50, "p95": p95, "p99": p99,
 				"secs": time.Since(start).Seconds(),
@@ -786,8 +786,8 @@ func Test_audit_F_keeper_churn(t *testing.T) {
 
 func Test_audit_G_recovery(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
+		db := Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
 
 		if _, err := db.Exec(`create table if not exists audit_crash (id integer primary key, tag text)`); err != nil {
 			t.Fatalf("G %s create: %v", backend, err)
@@ -799,18 +799,18 @@ func Test_audit_G_recovery(t *testing.T) {
 		tool.DB_close(c)
 		db2 := tool.DB_connect()
 		got := ""
-		if !tool.QueryRow_DB(db2, `select tag from audit_crash where id = 1`, []any{&got}) || got != "durable" {
+		if !tool.Query_row_DB(db2, `select tag from audit_crash where id = 1`, []any{&got}) || got != "durable" {
 			t.Errorf("G %s: committed row lost after reconnect", backend)
 		}
 		tool.DB_close(db2)
 
 		for _, mode := range []string{"clean", "after_commit", "mid_tx"} {
-			audit_run_crash_case(t, backend, mode)
+			Audit_run_crash_case(t, backend, mode)
 		}
 	}
 }
 
-func audit_run_crash_case(t *testing.T, backend string, mode string) {
+func Audit_run_crash_case(t *testing.T, backend string, mode string) {
 	t.Helper()
 
 	dir := filepath.Join(t.TempDir(), mode)
@@ -840,7 +840,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 		"NAMU_DB_TYPE="+backend,
 	)
 	out, _ := cmd.CombinedOutput()
-	log_path := filepath.Join(audit_out_dir(t), fmt.Sprintf("crash_%s_%s.log", backend, mode))
+	log_path := filepath.Join(Audit_out_dir(t), fmt.Sprintf("crash_%s_%s.log", backend, mode))
 	_ = os.WriteFile(log_path, out, 0o644)
 
 	file_path := db_path + ".db"
@@ -866,7 +866,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	committed, partial := -1, -1
 	if p, err := sql.Open("turso", file_path); err == nil {
 		if err := p.QueryRow(`select count(*) from audit_crash where tag = 'committed'`).Scan(&committed); err != nil {
-			p_open_err = err_str(err)
+			p_open_err = Err_str(err)
 		}
 		if committed >= 0 {
 			var pp int
@@ -876,7 +876,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 		}
 		p.Close()
 	} else {
-		p_open_err = err_str(err)
+		p_open_err = Err_str(err)
 	}
 	probe["turso_committed"] = committed
 	probe["turso_in_tx"] = partial
@@ -900,12 +900,12 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 	sq_err := ""
 	if p, err := sql.Open("sqlite", file_path); err == nil {
 		if err := p.QueryRow(`select count(*) from audit_crash where tag = 'committed'`).Scan(&sq_committed); err != nil {
-			sq_err = err_str(err)
+			sq_err = Err_str(err)
 			sq_committed = -1
 		}
 		p.Close()
 	} else {
-		sq_err = err_str(err)
+		sq_err = Err_str(err)
 	}
 	probe["sqlite_reader_committed"] = sq_committed
 	probe["sqlite_reader_err"] = sq_err
@@ -916,7 +916,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 			if _, err = p.Exec(`pragma journal_mode = wal`); err == nil {
 				probe["wal_switch_pragma"] = "ok"
 			} else {
-				probe["wal_switch_pragma_err"] = err_str(err)
+				probe["wal_switch_pragma_err"] = Err_str(err)
 			}
 			p.Close()
 
@@ -924,7 +924,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 			if err2 == nil {
 				var c4 int
 				if err := p2.QueryRow(`select count(*) from audit_crash where tag = 'committed'`).Scan(&c4); err != nil {
-					probe["after_wal_switch_sqlite_err"] = err_str(err)
+					probe["after_wal_switch_sqlite_err"] = Err_str(err)
 				} else {
 					probe["after_wal_switch_sqlite_committed"] = c4
 				}
@@ -935,7 +935,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 		if p, err := sql.Open("turso", file_path); err == nil {
 			var s1, s2, s3 int
 			if err := p.QueryRow(`pragma wal_checkpoint(TRUNCATE)`).Scan(&s1, &s2, &s3); err != nil {
-				probe["checkpoint_err"] = err_str(err)
+				probe["checkpoint_err"] = Err_str(err)
 			} else {
 				probe["checkpoint"] = fmt.Sprintf("%d/%d/%d", s1, s2, s3)
 			}
@@ -945,7 +945,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 			if err2 == nil {
 				var c5 int
 				if err := p2.QueryRow(`select count(*) from audit_crash where tag = 'committed'`).Scan(&c5); err != nil {
-					probe["after_checkpoint_sqlite_err"] = err_str(err)
+					probe["after_checkpoint_sqlite_err"] = Err_str(err)
 				} else {
 					probe["after_checkpoint_sqlite_committed"] = c5
 				}
@@ -954,7 +954,7 @@ func audit_run_crash_case(t *testing.T, backend string, mode string) {
 		}
 	}
 
-	audit_record(t, probe)
+	Audit_record(t, probe)
 
 	want_committed, want_partial := 5, 0
 	fail := committed != want_committed || partial != want_partial
@@ -1057,7 +1057,7 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 	if err := sdb2.Close(); err != nil {
 		t.Fatalf("H1 close: %v", err)
 	}
-	audit_record(t, map[string]any{
+	Audit_record(t, map[string]any{
 		"type": "H1_direct_open", "result": "PASS",
 		"sqlite_reads_turso": v2 == "ok", "turso_reads_sqlite": v == "ok",
 	})
@@ -1076,7 +1076,7 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 	}
 	var jm string
 	if err := mdb.QueryRow(`pragma journal_mode`).Scan(&jm); err == nil {
-		audit_record(t, map[string]any{"type": "H2", "backend": "turso", "journal_mode_seen": jm})
+		Audit_record(t, map[string]any{"type": "H2", "backend": "turso", "journal_mode_seen": jm})
 	}
 	if err := mdb.Close(); err != nil {
 		t.Fatalf("H2 close: %v", err)
@@ -1088,8 +1088,8 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 	}
 	err_h2 := sdb3.QueryRow(`select v from compat2 where k = 'mvcc_row'`).Scan(&v)
 	sdb3.Close()
-	audit_record(t, map[string]any{
-		"type": "H2_mvcc_then_sqlite_read", "visible": err_h2 == nil, "err": err_str(err_h2),
+	Audit_record(t, map[string]any{
+		"type": "H2_mvcc_then_sqlite_read", "visible": err_h2 == nil, "err": Err_str(err_h2),
 	})
 	t.Logf("H2 turso(MVCC) row visible to modernc sqlite: %t err=%v", err_h2 == nil, err_h2)
 
@@ -1113,16 +1113,16 @@ func Test_audit_H_file_compatibility(t *testing.T) {
 	}
 	err_h3 := sdb4.QueryRow(`select v from compat3 where k = 'wal_row'`).Scan(&v)
 	sdb4.Close()
-	audit_record(t, map[string]any{
-		"type": "H3_wal_then_sqlite_read", "visible": err_h3 == nil, "err": err_str(err_h3),
+	Audit_record(t, map[string]any{
+		"type": "H3_wal_then_sqlite_read", "visible": err_h3 == nil, "err": Err_str(err_h3),
 	})
 	t.Logf("H3 turso(WAL) row visible to modernc sqlite: %t err=%v", err_h3 == nil, err_h3)
 }
 
-func audit_integrity_backend(t *testing.T, backend string) {
+func Audit_integrity_backend(t *testing.T, backend string) {
 	t.Helper()
-	db := audit_setup(t, backend)
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, backend)
+	Audit_seed_auth(db, t)
 
 	if _, err := db.Exec(`create table audit_counter (k text primary key, v integer)`); err != nil {
 		t.Fatalf("I %s create counter: %v", backend, err)
@@ -1151,8 +1151,8 @@ func audit_integrity_backend(t *testing.T, backend string) {
 	}
 	wg.Wait()
 	v1 := 0
-	_ = tool.QueryRow_DB(db, `select v from audit_counter where k = 'c'`, []any{&v1})
-	audit_record(t, map[string]any{
+	_ = tool.Query_row_DB(db, `select v from audit_counter where k = 'c'`, []any{&v1})
+	Audit_record(t, map[string]any{
 		"type": "I1_counter_atomic", "backend": backend,
 		"want": 400, "got": v1, "errs": i1_errs.Load(),
 	})
@@ -1191,9 +1191,9 @@ func audit_integrity_backend(t *testing.T, backend string) {
 	}
 	wg.Wait()
 	v2 := 0
-	_ = tool.QueryRow_DB(db, `select v from audit_counter where k = 'c'`, []any{&v2})
+	_ = tool.Query_row_DB(db, `select v from audit_counter where k = 'c'`, []any{&v2})
 	integrity := v2 == int(i2_ok.Load())
-	audit_record(t, map[string]any{
+	Audit_record(t, map[string]any{
 		"type": "I2_rmw_snapshot", "backend": backend,
 		"committed": i2_ok.Load(), "explicit_conflicts": i2_conflict.Load(),
 		"final_v": v2, "no_silent_lost_update": integrity,
@@ -1213,7 +1213,7 @@ func audit_integrity_backend(t *testing.T, backend string) {
 			defer conn.Close()
 			_, err := conn.Exec(`insert into audit_unique values ('same')`)
 			if err != nil {
-				if busy, label := audit_classify(err); !busy && strings.Contains(label, "CONSTRAINT") {
+				if busy, label := Audit_classify(err); !busy && strings.Contains(label, "CONSTRAINT") {
 					i3_dup.Add(1)
 				} else {
 					t.Logf("I3 %s unexpected insert error: %v (%s)", backend, err, label)
@@ -1224,7 +1224,7 @@ func audit_integrity_backend(t *testing.T, backend string) {
 		}()
 	}
 	wg.Wait()
-	audit_record(t, map[string]any{
+	Audit_record(t, map[string]any{
 		"type": "I3_unique", "backend": backend,
 		"winners": i3_ok.Load(), "constraint_rejects": i3_dup.Load(),
 	})
@@ -1235,9 +1235,9 @@ func audit_integrity_backend(t *testing.T, backend string) {
 
 	var ic string
 	ic_err := db.QueryRow(`pragma integrity_check`).Scan(&ic)
-	audit_record(t, map[string]any{
+	Audit_record(t, map[string]any{
 		"type": "I4_integrity_check", "backend": backend,
-		"supported": ic_err == nil, "result": ic, "err": err_str(ic_err),
+		"supported": ic_err == nil, "result": ic, "err": Err_str(ic_err),
 	})
 	if ic_err == nil && ic != "ok" {
 		t.Errorf("I4 %s: integrity_check = %q", backend, ic)
@@ -1246,11 +1246,11 @@ func audit_integrity_backend(t *testing.T, backend string) {
 }
 
 func Test_audit_I_integrity_sqlite(t *testing.T) {
-	audit_integrity_backend(t, "sqlite")
+	Audit_integrity_backend(t, "sqlite")
 }
 
 func Test_audit_I_integrity_turso(t *testing.T) {
-	audit_integrity_backend(t, "turso")
+	Audit_integrity_backend(t, "turso")
 }
 
 func Test_audit_stress_optin(t *testing.T) {
@@ -1259,9 +1259,9 @@ func Test_audit_stress_optin(t *testing.T) {
 	}
 
 	for _, backend := range []string{"sqlite", "turso"} {
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
-		audit_seed_docs(db, t, 100)
+		db := Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
+		Audit_seed_docs(db, t, 100)
 
 		for rep := 0; rep < 3; rep++ {
 			var wg sync.WaitGroup
@@ -1293,9 +1293,9 @@ func Test_audit_stress_optin(t *testing.T) {
 			wg.Wait()
 			elapsed := time.Since(start)
 			got := 0
-			_ = tool.QueryRow_DB(db, fmt.Sprintf(`select count(*) from history where title like 's_r%d_%%'`, rep), []any{&got})
+			_ = tool.Query_row_DB(db, fmt.Sprintf(`select count(*) from history where title like 's_r%d_%%'`, rep), []any{&got})
 			want_stress_hist := 32 * 50 * 3
-			audit_record(t, map[string]any{
+			Audit_record(t, map[string]any{
 				"type": "stress_B", "backend": backend, "rep": rep,
 				"panics": panics.Load(), "secs": elapsed.Seconds(),
 				"want_hist": want_stress_hist, "got_hist": got,
@@ -1325,7 +1325,7 @@ func Test_audit_stress_optin(t *testing.T) {
 						_ = tool.Get_user_auth(c, "admin_ip")
 						var s string
 						err := c.QueryRow(`select data from data where title = ?`, fmt.Sprintf("audit_%03d", r%100)).Scan(&s)
-						stats.record(time.Since(t0), err)
+						stats.Record(time.Since(t0), err)
 						c.Close()
 					}
 				}(r)
@@ -1352,8 +1352,8 @@ func Test_audit_stress_optin(t *testing.T) {
 			}
 			wg.Wait()
 			got := 0
-			_ = tool.QueryRow_DB(db, fmt.Sprintf(`select count(*) from history where id like 'str%d_%%'`, rep), []any{&got})
-			audit_record(t, map[string]any{
+			_ = tool.Query_row_DB(db, fmt.Sprintf(`select count(*) from history where id like 'str%d_%%'`, rep), []any{&got})
+			Audit_record(t, map[string]any{
 				"type": "stress_D_perreq_8R8W", "backend": backend, "rep": rep,
 				"write_ok": w_ops.Load(), "write_errs": w_errs.Load(),
 				"integrity_match": got == int(w_ops.Load()),

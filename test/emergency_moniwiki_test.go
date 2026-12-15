@@ -107,13 +107,13 @@ func Test_moniwiki_import_json(t *testing.T) {
 	}
 
 	if len(titles) != 4 {
-		t.Fatalf("documents = %d (%v), want 4", len(titles), keys(titles))
+		t.Fatalf("documents = %d (%v), want 4", len(titles), Keys(titles))
 	}
 	if _, exists := titles["InterMap"]; exists {
-		t.Fatalf("InterMap must be skipped: %v", keys(titles))
+		t.Fatalf("InterMap must be skipped: %v", Keys(titles))
 	}
 	if _, exists := titles[".hidden"]; exists {
-		t.Fatalf("hidden file must be skipped: %v", keys(titles))
+		t.Fatalf("hidden file must be skipped: %v", Keys(titles))
 	}
 	if started := titles["FrontPage"]; !strings.Contains(started, "[[http://example.com|라벨]]") || !strings.Contains(started, "{{{code}}}") {
 		t.Fatalf("FrontPage not converted: %q", started)
@@ -171,7 +171,7 @@ func Test_moniwiki_import_apply(t *testing.T) {
 	}
 }
 
-func keys(values map[string]string) []string {
+func Keys(values map[string]string) []string {
 	list := make([]string, 0, len(values))
 	for key := range values {
 		list = append(list, key)

@@ -17,7 +17,7 @@ func Api_thread_bbs(config tool.Config, tool_name string, topic_num string, s_nu
 	}
 
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -75,7 +75,7 @@ func Api_thread_bbs(config tool.Config, tool_name string, topic_num string, s_nu
 
 func Thread_bbs_root_exists(db *sql.DB, topic_num string) bool {
 	title := ""
-	return tool.QueryRow_DB(
+	return tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -113,7 +113,7 @@ func Api_thread_bbs_length_check(config tool.Config, topic_num string) (Api_thre
 		return denied()
 	}
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -137,7 +137,7 @@ func Api_thread_bbs_length(config tool.Config, topic_num string) (Api_thread_bbs
 		return Api_thread_bbs_length_result{}, tool.Api_error_require_auth("")
 	}
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -151,7 +151,7 @@ func Api_thread_bbs_length(config tool.Config, topic_num string) (Api_thread_bbs
 	}
 
 	length := "0"
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select count(*) from bbs_data where set_name = 'comment' and set_id = ?",
 		[]any{&length},

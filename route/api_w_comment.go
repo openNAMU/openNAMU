@@ -25,7 +25,7 @@ func Api_w_comment(config tool.Config, doc_name string) (Api_w_comment_result, *
 
 	if db_code_str != "" {
 		comment_title := ""
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = 'title' and set_id = '0' and set_code = ? limit 1",
 			[]any{&comment_title},
@@ -34,7 +34,7 @@ func Api_w_comment(config tool.Config, doc_name string) (Api_w_comment_result, *
 			db_code_str = ""
 			if err := Bbs_identifier_transaction(db, "0", "", true, func(tx *sql.Tx) error {
 				mapped_code := ""
-				if !tool.QueryRow_DB(
+				if !tool.Query_row_DB(
 					tx,
 					"select set_data from data_set where doc_name = ? and set_name = 'document_comment_code' limit 1",
 					[]any{&mapped_code},
@@ -44,7 +44,7 @@ func Api_w_comment(config tool.Config, doc_name string) (Api_w_comment_result, *
 				}
 
 				mapped_title := ""
-				if tool.QueryRow_DB(
+				if tool.Query_row_DB(
 					tx,
 					"select set_data from bbs_data where set_name = 'title' and set_id = '0' and set_code = ? limit 1",
 					[]any{&mapped_title},
@@ -73,14 +73,14 @@ func Api_w_comment(config tool.Config, doc_name string) (Api_w_comment_result, *
 		created_comment_post := false
 		if err := Bbs_identifier_transaction(db, "0", "", true, func(tx *sql.Tx) error {
 			mapped_code := ""
-			if tool.QueryRow_DB(
+			if tool.Query_row_DB(
 				tx,
 				"select set_data from data_set where doc_name = ? and set_name = 'document_comment_code' limit 1",
 				[]any{&mapped_code},
 				doc_name,
 			) {
 				mapped_title := ""
-				if tool.QueryRow_DB(
+				if tool.Query_row_DB(
 					tx,
 					"select set_data from bbs_data where set_name = 'title' and set_id = '0' and set_code = ? limit 1",
 					[]any{&mapped_title},
@@ -98,7 +98,7 @@ func Api_w_comment(config tool.Config, doc_name string) (Api_w_comment_result, *
 			}
 
 			last_code := ""
-			tool.QueryRow_DB(
+			tool.Query_row_DB(
 				tx,
 				"select set_code from bbs_data where set_name = ? and set_id = ? order by set_code + 0 desc",
 				[]any{&last_code},

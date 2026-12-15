@@ -156,15 +156,15 @@ func Ext_host_check_error_code(err error) string {
 }
 
 func Ext_host_check_probe(ctx context.Context, client *http.Client, base_url string) Ext_host_check_probe_result {
-	result, retry := ext_host_check_probe_method(ctx, client, base_url, http.MethodHead)
+	result, retry := Ext_host_check_probe_method(ctx, client, base_url, http.MethodHead)
 	if !retry {
 		return result
 	}
-	result, _ = ext_host_check_probe_method(ctx, client, base_url, http.MethodGet)
+	result, _ = Ext_host_check_probe_method(ctx, client, base_url, http.MethodGet)
 	return result
 }
 
-func ext_host_check_probe_method(ctx context.Context, client *http.Client, base_url string, method string) (Ext_host_check_probe_result, bool) {
+func Ext_host_check_probe_method(ctx context.Context, client *http.Client, base_url string, method string) (Ext_host_check_probe_result, bool) {
 	req, err := http.NewRequestWithContext(ctx, method, base_url, nil)
 	if err != nil {
 		return Ext_host_check_probe_result{Code: "request"}, false
@@ -278,7 +278,7 @@ func Ext_host_check_dead_days(db *sql.DB) int {
 
 func Ext_host_check_save(tx *sql.Tx, host string, result Ext_host_check_probe_result, now time.Time, dead_days int) error {
 	prev_fail_since := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		tx,
 		"select fail_since from external_host_check where host = ? limit 1",
 		[]any{&prev_fail_since},
@@ -459,10 +459,10 @@ func Start_ext_host_check() {
 		return
 	}
 
-	start_ext_host_check_loop(state_dir)
+	Start_ext_host_check_loop(state_dir)
 }
 
-func start_ext_host_check_loop(state_dir string) {
+func Start_ext_host_check_loop(state_dir string) {
 	lock_path := filepath.Join(state_dir, ".opennamu_ext_host_check_lock")
 
 	go func() {

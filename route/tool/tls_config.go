@@ -43,7 +43,7 @@ func TLS_mode() string {
 	return strings.ToLower(strings.TrimSpace(m))
 }
 
-func IsValid_tls_mode(mode string) bool {
+func Is_valid_tls_mode(mode string) bool {
 	switch mode {
 	case "", "off", "file", "auto":
 		return true

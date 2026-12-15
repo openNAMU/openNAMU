@@ -25,7 +25,7 @@ func Document_page_view_read(db *sql.DB, doc_name string) int {
 	}
 
 	page_view_str := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from data_set where doc_name = ? and set_name = 'view_count' and doc_rev = ''",
 		[]any{&page_view_str},

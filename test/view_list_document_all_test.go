@@ -13,7 +13,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func setupDocListDb(t *testing.T, n int) *sql.DB {
+func Setup_doc_list_db(t *testing.T, n int) *sql.DB {
 	t.Helper()
 	db_dir := filepath.Join(t.TempDir(), "db")
 	os.MkdirAll(db_dir, 0755)
@@ -41,15 +41,15 @@ func setupDocListDb(t *testing.T, n int) *sql.DB {
 	return db
 }
 
-func renderDocList(t *testing.T, n int, page int) string {
+func Render_doc_list(t *testing.T, n int, page int) string {
 	t.Helper()
-	db := setupDocListDb(t, n)
+	db := Setup_doc_list_db(t, n)
 	defer tool.DB_close(db)
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	return route.View_list_document_all(config, strconv.Itoa(page))
 }
 
-func docLinkCount(s string) int {
+func Doc_link_count(s string) int {
 	return strings.Count(s, `href="/w/doc`)
 }
 
@@ -73,8 +73,8 @@ func Test_view_list_document_all_pagination(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			out := renderDocList(t, c.n, c.page)
-			if got := docLinkCount(out); got != c.wantDocs {
+			out := Render_doc_list(t, c.n, c.page)
+			if got := Doc_link_count(out); got != c.wantDocs {
 				t.Fatalf("want %d docs on page %d, got %d", c.wantDocs, c.page, got)
 			}
 			if next := strings.Contains(out, fmt.Sprintf(`href="/list/document/all/%d"`, c.page+1)); next != c.wantNext {
@@ -86,14 +86,14 @@ func Test_view_list_document_all_pagination(t *testing.T) {
 		})
 	}
 
-	out := renderDocList(t, 100, 2)
+	out := Render_doc_list(t, 100, 2)
 	for i := 51; i <= 100; i++ {
 		if !strings.Contains(out, fmt.Sprintf(`<li>%d. <a href="/w/doc%03d"`, i, i)) {
 			t.Fatalf("page 2 missing doc %d in expected number", i)
 		}
 	}
 
-	out3 := renderDocList(t, 101, 3)
+	out3 := Render_doc_list(t, 101, 3)
 	if !strings.Contains(out3, `<li>101. <a href="/w/doc101">`) {
 		t.Fatalf("page 3 of 101 should show doc 101")
 	}
@@ -101,11 +101,11 @@ func Test_view_list_document_all_pagination(t *testing.T) {
 		t.Fatalf("page 3 must not include doc 102")
 	}
 
-	out50 := renderDocList(t, 50, 1)
+	out50 := Render_doc_list(t, 50, 1)
 	if strings.Contains(out50, `href="/w/doc051">`) {
 		t.Fatalf("50-doc page 1 must not include doc 51")
 	}
-	out0 := renderDocList(t, 0, 1)
+	out0 := Render_doc_list(t, 0, 1)
 	if !strings.Contains(out0, "정보 없음") {
 		t.Fatalf("0-doc page should show the data-missing notice")
 	}

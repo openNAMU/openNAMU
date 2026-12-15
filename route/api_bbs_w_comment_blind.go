@@ -35,7 +35,7 @@ func Api_bbs_w_comment_blind_post(config tool.Config, set_id string, set_code st
 
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
 		blind_value := ""
-		blind_exists := tool.QueryRow_DB(tx, "select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?", []any{&blind_value}, comment_set_id, comment_set_code)
+		blind_exists := tool.Query_row_DB(tx, "select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?", []any{&blind_value}, comment_set_id, comment_set_code)
 		if blind {
 			if blind_exists {
 				_, err := tx.Exec(tool.DB_change("update bbs_data set set_data = 'O' where set_name = 'blind' and set_id = ? and set_code = ?"), comment_set_id, comment_set_code)

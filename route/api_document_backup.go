@@ -235,7 +235,7 @@ func Document_backup_apply(db *sql.DB, backup document_backup_file) (Api_documen
 
 	for _, title := range imported_titles {
 		data := ""
-		if tool.QueryRow_DB(db, "select data from data where title = ?", []any{&data}, title) {
+		if tool.Query_row_DB(db, "select data from data where title = ?", []any{&data}, title) {
 			markup.Get_render(db, title, data, "backlink")
 			tool.Search_index_sync(db, title)
 		}

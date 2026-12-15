@@ -205,13 +205,13 @@ func Api_bbs_bookmark_view(config tool.Config, set_id string, set_code string) A
 	bookmarked := tool.Get_user_set_data_match(db, config.IP, bbs_bookmark_list_type, key)
 	bbs_name := ""
 	title := ""
-	bbs_exists := tool.QueryRow_DB(
+	bbs_exists := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_name = 'bbs_name' and set_id = ?",
 		[]any{&bbs_name},
 		set_id,
 	)
-	post_exists := tool.QueryRow_DB(
+	post_exists := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -258,7 +258,7 @@ func Api_bbs_board_watch_post(config tool.Config, set_id string) *tool.Api_error
 	}
 	watching := tool.Get_user_set_data_match(db, config.IP, bbs_board_watch_list_type, set_id)
 	bbs_name := ""
-	bbs_exists := tool.QueryRow_DB(
+	bbs_exists := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_name = 'bbs_name' and set_id = ?",
 		[]any{&bbs_name},
@@ -307,7 +307,7 @@ func Api_bbs_board_watch_view(config tool.Config, set_id string) Api_bbs_subscri
 	}
 	watching := tool.Get_user_set_data_match(db, config.IP, bbs_board_watch_list_type, set_id)
 	bbs_name := ""
-	bbs_exists := tool.QueryRow_DB(
+	bbs_exists := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_name = 'bbs_name' and set_id = ?",
 		[]any{&bbs_name},
@@ -354,7 +354,7 @@ func Api_bbs_tag_watch_post(config tool.Config, set_id string, tag string) *tool
 			return tool.Api_error_not_exist("bbs")
 		}
 		bbs_name := ""
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			db,
 			"select set_data from bbs_set where set_name = 'bbs_name' and set_id = ?",
 			[]any{&bbs_name},
@@ -415,7 +415,7 @@ func Api_bbs_tag_watch_view(config tool.Config, set_id string, tag string) Api_b
 		if !Bbs_subscription_board_id_valid(set_id) {
 			return Api_bbs_subscription_view_result{Response: tool.Api_status_not_exist}
 		}
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			db,
 			"select set_data from bbs_set where set_name = 'bbs_name' and set_id = ?",
 			[]any{&bbs_name},

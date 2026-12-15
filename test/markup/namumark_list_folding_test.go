@@ -14,7 +14,7 @@ func Test_namumark_list_literal(t *testing.T) {
 	render := func(source string) string {
 		t.Helper()
 
-		return markup_render_for_test(t, db, "ListFoldDoc", source)
+		return Markup_render_for_test(t, db, "ListFoldDoc", source)
 	}
 
 	cases := []struct {
@@ -82,7 +82,7 @@ func Test_namumark_list_folding_nested(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
 
-	rendered := markup_render_for_test(t, db, "NestedFoldDoc", "* {{{#!folding A\n * B\n}}}\n다음 문단")
+	rendered := Markup_render_for_test(t, db, "NestedFoldDoc", "* {{{#!folding A\n * B\n}}}\n다음 문단")
 	if !strings.Contains(rendered, `<div class="opennamu_folding"><ul><li`) {
 		t.Fatalf("nested list is not inside the folding:\n%s", rendered)
 	}

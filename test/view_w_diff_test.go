@@ -9,7 +9,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func seed_diff_doc(db *sql.DB, t *testing.T) {
+func Seed_diff_doc(db *sql.DB, t *testing.T) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed %v: %v", q, err)
@@ -29,7 +29,7 @@ func Test_view_w_diff_no_changes(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
 
-	seed_diff_doc(db, t)
+	Seed_diff_doc(db, t)
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 
@@ -65,7 +65,7 @@ func Test_view_w_diff_error_handling(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
 
-	seed_diff_doc(db, t)
+	Seed_diff_doc(db, t)
 
 	out := route.View_w_diff(tool.Config{IP: "admin_ip", Session: &emptySession{}}, "DiffDoc", "1", "99")
 	if !strings.Contains(out, "/history/DiffDoc") {

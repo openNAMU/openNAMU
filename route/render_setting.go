@@ -68,7 +68,7 @@ func Apply_render_setting_data(db *sql.DB, config tool.Config, data string) stri
 
 func Get_render_other_value(db *sql.DB, name string) string {
 	data := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select data from other where name = ? and coverage = ''",
 		[]any{&data},

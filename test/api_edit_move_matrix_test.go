@@ -16,7 +16,7 @@ import (
 type move_option_snapshot map[string][]string
 
 func Test_Move_document_options_mode_matrix_against_existing_contract(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	move_options := []string{"none", "normal", "reverse", "merge"}
@@ -77,7 +77,7 @@ func Test_Move_document_options_mode_matrix_against_existing_contract(t *testing
 }
 
 func Test_Move_document_options_destination_and_history_states(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	config := tool.Config{IP: "admin_ip"}
 
@@ -178,7 +178,7 @@ func Test_Move_document_options_destination_and_history_states(t *testing.T) {
 }
 
 func Test_Move_document_options_validation_and_rollback(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	config := tool.Config{IP: "admin_ip"}
 

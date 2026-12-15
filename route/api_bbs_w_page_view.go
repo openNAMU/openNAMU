@@ -19,7 +19,7 @@ func Api_bbs_w_page_view(config tool.Config, set_id string, set_code string) Api
 	page_view := 0
 	page_view_str := ""
 
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'view_count' and set_id = ? and set_code = ?",
 		[]any{&page_view_str},

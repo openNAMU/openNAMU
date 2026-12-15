@@ -60,14 +60,14 @@ func (class *macromark) Render_text() {
 	nodes := Macromark_parse_ast(class.render_data)
 	outputs := make([]string, len(nodes))
 	for index := len(nodes) - 1; index >= 0; index-- {
-		outputs[index] = class.render_macromark_node(nodes[index])
+		outputs[index] = class.Render_macromark_node(nodes[index])
 	}
 	class.render_data = strings.Join(outputs, "")
 	class.Render_footnote_references()
 	class.Resolve_pending_headings()
 }
 
-func (class *macromark) render_macromark_node(node *macromark_ast_node) string {
+func (class *macromark) Render_macromark_node(node *macromark_ast_node) string {
 	if !node.macro {
 		return node.text
 	}
@@ -75,7 +75,7 @@ func (class *macromark) render_macromark_node(node *macromark_ast_node) string {
 	data := node.data
 	for index := len(node.children) - 1; index >= 0; index-- {
 		child := node.children[index]
-		data = data[:child.start] + class.render_macromark_node(child) + data[child.end:]
+		data = data[:child.start] + class.Render_macromark_node(child) + data[child.end:]
 	}
 
 	reg, ok := macro_transform_map[class.result_markup]

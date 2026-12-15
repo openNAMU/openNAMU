@@ -476,13 +476,13 @@ func Markdown_ast_to_macromark_source(source string) string {
 			}
 		}
 	}
-	return strings.Trim(converter.serialize_block_children(document, "\n"), "\n ")
+	return strings.Trim(converter.Serialize_block_children(document, "\n"), "\n ")
 }
 
-func (converter *markdown_ast_converter) serialize_block_children(parent goldmark_ast.Node, separator string) string {
+func (converter *markdown_ast_converter) Serialize_block_children(parent goldmark_ast.Node, separator string) string {
 	blocks := []string{}
 	for child := parent.FirstChild(); child != nil; child = child.NextSibling() {
-		block := converter.serialize_node(child)
+		block := converter.Serialize_node(child)
 		if block != "" {
 			blocks = append(blocks, block)
 		}
@@ -490,22 +490,22 @@ func (converter *markdown_ast_converter) serialize_block_children(parent goldmar
 	return strings.Join(blocks, separator)
 }
 
-func (converter *markdown_ast_converter) serialize_inline_children(parent goldmark_ast.Node) string {
+func (converter *markdown_ast_converter) Serialize_inline_children(parent goldmark_ast.Node) string {
 	var result strings.Builder
 	for child := parent.FirstChild(); child != nil; {
 		if text_node, ok := child.(*goldmark_ast.Text); ok {
-			text_run, last_text_node := converter.serialize_text_run(text_node)
+			text_run, last_text_node := converter.Serialize_text_run(text_node)
 			result.WriteString(text_run)
 			child = last_text_node.NextSibling()
 			continue
 		}
-		result.WriteString(converter.serialize_node(child))
+		result.WriteString(converter.Serialize_node(child))
 		child = child.NextSibling()
 	}
 	return result.String()
 }
 
-func (converter *markdown_ast_converter) serialize_text_run(first_text_node *goldmark_ast.Text) (string, *goldmark_ast.Text) {
+func (converter *markdown_ast_converter) Serialize_text_run(first_text_node *goldmark_ast.Text) (string, *goldmark_ast.Text) {
 	var raw_text strings.Builder
 	last_text_node := first_text_node
 	for {
@@ -521,7 +521,7 @@ func (converter *markdown_ast_converter) serialize_text_run(first_text_node *gol
 		last_text_node = next_text_node
 	}
 	text_value := raw_text.String()
-	result := converter.serialize_text_with_footnotes(text_value, !last_text_node.IsRaw())
+	result := converter.Serialize_text_with_footnotes(text_value, !last_text_node.IsRaw())
 	if last_text_node.HardLineBreak() {
 		result += "[br()]"
 	} else if last_text_node.SoftLineBreak() {
@@ -530,12 +530,12 @@ func (converter *markdown_ast_converter) serialize_text_run(first_text_node *gol
 	return result, last_text_node
 }
 
-func (converter *markdown_ast_converter) serialize_node(node goldmark_ast.Node) string {
+func (converter *markdown_ast_converter) Serialize_node(node goldmark_ast.Node) string {
 	switch current := node.(type) {
 	case *markdown_macro_node:
 		return current.source
 	case *markdown_delimited_node:
-		return "[" + current.macro_name + "(" + converter.serialize_inline_children(current) + ")]"
+		return "[" + current.macro_name + "(" + converter.Serialize_inline_children(current) + ")]"
 	case *markdown_math_node:
 		return "[math(" + Macromark_escape_argument(current.expression) + ")]"
 	case *markdown_display_math_node:
@@ -548,9 +548,9 @@ func (converter *markdown_ast_converter) serialize_node(node goldmark_ast.Node) 
 		}
 		return "[math(" + Macromark_escape_argument(expression) + ",display=true)]"
 	case *goldmark_ast.Document:
-		return converter.serialize_block_children(current, "\n")
+		return converter.Serialize_block_children(current, "\n")
 	case *goldmark_ast.Paragraph:
-		body := converter.serialize_inline_children(current)
+		body := converter.Serialize_inline_children(current)
 		if body == "" {
 			return ""
 		}
@@ -561,40 +561,40 @@ func (converter *markdown_ast_converter) serialize_node(node goldmark_ast.Node) 
 		}
 		return "[p(" + body + ")]"
 	case *goldmark_ast.Heading:
-		return "[h" + strconv.Itoa(current.Level) + "(" + converter.serialize_inline_children(current) + ")]"
+		return "[h" + strconv.Itoa(current.Level) + "(" + converter.Serialize_inline_children(current) + ")]"
 	case *goldmark_ast.ThematicBreak:
 		return "[hr()]"
 	case *goldmark_ast.Blockquote:
 		return converter.Serialize_blockquote(current)
 	case *goldmark_ast.List:
-		return converter.serialize_list(current)
+		return converter.Serialize_list(current)
 	case *extension_ast.DefinitionList:
-		return "[dl(" + converter.serialize_block_children(current, "") + ")]"
+		return "[dl(" + converter.Serialize_block_children(current, "") + ")]"
 	case *extension_ast.DefinitionTerm:
 		return "[dt(" + converter.Serialize_definition_term(current) + ")]"
 	case *extension_ast.DefinitionDescription:
-		return "[dd(" + converter.serialize_block_children(current, "") + ")]"
+		return "[dd(" + converter.Serialize_block_children(current, "") + ")]"
 	case *goldmark_ast.ListItem:
-		return "[li(" + converter.serialize_block_children(current, "") + ")]"
+		return "[li(" + converter.Serialize_block_children(current, "") + ")]"
 	case *goldmark_ast.FencedCodeBlock:
-		return converter.serialize_code_block(current, string(current.Language(converter.source)))
+		return converter.Serialize_code_block(current, string(current.Language(converter.source)))
 	case *goldmark_ast.CodeBlock:
-		return converter.serialize_code_block(current, "")
+		return converter.Serialize_code_block(current, "")
 	case *goldmark_ast.HTMLBlock:
-		return converter.serialize_html_block(current)
+		return converter.Serialize_html_block(current)
 	case *goldmark_ast.TextBlock:
-		return converter.serialize_inline_children(current)
+		return converter.Serialize_inline_children(current)
 	case *goldmark_ast.Text:
-		return converter.serialize_text_node(current)
+		return converter.Serialize_text_node(current)
 	case *goldmark_ast.String:
 		return Macromark_escape_argument(string(current.Value))
 	case *goldmark_ast.Emphasis:
 		if current.Level == 1 && current.ChildCount() == 1 {
 			if strong, ok := current.FirstChild().(*goldmark_ast.Emphasis); ok && strong.Level == 2 {
-				return "[b([i(" + converter.serialize_inline_children(strong) + ")])]"
+				return "[b([i(" + converter.Serialize_inline_children(strong) + ")])]"
 			}
 		}
-		body := converter.serialize_inline_children(current)
+		body := converter.Serialize_inline_children(current)
 		switch current.Level {
 		case 2:
 			return "[b(" + body + ")]"
@@ -602,47 +602,47 @@ func (converter *markdown_ast_converter) serialize_node(node goldmark_ast.Node) 
 			return "[i(" + body + ")]"
 		}
 	case *goldmark_ast.CodeSpan:
-		return "[code(" + Macromark_escape_argument(converter.code_span_text(current)) + ")]"
+		return "[code(" + Macromark_escape_argument(converter.Code_span_text(current)) + ")]"
 	case *goldmark_ast.Link:
-		return converter.serialize_link(current)
+		return converter.Serialize_link(current)
 	case *goldmark_ast.Image:
-		return converter.serialize_image(current)
+		return converter.Serialize_image(current)
 	case *goldmark_ast.AutoLink:
-		return converter.serialize_autolink(current)
+		return converter.Serialize_autolink(current)
 	case *goldmark_ast.RawHTML:
-		return converter.serialize_raw_html(current)
+		return converter.Serialize_raw_html(current)
 	case *extension_ast.Strikethrough:
-		return "[s(" + converter.serialize_inline_children(current) + ")]"
+		return "[s(" + converter.Serialize_inline_children(current) + ")]"
 	case *extension_ast.TaskCheckBox:
 		return "[checkbox(" + strconv.FormatBool(current.IsChecked) + ")]"
 	case *extension_ast.Table:
-		return converter.serialize_table(current)
+		return converter.Serialize_table(current)
 	case *extension_ast.TableHeader:
-		return converter.serialize_table_row(current, "th")
+		return converter.Serialize_table_row(current, "th")
 	case *extension_ast.TableRow:
-		return converter.serialize_table_row(current, "td")
+		return converter.Serialize_table_row(current, "td")
 	case *extension_ast.TableCell:
-		return converter.serialize_inline_children(current)
+		return converter.Serialize_inline_children(current)
 	case *extension_ast.FootnoteLink:
-		return converter.serialize_footnote_reference(current.Index)
+		return converter.Serialize_footnote_reference(current.Index)
 	case *extension_ast.FootnoteBacklink, *extension_ast.Footnote, *extension_ast.FootnoteList:
 		return ""
 	default:
 		if node.Type() == goldmark_ast.TypeInline {
-			return converter.serialize_inline_children(node)
+			return converter.Serialize_inline_children(node)
 		}
-		return converter.serialize_block_children(node, "\n")
+		return converter.Serialize_block_children(node, "\n")
 	}
 }
 
-func (converter *markdown_ast_converter) serialize_list(list *goldmark_ast.List) string {
+func (converter *markdown_ast_converter) Serialize_list(list *goldmark_ast.List) string {
 	list_name := "ul"
 	if list.IsOrdered() {
 		list_name = "ol"
 	}
 	body := ""
 	for child := list.FirstChild(); child != nil; child = child.NextSibling() {
-		body += converter.serialize_node(child)
+		body += converter.Serialize_node(child)
 	}
 	if list_name == "ol" && list.Start != 1 {
 		return "[ol(" + body + ",start=" + strconv.Itoa(list.Start) + ")]"
@@ -661,7 +661,7 @@ func (converter *markdown_ast_converter) Serialize_blockquote(blockquote *goldma
 				}
 			}
 		}
-		children = append(children, converter.serialize_node(child))
+		children = append(children, converter.Serialize_node(child))
 	}
 	return "[q(" + strings.Join(children, "\n") + ")]"
 }
@@ -687,7 +687,7 @@ func (converter *markdown_ast_converter) Serialize_github_alert_paragraph(paragr
 		return "", false
 	}
 
-	paragraph_body := converter.serialize_inline_children(paragraph)
+	paragraph_body := converter.Serialize_inline_children(paragraph)
 	marker_source := Macromark_escape_argument(first_line[:marker_end+1])
 	if !strings.HasPrefix(paragraph_body, marker_source) {
 		return "", false
@@ -709,7 +709,7 @@ func (converter *markdown_ast_converter) Serialize_definition_term(term *extensi
 	return Macromark_escape_argument(strings.Join(term_lines, " "))
 }
 
-func (converter *markdown_ast_converter) serialize_code_block(node goldmark_ast.Node, language string) string {
+func (converter *markdown_ast_converter) Serialize_code_block(node goldmark_ast.Node, language string) string {
 	var code strings.Builder
 	for segment_index := 0; segment_index < node.Lines().Len(); segment_index++ {
 		segment := node.Lines().At(segment_index)
@@ -729,7 +729,7 @@ func (converter *markdown_ast_converter) serialize_code_block(node goldmark_ast.
 	return "[code(" + macro_data + ")]"
 }
 
-func (converter *markdown_ast_converter) serialize_html_block(node *goldmark_ast.HTMLBlock) string {
+func (converter *markdown_ast_converter) Serialize_html_block(node *goldmark_ast.HTMLBlock) string {
 	var html_source strings.Builder
 	for segment_index := 0; segment_index < node.Lines().Len(); segment_index++ {
 		segment := node.Lines().At(segment_index)
@@ -746,9 +746,9 @@ func (converter *markdown_ast_converter) serialize_html_block(node *goldmark_ast
 	return Macromark_escape_argument(source)
 }
 
-func (converter *markdown_ast_converter) serialize_text_node(node *goldmark_ast.Text) string {
+func (converter *markdown_ast_converter) Serialize_text_node(node *goldmark_ast.Text) string {
 	raw_text := string(node.Text(converter.source))
-	body := converter.serialize_text_with_footnotes(raw_text, !node.IsRaw())
+	body := converter.Serialize_text_with_footnotes(raw_text, !node.IsRaw())
 	if node.HardLineBreak() {
 		return body + "[br()]"
 	}
@@ -758,7 +758,7 @@ func (converter *markdown_ast_converter) serialize_text_node(node *goldmark_ast.
 	return body
 }
 
-func (converter *markdown_ast_converter) serialize_text_with_footnotes(raw_text string, decode bool) string {
+func (converter *markdown_ast_converter) Serialize_text_with_footnotes(raw_text string, decode bool) string {
 	var result strings.Builder
 	segment_start := 0
 	for index := 0; index < len(raw_text); {
@@ -771,16 +771,16 @@ func (converter *markdown_ast_converter) serialize_text_with_footnotes(raw_text 
 			index = reference_end
 			continue
 		}
-		result.WriteString(converter.serialize_text_literal(raw_text[segment_start:index], decode))
-		result.WriteString(converter.footnote_call(label))
+		result.WriteString(converter.Serialize_text_literal(raw_text[segment_start:index], decode))
+		result.WriteString(converter.Footnote_call(label))
 		index = reference_end
 		segment_start = reference_end
 	}
-	result.WriteString(converter.serialize_text_literal(raw_text[segment_start:], decode))
+	result.WriteString(converter.Serialize_text_literal(raw_text[segment_start:], decode))
 	return result.String()
 }
 
-func (converter *markdown_ast_converter) serialize_text_literal(value string, decode bool) string {
+func (converter *markdown_ast_converter) Serialize_text_literal(value string, decode bool) string {
 	return Macromark_escape_argument(string(Markdown_ast_decode_text(value, decode)))
 }
 
@@ -794,7 +794,7 @@ func Markdown_ast_decode_text(value string, decode bool) []byte {
 	return util.ResolveEntityNames(text_value)
 }
 
-func (converter *markdown_ast_converter) code_span_text(node *goldmark_ast.CodeSpan) string {
+func (converter *markdown_ast_converter) Code_span_text(node *goldmark_ast.CodeSpan) string {
 	var code strings.Builder
 	for child := node.FirstChild(); child != nil; child = child.NextSibling() {
 		switch current := child.(type) {
@@ -813,8 +813,8 @@ func (converter *markdown_ast_converter) code_span_text(node *goldmark_ast.CodeS
 	return code_text
 }
 
-func (converter *markdown_ast_converter) serialize_link(node *goldmark_ast.Link) string {
-	label := converter.serialize_inline_children(node)
+func (converter *markdown_ast_converter) Serialize_link(node *goldmark_ast.Link) string {
+	label := converter.Serialize_inline_children(node)
 	target := string(Markdown_ast_decode_text(string(node.Destination), true))
 	if target == "" {
 		return label
@@ -853,8 +853,8 @@ func (converter *markdown_ast_converter) serialize_link(node *goldmark_ast.Link)
 	return call + title_attribute + ")]"
 }
 
-func (converter *markdown_ast_converter) serialize_image(node *goldmark_ast.Image) string {
-	alt := converter.plain_text(node)
+func (converter *markdown_ast_converter) Serialize_image(node *goldmark_ast.Image) string {
+	alt := converter.Plain_text(node)
 	source := string(Markdown_ast_decode_text(string(node.Destination), true))
 	if source == "" {
 		return Macromark_escape_argument(alt)
@@ -866,7 +866,7 @@ func (converter *markdown_ast_converter) serialize_image(node *goldmark_ast.Imag
 	return call + ")]"
 }
 
-func (converter *markdown_ast_converter) serialize_autolink(node *goldmark_ast.AutoLink) string {
+func (converter *markdown_ast_converter) Serialize_autolink(node *goldmark_ast.AutoLink) string {
 	label := string(node.Label(converter.source))
 	if node.AutoLinkType == goldmark_ast.AutoLinkEmail {
 		return Macromark_escape_argument(label)
@@ -875,7 +875,7 @@ func (converter *markdown_ast_converter) serialize_autolink(node *goldmark_ast.A
 	return "[ex(" + Macromark_escape_argument(label) + ",target=" + Macromark_escape_argument(target) + ")]"
 }
 
-func (converter *markdown_ast_converter) serialize_raw_html(node *goldmark_ast.RawHTML) string {
+func (converter *markdown_ast_converter) Serialize_raw_html(node *goldmark_ast.RawHTML) string {
 	var raw_html strings.Builder
 	for segment_index := 0; segment_index < node.Segments.Len(); segment_index++ {
 		segment := node.Segments.At(segment_index)
@@ -885,22 +885,22 @@ func (converter *markdown_ast_converter) serialize_raw_html(node *goldmark_ast.R
 	return Macromark_escape_argument(source)
 }
 
-func (converter *markdown_ast_converter) serialize_table(table *extension_ast.Table) string {
+func (converter *markdown_ast_converter) Serialize_table(table *extension_ast.Table) string {
 	rows := ""
 	for child := table.FirstChild(); child != nil; child = child.NextSibling() {
-		rows += converter.serialize_node(child)
+		rows += converter.Serialize_node(child)
 	}
 	return "[table(" + rows + ")]"
 }
 
-func (converter *markdown_ast_converter) serialize_table_row(row goldmark_ast.Node, cell_name string) string {
+func (converter *markdown_ast_converter) Serialize_table_row(row goldmark_ast.Node, cell_name string) string {
 	cells := ""
 	for child := row.FirstChild(); child != nil; child = child.NextSibling() {
 		cell, ok := child.(*extension_ast.TableCell)
 		if !ok {
 			continue
 		}
-		cell_data := converter.serialize_inline_children(cell)
+		cell_data := converter.Serialize_inline_children(cell)
 		if cell.Alignment != extension_ast.AlignNone {
 			cell_data += ",align=" + cell.Alignment.String()
 		}
@@ -909,15 +909,15 @@ func (converter *markdown_ast_converter) serialize_table_row(row goldmark_ast.No
 	return "[tr(" + cells + ")]"
 }
 
-func (converter *markdown_ast_converter) serialize_footnote_reference(index int) string {
+func (converter *markdown_ast_converter) Serialize_footnote_reference(index int) string {
 	label, exists := converter.footnote_index_labels[index]
 	if !exists {
 		return ""
 	}
-	return converter.footnote_call(label)
+	return converter.Footnote_call(label)
 }
 
-func (converter *markdown_ast_converter) footnote_call(label string) string {
+func (converter *markdown_ast_converter) Footnote_call(label string) string {
 	body, exists := converter.footnote_body_cache[label]
 	if !exists {
 		footnote := converter.footnote_definitions[label]
@@ -925,7 +925,7 @@ func (converter *markdown_ast_converter) footnote_call(label string) string {
 			return Macromark_escape_argument("[^" + label + "]")
 		}
 		converter.footnote_body_in_progress[label] = true
-		body = converter.serialize_block_children(footnote, "\n")
+		body = converter.Serialize_block_children(footnote, "\n")
 		delete(converter.footnote_body_in_progress, label)
 		converter.footnote_body_cache[label] = body
 	}
@@ -935,7 +935,7 @@ func (converter *markdown_ast_converter) footnote_call(label string) string {
 	return "[ref(" + body + ")]"
 }
 
-func (converter *markdown_ast_converter) plain_text(node goldmark_ast.Node) string {
+func (converter *markdown_ast_converter) Plain_text(node goldmark_ast.Node) string {
 	var result strings.Builder
 	for child := node.FirstChild(); child != nil; child = child.NextSibling() {
 		switch current := child.(type) {
@@ -944,14 +944,14 @@ func (converter *markdown_ast_converter) plain_text(node goldmark_ast.Node) stri
 		case *goldmark_ast.String:
 			result.Write(current.Value)
 		case *goldmark_ast.CodeSpan:
-			result.WriteString(converter.code_span_text(current))
+			result.WriteString(converter.Code_span_text(current))
 		case *goldmark_ast.AutoLink:
 			result.Write(current.Label(converter.source))
 		case *markdown_macro_node:
 			result.WriteString(current.source)
 		case *extension_ast.TaskCheckBox:
 		default:
-			result.WriteString(converter.plain_text(current))
+			result.WriteString(converter.Plain_text(current))
 		}
 	}
 	return result.String()

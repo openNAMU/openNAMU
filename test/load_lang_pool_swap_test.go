@@ -10,8 +10,8 @@ import (
 )
 
 func Test_load_lang_pool_swap_verified_handoff(t *testing.T) {
-	db_a := load_lang_setup(t, "sqlite")
-	set_other_language(db_a, "en-US")
+	db_a := Load_lang_setup(t, "sqlite")
+	Set_other_language(db_a, "en-US")
 
 	if got := tool.Get_language_shared("language_tag", false); got != "en-US" {
 		t.Fatalf("DB A language = %q, want en-US", got)
@@ -79,10 +79,10 @@ func Test_load_lang_pool_swap_verified_handoff(t *testing.T) {
 }
 
 func Test_load_lang_shared_pool_reuse(t *testing.T) {
-	db := load_lang_setup(t, "sqlite")
+	db := Load_lang_setup(t, "sqlite")
 
 	first := tool.Get_language_shared("language_tag", false)
-	set_other_language(db, "en-US")
+	Set_other_language(db, "en-US")
 	second := tool.Get_language_shared("language_tag", false)
 
 	if first != "ko-KR" || second != "en-US" {

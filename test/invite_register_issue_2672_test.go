@@ -9,8 +9,8 @@ import (
 )
 
 func Test_User_register_post_allows_owner_when_invite_required(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('invite_required', 'on', '')"); err != nil {
 		t.Fatalf("enable invite requirement: %v", err)
@@ -39,8 +39,8 @@ func Test_User_register_post_allows_owner_when_invite_required(t *testing.T) {
 }
 
 func Test_User_register_post_keeps_invite_requirement_for_others(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('invite_required', 'on', '')"); err != nil {
 		t.Fatalf("enable invite requirement: %v", err)

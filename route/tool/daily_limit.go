@@ -56,6 +56,6 @@ func Check_daily_limit(db *sql.DB, ip string, name string) bool {
 	}
 
 	count := 0
-	QueryRow_DB(db, query, []any{&count}, ip, Get_date()+"%")
+	Query_row_DB(db, query, []any{&count}, ip, Get_date()+"%")
 	return count < limit
 }

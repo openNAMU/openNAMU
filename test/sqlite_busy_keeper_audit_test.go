@@ -14,7 +14,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func startKeeperSafe(t *testing.T) {
+func Start_keeper_safe(t *testing.T) {
 	t.Helper()
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("keeper start: %v", err)
@@ -26,7 +26,7 @@ func startKeeperSafe(t *testing.T) {
 	})
 }
 
-func queryOne(t *testing.T, conn *sql.Conn, q string) string {
+func Query_one(t *testing.T, conn *sql.Conn, q string) string {
 	row := conn.QueryRowContext(context.Background(), q)
 	var out string
 	if err := row.Scan(&out); err != nil {
@@ -61,14 +61,14 @@ func Test_keeper_phys_conn_held(t *testing.T) {
 			beforeOpen, stats.OpenConnections, stats.InUse, stats.Idle)
 	}
 
-	_ = queryOne(t, conn, "select 1")
+	_ = Query_one(t, conn, "select 1")
 
 	var one string
 	if serr := db.QueryRow("select 1").Scan(&one); serr != nil {
 		t.Fatalf("separate pool select: %v", serr)
 	}
 
-	_ = queryOne(t, conn, "select 2")
+	_ = Query_one(t, conn, "select 2")
 	conn.Close()
 	stats = db.Stats()
 	if stats.OpenConnections > beforeOpen {
@@ -78,11 +78,11 @@ func Test_keeper_phys_conn_held(t *testing.T) {
 }
 
 func Test_keeper_lifecycle_integrity(t *testing.T) {
-	_, _ = setup_busy_env(t)
-	startKeeperSafe(t)
+	_, _ = Setup_busy_env(t)
+	Start_keeper_safe(t)
 
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	tool.DB_close(seedDB)
 
 	const nWriters, nReaders, iters = 4, 4, 25
@@ -164,7 +164,7 @@ func Test_keeper_lifecycle_integrity(t *testing.T) {
 }
 
 func Test_keeper_stop_restart_safe(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -320,11 +320,11 @@ func Test_keeper_start_failure(t *testing.T) {
 }
 
 func Test_keeper_external_write_lock(t *testing.T) {
-	_, _ = setup_busy_env(t)
-	startKeeperSafe(t)
+	_, _ = Setup_busy_env(t)
+	Start_keeper_safe(t)
 
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	tool.DB_close(seedDB)
 
 	writer1 := tool.DB_connect()
@@ -383,7 +383,7 @@ func Test_keeper_external_write_lock(t *testing.T) {
 }
 
 func Test_keeper_order_independent(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("start 1: %v", err)

@@ -111,7 +111,7 @@ func Get_backlink(raw_data string, markup string) (map[string][]string, int, boo
 		if is_external_macro {
 			ext_host := Normalize_external_host(Clean_link(raw_link))
 			if ext_host != "" {
-				add_external_backlink(backlink_list, raw_link)
+				Add_external_backlink(backlink_list, raw_link)
 				match, err = link_regex.FindNextMatch(match)
 				continue
 			}
@@ -158,7 +158,7 @@ func Backlink_get_markdown_links(raw_data string, backlink_list map[string][]str
 
 		raw_link := Backlink_markdown_unescape(link_match.destination)
 		if external_host := Normalize_external_host(Clean_link(raw_link)); external_host != "" {
-			add_external_backlink(backlink_list, raw_link)
+			Add_external_backlink(backlink_list, raw_link)
 			continue
 		}
 
@@ -277,7 +277,7 @@ func Backlink_markdown_unescape(data string) string {
 	return result.String()
 }
 
-func add_external_backlink(backlink_list map[string][]string, raw_link string) {
+func Add_external_backlink(backlink_list map[string][]string, raw_link string) {
 	cleaned := Clean_link(raw_link)
 	external_host := Normalize_external_host(cleaned)
 	if external_host == "" {
@@ -289,7 +289,7 @@ func add_external_backlink(backlink_list map[string][]string, raw_link string) {
 	}
 }
 
-func add_youtube_macro_backlink(backlink_list map[string][]string, macro_data string) {
+func Add_youtube_macro_backlink(backlink_list map[string][]string, macro_data string) {
 	for _, argument := range Backlink_macromark_split_arguments(macro_data) {
 		argument = strings.TrimSpace(tool.HTML_unescape(argument))
 		if argument == "" {
@@ -341,12 +341,12 @@ func Get_backlink_macromark(raw_data string) (map[string][]string, int, bool) {
 		}
 
 		if macro_name == "ex" {
-			add_external_backlink(backlink_list, target)
+			Add_external_backlink(backlink_list, target)
 			continue
 		}
 
 		if macro_name == "youtube" {
-			add_youtube_macro_backlink(backlink_list, macro_data)
+			Add_youtube_macro_backlink(backlink_list, macro_data)
 			continue
 		}
 
@@ -646,7 +646,7 @@ func Markdown_extract_autolinks(data string, backlink_list map[string][]string) 
 	for err == nil && match != nil {
 		raw_link := match.GroupByNumber(1).String()
 		if ext_host := Normalize_external_host(raw_link); ext_host != "" {
-			add_external_backlink(backlink_list, raw_link)
+			Add_external_backlink(backlink_list, raw_link)
 		}
 		match, err = backlink_autolink_regex.FindNextMatch(match)
 	}

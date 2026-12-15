@@ -90,7 +90,7 @@ func View_user_watch_list(config tool.Config, num string, do_type string) string
 		if page < 1 {
 			page = 1
 		}
-		total_count := bbs_watch_merged_count(db, config.IP)
+		total_count := Bbs_watch_merged_count(db, config.IP)
 		has_next := page*50 < total_count
 		data_html += tool.Get_page_control(db, page, len(data_list), 50, page_url, has_next)
 	} else if api_data.Has_next != nil {

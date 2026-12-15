@@ -33,7 +33,7 @@ func Edit_revert_apply_with_db(db *sql.DB, config tool.Config, doc_name string, 
 
 	data := ""
 	hide := ""
-	exist := tool.QueryRow_DB(
+	exist := tool.Query_row_DB(
 		db,
 		"select data, hide from history where title = ? and id = ?",
 		[]any{&data, &hide},
@@ -58,7 +58,7 @@ func Edit_revert_apply_with_db(db *sql.DB, config tool.Config, doc_name string, 
 	defer backlink_mutex.Unlock()
 
 	var old_data string
-	old_exist := tool.QueryRow_DB(
+	old_exist := tool.Query_row_DB(
 		db,
 		"select data from data where title = ?",
 		[]any{&old_data},

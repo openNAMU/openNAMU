@@ -18,7 +18,7 @@ func Session_middleware() gin.HandlerFunc {
 	secret := os.Getenv("NAMU_SESSION_KEY")
 	if secret == "" {
 		db := DB_connect()
-		QueryRow_DB(db, `select data from other where name = "session_key"`, []any{&secret})
+		Query_row_DB(db, `select data from other where name = "session_key"`, []any{&secret})
 		DB_close(db)
 	}
 	if secret == "" {
@@ -54,8 +54,8 @@ func Is_https(c *gin.Context) bool {
 	if c.Request.TLS != nil {
 		return true
 	}
-	peer, ok := parse_remote_addr(c.Request.RemoteAddr)
-	if !ok || !is_trusted_peer(peer) {
+	peer, ok := Parse_remote_addr(c.Request.RemoteAddr)
+	if !ok || !Is_trusted_peer(peer) {
 		return false
 	}
 	return strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")

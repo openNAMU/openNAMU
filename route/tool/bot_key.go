@@ -154,7 +154,7 @@ func Bot_key_verify(db *sql.DB, key string) (string, bool, bool) {
 
 	hash := Bot_key_hash(secret)
 	data := ""
-	if !QueryRow_DB(
+	if !Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = ? limit 1",
 		[]any{&data},
@@ -243,7 +243,7 @@ func Get_bot_key_list(db *sql.DB, user_id string) []Bot_key_record {
 func Bot_key_revoke(db *sql.DB, user_id string, prefix string) int {
 	if strings.TrimSpace(prefix) != "" {
 		data := ""
-		if !QueryRow_DB(
+		if !Query_row_DB(
 			db,
 			"select data from user_set where id = ? and name = ? limit 1",
 			[]any{&data},

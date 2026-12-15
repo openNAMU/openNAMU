@@ -52,7 +52,7 @@ func Is_image_extension(extension string) bool {
 func Get_file_max_size(db *sql.DB) int {
 	data := "0"
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = 'upload'",
 		[]any{&data},
@@ -67,7 +67,7 @@ func Get_file_max_size_by_extension(db *sql.DB, extension string) int {
 	extension = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(extension), "."))
 	data := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select plus from html_filter where kind = 'extension' and html = ? limit 1",
 		[]any{&data},
@@ -89,7 +89,7 @@ func Get_file_max_size_by_extension(db *sql.DB, extension string) int {
 func Get_file_main_dir(db *sql.DB) string {
 	data := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = 'image_where'",
 		[]any{&data},

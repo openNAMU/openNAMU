@@ -12,7 +12,7 @@ import (
 func Test_make_sitemap_removes_stale_files(t *testing.T) {
 	t.Chdir(t.TempDir())
 	db := Create_sitemap_db(t)
-	set_test_setting(db, t, "domain", "wiki.example.org")
+	Set_test_setting(db, t, "domain", "wiki.example.org")
 
 	for _, name := range []string{"sitemap_1.xml", "sitemap_2.xml"} {
 		if err := os.WriteFile(name, []byte("<urlset><url><loc>stale</loc></url></urlset>"), 0644); err != nil {
@@ -55,7 +55,7 @@ func Test_make_sitemap_removes_stale_files(t *testing.T) {
 func Test_make_sitemap_reports_remove_error(t *testing.T) {
 	t.Chdir(t.TempDir())
 	db := Create_sitemap_db(t)
-	set_test_setting(db, t, "domain", "wiki.example.org")
+	Set_test_setting(db, t, "domain", "wiki.example.org")
 
 	if err := os.Mkdir("sitemap_1.xml", 0755); err != nil {
 		t.Fatalf("create sitemap_1.xml directory: %v", err)

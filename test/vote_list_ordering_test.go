@@ -8,17 +8,17 @@ import (
 	"opennamu/route/tool"
 )
 
-func vote_list_api_call(t *testing.T, num string, set_type string) route.Api_vote_list_result {
+func Vote_list_api_call(t *testing.T, num string, set_type string) route.Api_vote_list_result {
 	t.Helper()
 	result, _ := route.Api_vote_list(tool.Config{IP: "admin_ip", Session: &emptySession{}}, set_type, num)
 	return result
 }
 
-func platform_turso_ok() bool { return tool.Turso_platform_supported() }
+func Platform_turso_ok() bool { return tool.Turso_platform_supported() }
 
 func Test_vote_list_ordering_regression(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	order := []int{2, 10, 1, 11, 3, 60, 50, 51, 49, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15}
 	for i := 16; i <= 60; i++ {
@@ -88,7 +88,7 @@ func Test_vote_list_ordering_regression(t *testing.T) {
 	page := 1
 	total_open := 0
 	for {
-		result := vote_list_api_call(t, fmt.Sprintf("%d", page), "open")
+		result := Vote_list_api_call(t, fmt.Sprintf("%d", page), "open")
 		list := result.Data
 		has_next := result.Has_next
 
@@ -136,7 +136,7 @@ func Test_vote_list_ordering_regression(t *testing.T) {
 		}
 	}
 
-	first := vote_list_api_call(t, "1", "open")
+	first := Vote_list_api_call(t, "1", "open")
 	first_list := first.Data
 	pos2, pos10 := -1, -1
 	for i, row := range first_list {
@@ -152,7 +152,7 @@ func Test_vote_list_ordering_regression(t *testing.T) {
 			pos2, pos10)
 	}
 
-	result := vote_list_api_call(t, "1", "close")
+	result := Vote_list_api_call(t, "1", "close")
 	close_list := result.Data
 	for i := 1; i < len(close_list); i++ {
 		var a, b int
@@ -165,11 +165,11 @@ func Test_vote_list_ordering_regression(t *testing.T) {
 }
 
 func Test_vote_list_ordering_turso(t *testing.T) {
-	if !platform_turso_ok() {
+	if !Platform_turso_ok() {
 		t.Skip("turso unsupported platform")
 	}
-	db := audit_setup(t, "turso")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "turso")
+	Audit_seed_auth(db, t)
 
 	for _, id := range []int{2, 10, 1, 3, 9, 60} {
 		vote_type := "open"
@@ -181,7 +181,7 @@ func Test_vote_list_ordering_turso(t *testing.T) {
 		}
 	}
 
-	result := vote_list_api_call(t, "1", "open")
+	result := Vote_list_api_call(t, "1", "open")
 	list := result.Data
 	if len(list) < 2 {
 		t.Fatalf("turso vote list rows=%d", len(list))

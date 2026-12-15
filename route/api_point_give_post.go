@@ -33,7 +33,7 @@ func Api_point_give_post(config tool.Config, user_name string, amount string) (A
 	}
 
 	existing_id := ""
-	if !tool.QueryRow_DB(db, "select id from user_set where id = ? and name = 'pw' limit 1", []any{&existing_id}, user_name) {
+	if !tool.Query_row_DB(db, "select id from user_set where id = ? and name = 'pw' limit 1", []any{&existing_id}, user_name) {
 		return return_data, tool.Api_error_general("user not found")
 	}
 

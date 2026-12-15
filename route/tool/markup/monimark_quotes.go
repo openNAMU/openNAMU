@@ -2,7 +2,7 @@ package markup
 
 import "strings"
 
-func monimark_five_quotes(data string) string {
+func Monimark_five_quotes(data string) string {
 	marker := strings.Repeat("'", 5)
 
 	var builder strings.Builder

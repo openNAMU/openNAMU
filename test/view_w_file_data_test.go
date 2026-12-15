@@ -39,13 +39,13 @@ func Setup_file_data_test_db(t *testing.T) (*sql.DB, string) {
 	return db, img_dir
 }
 
-func fileStoragePath(file_name string) string {
+func File_storage_path(file_name string) string {
 	extension := strings.TrimPrefix(strings.ToLower(filepath.Ext(file_name)), ".")
 	base_name := strings.TrimSuffix(file_name, filepath.Ext(file_name))
 	return tool.File_name_to_dir(base_name, extension)
 }
 
-func pngBytes(t *testing.T, w, h int) []byte {
+func Png_bytes(t *testing.T, w, h int) []byte {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
@@ -54,7 +54,7 @@ func pngBytes(t *testing.T, w, h int) []byte {
 	return buf.Bytes()
 }
 
-func jpegBytes(t *testing.T, w, h int) []byte {
+func Jpeg_bytes(t *testing.T, w, h int) []byte {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
@@ -72,7 +72,7 @@ func Test_view_w_file_data(t *testing.T) {
 			t.Fatalf("insert doc %q: %v", docName, err)
 		}
 		if content != nil {
-			path := filepath.Join(imgDir, fileStoragePath(strings.TrimPrefix(docName, "file:")))
+			path := filepath.Join(imgDir, File_storage_path(strings.TrimPrefix(docName, "file:")))
 			if err := os.WriteFile(path, content, 0644); err != nil {
 				t.Fatalf("write file for %q: %v", docName, err)
 			}
@@ -158,7 +158,7 @@ func Test_view_w_file_data(t *testing.T) {
 		}
 	}
 
-	createFileDoc("file:Photo.png", "png body", pngBytes(t, 100, 50))
+	createFileDoc("file:Photo.png", "png body", Png_bytes(t, 100, 50))
 	checkImage("file:Photo.png")
 	if !strings.Contains(route.View_w_file_data(db, "file:Photo.png"), "100x50") {
 		t.Fatalf("Photo.png: expected resolution 100x50")
@@ -167,7 +167,7 @@ func Test_view_w_file_data(t *testing.T) {
 		t.Fatalf("Photo.png: unexpected Vector for a decodable image")
 	}
 
-	createFileDoc("file:Photo.jpg", "jpg body", jpegBytes(t, 100, 50))
+	createFileDoc("file:Photo.jpg", "jpg body", Jpeg_bytes(t, 100, 50))
 	checkImage("file:Photo.jpg")
 	if !strings.Contains(route.View_w_file_data(db, "file:Photo.jpg"), "100x50") {
 		t.Fatalf("Photo.jpg: expected resolution 100x50")
@@ -185,7 +185,7 @@ func Test_view_w_file_data(t *testing.T) {
 		t.Fatalf("Photo.webp: expected Vector for an undecodable image")
 	}
 
-	createFileDoc("file:CapPhoto.JPG", "jpg body", jpegBytes(t, 100, 50))
+	createFileDoc("file:CapPhoto.JPG", "jpg body", Jpeg_bytes(t, 100, 50))
 	checkImage("file:CapPhoto.JPG")
 	if !strings.Contains(route.View_w_file_data(db, "file:CapPhoto.JPG"), "100x50") {
 		t.Fatalf("CapPhoto.JPG: expected resolution 100x50 (case normalization)")

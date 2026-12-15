@@ -9,13 +9,13 @@ import (
 )
 
 func Test_Api_bbs_w_comment_page_preserves_offset(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	const board_id = "43"
-	bbs_comment_seed_board(db, t, board_id, "1", "topic", "admin_ip")
+	Bbs_comment_seed_board(db, t, board_id, "1", "topic", "admin_ip")
 	for comment_number := 1; comment_number <= 52; comment_number++ {
-		bbs_comment_seed_parent(db, t, board_id, "1", strconv.Itoa(comment_number), "admin_ip")
+		Bbs_comment_seed_parent(db, t, board_id, "1", strconv.Itoa(comment_number), "admin_ip")
 	}
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
@@ -30,11 +30,11 @@ func Test_Api_bbs_w_comment_page_preserves_offset(t *testing.T) {
 }
 
 func Test_Api_bbs_w_comment_traversal_preserves_nested_branch_order(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	const board_id = "44"
-	bbs_comment_seed_board(db, t, board_id, "1", "topic", "admin_ip")
+	Bbs_comment_seed_board(db, t, board_id, "1", "topic", "admin_ip")
 	for _, comment := range []struct {
 		parent_id   string
 		parent_code string
@@ -50,7 +50,7 @@ func Test_Api_bbs_w_comment_traversal_preserves_nested_branch_order(t *testing.T
 		{parent_id: board_id + "-1", parent_code: "2", code: "2"},
 		{parent_id: board_id + "-1-2", parent_code: "2", code: "1"},
 	} {
-		bbs_comment_seed_parent(db, t, comment.parent_id, comment.parent_code, comment.code, "admin_ip")
+		Bbs_comment_seed_parent(db, t, comment.parent_id, comment.parent_code, comment.code, "admin_ip")
 	}
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values ('blind', '1', ?, 'O')`, board_id+"-1-1-1"); err != nil {
 		t.Fatalf("seed blind nested comment: %v", err)
@@ -87,14 +87,14 @@ func Test_Api_bbs_w_comment_traversal_preserves_nested_branch_order(t *testing.T
 }
 
 func Test_Api_bbs_w_comment_traversal_is_depth_first(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	const board_id = "42"
-	bbs_comment_seed_board(db, t, board_id, "1", "topic", "admin_ip")
-	bbs_comment_seed_parent(db, t, board_id, "1", "1", "admin_ip")
-	bbs_comment_seed_parent(db, t, board_id+"-1", "1", "1", "admin_ip")
-	bbs_comment_seed_parent(db, t, board_id, "1", "2", "admin_ip")
+	Bbs_comment_seed_board(db, t, board_id, "1", "topic", "admin_ip")
+	Bbs_comment_seed_parent(db, t, board_id, "1", "1", "admin_ip")
+	Bbs_comment_seed_parent(db, t, board_id+"-1", "1", "1", "admin_ip")
+	Bbs_comment_seed_parent(db, t, board_id, "1", "2", "admin_ip")
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	one := route.Api_bbs_w_comment_one(config, true, "", board_id+"-1-1")

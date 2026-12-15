@@ -12,7 +12,7 @@ func Test_api_edit_delete_multiple_post_preserves_original_name(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		backend := backend
 		t.Run(backend, func(t *testing.T) {
-			db := setup_delete_db(t, backend)
+			db := Setup_delete_db(t, backend)
 			defer tool.DB_close(db)
 
 			exec := func(q string, args ...any) {
@@ -33,39 +33,39 @@ func Test_api_edit_delete_multiple_post_preserves_original_name(t *testing.T) {
 				t.Fatalf("multiple delete error %v, want ok", api_err)
 			}
 
-			if doc_exists(db, " DocA", t) {
+			if Doc_exists(db, " DocA", t) {
 				t.Errorf("' DocA' should be deleted but still exists")
 			}
-			if !doc_exists(db, "DocA", t) {
+			if !Doc_exists(db, "DocA", t) {
 				t.Errorf("'DocA' was deleted by mistake; only ' DocA' (leading space) was requested (TrimSpace bug)")
 			}
-			if doc_exists(db, " Bar", t) {
+			if Doc_exists(db, " Bar", t) {
 				t.Errorf("' Bar' should be deleted but still exists")
 			}
-			if !doc_exists(db, "Bar", t) {
+			if !Doc_exists(db, "Bar", t) {
 				t.Errorf("'Bar' was deleted by mistake; only ' Bar' (leading space) was requested (TrimSpace bug)")
 			}
 		})
 	}
 }
 
-func setup_delete_db(t *testing.T, backend string) *sql.DB {
+func Setup_delete_db(t *testing.T, backend string) *sql.DB {
 	t.Helper()
 	switch backend {
 	case "sqlite":
-		db := audit_setup(t, "sqlite")
-		audit_seed_auth(db, t)
+		db := Audit_setup(t, "sqlite")
+		Audit_seed_auth(db, t)
 		return db
 	case "turso":
 		if !tool.Turso_platform_supported() {
 			t.Skip("turso unsupported platform")
 		}
-		db := audit_setup(t, "turso")
-		audit_seed_auth(db, t)
+		db := Audit_setup(t, "turso")
+		Audit_seed_auth(db, t)
 		return db
 	case "mysql":
 
-		db, _ := mysql_audit_setup(t)
+		db, _ := Mysql_audit_setup(t)
 		return db
 	default:
 		t.Fatalf("unknown backend: %q", backend)
@@ -73,7 +73,7 @@ func setup_delete_db(t *testing.T, backend string) *sql.DB {
 	}
 }
 
-func doc_exists(db *sql.DB, title string, t *testing.T) bool {
+func Doc_exists(db *sql.DB, title string, t *testing.T) bool {
 	var c int
 	if err := db.QueryRow("select count(*) from data where title = ?", title).Scan(&c); err != nil {
 		t.Fatalf("doc_exists %q: %v", title, err)

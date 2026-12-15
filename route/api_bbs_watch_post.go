@@ -25,7 +25,7 @@ func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) *too
 	defer tool.DB_close(db)
 
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},

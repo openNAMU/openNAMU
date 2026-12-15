@@ -79,7 +79,7 @@ func Get_use_skin_name_session(db *sql.DB, ip string, session sessions.Session) 
 
 	user_skin_name := ""
 	if !IP_or_user(ip) {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from user_set where name = \"skin\" and id = ?",
 			[]any{&user_skin_name},
@@ -94,7 +94,7 @@ func Get_use_skin_name_session(db *sql.DB, ip string, session sessions.Session) 
 	}
 
 	if user_skin_name == "" {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from other where name = \"skin\"",
 			[]any{&user_skin_name},
@@ -441,7 +441,7 @@ func Get_error_page(db *sql.DB, config Config, error_name string) string {
 		data = Get_language(db, "invite_error", true)
 	case "password too short":
 		password_length_limit := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = 'password_min_length'`,
 			[]any{&password_length_limit},
@@ -483,7 +483,7 @@ func Get_error_page(db *sql.DB, config Config, error_name string) string {
 		data = Get_language(db, "file_extension_error", true) + ` <a href="/filter/extension_filter">(` + Get_language(db, "extension_filter_list", true) + `)</a>`
 	case "file too large":
 		file_max := "2"
-		QueryRow_DB(db, `select data from other where name = 'upload'`, []any{&file_max})
+		Query_row_DB(db, `select data from other where name = 'upload'`, []any{&file_max})
 		if file_max == "" {
 			file_max = "2"
 		}
@@ -583,25 +583,25 @@ func Get_editor_ui(db *sql.DB, config Config, data string, do_type string, add_o
 
 	switch do_type {
 	case "edit":
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "edit_help"`,
 			[]any{&help_text},
 		)
 	case "bbs":
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "bbs_help"`,
 			[]any{&help_text},
 		)
 	case "bbs_comment":
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "bbs_comment_help"`,
 			[]any{&help_text},
 		)
 	default:
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "topic_text"`,
 			[]any{&help_text},
@@ -739,7 +739,7 @@ func Get_editor_ui(db *sql.DB, config Config, data string, do_type string, add_o
 
 func Get_markup_select_ui(db *sql.DB, config Config, doc_name string, markup string, add_on string, disable string) string {
 	default_markup := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "markup"`,
 		[]any{&default_markup},
@@ -747,7 +747,7 @@ func Get_markup_select_ui(db *sql.DB, config Config, doc_name string, markup str
 
 	markup_load := markup
 	if markup == "" {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select set_data from data_set where doc_name = ? and set_name = 'document_markup'`,
 			[]any{&markup_load},
@@ -846,7 +846,7 @@ func Get_IP_warning_ui(db *sql.DB, config Config) string {
 	if IP_or_user(config.IP) {
 		text_db := ""
 
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "no_login_warning"`,
 			[]any{&text_db},
@@ -895,7 +895,7 @@ func Get_editor_button_ui(db *sql.DB) string {
 func Get_edit_check_box_ui(db *sql.DB) string {
 	cccb_text := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "copyright_checkbox_text"`,
 		[]any{&cccb_text},
@@ -915,7 +915,7 @@ func Get_edit_check_box_ui(db *sql.DB) string {
 func Get_edit_bottom_text_ui(db *sql.DB, do_type string) string {
 	b_text := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "edit_bottom_text"`,
 		[]any{&b_text},
@@ -925,25 +925,25 @@ func Get_edit_bottom_text_ui(db *sql.DB, do_type string) string {
 
 	switch do_type {
 	case "edit":
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "edit_only_bottom_text"`,
 			[]any{&db_data},
 		)
 	case "move":
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "move_bottom_text"`,
 			[]any{&db_data},
 		)
 	case "delete":
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "delete_bottom_text"`,
 			[]any{&db_data},
 		)
 	default:
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "revert_bottom_text"`,
 			[]any{&db_data},

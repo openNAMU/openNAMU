@@ -52,7 +52,7 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 	}
 
 	var rc_count int
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		rc_count_query,
 		[]any{&rc_count},
@@ -123,7 +123,7 @@ func Api_list_recent_change(config tool.Config, set_type string, limit string, n
 		leng := ""
 		hide := ""
 		type_data := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select date, ip, send, leng, hide, type from history where id = ? and title = ?",
 			[]any{&date, &ip, &send, &leng, &hide, &type_data},

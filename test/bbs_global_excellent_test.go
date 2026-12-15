@@ -20,7 +20,7 @@ import (
 func Test_Api_bbs_global_excellent_ranking_exclusion_and_cleanup(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 			for _, threshold_case := range []struct {
@@ -155,7 +155,7 @@ func Test_Api_bbs_global_excellent_ranking_exclusion_and_cleanup(t *testing.T) {
 func Test_Api_bbs_global_excellent_visibility_and_pagination(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Bbs_global_excellent_seed_threshold(t, db, "5")
 			Bbs_global_excellent_seed_permission_group(t, db, "excellent_member_group", "view", "bbs_use")
@@ -230,7 +230,7 @@ func Test_Api_bbs_global_excellent_visibility_and_pagination(t *testing.T) {
 func Test_bbs_global_excellent_concurrent_explicit_exclusion_is_idempotent(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Bbs_global_excellent_seed_board(t, db, "501", "normal", "")
 			Bbs_global_excellent_seed_post(t, db, "501", "1", "concurrent moderation target", "admin_ip", 6, 0, false, false)
@@ -264,7 +264,7 @@ func Test_bbs_global_excellent_concurrent_explicit_exclusion_is_idempotent(t *te
 }
 
 func Test_bbs_global_excellent_registered_http_routes_and_management_form(t *testing.T) {
-	db := new_record_db(t, "sqlite")
+	db := New_record_db(t, "sqlite")
 	defer tool.DB_close(db)
 	Bbs_global_excellent_seed_board(t, db, "811", "normal", "")
 	Bbs_global_excellent_seed_post(t, db, "811", "1", "HTTP recommended <post>", "admin_ip", 8, 0, false, false)

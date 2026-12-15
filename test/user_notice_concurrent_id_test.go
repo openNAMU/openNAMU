@@ -23,10 +23,10 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 		}
 
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 
-			ensure_other_ver_row(db, t)
+			Ensure_other_ver_row(db, t)
 
 			target := "notice_conc_target"
 			const workers = 32
@@ -52,8 +52,8 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 
 			wg.Wait()
 			elapsed := time.Since(start)
-			count := notice_count(db, target)
-			dup_ids := duplicate_notice_ids(db, target)
+			count := Notice_count(db, target)
+			dup_ids := Duplicate_notice_ids(db, target)
 			panics := atomic.LoadInt64(&panic_count)
 
 			t.Logf(
@@ -77,7 +77,7 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 			}
 
 			var first_id string
-			if tool.QueryRow_DB(
+			if tool.Query_row_DB(
 				db,
 				"select id from user_notice where name = ? order by id + 0 asc limit 1",
 				[]any{&first_id},
@@ -90,7 +90,7 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 				if api_err != nil {
 					response = string(api_err.Status)
 				}
-				after_delete := notice_count(db, target)
+				after_delete := Notice_count(db, target)
 
 				t.Logf(
 					"backend=%s delete_one id=%s before=%d after=%d response=%q",
@@ -114,7 +114,7 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 				}
 
 				var remaining int
-				_ = tool.QueryRow_DB(
+				_ = tool.Query_row_DB(
 					db,
 					"select count(*) from user_notice where name = ? and id = ?",
 					[]any{&remaining},
@@ -129,11 +129,11 @@ func Test_user_notice_concurrent_id_allocation(t *testing.T) {
 	}
 }
 
-func ensure_other_ver_row(db *sql.DB, t *testing.T) {
+func Ensure_other_ver_row(db *sql.DB, t *testing.T) {
 	t.Helper()
 
 	var count int
-	exists := tool.QueryRow_DB(
+	exists := tool.Query_row_DB(
 		db,
 		"select count(*) from other where name = 'ver'",
 		[]any{&count},
@@ -146,7 +146,7 @@ func ensure_other_ver_row(db *sql.DB, t *testing.T) {
 	}
 }
 
-func duplicate_notice_ids(db *sql.DB, name string) []string {
+func Duplicate_notice_ids(db *sql.DB, name string) []string {
 	rows, err := db.Query(
 		"select id, count(*) from user_notice where name = ? group by id having count(*) > 1",
 		name,

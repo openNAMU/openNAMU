@@ -87,7 +87,7 @@ func File_upload_store_db(config tool.Config, db *sql.DB, doc_name string, file_
 			if old_doc_exists {
 
 				old_doc_data := ""
-				tool.QueryRow_DB(tx, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
+				tool.Query_row_DB(tx, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
 				tool.Do_add_history(tx, doc_name, old_doc_data, tool.Get_time(), config.IP, "", "0", "upload", "")
 				return nil
 			}
@@ -159,7 +159,7 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 
 	doc_name := "file:" + file_name + "." + file_ext
 	var old_doc_name string
-	old_doc_exists := tool.QueryRow_DB(db, "select title from data where title = ?", []any{&old_doc_name}, doc_name)
+	old_doc_exists := tool.Query_row_DB(db, "select title from data where title = ?", []any{&old_doc_name}, doc_name)
 	if old_doc_exists && !replace {
 		return return_value, tool.Api_error_general("already exist")
 	} else if old_doc_exists && !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
@@ -238,7 +238,7 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 	if old_doc_exists {
 
 		old_doc_data := ""
-		tool.QueryRow_DB(db, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
+		tool.Query_row_DB(db, "select data from data where title = ?", []any{&old_doc_data}, doc_name)
 		tool.Do_add_history(db, doc_name, old_doc_data, tool.Get_time(), config.IP, "", "0", "upload", "")
 
 		return_value.Response = tool.Api_status_ok

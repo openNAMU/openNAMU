@@ -30,7 +30,7 @@ type search_index_recovery_state struct {
 	next_retry         time.Time
 }
 
-func search_index_close(index bleve.Index) (close_err error, panicked bool) {
+func Search_index_close(index bleve.Index) (close_err error, panicked bool) {
 	if index == nil {
 		return nil, false
 	}
@@ -43,7 +43,7 @@ func search_index_close(index bleve.Index) (close_err error, panicked bool) {
 	return index.Close(), false
 }
 
-func search_index_attempt(attempt func() error) (attempt_err error) {
+func Search_index_attempt(attempt func() error) (attempt_err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			attempt_err = fmt.Errorf("index recovery panic: %v", recovered)
@@ -52,7 +52,7 @@ func search_index_attempt(attempt func() error) (attempt_err error) {
 	return attempt()
 }
 
-func (state *search_index_recovery_state) schedule(index_name string, reason string, attempt func() error) {
+func (state *search_index_recovery_state) Schedule(index_name string, reason string, attempt func() error) {
 	state.mu.Lock()
 	if state.running || time.Now().Before(state.next_retry) {
 		state.mu.Unlock()
@@ -66,7 +66,7 @@ func (state *search_index_recovery_state) schedule(index_name string, reason str
 	go func() {
 		started_at := time.Now()
 		log.Printf("[SEARCH] %s recovery started: %s", index_name, reason)
-		err := search_index_attempt(attempt)
+		err := Search_index_attempt(attempt)
 		if err == nil && state.force_rebuild.Load() {
 			err = errors.New("a requested full index rebuild is still pending")
 		}
@@ -96,12 +96,12 @@ func (state *search_index_recovery_state) schedule(index_name string, reason str
 
 		log.Printf("[SEARCH] %s recovery failed after %s: %v; retrying in %s", index_name, duration.Round(time.Millisecond), err, delay)
 		time.AfterFunc(delay, func() {
-			state.schedule(index_name, "scheduled retry", attempt)
+			state.Schedule(index_name, "scheduled retry", attempt)
 		})
 	}()
 }
 
-func search_index_version_matches(version_file string, expected_version string) (bool, error) {
+func Search_index_version_matches(version_file string, expected_version string) (bool, error) {
 	info, err := os.Lstat(version_file)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
@@ -119,14 +119,14 @@ func search_index_version_matches(version_file string, expected_version string) 
 	return string(data) == expected_version, nil
 }
 
-func search_index_cleanup_staging(path string) error {
+func Search_index_cleanup_staging(path string) error {
 	if err := os.RemoveAll(path); err != nil {
 		return fmt.Errorf("remove abandoned index staging directory %q: %w", path, err)
 	}
 	return nil
 }
 
-func search_index_cleanup_version_staging(version_file string) error {
+func Search_index_cleanup_version_staging(version_file string) error {
 	staged_path := version_file + ".tmp"
 	if err := os.Remove(staged_path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove abandoned staged version %q: %w", staged_path, err)
@@ -134,14 +134,14 @@ func search_index_cleanup_version_staging(version_file string) error {
 	return nil
 }
 
-func search_index_invalidate_version(version_file string) error {
+func Search_index_invalidate_version(version_file string) error {
 	if err := os.Remove(version_file); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("invalidate index version marker %q: %w", version_file, err)
 	}
 	return nil
 }
 
-func search_index_open(path string) (bleve.Index, error) {
+func Search_index_open_path(path string) (bleve.Index, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		if _, lstat_err := os.Lstat(path); lstat_err == nil {
@@ -175,7 +175,7 @@ func search_index_open(path string) (bleve.Index, error) {
 	return bleve.Open(path)
 }
 
-func search_index_validate(index bleve.Index) error {
+func Search_index_validate(index bleve.Index) error {
 	if index == nil {
 		return errors.New("index handle is nil")
 	}
@@ -187,19 +187,19 @@ func search_index_validate(index bleve.Index) error {
 	return err
 }
 
-func search_index_open_valid(path string) (bleve.Index, error) {
-	index, err := search_index_open(path)
+func Search_index_open_valid(path string) (bleve.Index, error) {
+	index, err := Search_index_open_path(path)
 	if err != nil {
 		return nil, err
 	}
-	if err := search_index_validate(index); err != nil {
+	if err := Search_index_validate(index); err != nil {
 		close_err := index.Close()
 		return nil, errors.Join(err, close_err)
 	}
 	return index, nil
 }
 
-func search_index_missing_or_corrupt(err error) bool {
+func Search_index_missing_or_corrupt(err error) bool {
 	return errors.Is(err, bleve.ErrorIndexPathDoesNotExist) ||
 		errors.Is(err, bleve.ErrorIndexMetaMissing) ||
 		errors.Is(err, bleve.ErrorIndexMetaCorrupt) ||
@@ -207,7 +207,7 @@ func search_index_missing_or_corrupt(err error) bool {
 		errors.Is(err, bleve.ErrorUnknownIndexType)
 }
 
-func search_index_stage_version(version_file string, version string) (string, error) {
+func Search_index_stage_version(version_file string, version string) (string, error) {
 	staged_path := version_file + ".tmp"
 	if err := os.Remove(staged_path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Errorf("remove stale staged version %q: %w", staged_path, err)
@@ -234,7 +234,7 @@ func search_index_stage_version(version_file string, version string) (string, er
 	return staged_path, nil
 }
 
-func search_index_restore_previous(index_directory string, version_file string) error {
+func Search_index_restore_previous(index_directory string, version_file string) error {
 	if _, err := os.Lstat(index_directory); err == nil {
 		return nil
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -250,9 +250,9 @@ func search_index_restore_previous(index_directory string, version_file string) 
 		if strings.HasSuffix(previous_directory, ".version") {
 			continue
 		}
-		index, err := search_index_open_valid(previous_directory)
+		index, err := Search_index_open_valid(previous_directory)
 		if err != nil {
-			if search_index_missing_or_corrupt(err) {
+			if Search_index_missing_or_corrupt(err) {
 				continue
 			}
 			return fmt.Errorf("inspect interrupted index backup %q: %w", previous_directory, err)
@@ -278,8 +278,8 @@ func search_index_restore_previous(index_directory string, version_file string) 
 	return nil
 }
 
-func search_index_install(index_directory string, version_file string, temporary_directory string, version string) (bleve.Index, error) {
-	staged_version, err := search_index_stage_version(version_file, version)
+func Search_index_install(index_directory string, version_file string, temporary_directory string, version string) (bleve.Index, error) {
+	staged_version, err := Search_index_stage_version(version_file, version)
 	if err != nil {
 		return nil, err
 	}
@@ -354,7 +354,7 @@ func search_index_install(index_directory string, version_file string, temporary
 	}
 	staged_version_installed = true
 
-	index, err := search_index_open_valid(index_directory)
+	index, err := Search_index_open_valid(index_directory)
 	if err != nil {
 		return nil, rollback(fmt.Errorf("reopen replacement index: %w", err))
 	}
@@ -372,7 +372,7 @@ func search_index_install(index_directory string, version_file string, temporary
 	return index, nil
 }
 
-func search_index_cleanup_previous(index_directory string) {
+func Search_index_cleanup_previous(index_directory string) {
 	previous_directories, err := filepath.Glob(index_directory + ".previous-*")
 	if err != nil {
 		log.Printf("[SEARCH] list previous index backups failed: %v", err)

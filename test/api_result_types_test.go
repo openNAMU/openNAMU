@@ -8,7 +8,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func assert_json_equal(t *testing.T, got any, want string) {
+func Assert_json_equal(t *testing.T, got any, want string) {
 	t.Helper()
 
 	got_bytes, err := json.Marshal(got)
@@ -37,36 +37,36 @@ func assert_json_equal(t *testing.T, got any, want string) {
 }
 
 func Test_Api_file_result_json_shape(t *testing.T) {
-	assert_json_equal(t,
+	Assert_json_equal(t,
 		route.Api_file_upload_result{Response: tool.Api_status_ok, Doc_name: "file:Photo.png"},
 		`{"response":"ok","data":"file:Photo.png"}`)
 
-	assert_json_equal(t,
+	Assert_json_equal(t,
 		route.Api_file_delete_result{Response: tool.Api_status_ok},
 		`{"response":"ok"}`)
 
-	assert_json_equal(t,
+	Assert_json_equal(t,
 		route.Api_file_rename_result{Response: tool.Api_status_ok, Doc_name: "file:New.png"},
 		`{"response":"ok","data":"file:New.png"}`)
 }
 
 func Test_Api_error_response_json_shape(t *testing.T) {
-	assert_json_equal(t,
+	Assert_json_equal(t,
 		tool.Api_error_require_auth("").To_response(),
 		`{"response":"require auth"}`)
 
-	assert_json_equal(t,
+	Assert_json_equal(t,
 		tool.Api_error_general("invalid data").To_response(),
 		`{"response":"error","data":"invalid data"}`)
 
-	assert_json_equal(t,
+	Assert_json_equal(t,
 		tool.Api_error_not_exist("").To_response(),
 		`{"response":"not exist"}`)
 }
 
 func Test_Api_image_exist_json_shape(t *testing.T) {
-	assert_json_equal(t, route.Api_image_exist_result{Exist: "1"}, `{"exist":"1"}`)
-	assert_json_equal(t, route.Api_image_exist_result{}, `{}`)
+	Assert_json_equal(t, route.Api_image_exist_result{Exist: "1"}, `{"exist":"1"}`)
+	Assert_json_equal(t, route.Api_image_exist_result{}, `{}`)
 
 	if !(route.Api_image_exist_result{Exist: "1"}).Exists() {
 		t.Fatal("exist=1 must report true")

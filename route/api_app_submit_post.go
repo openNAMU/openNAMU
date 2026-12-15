@@ -24,7 +24,7 @@ func App_submit_action(db *sql.DB, config tool.Config, user_id string, approve b
 	}
 
 	raw := ""
-	if !tool.QueryRow_DB(db, "select data from user_set where id = ? and name = 'application'", []any{&raw}, user_id) {
+	if !tool.Query_row_DB(db, "select data from user_set where id = ? and name = 'application'", []any{&raw}, user_id) {
 		return false
 	}
 	application := map[string]string{}

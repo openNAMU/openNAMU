@@ -28,7 +28,7 @@ func Api_vote_view(config tool.Config, set_id string) (Api_vote_view_result, *to
 	data := ""
 	type_str := ""
 
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		`select name, subject, data, type from vote where id = ? and user = ""`,
 		[]any{&name, &subject, &data, &type_str},
@@ -40,7 +40,7 @@ func Api_vote_view(config tool.Config, set_id string) (Api_vote_view_result, *to
 	}
 
 	end_date := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		`select data from vote where id = ? and name = "end_date" and type = "option"`,
 		[]any{&end_date},

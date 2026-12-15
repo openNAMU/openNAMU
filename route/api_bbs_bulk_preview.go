@@ -50,7 +50,7 @@ func Api_bbs_bulk_preview(config tool.Config, options Bbs_bulk_options) (Bbs_bul
 	}
 	if options.SelectAll {
 		total := 0
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select count(*) from bbs_data where set_id = ? and set_name = 'title'",
 			[]any{&total},
@@ -105,7 +105,7 @@ func Bbs_bulk_permission_error(db *sql.DB, config tool.Config, action string, se
 func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_options, rows []Bbs_bulk_row) []Bbs_bulk_row {
 	next_code := 1
 	last_code := "0"
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_code from bbs_data where set_id = ? and set_name = 'title' order by set_code + 0 desc limit 1",
 		[]any{&last_code},
@@ -145,7 +145,7 @@ func Bbs_bulk_assign_move(db *sql.DB, config tool.Config, options Bbs_bulk_optio
 		}
 
 		document := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = 'document' and set_id = ? and set_code = ?",
 			[]any{&document},
@@ -190,7 +190,7 @@ func Bbs_bulk_row_make(db *sql.DB, config tool.Config, options Bbs_bulk_options,
 	row := Bbs_bulk_row{Code: code}
 
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -205,7 +205,7 @@ func Bbs_bulk_row_make(db *sql.DB, config tool.Config, options Bbs_bulk_options,
 	row.New_title = Bbs_bulk_replace_title(title, options)
 
 	prefix := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'prefix' and set_id = ? and set_code = ?",
 		[]any{&prefix},
@@ -256,7 +256,7 @@ func Bbs_bulk_row_make(db *sql.DB, config tool.Config, options Bbs_bulk_options,
 
 func Bbs_bulk_value_exists(db *sql.DB, set_id string, code string, name string) bool {
 	value := ""
-	exists := tool.QueryRow_DB(
+	exists := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = ? and set_id = ? and set_code = ?",
 		[]any{&value},

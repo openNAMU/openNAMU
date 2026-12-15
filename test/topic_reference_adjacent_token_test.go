@@ -202,7 +202,7 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 			})
 
 			notify_case := func(seed func(db *sql.DB, t *testing.T), data, topic_num, set_id, do_type string, wants map[string]int) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				seed(db, t)
@@ -218,12 +218,12 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 					do_type,
 				)
 
-				assert_notice_counts(db, t, wants)
+				Assert_notice_counts(db, t, wants)
 			}
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
 			}, "#1 #2", "1", "100", "bbs", map[string]int{
 				"ref_user_1": 1,
 				"ref_user_2": 1,
@@ -231,9 +231,9 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "3", "ref_user_3")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "3", "ref_user_3")
 			}, "#1 #2 #3", "1", "100", "bbs", map[string]int{
 				"ref_user_1": 1,
 				"ref_user_2": 1,
@@ -241,39 +241,39 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
 			}, "#1  #2", "1", "100", "bbs", map[string]int{
 				"ref_user_1": 1,
 				"ref_user_2": 1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
 			}, "#1\n#2", "1", "100", "bbs", map[string]int{
 				"ref_user_1": 1,
 				"ref_user_2": 1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_1")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_2")
 			}, " #1 #2 ", "1", "100", "bbs", map[string]int{
 				"ref_user_1": 1,
 				"ref_user_2": 1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "same_ref_user")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "same_ref_user")
 			}, "#1 first #1 second", "1", "100", "bbs", map[string]int{
 				"same_ref_user": 1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_a")
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_b")
-				reference_seed_history(db, tt, "at_user_c")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "ref_user_a")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user_b")
+				Reference_seed_history(db, tt, "at_user_c")
 			}, "#1 #2 @at_user_c", "1", "100", "bbs", map[string]int{
 				"ref_user_a": 1,
 				"ref_user_b": 1,
@@ -281,24 +281,24 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "mixed_user")
-				reference_seed_history(db, tt, "mixed_user")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "1", "mixed_user")
+				Reference_seed_history(db, tt, "mixed_user")
 			}, "#1 @mixed_user", "1", "100", "bbs", map[string]int{
 				"mixed_user": 1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_history(db, tt, "alice")
-				reference_seed_history(db, tt, "bob")
+				Reference_seed_history(db, tt, "alice")
+				Reference_seed_history(db, tt, "bob")
 			}, "@alice @bob", "1", "100", "bbs", map[string]int{
 				"alice": 1,
 				"bob":   1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_history(db, tt, "alice")
-				reference_seed_history(db, tt, "bob")
-				reference_seed_history(db, tt, "charlie")
+				Reference_seed_history(db, tt, "alice")
+				Reference_seed_history(db, tt, "bob")
+				Reference_seed_history(db, tt, "charlie")
 			}, "@alice @bob @charlie", "1", "100", "bbs", map[string]int{
 				"alice":   1,
 				"bob":     1,
@@ -306,24 +306,24 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_history(db, tt, "alice")
-				reference_seed_history(db, tt, "bob")
+				Reference_seed_history(db, tt, "alice")
+				Reference_seed_history(db, tt, "bob")
 			}, "@alice\n@bob", "1", "100", "bbs", map[string]int{
 				"alice": 1,
 				"bob":   1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "2", "1", "ref_code_2")
-				reference_seed_bbs_comment_user(db, tt, "100", "3", "1", "ref_code_3")
+				Reference_seed_bbs_comment_user(db, tt, "100", "2", "1", "ref_code_2")
+				Reference_seed_bbs_comment_user(db, tt, "100", "3", "1", "ref_code_3")
 			}, "#1-2 #1-3", "1", "100", "bbs", map[string]int{
 				"ref_code_2": 1,
 				"ref_code_3": 1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user")
-				reference_seed_history(db, tt, "alice")
+				Reference_seed_bbs_comment_user(db, tt, "100", "1", "2", "ref_user")
+				Reference_seed_history(db, tt, "alice")
 			}, "#1a #2 @unknown @alice", "1", "100", "bbs", map[string]int{
 				"ref_user": 1,
 				"alice":    1,
@@ -331,9 +331,9 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_thread_comment_user(db, tt, "10", "1", "thread_ref_1")
-				reference_seed_thread_comment_user(db, tt, "10", "2", "thread_ref_2")
-				reference_seed_thread_comment_user(db, tt, "10", "3", "thread_ref_3")
+				Reference_seed_thread_comment_user(db, tt, "10", "1", "thread_ref_1")
+				Reference_seed_thread_comment_user(db, tt, "10", "2", "thread_ref_2")
+				Reference_seed_thread_comment_user(db, tt, "10", "3", "thread_ref_3")
 			}, "#1 #2 #3", "10", "-1", "thread", map[string]int{
 				"thread_ref_1": 1,
 				"thread_ref_2": 1,
@@ -341,17 +341,17 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_thread_comment_user(db, tt, "10", "1", "thread_ref_1")
-				reference_seed_thread_comment_user(db, tt, "10", "2", "thread_ref_2")
+				Reference_seed_thread_comment_user(db, tt, "10", "1", "thread_ref_1")
+				Reference_seed_thread_comment_user(db, tt, "10", "2", "thread_ref_2")
 			}, " #1 #2 ", "10", "-1", "thread", map[string]int{
 				"thread_ref_1": 1,
 				"thread_ref_2": 1,
 			})
 
 			notify_case(func(db *sql.DB, tt *testing.T) {
-				reference_seed_thread_post_user(db, tt, "10", "thread_post_user")
-				reference_seed_thread_comment_user(db, tt, "10", "1", "thread_comment_1")
-				reference_seed_thread_comment_user(db, tt, "10", "2", "thread_comment_2")
+				Reference_seed_thread_post_user(db, tt, "10", "thread_post_user")
+				Reference_seed_thread_comment_user(db, tt, "10", "1", "thread_comment_1")
+				Reference_seed_thread_comment_user(db, tt, "10", "2", "thread_comment_2")
 			}, "#0 #1 #2", "10", "-1", "thread", map[string]int{
 				"thread_post_user": 1,
 				"thread_comment_1": 1,
@@ -361,9 +361,9 @@ func Test_topic_reference_adjacent_token_parsing(t *testing.T) {
 	}
 }
 
-func assert_notice_counts(db *sql.DB, t *testing.T, counts map[string]int) {
+func Assert_notice_counts(db *sql.DB, t *testing.T, counts map[string]int) {
 	for name, want := range counts {
-		if got := notice_count(db, name); got != want {
+		if got := Notice_count(db, name); got != want {
 			t.Fatalf("%s notice count = %d, want %d", name, got, want)
 		}
 	}

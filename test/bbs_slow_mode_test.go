@@ -42,11 +42,11 @@ func Set_slow_test_db_config(t *testing.T, db_name, db_type string) {
 	tool.DB_boot()
 }
 
-func new_slow_db(t *testing.T) *sql.DB {
+func New_slow_db(t *testing.T) *sql.DB {
 	t.Helper()
 	db_name := filepath.Join(t.TempDir(), "bbs_slow")
 	Set_slow_test_db_config(t, db_name, "sqlite")
-	db := new_test_db(t, db_name+".db")
+	db := New_test_db(t, db_name+".db")
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("core seed %s: %v", q, err)
@@ -59,11 +59,11 @@ func new_slow_db(t *testing.T) *sql.DB {
 	return db
 }
 
-func nowWall() string {
+func Now_wall() string {
 	return tool.Get_time()
 }
 
-func seedPostWrite(db *sql.DB, actor, board, postCode, walltime string) {
+func Seed_post_write(db *sql.DB, actor, board, postCode, walltime string) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
 		"date", postCode, board, walltime); err != nil {
 		panic("seedPostWrite date: " + err.Error())
@@ -74,7 +74,7 @@ func seedPostWrite(db *sql.DB, actor, board, postCode, walltime string) {
 	}
 }
 
-func seedCommentWrite(db *sql.DB, actor, board, postCode, commentCode, walltime string) {
+func Seed_comment_write(db *sql.DB, actor, board, postCode, commentCode, walltime string) {
 	commentSetID := board + "-" + postCode
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
 		"comment_date", commentCode, commentSetID, walltime); err != nil {
@@ -86,7 +86,7 @@ func seedCommentWrite(db *sql.DB, actor, board, postCode, commentCode, walltime 
 	}
 }
 
-func enforceOnce(db *sql.DB, actor, board, post string, boardInt, postInt int) (int, error) {
+func Enforce_once(db *sql.DB, actor, board, post string, boardInt, postInt int) (int, error) {
 	tx, err := db.Begin()
 	if err != nil {
 		return 0, err
@@ -96,7 +96,7 @@ func enforceOnce(db *sql.DB, actor, board, post string, boardInt, postInt int) (
 	return remaining, err2
 }
 
-func setSlowBoard(db *sql.DB, t *testing.T, setID string, seconds int) {
+func Set_slow_board(db *sql.DB, t *testing.T, setID string, seconds int) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed %s: %v", q, err)
@@ -107,7 +107,7 @@ func setSlowBoard(db *sql.DB, t *testing.T, setID string, seconds int) {
 		"bbs_slow_mode_seconds", setID, strconv.Itoa(seconds))
 }
 
-func setSlowPost(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
+func Set_slow_post(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed %s: %v", q, err)
@@ -118,7 +118,7 @@ func setSlowPost(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
 		"post_slow_mode_seconds", setCode, setID, strconv.Itoa(seconds))
 }
 
-func grantExemptUser(db *sql.DB, t *testing.T, ip, group string) {
+func Grant_exempt_user(db *sql.DB, t *testing.T, ip, group string) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed %s: %v", q, err)
@@ -151,12 +151,12 @@ func Test_Bbs_slow_sqlite_fixture_after_mysql_backend(t *testing.T) {
 	t.Setenv("NAMU_DB_TYPE", "mysql")
 	tool.DB_boot()
 
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board", 300)
-	seedPostWrite(db, "192.0.2.21", "board", "p1", nowWall())
+	Set_slow_board(db, t, "board", 300)
+	Seed_post_write(db, "192.0.2.21", "board", "p1", Now_wall())
 
-	remaining, err := enforceOnce(db, "192.0.2.21", "board", "", 300, 0)
+	remaining, err := Enforce_once(db, "192.0.2.21", "board", "", 300, 0)
 	if err != nil || remaining <= 0 {
 		t.Fatalf("SQLite fixture lost actor match after MySQL setup: remaining=%d err=%v backend=%q equality=%q", remaining, err, tool.Get_DB_type(), tool.Exact_binary_eq("u.set_data"))
 	}
@@ -202,9 +202,9 @@ func Test_BbsSlowMode_valid_and_seconds(t *testing.T) {
 }
 
 func Test_Bbs_board_slow_interval(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board_a", 120)
+	Set_slow_board(db, t, "board_a", 120)
 	if got := tool.Bbs_board_slow_interval(db, "board_a"); got != 120 {
 		t.Fatalf("board interval board_a = %d, want 120", got)
 	}
@@ -214,9 +214,9 @@ func Test_Bbs_board_slow_interval(t *testing.T) {
 }
 
 func Test_Bbs_post_slow_interval(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowPost(db, t, "board_b", "p1", 60)
+	Set_slow_post(db, t, "board_b", "p1", 60)
 	if got := tool.Bbs_post_slow_interval(db, "board_b", "p1"); got != 60 {
 		t.Fatalf("post interval board_b/p1 = %d, want 60", got)
 	}
@@ -226,11 +226,11 @@ func Test_Bbs_post_slow_interval(t *testing.T) {
 }
 
 func Test_Bbs_slow_mode_post_setting_api_auth_and_validation(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const board, post, owner = "22", "1", "userA"
-	bbs_comment_seed_board(db, t, board, post, "setting test", owner)
-	seedBbsNonExempt(db, t, owner)
+	Bbs_comment_seed_board(db, t, board, post, "setting test", owner)
+	Seed_bbs_non_exempt(db, t, owner)
 	admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	user := tool.Config{IP: owner, Session: &emptySession{}}
 
@@ -273,32 +273,32 @@ func Test_Bbs_slow_mode_post_setting_api_auth_and_validation(t *testing.T) {
 }
 
 func Test_Bbs_slow_enforce_allow_no_cooldown(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
 
-	if remaining, err := enforceOnce(db, "198.51.100.7", "board", "", 0, 0); err != nil || remaining != 0 {
+	if remaining, err := Enforce_once(db, "198.51.100.7", "board", "", 0, 0); err != nil || remaining != 0 {
 		t.Fatalf("expect allow; got remaining=%d err=%v", remaining, err)
 	}
-	if remaining, err := enforceOnce(db, "", "board", "", 0, 0); err != nil || remaining != 0 {
+	if remaining, err := Enforce_once(db, "", "board", "", 0, 0); err != nil || remaining != 0 {
 		t.Fatalf("disabled slow mode must preserve identityless writes; remaining=%d err=%v", remaining, err)
 	}
-	if remaining, err := enforceOnce(db, "", "board", "", 60, 0); err != nil || remaining != 1 {
+	if remaining, err := Enforce_once(db, "", "board", "", 60, 0); err != nil || remaining != 1 {
 		t.Fatalf("active slow mode must fail closed with a one-second retry without an identity; remaining=%d err=%v", remaining, err)
 	}
 }
 
 func Test_Bbs_slow_enforce_board_cooldown(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board", 300)
+	Set_slow_board(db, t, "board", 300)
 
-	if remaining, err := enforceOnce(db, "192.0.2.10", "board", "", 300, 0); err != nil || remaining != 0 {
+	if remaining, err := Enforce_once(db, "192.0.2.10", "board", "", 300, 0); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
 
-	seedPostWrite(db, "192.0.2.10", "board", "p1", nowWall())
+	Seed_post_write(db, "192.0.2.10", "board", "p1", Now_wall())
 
-	remaining, err := enforceOnce(db, "192.0.2.10", "board", "", 300, 0)
+	remaining, err := Enforce_once(db, "192.0.2.10", "board", "", 300, 0)
 	if remaining <= 0 {
 		t.Fatalf("expected active cooldown; remaining=%d err=%v", remaining, err)
 	}
@@ -306,24 +306,24 @@ func Test_Bbs_slow_enforce_board_cooldown(t *testing.T) {
 		t.Fatalf("retry_after = %d, want in (0,300]", remaining)
 	}
 
-	remaining2, err2 := enforceOnce(db, "203.0.113.5", "board", "", 300, 0)
+	remaining2, err2 := Enforce_once(db, "203.0.113.5", "board", "", 300, 0)
 	if !errors.Is(err2, nil) || remaining2 != 0 {
 		t.Fatalf("actor 203.0.113.5 should be allowed; got remaining=%d err=%v", remaining2, err2)
 	}
 }
 
 func Test_Bbs_slow_enforce_post_cooldown(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowPost(db, t, "board", "p1", 300)
+	Set_slow_post(db, t, "board", "p1", 300)
 
-	if remaining, err := enforceOnce(db, "192.0.2.20", "board", "p1", 0, 300); err != nil || remaining != 0 {
+	if remaining, err := Enforce_once(db, "192.0.2.20", "board", "p1", 0, 300); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
 
-	seedCommentWrite(db, "192.0.2.20", "board", "p1", "c1", nowWall())
+	Seed_comment_write(db, "192.0.2.20", "board", "p1", "c1", Now_wall())
 
-	remaining, err := enforceOnce(db, "192.0.2.20", "board", "p1", 0, 300)
+	remaining, err := Enforce_once(db, "192.0.2.20", "board", "p1", 0, 300)
 	if remaining <= 0 {
 		t.Fatalf("expected active cooldown; remaining=%d err=%v", remaining, err)
 	}
@@ -331,29 +331,29 @@ func Test_Bbs_slow_enforce_post_cooldown(t *testing.T) {
 		t.Fatalf("retry_after = %d, want in (0,300]", remaining)
 	}
 
-	remaining2, err2 := enforceOnce(db, "192.0.2.20", "board", "p2", 0, 300)
+	remaining2, err2 := Enforce_once(db, "192.0.2.20", "board", "p2", 0, 300)
 	if !errors.Is(err2, nil) || remaining2 != 0 {
 		t.Fatalf("post p2 should be allowed; got remaining=%d err=%v", remaining2, err2)
 	}
 
-	remaining3, err3 := enforceOnce(db, "203.0.113.5", "board", "p1", 0, 300)
+	remaining3, err3 := Enforce_once(db, "203.0.113.5", "board", "p1", 0, 300)
 	if !errors.Is(err3, nil) || remaining3 != 0 {
 		t.Fatalf("actor 203.0.113.5 should be allowed; got remaining=%d err=%v", remaining3, err3)
 	}
 }
 
 func Test_Bbs_slow_enforce_combined_max(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board", 120)
-	setSlowPost(db, t, "board", "p1", 300)
+	Set_slow_board(db, t, "board", 120)
+	Set_slow_post(db, t, "board", "p1", 300)
 
-	if remaining, err := enforceOnce(db, "192.0.2.30", "board", "p1", 120, 300); err != nil || remaining != 0 {
+	if remaining, err := Enforce_once(db, "192.0.2.30", "board", "p1", 120, 300); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
-	seedPostWrite(db, "192.0.2.30", "board", "p1", nowWall())
+	Seed_post_write(db, "192.0.2.30", "board", "p1", Now_wall())
 
-	remaining, err := enforceOnce(db, "192.0.2.30", "board", "p1", 120, 300)
+	remaining, err := Enforce_once(db, "192.0.2.30", "board", "p1", 120, 300)
 	if remaining <= 0 {
 		t.Fatalf("expected active cooldown; remaining=%d err=%v", remaining, err)
 	}
@@ -364,16 +364,16 @@ func Test_Bbs_slow_enforce_combined_max(t *testing.T) {
 
 func Test_Bbs_slow_enforce_zero_no_bypass(t *testing.T) {
 
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board", 300)
+	Set_slow_board(db, t, "board", 300)
 
-	if remaining, err := enforceOnce(db, "192.0.2.40", "board", "p1", 300, 0); err != nil || remaining != 0 {
+	if remaining, err := Enforce_once(db, "192.0.2.40", "board", "p1", 300, 0); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
-	seedCommentWrite(db, "192.0.2.40", "board", "p1", "c1", nowWall())
+	Seed_comment_write(db, "192.0.2.40", "board", "p1", "c1", Now_wall())
 
-	remaining, err := enforceOnce(db, "192.0.2.40", "board", "p1", 300, 0)
+	remaining, err := Enforce_once(db, "192.0.2.40", "board", "p1", 300, 0)
 	if remaining <= 0 {
 		t.Fatalf("zero post bypassed board; remaining=%d err=%v", remaining, err)
 	}
@@ -381,15 +381,15 @@ func Test_Bbs_slow_enforce_zero_no_bypass(t *testing.T) {
 		t.Fatalf("zero post should not bypass board; retry_after = %d", remaining)
 	}
 
-	db2 := new_slow_db(t)
+	db2 := New_slow_db(t)
 	defer tool.DB_close(db2)
-	setSlowPost(db2, t, "board", "p1", 300)
-	if remaining, err := enforceOnce(db2, "192.0.2.50", "board", "p1", 0, 300); err != nil || remaining != 0 {
+	Set_slow_post(db2, t, "board", "p1", 300)
+	if remaining, err := Enforce_once(db2, "192.0.2.50", "board", "p1", 0, 300); err != nil || remaining != 0 {
 		t.Fatalf("first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
-	seedCommentWrite(db2, "192.0.2.50", "board", "p1", "c1", nowWall())
+	Seed_comment_write(db2, "192.0.2.50", "board", "p1", "c1", Now_wall())
 
-	remaining, err = enforceOnce(db2, "192.0.2.50", "board", "p1", 0, 300)
+	remaining, err = Enforce_once(db2, "192.0.2.50", "board", "p1", 0, 300)
 	if remaining <= 0 {
 		t.Fatalf("zero board bypassed post; remaining=%d err=%v", remaining, err)
 	}
@@ -399,14 +399,14 @@ func Test_Bbs_slow_enforce_zero_no_bypass(t *testing.T) {
 }
 
 func Test_Bbs_slow_enforce_exemption(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board", 30)
-	grantExemptUser(db, t, "192.0.2.60", "pass_group")
+	Set_slow_board(db, t, "board", 30)
+	Grant_exempt_user(db, t, "192.0.2.60", "pass_group")
 
-	seedPostWrite(db, "192.0.2.60", "board", "p1", nowWall())
+	Seed_post_write(db, "192.0.2.60", "board", "p1", Now_wall())
 	for i := 0; i < 3; i++ {
-		remaining, err := enforceOnce(db, "192.0.2.60", "board", "", 30, 0)
+		remaining, err := Enforce_once(db, "192.0.2.60", "board", "", 30, 0)
 		if err != nil {
 			t.Fatalf("exempt write %d error: %v", i, err)
 		}
@@ -415,11 +415,11 @@ func Test_Bbs_slow_enforce_exemption(t *testing.T) {
 		}
 	}
 
-	if remaining, err := enforceOnce(db, "192.0.2.61", "board", "p1", 30, 0); err != nil || remaining != 0 {
+	if remaining, err := Enforce_once(db, "192.0.2.61", "board", "p1", 30, 0); err != nil || remaining != 0 {
 		t.Fatalf("plain first write should be allowed; got remaining=%d err=%v", remaining, err)
 	}
-	seedCommentWrite(db, "192.0.2.61", "board", "p1", "c1", nowWall())
-	remaining, err := enforceOnce(db, "192.0.2.61", "board", "p1", 30, 0)
+	Seed_comment_write(db, "192.0.2.61", "board", "p1", "c1", Now_wall())
+	remaining, err := Enforce_once(db, "192.0.2.61", "board", "p1", 30, 0)
 	if remaining <= 0 {
 		t.Fatalf("plain second write should be denied, got %v", err)
 	}
@@ -429,12 +429,12 @@ func Test_Bbs_slow_enforce_exemption(t *testing.T) {
 }
 
 func Test_Bbs_slow_expired(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board", 60)
+	Set_slow_board(db, t, "board", 60)
 
-	seedPostWrite(db, "192.0.2.70", "board", "p1", "2020-01-01 00:00:00")
-	remaining, err := enforceOnce(db, "192.0.2.70", "board", "", 60, 0)
+	Seed_post_write(db, "192.0.2.70", "board", "p1", "2020-01-01 00:00:00")
+	remaining, err := Enforce_once(db, "192.0.2.70", "board", "", 60, 0)
 	if !errors.Is(err, nil) || remaining != 0 {
 		t.Fatalf("expired cooldown should be allowed; got remaining=%d err=%v", remaining, err)
 	}
@@ -442,12 +442,12 @@ func Test_Bbs_slow_expired(t *testing.T) {
 
 func Test_Bbs_slow_comment_edit_no_reset(t *testing.T) {
 
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowPost(db, t, "board", "p1", 60)
+	Set_slow_post(db, t, "board", "p1", 60)
 
-	seedCommentWrite(db, "192.0.2.80", "board", "p1", "c1", nowWall())
-	remaining, err := enforceOnce(db, "192.0.2.80", "board", "p1", 0, 60)
+	Seed_comment_write(db, "192.0.2.80", "board", "p1", "c1", Now_wall())
+	remaining, err := Enforce_once(db, "192.0.2.80", "board", "p1", 0, 60)
 	if remaining <= 0 {
 		t.Fatalf("expected post cooldown after a fresh comment; remaining=%d err=%v", remaining, err)
 	}
@@ -456,13 +456,13 @@ func Test_Bbs_slow_comment_edit_no_reset(t *testing.T) {
 		"board-p1", "c1"); err != nil {
 		_ = err
 	}
-	remaining2, err2 := enforceOnce(db, "192.0.2.80", "board", "p1", 0, 60)
+	remaining2, err2 := Enforce_once(db, "192.0.2.80", "board", "p1", 0, 60)
 	if remaining2 <= 0 {
 		t.Fatalf("comment edit must not reset post cooldown; got remaining=%d err=%v", remaining2, err2)
 	}
 }
 
-func new_wal_slow_db(t *testing.T) *sql.DB {
+func New_wal_slow_db(t *testing.T) *sql.DB {
 	db_name := filepath.Join(t.TempDir(), "wal_slow")
 	Set_slow_test_db_config(t, db_name, "sqlite")
 	dbPath := db_name + ".db"
@@ -486,30 +486,30 @@ func new_wal_slow_db(t *testing.T) *sql.DB {
 }
 
 func Test_Bbs_slow_concurrent(t *testing.T) {
-	db := new_wal_slow_db(t)
+	db := New_wal_slow_db(t)
 	defer tool.DB_close(db)
-	setSlowBoard(db, t, "board", 300)
+	Set_slow_board(db, t, "board", 300)
 
-	seedPostWrite(db, "192.0.2.95", "board", "p1", nowWall())
-	if remaining, err := enforceOnce(db, "192.0.2.95", "board", "", 300, 0); err != nil || remaining <= 0 {
+	Seed_post_write(db, "192.0.2.95", "board", "p1", Now_wall())
+	if remaining, err := Enforce_once(db, "192.0.2.95", "board", "", 300, 0); err != nil || remaining <= 0 {
 		t.Fatalf("post-write should be denied; got remaining=%d err=%v", remaining, err)
 	}
 
-	remaining, err := enforceOnce(db, "192.0.2.96", "board", "", 300, 0)
+	remaining, err := Enforce_once(db, "192.0.2.96", "board", "", 300, 0)
 	if !errors.Is(err, nil) || remaining != 0 {
 		t.Fatalf("new actor should be allowed; got remaining=%d err=%v", remaining, err)
 	}
 }
 
-func seedBbsNonExempt(db *sql.DB, t *testing.T, user string) {
+func Seed_bbs_non_exempt(db *sql.DB, t *testing.T, user string) {
 	if _, err := db.Exec(`insert into user_set (name, id, data) values ('acl', ?, 'ip')`, user); err != nil {
 		t.Fatalf("seed user %s: %v", user, err)
 	}
 }
 
-func apiSlowDB(t *testing.T) *sql.DB {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+func Api_slow_db(t *testing.T) *sql.DB {
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 	var version_rows int
 	if err := db.QueryRow(`select count(*) from other where name = 'ver'`).Scan(&version_rows); err != nil {
 		t.Fatalf("count version anchor: %v", err)
@@ -522,7 +522,7 @@ func apiSlowDB(t *testing.T) *sql.DB {
 	return db
 }
 
-func bbsSlowBoardSeed(db *sql.DB, t *testing.T, setID string, seconds int) {
+func Bbs_slow_board_seed(db *sql.DB, t *testing.T, setID string, seconds int) {
 	if setID == "-1" {
 		var board_rows int
 		if err := db.QueryRow(`select count(*) from bbs_set where set_name = 'bbs_name' and set_id = ?`, setID).Scan(&board_rows); err != nil {
@@ -545,7 +545,7 @@ func bbsSlowBoardSeed(db *sql.DB, t *testing.T, setID string, seconds int) {
 	}
 }
 
-func bbsSlowPostSeed(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
+func Bbs_slow_post_seed(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
 	if _, err := db.Exec(`delete from bbs_data where set_name = 'post_slow_mode_seconds' and set_id = ? and set_code = ?`, setID, setCode); err != nil {
 		t.Fatalf("seed delete %s: %v", setID, err)
 	}
@@ -555,7 +555,7 @@ func bbsSlowPostSeed(db *sql.DB, t *testing.T, setID, setCode string, seconds in
 	}
 }
 
-func bbsCommentPostCount(db *sql.DB, t *testing.T, setID, setCode string) int {
+func Bbs_comment_post_count(db *sql.DB, t *testing.T, setID, setCode string) int {
 	parentID := setID + "-" + setCode
 	var n int64
 	query := `select count(*) from bbs_data where set_name = 'comment_user_id' and set_id = ?`
@@ -566,12 +566,12 @@ func bbsCommentPostCount(db *sql.DB, t *testing.T, setID, setCode string) int {
 }
 
 func Test_BbsSlow_api_comment_post_contract(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const setID, setCode, user = "7", "1", "test_user"
-	bbs_comment_seed_board(db, t, setID, setCode, "board post", "post_user")
-	seedBbsNonExempt(db, t, user)
-	bbsSlowPostSeed(db, t, setID, setCode, 30)
+	Bbs_comment_seed_board(db, t, setID, setCode, "board post", "post_user")
+	Seed_bbs_non_exempt(db, t, user)
+	Bbs_slow_post_seed(db, t, setID, setCode, 30)
 
 	cfg := func() tool.Config {
 		return tool.Config{IP: user, Session: &emptySession{}}
@@ -588,18 +588,18 @@ func Test_BbsSlow_api_comment_post_contract(t *testing.T) {
 		t.Fatalf("second comment retry_after_seconds missing or <=0: %v", r2.Retry_after_seconds)
 	}
 
-	if n := bbsCommentPostCount(db, t, setID, setCode); n != 1 {
+	if n := Bbs_comment_post_count(db, t, setID, setCode); n != 1 {
 		t.Fatalf("denied comment created content; comment count = %d, want 1", n)
 	}
 }
 
 func Test_Bbs_slow_single_comment_deletion_erases_derived_cooldown_evidence(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const board, post, user = "23", "1", "delete_comment_user"
-	bbs_comment_seed_board(db, t, board, post, "board post", "post_owner")
-	seedBbsNonExempt(db, t, user)
-	bbsSlowBoardSeed(db, t, board, 60)
+	Bbs_comment_seed_board(db, t, board, post, "board post", "post_owner")
+	Seed_bbs_non_exempt(db, t, user)
+	Bbs_slow_board_seed(db, t, board, 60)
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
 	created := route.Api_bbs_w_comment_post(cfg(user), board, post, "0", "comment to delete")
@@ -626,12 +626,12 @@ func Test_Bbs_slow_single_comment_deletion_erases_derived_cooldown_evidence(t *t
 
 func Test_Bbs_slow_post_deletion_erases_derived_cooldown_evidence(t *testing.T) {
 
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const board, user = "24", "delete_post_user"
-	bbs_comment_seed_board(db, t, board, "1", "first post", "post_owner")
-	seedBbsNonExempt(db, t, user)
-	bbsSlowBoardSeed(db, t, board, 60)
+	Bbs_comment_seed_board(db, t, board, "1", "first post", "post_owner")
+	Seed_bbs_non_exempt(db, t, user)
+	Bbs_slow_board_seed(db, t, board, 60)
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
 	first := route.Api_bbs_w_comment_post(cfg(user), board, "1", "0", "comment before delete")
@@ -646,7 +646,7 @@ func Test_Bbs_slow_post_deletion_erases_derived_cooldown_evidence(t *testing.T) 
 	if deleted != nil {
 		t.Fatalf("post deletion response=%v, want ok", deleted)
 	}
-	bbs_comment_seed_board(db, t, board, "2", "second post", "post_owner")
+	Bbs_comment_seed_board(db, t, board, "2", "second post", "post_owner")
 	allowed := route.Api_bbs_w_comment_post(cfg(user), board, "2", "0", "write after deletion")
 	if allowed.Response != "ok" {
 		t.Fatalf("post deletion did not erase derived cooldown evidence as documented: response=%v data=%v", allowed.Response, allowed.Data)
@@ -654,17 +654,17 @@ func Test_Bbs_slow_post_deletion_erases_derived_cooldown_evidence(t *testing.T) 
 }
 
 func Test_Bbs_slow_sqlite_simultaneous_api_writes(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const board, post, user = "25", "1", "sqlite_race_user"
-	bbs_comment_seed_board(db, t, board, post, "concurrent board post", "post_owner")
+	Bbs_comment_seed_board(db, t, board, post, "concurrent board post", "post_owner")
 	for _, value := range [][]string{{"comment_count", "0"}, {"last_activity", tool.Get_time()}} {
 		if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, value[0], post, board, value[1]); err != nil {
 			t.Fatalf("seed post write-lock metadata %s: %v", value[0], err)
 		}
 	}
-	seedBbsNonExempt(db, t, user)
-	bbsSlowBoardSeed(db, t, board, 30)
+	Seed_bbs_non_exempt(db, t, user)
+	Bbs_slow_board_seed(db, t, board, 30)
 	config := tool.Config{IP: user, Session: &emptySession{}}
 
 	const workers = 8
@@ -710,17 +710,17 @@ func Test_BbsSlow_turso_comment_slow_mode(t *testing.T) {
 	if !tool.Turso_platform_supported() {
 		t.Skip("Turso is unsupported on this platform")
 	}
-	db := audit_setup(t, "turso")
+	db := Audit_setup(t, "turso")
 	defer tool.DB_close(db)
-	audit_seed_auth(db, t)
+	Audit_seed_auth(db, t)
 	const board, post = "31", "1"
-	bbs_comment_seed_board(db, t, board, post, "Turso board post", "post_owner")
+	Bbs_comment_seed_board(db, t, board, post, "Turso board post", "post_owner")
 	for _, value := range [][]string{{"comment_count", "0"}, {"last_activity", tool.Get_time()}} {
 		if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, value[0], post, board, value[1]); err != nil {
 			t.Fatalf("seed post write-lock metadata %s: %v", value[0], err)
 		}
 	}
-	bbsSlowBoardSeed(db, t, board, 30)
+	Bbs_slow_board_seed(db, t, board, 30)
 	config := func(user string) tool.Config { return tool.Config{IP: user, Session: &emptySession{}} }
 
 	first := route.Api_bbs_w_comment_post(config("TursoUser"), board, post, "0", "first Turso comment")
@@ -738,11 +738,11 @@ func Test_BbsSlow_turso_comment_slow_mode(t *testing.T) {
 }
 
 func Test_BbsSlow_api_thread_post_contract(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const user = "test_user"
-	seedBbsNonExempt(db, t, user)
-	bbsSlowBoardSeed(db, t, "-1", 30)
+	Seed_bbs_non_exempt(db, t, user)
+	Bbs_slow_board_seed(db, t, "-1", 30)
 
 	cfg := func() tool.Config {
 		return tool.Config{IP: user, Session: &emptySession{}}
@@ -761,7 +761,7 @@ func Test_BbsSlow_api_thread_post_contract(t *testing.T) {
 	}
 }
 
-func countThreadPosts(db *sql.DB, t *testing.T) int {
+func Count_thread_posts(db *sql.DB, t *testing.T) int {
 	var n int64
 	if err := db.QueryRow(`select count(*) from bbs_data where set_name = 'title' and set_id = '-1'`).Scan(&n); err != nil {
 		return 0
@@ -770,15 +770,15 @@ func countThreadPosts(db *sql.DB, t *testing.T) int {
 }
 
 func Test_BbsSlow_api_thread_post_no_content_on_deny(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const user = "test_user"
-	seedBbsNonExempt(db, t, user)
-	bbsSlowBoardSeed(db, t, "-1", 30)
+	Seed_bbs_non_exempt(db, t, user)
+	Bbs_slow_board_seed(db, t, "-1", 30)
 	cfg := func() tool.Config {
 		return tool.Config{IP: user, Session: &emptySession{}}
 	}
-	before := countThreadPosts(db, t)
+	before := Count_thread_posts(db, t)
 	r1 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "T1", "")
 	if r1.Response != "ok" {
 		t.Fatalf("first thread post response = %v, want ok", r1)
@@ -787,7 +787,7 @@ func Test_BbsSlow_api_thread_post_no_content_on_deny(t *testing.T) {
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second thread post response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	after := countThreadPosts(db, t)
+	after := Count_thread_posts(db, t)
 	if after != before+1 {
 		t.Fatalf("denied thread write created content; before=%d after=%d want +1", before, after)
 	}
@@ -811,15 +811,15 @@ func Test_Bbs_slow_timezone_roundtrip(t *testing.T) {
 }
 
 func Test_Bbs_slow_timezone_past_elapsed(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	seedBbsNonExempt(db, t, "userA")
-	setSlowBoard(db, t, "board", 60*60)
+	Seed_bbs_non_exempt(db, t, "userA")
+	Set_slow_board(db, t, "board", 60*60)
 
 	elapsed := 10 * time.Minute
-	seedPostWrite(db, "userA", "board", "1",
-		walltimeAt(time.Now().Add(-elapsed)))
-	rem, err := enforceOnce(db, "userA", "board", "", 60*60, 0)
+	Seed_post_write(db, "userA", "board", "1",
+		Walltime_at(time.Now().Add(-elapsed)))
+	rem, err := Enforce_once(db, "userA", "board", "", 60*60, 0)
 	if err != nil {
 		t.Fatalf("enforceOnce: %v", err)
 	}

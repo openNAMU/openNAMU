@@ -60,7 +60,7 @@ func (m *memorySession) Get_read_count(key interface{}) int {
 	return m.read_count[key]
 }
 
-func (m *memorySession) recent_docs() []string {
+func (m *memorySession) Recent_docs() []string {
 	value, ok := m.values["lastest_document"].([]string)
 	if !ok {
 		return []string{}
@@ -84,7 +84,7 @@ func Test_view_w_add_recent_document(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %v, want %v", name, got, want)
 		}
-		stored := session.recent_docs()
+		stored := session.Recent_docs()
 		if !reflect.DeepEqual(stored, want) {
 			t.Errorf("%s: session stored %v, want %v", name, stored, want)
 		}
@@ -121,8 +121,8 @@ func Test_view_w_add_recent_document(t *testing.T) {
 
 	config, session := mk([]string{"A", "B", "C"})
 	got := route.View_w_add_recent_document(config, "D")
-	if !reflect.DeepEqual(got, session.recent_docs()) {
-		t.Errorf("session mismatch: got %v, session %v", got, session.recent_docs())
+	if !reflect.DeepEqual(got, session.Recent_docs()) {
+		t.Errorf("session mismatch: got %v, session %v", got, session.Recent_docs())
 	}
 	if !reflect.DeepEqual(got, []string{"A", "B", "C", "D"}) {
 		t.Errorf("representative case: got %v, want [A B C D]", got)
@@ -146,7 +146,7 @@ func Test_View_w_normal_page_reads_recent_documents_once(t *testing.T) {
 	if reads := session.Get_read_count("lastest_document"); reads != 1 {
 		t.Fatalf("recent-document reads=%d, want one read", reads)
 	}
-	if got := session.recent_docs(); !reflect.DeepEqual(got, []string{"Example"}) {
+	if got := session.Recent_docs(); !reflect.DeepEqual(got, []string{"Example"}) {
 		t.Fatalf("stored recent documents=%v, want [Example]", got)
 	}
 }

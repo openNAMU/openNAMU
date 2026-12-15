@@ -18,7 +18,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 
 			exec := func(q string, args ...any) {
@@ -47,7 +47,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 					unrelated:  0,
 				}
 				for name := range before {
-					if count := notice_count(db, name); count != 0 {
+					if count := Notice_count(db, name); count != 0 {
 						t.Fatalf("helper_multiple_watchers: %s already has %d notices", name, count)
 					}
 
@@ -57,7 +57,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 
 				after := map[string]int{}
 				for name := range before {
-					after[name] = notice_count(db, name)
+					after[name] = Notice_count(db, name)
 				}
 
 				t.Logf(
@@ -84,7 +84,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 					)
 				}
 
-				bob_data := latest_notice_data(db, bob)
+				bob_data := Latest_notice_data(db, bob)
 				if !strings.Contains(bob_data, "admin_ip |") {
 					t.Errorf("helper_multiple_watchers: Bob notification missing sender, got %q", bob_data)
 				}
@@ -105,7 +105,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 				exec(`insert into user_set (name, id, data) values ('watchlist', ?, ?)`, unrelated, "OtherDoc2")
 
 				for _, name := range []string{"admin_ip", bob, charlie, unrelated} {
-					if count := notice_count(db, name); count != 0 {
+					if count := Notice_count(db, name); count != 0 {
 						t.Fatalf("integration_multiple_watchers: %s already has %d notices", name, count)
 					}
 				}
@@ -118,7 +118,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 
 				after := map[string]int{}
 				for _, name := range []string{"admin_ip", bob, charlie, unrelated} {
-					after[name] = notice_count(db, name)
+					after[name] = Notice_count(db, name)
 				}
 
 				t.Logf(
@@ -157,19 +157,19 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 				exec("insert into data (title, data) values (?, ?)", doc, "initial content")
 				exec(`insert into user_set (name, id, data) values ('watchlist', ?, ?)`, "admin_ip", doc)
 
-				if count := notice_count(db, "admin_ip"); count != 0 {
+				if count := Notice_count(db, "admin_ip"); count != 0 {
 					t.Fatalf("self_watch_no_self_notification: admin_ip already has %d notices", count)
 				}
 
 				tool.Do_watchlist_alarm_send(db, config, doc)
 
-				if count := notice_count(db, "admin_ip"); count != 0 {
+				if count := Notice_count(db, "admin_ip"); count != 0 {
 					t.Errorf("self_watch_no_self_notification: admin_ip received %d self-notices, want 0", count)
 				}
 				t.Logf(
 					"backend=%s self_watch_no_self_notification editor=%d",
 					backend,
-					notice_count(db, "admin_ip"),
+					Notice_count(db, "admin_ip"),
 				)
 			})
 
@@ -182,7 +182,7 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 				exec(`insert into user_set (name, id, data) values ('watchlist', ?, ?)`, other_watcher, other_doc)
 
 				for _, name := range []string{"admin_ip", other_watcher} {
-					if count := notice_count(db, name); count != 0 {
+					if count := Notice_count(db, name); count != 0 {
 						t.Fatalf("other_document_no_notification: %s already has %d notices", name, count)
 					}
 				}
@@ -196,15 +196,15 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 				t.Logf(
 					"backend=%s other_document_no_notification editor=%d other_watcher=%d response=%q",
 					backend,
-					notice_count(db, "admin_ip"),
-					notice_count(db, other_watcher),
+					Notice_count(db, "admin_ip"),
+					Notice_count(db, other_watcher),
 					"ok",
 				)
 
-				if count := notice_count(db, "admin_ip"); count != 0 {
+				if count := Notice_count(db, "admin_ip"); count != 0 {
 					t.Errorf("other_document_no_notification: editor received %d notices, want 0", count)
 				}
-				if count := notice_count(db, other_watcher); count != 0 {
+				if count := Notice_count(db, other_watcher); count != 0 {
 					t.Errorf(
 						"other_document_no_notification: %s received %d notices for unrelated document, want 0",
 						other_watcher,
@@ -216,9 +216,9 @@ func Test_document_watchlist_notification_direction(t *testing.T) {
 	}
 }
 
-func latest_notice_data(db *sql.DB, name string) string {
+func Latest_notice_data(db *sql.DB, name string) string {
 	var data string
-	exists := tool.QueryRow_DB(
+	exists := tool.Query_row_DB(
 		db,
 		"select data from user_notice where name = ? order by id + 0 desc limit 1",
 		[]any{&data},

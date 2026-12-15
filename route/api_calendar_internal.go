@@ -109,7 +109,7 @@ func Calendar_manage_allowed(db *sql.DB, config tool.Config, calendar_owner stri
 func Calendar_write_lock(tx *sql.Tx, id string) (bool, error) {
 	if tool.Get_DB_type() == "mysql" {
 		name := ""
-		exists := tool.QueryRow_DB(
+		exists := tool.Query_row_DB(
 			tx,
 			"select set_data from calendar where set_id = ? and set_code = '' and set_name = 'name' for update",
 			[]any{&name},
@@ -146,7 +146,7 @@ func Calendar_write_lock(tx *sql.Tx, id string) (bool, error) {
 
 func Calendar_next_event_code(tx *sql.Tx, id string) string {
 	last_code := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		tx,
 		"select set_code from calendar where set_id = ? and set_name = 'date' order by set_code + 0 desc limit 1",
 		[]any{&last_code},

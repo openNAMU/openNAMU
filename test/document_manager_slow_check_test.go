@@ -10,11 +10,11 @@ import (
 func Test_Do_edit_slow_check_modes(t *testing.T) {
 	for _, do_type := range []string{"edit", "thread"} {
 		t.Run(do_type, func(t *testing.T) {
-			db := apiSlowDB(t)
+			db := Api_slow_db(t)
 			defer tool.DB_close(db)
 
 			const user_id = "slow_check_user"
-			seedBbsNonExempt(db, t, user_id)
+			Seed_bbs_non_exempt(db, t, user_id)
 			setting_name := "slow_thread"
 			if do_type == "edit" {
 				setting_name = "slow_edit"

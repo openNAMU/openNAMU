@@ -68,7 +68,7 @@ var (
 	mEvents []string
 )
 
-func envInfo() map[string]string {
+func Env_info() map[string]string {
 	return map[string]string{
 		"go":     runtime.Version(),
 		"os":     runtime.GOOS,
@@ -77,7 +77,7 @@ func envInfo() map[string]string {
 	}
 }
 
-func sqliteCode(err any) (int, string) {
+func Sqlite_code(err any) (int, string) {
 	msg := fmt.Sprintf("%v", err)
 	var se *sqlite.Error
 	if e, ok := err.(error); ok {
@@ -93,10 +93,10 @@ func sqliteCode(err any) (int, string) {
 	return -1, msg
 }
 
-func framesToPhase(skip int) (string, string, string, int, string) {
+func Frames_to_phase(skip int) (string, string, string, int, string) {
 	pc := make([]uintptr, 128)
 	n := runtime.Callers(skip, pc)
-	frames := runtime.CallersFrames(pc[:maxInt(n, 1)])
+	frames := runtime.CallersFrames(pc[:Max_int(n, 1)])
 	var b strings.Builder
 	fn, file := "", ""
 	line := 0
@@ -113,7 +113,7 @@ func framesToPhase(skip int) (string, string, string, int, string) {
 		}
 		if first {
 			fn, file, line = name, f.File, f.Line
-			phase = phaseFromFn(name, line)
+			phase = Phase_from_fn(name, line)
 			first = false
 		}
 		b.WriteString(name)
@@ -125,7 +125,7 @@ func framesToPhase(skip int) (string, string, string, int, string) {
 	return phase, fn, file, line, b.String()
 }
 
-func phaseFromFn(name string, line int) string {
+func Phase_from_fn(name string, line int) string {
 	switch {
 	case strings.HasSuffix(name, ".QueryRow_DB"):
 		return "prepare"
@@ -147,14 +147,14 @@ func phaseFromFn(name string, line int) string {
 	}
 }
 
-func maxInt(a, b int) int {
+func Max_int(a, b int) int {
 	if a > b {
 		return a
 	}
 	return b
 }
 
-func walInfo(dbFile string) (bytes int64, pageSize int64, autochk int) {
+func Wal_info(dbFile string) (bytes int64, pageSize int64, autochk int) {
 	if st, err := os.Stat(dbFile + "-wal"); err == nil {
 		bytes = st.Size()
 	} else {
@@ -176,14 +176,14 @@ func walInfo(dbFile string) (bytes int64, pageSize int64, autochk int) {
 	return
 }
 
-func connStats(db *sql.DB) (int, int, int, int) {
+func Conn_stats(db *sql.DB) (int, int, int, int) {
 	s := db.Stats()
 	return s.OpenConnections, s.InUse, s.Idle, int(s.WaitCount)
 }
 
-func runMeasure(t *testing.T, o measureConfig) string {
+func Run_measure(t *testing.T, o measureConfig) string {
 	outPath := filepath.Join("../tmp", fmt.Sprintf("residual_round2_%s_%d.jsonl",
-		sanitize(o.name), time.Now().UnixNano()%100000))
+		Sanitize(o.name), time.Now().UnixNano()%100000))
 	if err := os.MkdirAll(filepath.Dir(outPath), 0755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -194,18 +194,18 @@ func runMeasure(t *testing.T, o measureConfig) string {
 	defer f.Close()
 
 	runID := fmt.Sprintf("%d", time.Now().UnixNano()%100000)
-	env := envInfo()
+	env := Env_info()
 
-	_, dbFile := setup_busy_env(t)
+	_, dbFile := Setup_busy_env(t)
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	tool.DB_close(seedDB)
 	if err := tool.Start_keeper(); err != nil {
 		t.Log("debug: keeper start failed: " + err.Error())
 		o.keeper = false
 	}
 	defer func() { _ = tool.Stop_keeper() }()
-	if err := ensureWAL(dbFile); err != nil {
+	if err := Ensure_wal(dbFile); err != nil {
 		t.Fatalf("ensureWAL: %v", err)
 	}
 
@@ -221,7 +221,7 @@ func runMeasure(t *testing.T, o measureConfig) string {
 	var workerDBs []*sql.DB
 	if !o.churn {
 		for i := 0; i < o.writers+o.readers; i++ {
-			workerDBs = append(workerDBs, openWithDSN(dbFile, o.journal))
+			workerDBs = append(workerDBs, Open_with_dsn(dbFile, o.journal))
 		}
 		defer func() {
 			for _, d := range workerDBs {
@@ -241,7 +241,7 @@ func runMeasure(t *testing.T, o measureConfig) string {
 				if o.journal {
 					db = tool.DB_connect()
 				} else {
-					db = openWithDSN(dbFile, false)
+					db = Open_with_dsn(dbFile, false)
 				}
 			} else {
 				db = workerDBs[wid]
@@ -250,17 +250,17 @@ func runMeasure(t *testing.T, o measureConfig) string {
 				defer func() {
 					if rec := recover(); rec != nil {
 						atomic.AddInt64(&panicC, 1)
-						ph, ffn, ffile, fl, stk := framesToPhase(0)
-						code, s := sqliteCode(rec)
-						walB, walP, walA := walInfo(dbFile)
-						oc, iu, id, wc := connStats(db)
-						writeEvent(f, event{
+						ph, ffn, ffile, fl, stk := Frames_to_phase(0)
+						code, s := Sqlite_code(rec)
+						walB, walP, walA := Wal_info(dbFile)
+						oc, iu, id, wc := Conn_stats(db)
+						Write_event(f, event{
 							RunID: runID, Scenario: o.name, Iteration: iter, Worker: wid,
-							Role: roleStr(role), Keeper: o.keeper, Churn: o.churn,
-							DSN: dsnLabel(o.journal), Timestamp: time.Now().UTC().Format(time.RFC3339Nano),
+							Role: Role_str(role), Keeper: o.keeper, Churn: o.churn,
+							DSN: Dsn_label(o.journal), Timestamp: time.Now().UTC().Format(time.RFC3339Nano),
 							Elapsed: time.Since(start).String(), Phase: ph, Code: code,
 							CodeAnd: code & 0xff, Err: s, PanicValue: fmt.Sprintf("%v", rec),
-							IsPanic: true, SQLLabel: sqlLabel(role, iter),
+							IsPanic: true, SQLLabel: Sql_label(role, iter),
 							Fn: ffn, File: ffile, Line: fl, Stack: stk,
 							WALBytes: walB, WALPage: walP, WALAutochk: walA,
 							OpenConns: oc, InUse: iu, Idle: id, WaitCount: wc,
@@ -276,14 +276,14 @@ func runMeasure(t *testing.T, o measureConfig) string {
 						return ex
 					}); e != nil {
 						atomic.AddInt64(&errC, 1)
-						ph, ffn, ffile, fl, stk := framesToPhase(0)
-						code, s := sqliteCode(e)
-						walB, walP, walA := walInfo(dbFile)
-						oc, iu, id, wc := connStats(db)
-						writeEvent(f, event{
+						ph, ffn, ffile, fl, stk := Frames_to_phase(0)
+						code, s := Sqlite_code(e)
+						walB, walP, walA := Wal_info(dbFile)
+						oc, iu, id, wc := Conn_stats(db)
+						Write_event(f, event{
 							RunID: runID, Scenario: o.name, Iteration: iter, Worker: wid,
 							Role: "writer", Keeper: o.keeper, Churn: o.churn,
-							DSN: dsnLabel(o.journal), Timestamp: time.Now().UTC().Format(time.RFC3339Nano),
+							DSN: Dsn_label(o.journal), Timestamp: time.Now().UTC().Format(time.RFC3339Nano),
 							Elapsed: time.Since(start).String(), Phase: ph, Code: code,
 							CodeAnd: code & 0xff, Err: s, IsPanic: false,
 							SQLLabel: fmt.Sprintf("insert data lw-%d-%d", wid, iter),
@@ -333,28 +333,28 @@ func runMeasure(t *testing.T, o measureConfig) string {
 	return outPath
 }
 
-func roleStr(role int) string {
+func Role_str(role int) string {
 	if role == 1 {
 		return "reader"
 	}
 	return "writer"
 }
 
-func sqlLabel(role, iter int) string {
+func Sql_label(role, iter int) string {
 	if role == 1 {
 		return "auth_select join user_set/alist/acl_end"
 	}
 	return "insert data lw"
 }
 
-func dsnLabel(journal bool) string {
+func Dsn_label(journal bool) string {
 	if journal {
 		return "prod:journal_mode(WAL)+busy_timeout=5000"
 	}
 	return "exp:busy_timeout=5000 (WAL pre-inited)"
 }
 
-func sanitize(s string) string {
+func Sanitize(s string) string {
 	return strings.ToLower(strings.Map(func(r rune) rune {
 		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' || r == '-' {
 			return r
@@ -363,7 +363,7 @@ func sanitize(s string) string {
 	}, s))
 }
 
-func writeEvent(f *os.File, ev event) {
+func Write_event(f *os.File, ev event) {
 	b, _ := json.Marshal(ev)
 	line := string(b) + "\n"
 	mu.Lock()
@@ -373,82 +373,82 @@ func writeEvent(f *os.File, ev event) {
 }
 
 func Test_measure_A_original_4w4r_keeper_on(t *testing.T) {
-	if !gated() {
+	if !Gated() {
 		t.Skip("gated")
 	}
-	runMeasure(t, measureConfig{
+	Run_measure(t, measureConfig{
 		name: "A_orig_4w4r_keepon", keeper: true, writers: 4, readers: 4, iters: 25,
 		churn: true, journal: true, serviceWriter: true,
 	})
 }
 
 func Test_measure_A_original_4w4r_keeper_off(t *testing.T) {
-	runMeasure(t, measureConfig{
+	Run_measure(t, measureConfig{
 		name: "A_orig_4w4r_keepoff", keeper: false, writers: 4, readers: 4, iters: 25,
 		churn: true, journal: true, serviceWriter: true,
 	})
 }
 
 func Test_measure_B_service_writer_panic(t *testing.T) {
-	runMeasure(t, measureConfig{
+	Run_measure(t, measureConfig{
 		name: "B_svc_writer_panic", keeper: true, writers: 4, readers: 4, iters: 25,
 		churn: true, journal: true, serviceWriter: true,
 	})
 }
 
 func Test_measure_C_wal_grow_checkpoint(t *testing.T) {
-	runMeasure(t, measureConfig{
+	Run_measure(t, measureConfig{
 		name: "C_wal_grow", keeper: true, writers: 4, readers: 4, iters: 100,
 		churn: true, journal: true, serviceWriter: true, growWAL: true,
 	})
 }
 
 func Test_measure_D_8r(t *testing.T) {
-	runMeasure(t, measureConfig{name: "D_8r", keeper: true, writers: 0, readers: 8, iters: 25, churn: true, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_8r", keeper: true, writers: 0, readers: 8, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
 func Test_measure_D_7r1w(t *testing.T) {
-	runMeasure(t, measureConfig{name: "D_7r1w", keeper: true, writers: 1, readers: 7, iters: 25, churn: true, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_7r1w", keeper: true, writers: 1, readers: 7, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
 func Test_measure_D_4r4w(t *testing.T) {
-	runMeasure(t, measureConfig{name: "D_4r4w", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_4r4w", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
 func Test_measure_D_4w(t *testing.T) {
-	runMeasure(t, measureConfig{name: "D_4w", keeper: true, writers: 4, readers: 0, iters: 25, churn: true, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_4w", keeper: true, writers: 4, readers: 0, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
 func Test_measure_D_8w(t *testing.T) {
-	runMeasure(t, measureConfig{name: "D_8w", keeper: true, writers: 8, readers: 0, iters: 25, churn: true, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_8w", keeper: true, writers: 8, readers: 0, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
 func Test_measure_D_nochurn(t *testing.T) {
-	runMeasure(t, measureConfig{name: "D_nochurn", keeper: true, writers: 4, readers: 4, iters: 50, churn: false, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_nochurn", keeper: true, writers: 4, readers: 4, iters: 50, churn: false, journal: true, serviceWriter: true})
 }
 
 func Test_measure_D_dsn_exp(t *testing.T) {
-	runMeasure(t, measureConfig{name: "D_dsn_exp", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: false, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_dsn_exp", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: false, serviceWriter: true})
 }
 
 func Test_measure_D_gomp1(t *testing.T) {
 	g := runtime.GOMAXPROCS(0)
 	defer runtime.GOMAXPROCS(g)
 	runtime.GOMAXPROCS(1)
-	runMeasure(t, measureConfig{name: "D_gomp1", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_gomp1", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
 func Test_measure_D_gomphigh(t *testing.T) {
 	g := runtime.GOMAXPROCS(0)
 	defer runtime.GOMAXPROCS(g)
 	runtime.GOMAXPROCS(12)
-	runMeasure(t, measureConfig{name: "D_gomphigh", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: true, serviceWriter: true})
+	Run_measure(t, measureConfig{name: "D_gomphigh", keeper: true, writers: 4, readers: 4, iters: 25, churn: true, journal: true, serviceWriter: true})
 }
 
 func Test_residual_diag_positive_control(t *testing.T) {
 	dir := t.TempDir()
 	dbFile := filepath.Join(dir, "control.db")
-	ensureWAL(dbFile)
+	Ensure_wal(dbFile)
 
 	connA, err := sql.Open("sqlite", dbFile)
 	if err != nil {
@@ -477,7 +477,7 @@ func Test_residual_diag_positive_control(t *testing.T) {
 	tx2, _ := connB.Begin()
 	defer func() { _ = tx2.Rollback() }()
 	_, exErr := tx2.Exec("insert into control(x) values (2)")
-	code, s := sqliteCode(exErr)
+	code, s := Sqlite_code(exErr)
 	t.Logf("positive-control: code=%d err=%q (expected 5 SQLITE_BUSY; timing-dependent)", code, s)
 	if code == 0 {
 		t.Log("note: no busy observed (lock may have been released); diagnostic still exercised")
@@ -485,20 +485,20 @@ func Test_residual_diag_positive_control(t *testing.T) {
 }
 
 func Test_measure_A_large_4w4r(t *testing.T) {
-	if !gated() {
+	if !Gated() {
 		t.Skip("gated")
 	}
-	runMeasure(t, measureConfig{
+	Run_measure(t, measureConfig{
 		name: "A_large_4w4r", keeper: true, writers: 4, readers: 4, iters: 100,
 		churn: true, journal: true, serviceWriter: true,
 	})
 }
 
-func gated() bool {
+func Gated() bool {
 	return os.Getenv("BUSY_ROUND2_RUN") == "1"
 }
 
-func openWithDSN(dbFile string, journal bool) *sql.DB {
+func Open_with_dsn(dbFile string, journal bool) *sql.DB {
 	dsn := dbFile + "?_pragma=busy_timeout=5000"
 	if journal {
 		dsn = dbFile + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout=5000"
@@ -510,7 +510,7 @@ func openWithDSN(dbFile string, journal bool) *sql.DB {
 	return db
 }
 
-func ensureWAL(dbFile string) error {
+func Ensure_wal(dbFile string) error {
 	db, err := sql.Open("sqlite", dbFile+"?")
 	if err != nil {
 		return err

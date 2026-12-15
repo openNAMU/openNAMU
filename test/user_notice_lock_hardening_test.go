@@ -24,37 +24,37 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 		}
 
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 
 			t.Run("missing_ver", func(t *testing.T) {
-				set_other_ver_rows(db, t, nil)
+				Set_other_ver_rows(db, t, nil)
 
 				target := "missing_ver_target"
-				latencies, panics := send_round(db, t, target, 32)
-				assert_round(db, t, target, 32, latencies, panics, "missing_ver")
+				latencies, panics := Send_round(db, t, target, 32)
+				Assert_round(db, t, target, 32, latencies, panics, "missing_ver")
 
-				if rows := other_ver_rows(db); len(rows) != 0 {
+				if rows := Other_ver_rows(db); len(rows) != 0 {
 					t.Errorf("unexpected other.ver rows after missing_ver: %v", rows)
 				}
 			})
 
 			t.Run("duplicate_ver", func(t *testing.T) {
 				before := []string{"dup_a", "dup_b"}
-				set_other_ver_rows(db, t, before)
+				Set_other_ver_rows(db, t, before)
 
 				target := "duplicate_ver_target"
-				latencies, panics := send_round(db, t, target, 32)
-				assert_round(db, t, target, 32, latencies, panics, "duplicate_ver")
+				latencies, panics := Send_round(db, t, target, 32)
+				Assert_round(db, t, target, 32, latencies, panics, "duplicate_ver")
 
-				after := other_ver_rows(db)
-				if !same_multiset(before, after) {
+				after := Other_ver_rows(db)
+				if !Same_multiset(before, after) {
 					t.Errorf("other.ver changed from %v to %v", before, after)
 				}
 			})
 
 			t.Run("concurrent_ver_update", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"init_before"})
+				Set_other_ver_rows(db, t, []string{"init_before"})
 
 				target := "concurrent_init_target"
 				workers := 32
@@ -101,13 +101,13 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 
 				wg.Wait()
 				panics := atomic.LoadInt64(&panic_count)
-				assert_round(db, t, target, workers, latencies, panics, "concurrent_init")
+				Assert_round(db, t, target, workers, latencies, panics, "concurrent_init")
 
 				allowed := map[string]bool{
 					"init_before": true,
 					"init_after":  true,
 				}
-				for _, value := range other_ver_rows(db) {
+				for _, value := range Other_ver_rows(db) {
 					if !allowed[value] {
 						t.Errorf("unexpected other.ver data %q", value)
 					}
@@ -115,23 +115,23 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 			})
 
 			t.Run("workers_32_single", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				target := "single32_target"
-				latencies, panics := send_round(db, t, target, 32)
-				assert_round(db, t, target, 32, latencies, panics, "workers_32_single")
+				latencies, panics := Send_round(db, t, target, 32)
+				Assert_round(db, t, target, 32, latencies, panics, "workers_32_single")
 			})
 
 			t.Run("workers_64_single", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				target := "single64_target"
-				latencies, panics := send_round(db, t, target, 64)
-				assert_round(db, t, target, 64, latencies, panics, "workers_64_single")
+				latencies, panics := Send_round(db, t, target, 64)
+				Assert_round(db, t, target, 64, latencies, panics, "workers_64_single")
 			})
 
 			t.Run("workers_32_multi_recipient", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				targets := []string{
 					"multi32_target_0",
@@ -140,12 +140,12 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 					"multi32_target_3",
 				}
 
-				latencies, panics := send_multi(db, t, targets, 8)
-				assert_multi(db, t, targets, 8, latencies, panics, "workers_32_multi_recipient")
+				latencies, panics := Send_multi(db, t, targets, 8)
+				Assert_multi(db, t, targets, 8, latencies, panics, "workers_32_multi_recipient")
 			})
 
 			t.Run("workers_64_multi_recipient", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				targets := []string{
 					"multi64_target_0",
@@ -154,12 +154,12 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 					"multi64_target_3",
 				}
 
-				latencies, panics := send_multi(db, t, targets, 16)
-				assert_multi(db, t, targets, 16, latencies, panics, "workers_64_multi_recipient")
+				latencies, panics := Send_multi(db, t, targets, 16)
+				Assert_multi(db, t, targets, 16, latencies, panics, "workers_64_multi_recipient")
 			})
 
 			t.Run("multiple_connections", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				targets := []string{
 					"conn_target_0",
@@ -174,12 +174,12 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 					defer tool.DB_close(conns[i])
 				}
 
-				latencies, panics := send_multi_connections(conns, t, targets, 8)
-				assert_multi(db, t, targets, 8, latencies, panics, "multiple_connections")
+				latencies, panics := Send_multi_connections(conns, t, targets, 8)
+				Assert_multi(db, t, targets, 8, latencies, panics, "multiple_connections")
 			})
 
 			t.Run("repeated_rounds", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				target := "repeated_target"
 				const (
@@ -189,7 +189,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 
 				var all_latencies []time.Duration
 				for round := 0; round < rounds; round++ {
-					latencies, panics := send_round(db, t, target, workersPerRound)
+					latencies, panics := Send_round(db, t, target, workersPerRound)
 
 					if panics != 0 {
 						t.Errorf("round %d: Send_alarm panicked %d times", round, panics)
@@ -197,7 +197,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 					}
 
 					expected := (round + 1) * workersPerRound
-					if count := notice_count(db, target); count != expected {
+					if count := Notice_count(db, target); count != expected {
 						t.Errorf(
 							"round %d count = %d, want %d",
 							round,
@@ -206,54 +206,54 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 						)
 					}
 
-					if dup := duplicate_notice_ids(db, target); len(dup) != 0 {
+					if dup := Duplicate_notice_ids(db, target); len(dup) != 0 {
 						t.Errorf("round %d duplicate ids: %v", round, dup)
 					}
 
 					t.Logf(
 						"repeated_rounds round=%d p50=%s p95=%s worst=%s",
 						round,
-						percentile(latencies, 50),
-						percentile(latencies, 95),
-						percentile(latencies, 100),
+						Percentile(latencies, 50),
+						Percentile(latencies, 95),
+						Percentile(latencies, 100),
 					)
 
 					all_latencies = append(all_latencies, latencies...)
 				}
 
-				if count := notice_count(db, target); count != rounds*workersPerRound {
+				if count := Notice_count(db, target); count != rounds*workersPerRound {
 					t.Errorf("final repeated count = %d, want %d", count, rounds*workersPerRound)
 				}
-				if dup := duplicate_notice_ids(db, target); len(dup) != 0 {
+				if dup := Duplicate_notice_ids(db, target); len(dup) != 0 {
 					t.Errorf("final repeated duplicate ids: %v", dup)
 				}
 				t.Logf(
 					"repeated_rounds final p50=%s p95=%s worst=%s",
-					percentile(all_latencies, 50),
-					percentile(all_latencies, 95),
-					percentile(all_latencies, 100),
+					Percentile(all_latencies, 50),
+					Percentile(all_latencies, 95),
+					Percentile(all_latencies, 100),
 				)
 			})
 
 			t.Run("inside_existing_tx", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				target := "inside_tx_target"
 				workers := 16
 
-				latencies, panics := send_inside_existing_tx(db, t, target, workers)
-				assert_round(db, t, target, workers, latencies, panics, "inside_existing_tx")
+				latencies, panics := Send_inside_existing_tx(db, t, target, workers)
+				Assert_round(db, t, target, workers, latencies, panics, "inside_existing_tx")
 			})
 
 			t.Run("delete_by_id", func(t *testing.T) {
-				set_other_ver_rows(db, t, []string{"harden_ver"})
+				Set_other_ver_rows(db, t, []string{"harden_ver"})
 
 				target := "delete_target"
-				latencies, panics := send_round(db, t, target, 16)
-				assert_round(db, t, target, 16, latencies, panics, "delete_by_id")
+				latencies, panics := Send_round(db, t, target, 16)
+				Assert_round(db, t, target, 16, latencies, panics, "delete_by_id")
 
 				var id string
-				if !tool.QueryRow_DB(
+				if !tool.Query_row_DB(
 					db,
 					"select id from user_notice where name = ? order by id + 0 asc limit 1",
 					[]any{&id},
@@ -262,7 +262,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 					t.Fatalf("no user_notice id found for %s", target)
 				}
 
-				before := notice_count(db, target)
+				before := Notice_count(db, target)
 				api_err := route.Api_alarm_delete_post(tool.Config{IP: target}, "", id, false)
 
 				response := "ok"
@@ -270,7 +270,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 					response = string(api_err.Status)
 				}
 
-				after := notice_count(db, target)
+				after := Notice_count(db, target)
 
 				t.Logf(
 					"delete_by_id id=%s before=%d after=%d response=%q",
@@ -294,7 +294,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 				}
 
 				var remaining int
-				_ = tool.QueryRow_DB(
+				_ = tool.Query_row_DB(
 					db,
 					"select count(*) from user_notice where name = ? and id = ?",
 					[]any{&remaining},
@@ -305,7 +305,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 					t.Errorf("deleted id %s still exists with %d rows", id, remaining)
 				}
 
-				if dup := duplicate_notice_ids(db, target); len(dup) != 0 {
+				if dup := Duplicate_notice_ids(db, target); len(dup) != 0 {
 					t.Errorf("duplicate ids after delete: %v", dup)
 				}
 			})
@@ -313,7 +313,7 @@ func Test_user_notice_lock_hardening(t *testing.T) {
 	}
 }
 
-func send_round(db *sql.DB, t *testing.T, target string, workers int) ([]time.Duration, int64) {
+func Send_round(db *sql.DB, t *testing.T, target string, workers int) ([]time.Duration, int64) {
 	latencies := make([]time.Duration, workers)
 	var panic_count int64
 	var wg sync.WaitGroup
@@ -339,7 +339,7 @@ func send_round(db *sql.DB, t *testing.T, target string, workers int) ([]time.Du
 	return latencies, atomic.LoadInt64(&panic_count)
 }
 
-func send_multi(db *sql.DB, t *testing.T, targets []string, workersPerTarget int) ([]time.Duration, int64) {
+func Send_multi(db *sql.DB, t *testing.T, targets []string, workersPerTarget int) ([]time.Duration, int64) {
 	total := len(targets) * workersPerTarget
 	latencies := make([]time.Duration, total)
 	var panic_count int64
@@ -369,7 +369,7 @@ func send_multi(db *sql.DB, t *testing.T, targets []string, workersPerTarget int
 	return latencies, atomic.LoadInt64(&panic_count)
 }
 
-func send_multi_connections(
+func Send_multi_connections(
 	conns []*sql.DB,
 	t *testing.T,
 	targets []string,
@@ -405,7 +405,7 @@ func send_multi_connections(
 	return latencies, atomic.LoadInt64(&panic_count)
 }
 
-func send_inside_existing_tx(db *sql.DB, t *testing.T, target string, workers int) ([]time.Duration, int64) {
+func Send_inside_existing_tx(db *sql.DB, t *testing.T, target string, workers int) ([]time.Duration, int64) {
 	latencies := make([]time.Duration, workers)
 	var panic_count int64
 	var wg sync.WaitGroup
@@ -444,7 +444,7 @@ func send_inside_existing_tx(db *sql.DB, t *testing.T, target string, workers in
 	return latencies, atomic.LoadInt64(&panic_count)
 }
 
-func assert_round(
+func Assert_round(
 	db *sql.DB,
 	t *testing.T,
 	target string,
@@ -457,19 +457,19 @@ func assert_round(
 		t.Errorf("%s: Send_alarm panicked %d times", label, panics)
 	}
 
-	count := notice_count(db, target)
+	count := Notice_count(db, target)
 	if count != want_count {
 		t.Errorf("%s: user_notice count for %s = %d, want %d", label, target, count, want_count)
 	}
 
-	dup := duplicate_notice_ids(db, target)
+	dup := Duplicate_notice_ids(db, target)
 	if len(dup) != 0 {
 		t.Errorf("%s: duplicate user_notice ids: %v", label, dup)
 	}
 
-	p50 := percentile(latencies, 50)
-	p95 := percentile(latencies, 95)
-	worst := percentile(latencies, 100)
+	p50 := Percentile(latencies, 50)
+	p95 := Percentile(latencies, 95)
+	worst := Percentile(latencies, 100)
 
 	t.Logf(
 		"%s count=%d panics=%d p50=%s p95=%s worst=%s",
@@ -482,7 +482,7 @@ func assert_round(
 	)
 }
 
-func assert_multi(
+func Assert_multi(
 	db *sql.DB,
 	t *testing.T,
 	targets []string,
@@ -496,7 +496,7 @@ func assert_multi(
 	}
 
 	for _, target := range targets {
-		count := notice_count(db, target)
+		count := Notice_count(db, target)
 		if count != want_per_target {
 			t.Errorf(
 				"%s: user_notice count for %s = %d, want %d",
@@ -507,15 +507,15 @@ func assert_multi(
 			)
 		}
 
-		dup := duplicate_notice_ids(db, target)
+		dup := Duplicate_notice_ids(db, target)
 		if len(dup) != 0 {
 			t.Errorf("%s: duplicate user_notice ids for %s: %v", label, target, dup)
 		}
 	}
 
-	p50 := percentile(latencies, 50)
-	p95 := percentile(latencies, 95)
-	worst := percentile(latencies, 100)
+	p50 := Percentile(latencies, 50)
+	p95 := Percentile(latencies, 95)
+	worst := Percentile(latencies, 100)
 
 	t.Logf(
 		"%s total=%d per_target=%d panics=%d p50=%s p95=%s worst=%s",
@@ -529,7 +529,7 @@ func assert_multi(
 	)
 }
 
-func set_other_ver_rows(db *sql.DB, t *testing.T, values []string) {
+func Set_other_ver_rows(db *sql.DB, t *testing.T, values []string) {
 	tool.Exec_DB(db, "delete from other where name = 'ver'")
 
 	for _, value := range values {
@@ -541,7 +541,7 @@ func set_other_ver_rows(db *sql.DB, t *testing.T, values []string) {
 	}
 }
 
-func other_ver_rows(db *sql.DB) []string {
+func Other_ver_rows(db *sql.DB) []string {
 	rows, err := db.Query("select data from other where name = 'ver'")
 	if err != nil {
 		return nil
@@ -558,7 +558,7 @@ func other_ver_rows(db *sql.DB) []string {
 	return values
 }
 
-func same_multiset(a, b []string) bool {
+func Same_multiset(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -579,7 +579,7 @@ func same_multiset(a, b []string) bool {
 	return true
 }
 
-func percentile(durations []time.Duration, p int) time.Duration {
+func Percentile(durations []time.Duration, p int) time.Duration {
 	n := len(durations)
 	if n == 0 {
 		return 0

@@ -18,7 +18,7 @@ type namu_inline_parser struct {
 var namu_ast_heading_regex = regexp.MustCompile(`^(={1,6})\s*(.*?)\s*(={1,6})\s*$`)
 var namu_ast_rule_regex = regexp.MustCompile(`^\s*-{4,9}\s*$`)
 
-func namu_ast_category_line(line string) ([]namu_category_name, string, bool) {
+func Namu_ast_category_line(line string) ([]namu_category_name, string, bool) {
 	rest := strings.TrimSpace(line)
 	names := []namu_category_name{}
 	gap := ""
@@ -70,12 +70,12 @@ func namu_ast_category_line(line string) ([]namu_category_name, string, bool) {
 var namu_ast_quote_regex = regexp.MustCompile(`^\s*(>+)\s?(.*)$`)
 var namu_ast_number_regex = regexp.MustCompile(`^[0-9]+$`)
 
-func (class *namu_ast) parse_inlines(data string) []namu_inline {
-	class.inlines.darkmode = class.get_render_setting("main_css_darkmode")
-	return class.inlines.parse(data)
+func (class *namu_ast) Parse_inlines(data string) []namu_inline {
+	class.inlines.darkmode = class.Get_render_setting("main_css_darkmode")
+	return class.inlines.Parse(data)
 }
 
-func (parser *namu_inline_parser) parse(data string) []namu_inline {
+func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 	result := []namu_inline{}
 	text := strings.Builder{}
 	flush := func() {
@@ -87,7 +87,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 	for index := 0; index < len(data); {
 		rest := data[index:]
 		if strings.HasPrefix(rest, "\x02") {
-			if end := namu_ast_raw_html_end(rest, 0); end >= 0 {
+			if end := Namu_ast_raw_html_end(rest, 0); end >= 0 {
 				flush()
 
 				source := strings.ReplaceAll(rest[1:end], "\x04", "\n")
@@ -121,14 +121,14 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "{{{") {
-			end := namu_middle_end(rest[3:])
-			if namu_middle_style_header(rest[3:]) {
-				if escaped_end := namu_middle_end_escaped(rest[3:]); escaped_end != end {
+			end := Namu_middle_end(rest[3:])
+			if Namu_middle_style_header(rest[3:]) {
+				if escaped_end := Namu_middle_end_escaped(rest[3:]); escaped_end != end {
 					end = escaped_end
 				}
 			}
 
-			if end >= 0 && (!strings.Contains(rest[3:3+end], "\n") || namu_inline_multiline_shebang(rest[3:3+end])) {
+			if end >= 0 && (!strings.Contains(rest[3:3+end], "\n") || Namu_inline_multiline_shebang(rest[3:3+end])) {
 				inner := rest[3 : 3+end]
 				name := inner
 				body := ""
@@ -138,13 +138,13 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 				}
 				if style, style_body, ok := Namumark_middle_size_style(strings.ToLower(strings.TrimSpace(name)), body); ok {
 					flush()
-					result = append(result, &namu_inline_style{style: style, inlines: parser.parse(style_body)})
+					result = append(result, &namu_inline_style{style: style, inlines: parser.Parse(style_body)})
 					index += 3 + end + 3
 					continue
 				}
 				if style, style_body, ok := Namumark_middle_color_style(strings.ToLower(strings.TrimSpace(name)), body, parser.darkmode); ok {
 					flush()
-					result = append(result, &namu_inline_style{style: style, inlines: parser.parse(style_body)})
+					result = append(result, &namu_inline_style{style: style, inlines: parser.Parse(style_body)})
 					index += 3 + end + 3
 					continue
 				}
@@ -159,7 +159,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 
 					result = append(result, &namu_text{value: inner})
 				} else if strings.HasPrefix(inner, "#!") {
-					kind, attrs := parse_namu_middle_header("{{{" + inner)
+					kind, attrs := Parse_namu_middle_header("{{{" + inner)
 					switch {
 					case kind == "html":
 
@@ -173,7 +173,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 							header_line = raw_header[:newline]
 							body_raw = raw_header[newline+1:]
 						}
-						inline_kind, inline_attrs := parse_namu_middle_header("{{{" + header_line)
+						inline_kind, inline_attrs := Parse_namu_middle_header("{{{" + header_line)
 						result = append(result, &namu_inline_literal{kind: inline_kind, attrs: inline_attrs, raw: body_raw})
 					case kind == "wiki":
 
@@ -185,12 +185,12 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 							body_raw = raw_header[newline+1:]
 						}
 						if body_raw != "" {
-							_, wiki_attrs := parse_namu_middle_header("{{{" + header_line)
+							_, wiki_attrs := Parse_namu_middle_header("{{{" + header_line)
 							result = append(result, &namu_inline_literal{kind: "wiki", attrs: wiki_attrs, raw: body_raw})
 							break
 						}
 
-						style, class_value, tag_value, rest := namu_ast_split_style(attrs, parser.darkmode)
+						style, class_value, tag_value, rest := Namu_ast_split_style(attrs, parser.darkmode)
 						tag := "div"
 						if tag_value != "" && shared.Namumark_wiki_tag_allowed(tag_value) {
 							tag = tag_value
@@ -200,7 +200,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 							class_attribute = ` class="` + shared.Namumark_html_escape(class_value) + `"`
 						}
 						result = append(result, &namu_inline_html{source: "<" + tag + class_attribute + ` style="` + shared.Namumark_html_escape(shared.Namumark_middle_style(style)) + `">`})
-						result = append(result, parser.parse(rest)...)
+						result = append(result, parser.Parse(rest)...)
 						result = append(result, &namu_inline_html{source: "</" + tag + ">"})
 					default:
 
@@ -242,7 +242,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			if end >= 0 && strings.HasPrefix(rest[3:3+end], "#!") {
 				inner := rest[3 : 3+end]
 				if line_end := strings.IndexByte(inner, '\n'); line_end >= 0 {
-					kind, attrs := parse_namu_middle_header("{{{" + inner[:line_end])
+					kind, attrs := Parse_namu_middle_header("{{{" + inner[:line_end])
 					flush()
 					result = append(result, &namu_inline_literal{kind: kind, attrs: attrs, raw: inner[line_end+1:]})
 					index += 3 + end + 3
@@ -251,7 +251,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "[[") {
-			if node, length := parser.parse_link(rest); node != nil {
+			if node, length := parser.Parse_link(rest); node != nil {
 				flush()
 				result = append(result, node)
 				index += length
@@ -260,7 +260,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "[*") {
 
-			if end := namu_footnote_end(rest); end >= 2 && (end == 2 || strings.TrimSpace(rest[2:end]) != "") {
+			if end := Namu_footnote_end(rest); end >= 2 && (end == 2 || strings.TrimSpace(rest[2:end]) != "") {
 				flush()
 
 				raw_body := rest[2:end]
@@ -282,83 +282,83 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "'''") {
 
-			if end := namu_ast_closing_quote_run(rest[3:], 3); end > 0 {
+			if end := Namu_ast_closing_quote_run(rest[3:], 3); end > 0 {
 				flush()
 				inner := rest[3 : 3+end]
-				result = append(result, &namu_emphasis{kind: "bold", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "bold", inlines: parser.Parse(inner)})
 				index += 3 + end + 3
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, "''") {
-			if end := namu_ast_closing_italic(rest[2:]); end > 0 {
+			if end := Namu_ast_closing_italic(rest[2:]); end > 0 {
 				flush()
 				inner := rest[2 : 2+end]
-				result = append(result, &namu_emphasis{kind: "italic", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "italic", inlines: parser.Parse(inner)})
 				index += 2 + end + 2
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, "--") {
 
-			if end := namu_ast_closing_marker(rest[2:], "--"); end > 0 {
+			if end := Namu_ast_closing_marker(rest[2:], "--"); end > 0 {
 				flush()
 				inner := rest[2 : 2+end]
-				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.Parse(inner)})
 				index += 2 + end + 2
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, "~~") {
-			if end := namu_ast_closing_marker(rest[2:], "~~"); end >= 0 {
+			if end := Namu_ast_closing_marker(rest[2:], "~~"); end >= 0 {
 				flush()
 				inner := rest[2 : 2+end]
-				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.Parse(inner)})
 				index += 2 + end + 2
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, "__") {
-			if end := namu_ast_closing_marker(rest[2:], "__"); end >= 0 {
+			if end := Namu_ast_closing_marker(rest[2:], "__"); end >= 0 {
 				flush()
 				inner := rest[2 : 2+end]
-				result = append(result, &namu_emphasis{kind: "underline", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "underline", inlines: parser.Parse(inner)})
 				index += 2 + end + 2
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, "^^^") {
-			if end := namu_ast_closing_marker(rest[3:], "^^^"); end >= 0 && !strings.HasPrefix(rest[3:], "^") {
+			if end := Namu_ast_closing_marker(rest[3:], "^^^"); end >= 0 && !strings.HasPrefix(rest[3:], "^") {
 				flush()
 				inner := rest[3 : 3+end]
-				result = append(result, &namu_emphasis{kind: "sup", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "sup", inlines: parser.Parse(inner)})
 				index += 3 + end + 3
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, "^^") {
-			if end := namu_ast_closing_marker(rest[2:], "^^"); end >= 0 && !strings.HasPrefix(rest[2:], "^") {
+			if end := Namu_ast_closing_marker(rest[2:], "^^"); end >= 0 && !strings.HasPrefix(rest[2:], "^") {
 				flush()
 				inner := rest[2 : 2+end]
-				result = append(result, &namu_emphasis{kind: "sup", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "sup", inlines: parser.Parse(inner)})
 				index += 2 + end + 2
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, ",,,") {
-			if end := namu_ast_closing_marker(rest[3:], ",,,"); end >= 0 && !strings.HasPrefix(rest[3:], ",") {
+			if end := Namu_ast_closing_marker(rest[3:], ",,,"); end >= 0 && !strings.HasPrefix(rest[3:], ",") {
 				flush()
 				inner := rest[3 : 3+end]
-				result = append(result, &namu_emphasis{kind: "sub", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "sub", inlines: parser.Parse(inner)})
 				index += 3 + end + 3
 				continue
 			}
 		}
 		if strings.HasPrefix(rest, ",,") {
-			if end := namu_ast_closing_marker(rest[2:], ",,"); end >= 0 && !strings.HasPrefix(rest[2:], ",") {
+			if end := Namu_ast_closing_marker(rest[2:], ",,"); end >= 0 && !strings.HasPrefix(rest[2:], ",") {
 				flush()
 				inner := rest[2 : 2+end]
-				result = append(result, &namu_emphasis{kind: "sub", inlines: parser.parse(inner)})
+				result = append(result, &namu_emphasis{kind: "sub", inlines: parser.Parse(inner)})
 				index += 2 + end + 2
 				continue
 			}
@@ -373,7 +373,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 			}
 		}
 		if data[index] == '[' {
-			if end := parser.find_macro_end(rest); end > 0 && namu_ast_is_macro(rest[:end]) {
+			if end := parser.Find_macro_end(rest); end > 0 && Namu_ast_is_macro(rest[:end]) {
 				flush()
 				result = append(result, &namu_inline_macro{source: rest[:end]})
 				index += end
@@ -387,7 +387,7 @@ func (parser *namu_inline_parser) parse(data string) []namu_inline {
 	return result
 }
 
-func namu_middle_end(data string) int {
+func Namu_middle_end(data string) int {
 	depth := 0
 	for index := 0; index+2 < len(data)+2; index++ {
 		if index+3 <= len(data) && strings.HasPrefix(data[index:], "{{{") {
@@ -406,14 +406,14 @@ func namu_middle_end(data string) int {
 	return -1
 }
 
-func namu_ast_is_literal_block(line string) bool {
+func Namu_ast_is_literal_block(line string) bool {
 	if !strings.HasPrefix(line, "{{{") || strings.HasPrefix(line, "{{{#!") {
 		return false
 	}
-	return namu_middle_end(line[3:]) < 0
+	return Namu_middle_end(line[3:]) < 0
 }
 
-func namu_ast_is_style_middle(line string) bool {
+func Namu_ast_is_style_middle(line string) bool {
 	if !strings.HasPrefix(line, "{{{") {
 		return false
 	}
@@ -432,7 +432,7 @@ func namu_ast_is_style_middle(line string) bool {
 	return strings.HasPrefix(lower_name, "#") || strings.HasPrefix(lower_name, "@")
 }
 
-func namu_literal_line_split(line string, depth int) (string, string, int, bool) {
+func Namu_literal_line_split(line string, depth int) (string, string, int, bool) {
 	for index := 0; index < len(line); index++ {
 		if strings.HasPrefix(line[index:], "{{{") {
 			depth++
@@ -450,11 +450,11 @@ func namu_literal_line_split(line string, depth int) (string, string, int, bool)
 	return line, "", depth, false
 }
 
-func namu_footnote_end(data string) int {
+func Namu_footnote_end(data string) int {
 	for index := 2; index < len(data); index++ {
 
 		if strings.HasPrefix(data[index:], "[[") {
-			if end := namu_ast_link_end(data[index:]); end >= 0 {
+			if end := Namu_ast_link_end(data[index:]); end >= 0 {
 				index += end + 1
 				continue
 			}
@@ -484,7 +484,7 @@ func namu_footnote_end(data string) int {
 	return -1
 }
 
-func namu_ast_is_macro(raw string) bool {
+func Namu_ast_is_macro(raw string) bool {
 	if len(raw) < 3 || raw[0] != '[' || raw[len(raw)-1] != ']' {
 		return false
 	}
@@ -513,7 +513,7 @@ var namu_ast_known_macro = map[string]bool{
 	"vote": true,
 }
 
-func (parser *namu_inline_parser) find_macro_end(data string) int {
+func (parser *namu_inline_parser) Find_macro_end(data string) int {
 	if !strings.HasPrefix(data, "[") {
 		return 0
 	}
@@ -532,8 +532,8 @@ func (parser *namu_inline_parser) find_macro_end(data string) int {
 	return 0
 }
 
-func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
-	end := namu_ast_link_end(data)
+func (parser *namu_inline_parser) Parse_link(data string) (namu_inline, int) {
+	end := Namu_ast_link_end(data)
 	if end < 0 {
 		return nil, 0
 	}
@@ -541,7 +541,7 @@ func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
 	target := body
 	label := ""
 	has_label := false
-	if pipe := namu_ast_label_pipe(body); pipe >= 0 {
+	if pipe := Namu_ast_label_pipe(body); pipe >= 0 {
 		target = body[:pipe]
 		label = body[pipe+1:]
 		has_label = true
@@ -568,33 +568,33 @@ func (parser *namu_inline_parser) parse_link(data string) (namu_inline, int) {
 		}
 		return &entry, end + 2
 	}
-	label = namu_ast_trim_label_colon(label)
+	label = Namu_ast_trim_label_colon(label)
 	if lower := strings.ToLower(target); strings.HasPrefix(lower, "파일:") || strings.HasPrefix(lower, "file:") ||
 		strings.HasPrefix(lower, "out:") || strings.HasPrefix(lower, "외부:") {
 		node := &namu_file{target: target, hasLab: has_label}
 		if has_label {
-			node.label = parser.parse(label)
+			node.label = parser.Parse(label)
 		}
 		return node, end + 2
 	}
 
 	escaped_target := target
 	if strings.HasPrefix(escaped_target, "#") {
-		anchor_target := namu_ast_unescape_backslashes(escaped_target)
-		return &namu_link{anchorLink: true, target: anchor_target, rawTarget: anchor_target, hasLabel: has_label, label: parser.parse(label)}, end + 2
+		anchor_target := Namu_ast_unescape_backslashes(escaped_target)
+		return &namu_link{anchorLink: true, target: anchor_target, rawTarget: anchor_target, hasLabel: has_label, label: parser.Parse(label)}, end + 2
 	}
-	main_target, anchor := namu_ast_split_anchor_escaped(escaped_target)
-	target = namu_ast_unescape_backslashes(main_target)
-	raw_target := namu_ast_unescape_backslashes(escaped_target)
+	main_target, anchor := Namu_ast_split_anchor_escaped(escaped_target)
+	target = Namu_ast_unescape_backslashes(main_target)
+	raw_target := Namu_ast_unescape_backslashes(escaped_target)
 	node := &namu_link{target: target, rawTarget: raw_target, anchor: anchor, hasLabel: has_label}
 	node.external = shared.Namumark_is_external_link(main_target)
 	if has_label {
-		node.label = parser.parse(label)
+		node.label = parser.Parse(label)
 	}
 	return node, end + 2
 }
 
-func (class *namu_ast) parse_document(data string) *namu_document {
+func (class *namu_ast) Parse_document(data string) *namu_document {
 	document := &namu_document{}
 	lines := strings.Split(data, "\n")
 	index := 0
@@ -616,14 +616,14 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			index++
 			continue
 		}
-		if namu_ast_is_literal_block(trimmed) && !namu_ast_is_style_middle(trimmed) {
+		if Namu_ast_is_literal_block(trimmed) && !Namu_ast_is_style_middle(trimmed) {
 
 			suffix := ""
 			join_next := false
-			body, tail, depth, closed := namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1)
+			body, tail, depth, closed := Namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1)
 			index++
 			for !closed && index < len(lines) {
-				text, next_tail, next_depth, line_closed := namu_literal_line_split(lines[index], depth)
+				text, next_tail, next_depth, line_closed := Namu_literal_line_split(lines[index], depth)
 				depth = next_depth
 				if line_closed {
 					body += "\n" + text
@@ -653,13 +653,13 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 
 		inline_shebang := false
 		if strings.HasPrefix(trimmed, "{{{#!") {
-			if _, tail, _, closed := namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1); closed && strings.TrimSpace(tail) != "" {
+			if _, tail, _, closed := Namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1); closed && strings.TrimSpace(tail) != "" {
 				inline_shebang = true
 			}
 		}
 		if strings.HasPrefix(trimmed, "{{{#!") && !inline_shebang {
-			header, header_tail, depth, closed := namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1)
-			kind, attrs := parse_namu_middle_header("{{{" + header)
+			header, header_tail, depth, closed := Namu_literal_line_split(strings.TrimPrefix(trimmed, "{{{"), 1)
+			kind, attrs := Parse_namu_middle_header("{{{" + header)
 			suffix := ""
 			join_next := false
 			body := ""
@@ -670,7 +670,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			}
 			index++
 			for !closed && index < len(lines) {
-				text, next_tail, next_depth, line_closed := namu_literal_line_split(lines[index], depth)
+				text, next_tail, next_depth, line_closed := Namu_literal_line_split(lines[index], depth)
 				depth = next_depth
 				if line_closed {
 					body += text
@@ -699,14 +699,14 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			case "if", "dark", "white":
 
 				class.folding_depth++
-				node.blocks = class.parse_document(node.raw).blocks
+				node.blocks = class.Parse_document(node.raw).blocks
 				class.folding_depth--
 			case "syntax":
 
 			case "wiki", "folding":
 
 				if kind == "wiki" {
-					style, class_value, tag_value, remainder := namu_ast_split_style(node.attrs, class.get_render_setting("main_css_darkmode"))
+					style, class_value, tag_value, remainder := Namu_ast_split_style(node.attrs, class.Get_render_setting("main_css_darkmode"))
 					node.attrs = style
 
 					node.class, node.tag = class_value, tag_value
@@ -715,7 +715,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					}
 				}
 				class.folding_depth++
-				node.blocks = class.parse_document(node.raw).blocks
+				node.blocks = class.Parse_document(node.raw).blocks
 				class.folding_depth--
 			default:
 				if node.attrs != "" {
@@ -740,8 +740,8 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			index++
 			continue
 		}
-		if heading, ok := parse_namu_ast_heading(line); ok && class.quote_depth == 0 {
-			heading.inline = class.parse_inlines(heading.raw)
+		if heading, ok := Parse_namu_ast_heading(line); ok && class.quote_depth == 0 {
+			heading.inline = class.Parse_inlines(heading.raw)
 			append_blocks([]namu_node{heading})
 			index++
 			continue
@@ -751,7 +751,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			index++
 			continue
 		}
-		if names, gap, ok := namu_ast_category_line(line); ok {
+		if names, gap, ok := Namu_ast_category_line(line); ok {
 			append_blocks([]namu_node{&namu_category{names: names, gap: gap}})
 			index++
 			continue
@@ -768,17 +768,17 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				index++
 				quote_lines = append(quote_lines, quote_line)
 
-				depth := namu_ast_brace_delta(quote_line)
+				depth := Namu_ast_brace_delta(quote_line)
 				for depth > 0 && index < len(lines) {
 					continuation := strings.TrimSuffix(lines[index], "\r")
-					depth += namu_ast_brace_delta(continuation)
+					depth += Namu_ast_brace_delta(continuation)
 					quote_lines = append(quote_lines, continuation)
 					index++
 				}
 			}
 
 			class.quote_depth++
-			quote.blocks = class.parse_document(strings.Join(quote_lines, "\n")).blocks
+			quote.blocks = class.Parse_document(strings.Join(quote_lines, "\n")).blocks
 			class.quote_depth--
 
 			if index < len(lines) && strings.TrimSpace(lines[index]) == "" {
@@ -796,25 +796,25 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			continue
 		}
 		caption_only_table := false
-		if caption, ok := namu_ast_table_caption_only(trimmed); ok && caption != "" && index+1 < len(lines) {
+		if caption, ok := Namu_ast_table_caption_only(trimmed); ok && caption != "" && index+1 < len(lines) {
 			next_line := strings.TrimLeft(strings.TrimSuffix(lines[index+1], "\r"), " \t")
 			caption_only_table = strings.HasPrefix(next_line, "||")
 		}
-		if namu_ast_is_table_start(trimmed) || caption_only_table {
+		if Namu_ast_is_table_start(trimmed) || caption_only_table {
 			table := &namu_table{}
 			first_row := true
 			for index < len(lines) {
 
 				row_line := strings.TrimLeft(strings.TrimSuffix(lines[index], "\r"), " \t")
 				if first_row {
-					if caption, rest, ok := namu_ast_table_caption(row_line); ok {
+					if caption, rest, ok := Namu_ast_table_caption(row_line); ok {
 						table.caption = caption
 						if strings.TrimSpace(rest) == "" {
 							index++
 							continue
 						}
 						row_line = rest
-					} else if caption, ok := namu_ast_table_caption_only(row_line); ok {
+					} else if caption, ok := Namu_ast_table_caption_only(row_line); ok {
 						table.caption = caption
 						index++
 						continue
@@ -824,7 +824,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					break
 				}
 
-				row_open := !namu_ast_row_closed(row_line)
+				row_open := !Namu_ast_row_closed(row_line)
 				if strings.TrimSpace(row_line) == "||" && index+1 < len(lines) &&
 					!strings.HasPrefix(strings.TrimSpace(lines[index+1]), "||") {
 
@@ -833,11 +833,11 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				for row_open && index+1 < len(lines) {
 					index++
 					row_line += "\n" + strings.TrimSuffix(lines[index], "\r")
-					row_open = !namu_ast_row_closed(row_line)
+					row_open = !Namu_ast_row_closed(row_line)
 				}
-				table.rows = append(table.rows, class.parse_table_row(row_line))
+				table.rows = append(table.rows, class.Parse_table_row(row_line))
 
-				class.apply_table_options(table, row_line)
+				class.Apply_table_options(table, row_line)
 				first_row = false
 				index++
 			}
@@ -874,7 +874,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				start := 0
 				marker_value := strings.TrimSuffix(match[2], ".")
 				if hash := strings.IndexByte(marker_value, '#'); hash >= 0 {
-					start = namu_ast_int(marker_value[hash+1:])
+					start = Namu_ast_int(marker_value[hash+1:])
 				}
 				if start < 1 {
 					start = 1
@@ -883,7 +883,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 					depth:   len(match[1]),
 					kind:    marker_value[:1],
 					start:   start,
-					inlines: class.parse_list_item_body(body, lines, &index),
+					inlines: class.Parse_list_item_body(body, lines, &index),
 				})
 			}
 
@@ -906,7 +906,7 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			if paragraph_depth <= 0 {
 				first_inline_shebang := inline_shebang && len(paragraph) == 0
 				if (strings.HasPrefix(text_trimmed, "{{{#!") && !first_inline_shebang) ||
-					(namu_ast_is_literal_block(text_trimmed) && !namu_ast_is_style_middle(text_trimmed)) || strings.HasPrefix(text_trimmed, "||") ||
+					(Namu_ast_is_literal_block(text_trimmed) && !Namu_ast_is_style_middle(text_trimmed)) || strings.HasPrefix(text_trimmed, "||") ||
 					(namu_ast_heading_regex.MatchString(text_line) && class.quote_depth == 0) || namu_ast_rule_regex.MatchString(text_line) ||
 					strings.HasPrefix(text_trimmed, ">") || (strings.HasPrefix(text_line, "##") && len(text_line) > 2) {
 					break
@@ -916,12 +916,12 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 				}
 			}
 			if len(paragraph) > 0 {
-				paragraph_depth += namu_ast_brace_delta(text_line)
+				paragraph_depth += Namu_ast_brace_delta(text_line)
 				if paragraph_depth < 0 {
 					paragraph_depth = 0
 				}
 			} else {
-				paragraph_depth = namu_ast_brace_delta(text_line)
+				paragraph_depth = Namu_ast_brace_delta(text_line)
 				if paragraph_depth < 0 {
 					paragraph_depth = 0
 				}
@@ -934,14 +934,14 @@ func (class *namu_ast) parse_document(data string) *namu_document {
 			continue
 		}
 		append_blocks([]namu_node{&namu_paragraph{
-			inlines: class.parse_inlines(strings.Join(paragraph, "\n")),
+			inlines: class.Parse_inlines(strings.Join(paragraph, "\n")),
 			raw:     strings.Join(paragraph, "\n"),
 		}})
 	}
 	return document
 }
 
-func namu_ast_split_style(data string, darkmode string) (string, string, string, string) {
+func Namu_ast_split_style(data string, darkmode string) (string, string, string, string) {
 	style := ""
 	class_value := ""
 	tag_value := ""
@@ -958,7 +958,7 @@ func namu_ast_split_style(data string, darkmode string) (string, string, string,
 			if strings.HasPrefix(lower, "tag=") {
 				key = "tag"
 			}
-			value, rest, ok := namu_ast_take_quoted_value(trimmed[len(key)+1:])
+			value, rest, ok := Namu_ast_take_quoted_value(trimmed[len(key)+1:])
 			if !ok {
 				break
 			}
@@ -1019,7 +1019,7 @@ func namu_ast_split_style(data string, darkmode string) (string, string, string,
 	return style, class_value, tag_value, strings.TrimSpace(data)
 }
 
-func namu_ast_take_quoted_value(rest string) (string, string, bool) {
+func Namu_ast_take_quoted_value(rest string) (string, string, bool) {
 	rest = strings.TrimLeft(rest, " \t")
 	if rest == "" {
 		return "", "", false
@@ -1039,7 +1039,7 @@ func namu_ast_take_quoted_value(rest string) (string, string, bool) {
 	return rest[:end], rest[end:], true
 }
 
-func namu_ast_label_pipe(body string) int {
+func Namu_ast_label_pipe(body string) int {
 	for index := 0; index < len(body); index++ {
 		if body[index] == '\\' {
 			index++
@@ -1052,37 +1052,37 @@ func namu_ast_label_pipe(body string) int {
 	return -1
 }
 
-func (class *namu_ast) parse_list_item_body(body string, lines []string, index *int) []namu_inline {
+func (class *namu_ast) Parse_list_item_body(body string, lines []string, index *int) []namu_inline {
 	open_index := strings.Index(body, "{{{")
-	if open_index < 0 || namu_ast_brace_delta(body) <= 0 {
-		return class.parse_inlines(body)
+	if open_index < 0 || Namu_ast_brace_delta(body) <= 0 {
+		return class.Parse_inlines(body)
 	}
 
 	prefix := body[:open_index]
 	block := body[open_index:]
-	depth := namu_ast_brace_delta(block)
+	depth := Namu_ast_brace_delta(block)
 	for depth > 0 && *index < len(lines) {
 		block += "\n" + lines[*index]
-		depth += namu_ast_brace_delta(lines[*index])
+		depth += Namu_ast_brace_delta(lines[*index])
 		*index++
 	}
 	if depth > 0 {
 
-		return class.parse_inlines(body)
+		return class.Parse_inlines(body)
 	}
 
 	block_lines := strings.Split(block, "\n")
-	kind, attrs := parse_namu_middle_header(block_lines[0])
+	kind, attrs := Parse_namu_middle_header(block_lines[0])
 
 	raw := ""
 	tail := ""
-	_, header_tail, header_depth, header_closed := namu_literal_line_split(strings.TrimPrefix(block_lines[0], "{{{"), 1)
+	_, header_tail, header_depth, header_closed := Namu_literal_line_split(strings.TrimPrefix(block_lines[0], "{{{"), 1)
 	if header_closed {
 		raw = header_tail
 	} else {
 		line_depth := header_depth
 		for _, line := range block_lines[1:] {
-			text, next_tail, next_depth, line_closed := namu_literal_line_split(line, line_depth)
+			text, next_tail, next_depth, line_closed := Namu_literal_line_split(line, line_depth)
 			line_depth = next_depth
 			if line_closed {
 				raw += text
@@ -1093,16 +1093,16 @@ func (class *namu_ast) parse_list_item_body(body string, lines []string, index *
 		}
 	}
 
-	inlines := class.parse_inlines(prefix)
+	inlines := class.Parse_inlines(prefix)
 	inlines = append(inlines, &namu_inline_literal{kind: kind, attrs: attrs, raw: raw})
 	if strings.TrimSpace(tail) != "" {
-		inlines = append(inlines, class.parse_inlines(tail)...)
+		inlines = append(inlines, class.Parse_inlines(tail)...)
 	}
 
 	return inlines
 }
 
-func namu_ast_brace_delta(line string) int {
+func Namu_ast_brace_delta(line string) int {
 	delta := 0
 	for index := 0; index < len(line); index++ {
 		if strings.HasPrefix(line[index:], "{{{") {
@@ -1118,23 +1118,23 @@ func namu_ast_brace_delta(line string) int {
 	return delta
 }
 
-func namu_ast_macro_end(data string, index int) int {
+func Namu_ast_macro_end(data string, index int) int {
 	if index >= len(data) || data[index] != '[' {
 		return -1
 	}
 	return macro.Macromark_call_end(data, index)
 }
 
-func namu_ast_row_closed(row_line string) bool {
+func Namu_ast_row_closed(row_line string) bool {
 	depth := 0
 	outer_start := 0
 	for index := 0; index < len(row_line); index++ {
-		if macro_end := namu_ast_macro_end(row_line, index); macro_end > index {
+		if macro_end := Namu_ast_macro_end(row_line, index); macro_end > index {
 			index = macro_end - 1
 			continue
 		}
 		if row_line[index] == '\x02' {
-			if close := namu_ast_raw_html_end(row_line, index); close > index {
+			if close := Namu_ast_raw_html_end(row_line, index); close > index {
 				index = close
 				continue
 			}
@@ -1159,19 +1159,19 @@ func namu_ast_row_closed(row_line string) bool {
 	return strings.HasSuffix(strings.TrimSpace(row_line[outer_start:]), "||")
 }
 
-func namu_ast_is_table_start(line string) bool {
+func Namu_ast_is_table_start(line string) bool {
 	if strings.HasPrefix(line, "||") {
 		return true
 	}
-	_, _, ok := namu_ast_table_caption(line)
+	_, _, ok := Namu_ast_table_caption(line)
 	return ok
 }
 
-func namu_ast_table_caption(line string) (string, string, bool) {
+func Namu_ast_table_caption(line string) (string, string, bool) {
 	if !strings.HasPrefix(line, "|") || strings.HasPrefix(line, "||") {
 		return "", line, false
 	}
-	caption_end := namu_ast_table_caption_end(line)
+	caption_end := Namu_ast_table_caption_end(line)
 	if caption_end < 0 {
 		return "", line, false
 	}
@@ -1182,7 +1182,7 @@ func namu_ast_table_caption(line string) (string, string, bool) {
 	return strings.TrimSpace(line[1:caption_end]), "||" + rest, true
 }
 
-func namu_ast_table_caption_end(line string) int {
+func Namu_ast_table_caption_end(line string) int {
 	for index := 1; index < len(line); index++ {
 		if line[index] == '\\' && index+1 < len(line) {
 			index++
@@ -1196,11 +1196,11 @@ func namu_ast_table_caption_end(line string) int {
 	return -1
 }
 
-func namu_ast_table_caption_only(line string) (string, bool) {
+func Namu_ast_table_caption_only(line string) (string, bool) {
 	if !strings.HasPrefix(line, "|") || strings.HasPrefix(line, "||") {
 		return "", false
 	}
-	caption_end := namu_ast_table_caption_end(line)
+	caption_end := Namu_ast_table_caption_end(line)
 	if caption_end < 0 || strings.TrimSpace(line[caption_end+1:]) != "" {
 		return "", false
 	}
@@ -1209,7 +1209,7 @@ func namu_ast_table_caption_only(line string) (string, bool) {
 	return caption, caption != ""
 }
 
-func namu_ast_unescape_backslashes(data string) string {
+func Namu_ast_unescape_backslashes(data string) string {
 	var builder strings.Builder
 	builder.Grow(len(data))
 	for index := 0; index < len(data); index++ {
@@ -1224,7 +1224,7 @@ func namu_ast_unescape_backslashes(data string) string {
 	return builder.String()
 }
 
-func namu_ast_raw_html_end(data string, start int) int {
+func Namu_ast_raw_html_end(data string, start int) int {
 	depth := 0
 	for index := start; index < len(data); index++ {
 		switch data[index] {
@@ -1240,7 +1240,7 @@ func namu_ast_raw_html_end(data string, start int) int {
 	return -1
 }
 
-func namu_ast_split_anchor_escaped(target string) (string, string) {
+func Namu_ast_split_anchor_escaped(target string) (string, string) {
 	hash_index := -1
 	for index := 0; index < len(target); index++ {
 		if target[index] == '\\' && index+1 < len(target) {
@@ -1259,10 +1259,10 @@ func namu_ast_split_anchor_escaped(target string) (string, string) {
 	if anchor_text == "" {
 		return main_target, ""
 	}
-	return main_target, "#" + shared.Namumark_url_parser(namu_ast_unescape_backslashes(anchor_text))
+	return main_target, "#" + shared.Namumark_url_parser(Namu_ast_unescape_backslashes(anchor_text))
 }
 
-func namu_ast_closing_italic(data string) int {
+func Namu_ast_closing_italic(data string) int {
 
 	bold_depth := 0
 	for offset := 0; offset+1 < len(data); offset++ {
@@ -1271,7 +1271,7 @@ func namu_ast_closing_italic(data string) int {
 			offset++
 			continue
 		}
-		if skipped, ok := namu_ast_skip_inline_atom(data, offset); ok {
+		if skipped, ok := Namu_ast_skip_inline_atom(data, offset); ok {
 			offset += skipped - 1
 			continue
 		}
@@ -1306,7 +1306,7 @@ func namu_ast_closing_italic(data string) int {
 	return -1
 }
 
-func namu_ast_link_end(data string) int {
+func Namu_ast_link_end(data string) int {
 	pipe := -1
 	for index := 2; index+1 < len(data); index++ {
 
@@ -1364,7 +1364,7 @@ func namu_ast_link_end(data string) int {
 	return -1
 }
 
-func namu_ast_trim_label_colon(label string) string {
+func Namu_ast_trim_label_colon(label string) string {
 	trimmed := strings.TrimSpace(label)
 	lower := strings.ToLower(trimmed)
 	for _, prefix := range []string{":분류:", ":category:", ":파일:", ":file:"} {
@@ -1375,7 +1375,7 @@ func namu_ast_trim_label_colon(label string) string {
 	return label
 }
 
-func namu_ast_int(value string) int {
+func Namu_ast_int(value string) int {
 	parsed, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil {
 		return 0
@@ -1383,7 +1383,7 @@ func namu_ast_int(value string) int {
 	return parsed
 }
 
-func parse_namu_ast_heading(line string) (*namu_heading, bool) {
+func Parse_namu_ast_heading(line string) (*namu_heading, bool) {
 	trimmed := strings.TrimSpace(line)
 	level := 0
 	for level < len(trimmed) && level < 6 && trimmed[level] == '=' {
@@ -1417,7 +1417,7 @@ func parse_namu_ast_heading(line string) (*namu_heading, bool) {
 	return &namu_heading{level: level, raw: heading_data, folded: folded, source: strings.TrimSpace(line)}, true
 }
 
-func parse_namu_middle_header(line string) (string, string) {
+func Parse_namu_middle_header(line string) (string, string) {
 	body := strings.TrimPrefix(line, "{{{")
 	body = strings.TrimPrefix(body, "!")
 	body = strings.TrimPrefix(body, "#!")
@@ -1428,9 +1428,9 @@ func parse_namu_middle_header(line string) (string, string) {
 	return strings.ToLower(strings.TrimSuffix(body, "}}}")), ""
 }
 
-func (class *namu_ast) apply_table_options(table *namu_table, line string) {
+func (class *namu_ast) Apply_table_options(table *namu_table, line string) {
 	body := strings.TrimPrefix(strings.TrimSpace(line), "||")
-	for _, cell_part := range split_namu_table_cells(body) {
+	for _, cell_part := range Split_namu_table_cells(body) {
 		cell_body := strings.TrimLeft(cell_part, "\n ")
 		for strings.HasPrefix(cell_body, "<") {
 			end := strings.Index(cell_body, ">")
@@ -1465,16 +1465,16 @@ func (class *namu_ast) apply_table_options(table *namu_table, line string) {
 					table.style += "text-align:" + shared.Namumark_middle_style(value) + ";"
 				case "tablebgcolor":
 
-					if color := namu_ast_color_value(value, class.get_render_setting("main_css_darkmode")); color != "" {
+					if color := Namu_ast_color_value(value, class.Get_render_setting("main_css_darkmode")); color != "" {
 						table.style += "background:" + color + ";"
 					}
 				case "tablecolor":
-					if color := namu_ast_color_value(value, class.get_render_setting("main_css_darkmode")); color != "" {
+					if color := Namu_ast_color_value(value, class.Get_render_setting("main_css_darkmode")); color != "" {
 						table.style += "color:" + color + ";"
 					}
 				case "tablebordercolor":
 
-					if color := namu_ast_color_value(value, class.get_render_setting("main_css_darkmode")); color != "" {
+					if color := Namu_ast_color_value(value, class.Get_render_setting("main_css_darkmode")); color != "" {
 						table.style += "border:2px solid " + color + ";"
 					}
 				}
@@ -1483,7 +1483,7 @@ func (class *namu_ast) apply_table_options(table *namu_table, line string) {
 	}
 }
 
-func namu_ast_color_value(value string, darkmode string) string {
+func Namu_ast_color_value(value string, darkmode string) string {
 	value = shared.Namumark_middle_style(value)
 	if value == "" {
 		return ""
@@ -1503,7 +1503,7 @@ var namu_ast_html_tag_names = map[string]bool{
 	"strong": true, "sub": true, "sup": true, "u": true,
 }
 
-func namu_ast_table_parameter(parameter string, row_style *string, cell_style *string, col_style *string, colspan *string, rowspan *string, align *string, row_condition *string, darkmode string) bool {
+func Namu_ast_table_parameter(parameter string, row_style *string, cell_style *string, col_style *string, colspan *string, rowspan *string, align *string, row_condition *string, darkmode string) bool {
 	recognized := false
 
 	for _, item := range []string{parameter} {
@@ -1523,7 +1523,7 @@ func namu_ast_table_parameter(parameter string, row_style *string, cell_style *s
 			if name == "color" {
 				property = "color"
 			}
-			if color := namu_ast_color_value(option, darkmode); color != "" {
+			if color := Namu_ast_color_value(option, darkmode); color != "" {
 				*cell_style += property + ":" + color + ";"
 			}
 			recognized = true
@@ -1532,7 +1532,7 @@ func namu_ast_table_parameter(parameter string, row_style *string, cell_style *s
 			if name == "colcolor" {
 				property = "color"
 			}
-			if color := namu_ast_color_value(option, darkmode); color != "" {
+			if color := Namu_ast_color_value(option, darkmode); color != "" {
 				*col_style += property + ":" + color + ";"
 			}
 			recognized = true
@@ -1541,7 +1541,7 @@ func namu_ast_table_parameter(parameter string, row_style *string, cell_style *s
 			if name == "rowcolor" {
 				property = "color"
 			}
-			if color := namu_ast_color_value(option, darkmode); color != "" {
+			if color := Namu_ast_color_value(option, darkmode); color != "" {
 				*row_style += property + ":" + color + ";"
 			}
 			recognized = true
@@ -1608,7 +1608,7 @@ func namu_ast_table_parameter(parameter string, row_style *string, cell_style *s
 				*cell_style += "text-align:" + *align + " !important;"
 				recognized = true
 			case !namu_ast_html_tag_names[name] && len(name) > 2 && namu_ast_table_color_regex.MatchString(name):
-				if color := namu_ast_color_value(name, darkmode); color != "" {
+				if color := Namu_ast_color_value(name, darkmode); color != "" {
 					*cell_style += "background:" + color + ";"
 				}
 				recognized = true
@@ -1618,11 +1618,11 @@ func namu_ast_table_parameter(parameter string, row_style *string, cell_style *s
 	return recognized
 }
 
-func (class *namu_ast) parse_table_row(line string) namu_table_row {
+func (class *namu_ast) Parse_table_row(line string) namu_table_row {
 	row := namu_table_row{}
 	body := strings.TrimPrefix(line, "||")
 	body = strings.TrimSuffix(body, "||")
-	parts := split_namu_table_cells(body)
+	parts := Split_namu_table_cells(body)
 	pending_colspan := 0
 	for _, part := range parts {
 		if part == "" {
@@ -1644,7 +1644,7 @@ func (class *namu_ast) parse_table_row(line string) namu_table_row {
 			attribute := trimmed[1:end]
 
 			trimmed = trimmed[end+1:]
-			if !namu_ast_table_parameter(attribute, &row.style, &cell_style, &col_style, &colspan, &rowspan, &align, &row.condition, class.get_render_setting("main_css_darkmode")) {
+			if !Namu_ast_table_parameter(attribute, &row.style, &cell_style, &col_style, &colspan, &rowspan, &align, &row.condition, class.Get_render_setting("main_css_darkmode")) {
 				trimmed = "<" + attribute + ">" + trimmed
 				break
 			}
@@ -1675,13 +1675,13 @@ func (class *namu_ast) parse_table_row(line string) namu_table_row {
 			pending_colspan = 0
 		}
 		cell := namu_table_cell{colspan: colspan, rowspan: rowspan, align: align, raw: trimmed, style: cell_style, col_style: col_style, trailing_br: trailing_br}
-		cell.blocks = class.parse_document(strings.Trim(trimmed, "\n")).blocks
+		cell.blocks = class.Parse_document(strings.Trim(trimmed, "\n")).blocks
 		row.cells = append(row.cells, cell)
 	}
 	return row
 }
 
-func split_namu_table_cells(data string) []string {
+func Split_namu_table_cells(data string) []string {
 	parts := []string{}
 	current := strings.Builder{}
 	depth := 0
@@ -1693,14 +1693,14 @@ func split_namu_table_cells(data string) []string {
 			continue
 		}
 
-		if macro_end := namu_ast_macro_end(data, index); macro_end > index {
+		if macro_end := Namu_ast_macro_end(data, index); macro_end > index {
 			current.WriteString(data[index:macro_end])
 			index = macro_end - 1
 			continue
 		}
 
 		if data[index] == '\x02' {
-			if close := namu_ast_raw_html_end(data, index); close > index {
+			if close := Namu_ast_raw_html_end(data, index); close > index {
 				current.WriteString(data[index : close+1])
 				index = close
 				continue
@@ -1730,7 +1730,7 @@ func split_namu_table_cells(data string) []string {
 	return parts
 }
 
-func namu_inline_multiline_shebang(header string) bool {
+func Namu_inline_multiline_shebang(header string) bool {
 	lower := strings.ToLower(strings.TrimSpace(header))
 
 	for _, prefix := range []string{"#!if", "#!dark", "#!white", "#!folding", "#!wiki"} {
@@ -1742,14 +1742,14 @@ func namu_inline_multiline_shebang(header string) bool {
 	return false
 }
 
-func namu_ast_closing_quote_run(data string, size int) int {
+func Namu_ast_closing_quote_run(data string, size int) int {
 	closing := strings.Repeat("'", size)
 	for offset := 0; offset+size <= len(data); offset++ {
 		if data[offset] == '\\' {
 			offset++
 			continue
 		}
-		if skipped, ok := namu_ast_skip_inline_atom(data, offset); ok {
+		if skipped, ok := Namu_ast_skip_inline_atom(data, offset); ok {
 
 			offset += skipped - 1
 			continue
@@ -1761,26 +1761,26 @@ func namu_ast_closing_quote_run(data string, size int) int {
 	return -1
 }
 
-func namu_ast_skip_inline_atom(data string, offset int) (int, bool) {
+func Namu_ast_skip_inline_atom(data string, offset int) (int, bool) {
 	rest := data[offset:]
 	switch {
 	case strings.HasPrefix(rest, "[["):
-		if end := namu_ast_link_end(rest); end >= 0 {
+		if end := Namu_ast_link_end(rest); end >= 0 {
 			return end + 1, true
 		}
 	case strings.HasPrefix(rest, "[*"):
-		if end := namu_footnote_end(rest); end > 2 {
+		if end := Namu_footnote_end(rest); end > 2 {
 			return end + 1, true
 		}
 	case strings.HasPrefix(rest, "{{{"):
-		if end := namu_middle_end(rest[3:]); end >= 0 {
+		if end := Namu_middle_end(rest[3:]); end >= 0 {
 			return 3 + end + 3, true
 		}
 	}
 	return 0, false
 }
 
-func namu_middle_end_escaped(data string) int {
+func Namu_middle_end_escaped(data string) int {
 	depth := 0
 	for index := 0; index < len(data); index++ {
 		if data[index] == '\\' {
@@ -1803,7 +1803,7 @@ func namu_middle_end_escaped(data string) int {
 	return -1
 }
 
-func namu_middle_style_header(data string) bool {
+func Namu_middle_style_header(data string) bool {
 	trimmed := strings.TrimLeft(data, " \t")
 	if trimmed == "" {
 		return false
@@ -1812,7 +1812,7 @@ func namu_middle_style_header(data string) bool {
 	return strings.ContainsRune("#+-.,", rune(trimmed[0]))
 }
 
-func namu_ast_closing_marker(data string, marker string) int {
+func Namu_ast_closing_marker(data string, marker string) int {
 	for offset := 0; offset+len(marker) <= len(data); offset++ {
 		if data[offset] == '\\' {
 			offset++
@@ -1821,7 +1821,7 @@ func namu_ast_closing_marker(data string, marker string) int {
 		if data[offset] == '\n' {
 			return -1
 		}
-		if skipped, ok := namu_ast_skip_inline_atom(data, offset); ok {
+		if skipped, ok := Namu_ast_skip_inline_atom(data, offset); ok {
 			offset += skipped - 1
 			continue
 		}

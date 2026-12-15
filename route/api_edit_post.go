@@ -125,7 +125,7 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 	}
 
 	old_data := ""
-	tool.QueryRow_DB(db, `select data from data where title = ?`, []any{&old_data}, doc_name)
+	tool.Query_row_DB(db, `select data from data where title = ?`, []any{&old_data}, doc_name)
 	length := tool.Get_edit_length_diff(old_data, data)
 
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
@@ -167,7 +167,7 @@ func Api_edit_post_with_merge(config tool.Config, doc_name string, data string, 
 
 	current_revision := tool.Get_document_revision(db, doc_name)
 	current_data := ""
-	current_exists := tool.QueryRow_DB(db, `select data from data where title = ?`, []any{&current_data}, doc_name)
+	current_exists := tool.Query_row_DB(db, `select data from data where title = ?`, []any{&current_data}, doc_name)
 
 	if expected_revision == "" || expected_revision == current_revision {
 		saved_send := send

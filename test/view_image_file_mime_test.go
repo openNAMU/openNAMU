@@ -16,7 +16,7 @@ import (
 )
 
 func Test_View_view_image_file_mime_and_response_contract(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	project_root, err := filepath.Abs("..")

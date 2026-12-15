@@ -10,7 +10,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func new_turso_test_db(t *testing.T, db_path string) *sql.DB {
+func New_turso_test_db(t *testing.T, db_path string) *sql.DB {
 	t.Helper()
 
 	db, err := sql.Open("turso", db_path)
@@ -40,7 +40,7 @@ func new_turso_test_db(t *testing.T, db_path string) *sql.DB {
 	return db
 }
 
-func turso_backup_files(t *testing.T, dir string) []string {
+func Turso_backup_files(t *testing.T, dir string) []string {
 	t.Helper()
 
 	pattern := regexp.MustCompile(`^turso_[0-9]{14}(_[0-9]+)?\.db$`)
@@ -62,11 +62,11 @@ func turso_backup_files(t *testing.T, dir string) []string {
 func Test_Backup_run_turso_creates_restorable_backup(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "turso.db")
-	db := new_turso_test_db(t, db_path)
+	db := New_turso_test_db(t, db_path)
 
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "1")
-	set_test_setting(db, t, "backup_where", db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "1")
+	Set_test_setting(db, t, "backup_where", db_path)
 
 	marker := "turso backup marker — 日本語 — 🧪"
 	if _, err := db.Exec(`insert into data (title, data, type) values (?, ?, 'd')`, "문서", marker); err != nil {
@@ -77,7 +77,7 @@ func Test_Backup_run_turso_creates_restorable_backup(t *testing.T) {
 		t.Fatalf("backup_run: %v", err)
 	}
 
-	backups := turso_backup_files(t, dir)
+	backups := Turso_backup_files(t, dir)
 	if len(backups) != 1 {
 		t.Fatalf("expected one backup file, got %v", backups)
 	}
@@ -117,7 +117,7 @@ func Test_Backup_run_turso_creates_restorable_backup(t *testing.T) {
 	if err := tool.Backup_run(db, db_path); err != nil {
 		t.Fatalf("backup_run second: %v", err)
 	}
-	if backups := turso_backup_files(t, dir); len(backups) != 1 {
+	if backups := Turso_backup_files(t, dir); len(backups) != 1 {
 		t.Fatalf("expected one retained backup file, got %v", backups)
 	}
 }

@@ -75,7 +75,7 @@ func Report_create(db *sql.DB, ip string, target_title string, target_path strin
 	set_code_new := ""
 	err := Bbs_identifier_transaction(db, report_bbs_id, "", true, func(tx *sql.Tx) error {
 		last_code := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			tx,
 			"select set_code from bbs_data where set_name = 'title' and set_id = ? order by set_code + 0 desc limit 1",
 			[]any{&last_code},

@@ -19,8 +19,8 @@ func Api_thread_change_post(config tool.Config, topic_num string, new_title stri
 
 	old_title := ""
 	old_sub := ""
-	tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'document' and set_id = ? and set_code = ?", []any{&old_title}, thread_bbs_id, topic_num)
-	tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?", []any{&old_sub}, thread_bbs_id, topic_num)
+	tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'document' and set_id = ? and set_code = ?", []any{&old_title}, thread_bbs_id, topic_num)
+	tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?", []any{&old_sub}, thread_bbs_id, topic_num)
 	if new_title == "" {
 		new_title = old_title
 	}

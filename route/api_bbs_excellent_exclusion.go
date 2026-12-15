@@ -34,7 +34,7 @@ func Api_bbs_excellent_exclusion_set(config tool.Config, set_id string, set_code
 
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
 		var board_exists int
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			tx,
 			"select 1 from bbs_set where set_id = ? and set_name = 'bbs_name'",
 			[]any{&board_exists},
@@ -44,7 +44,7 @@ func Api_bbs_excellent_exclusion_set(config tool.Config, set_id string, set_code
 		}
 
 		var post_exists int
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			tx,
 			"select 1 from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 			[]any{&post_exists},

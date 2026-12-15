@@ -11,7 +11,7 @@ import (
 )
 
 func Test_keeper_lifecycle_diag(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("keeper start: %v", err)
 	}
@@ -30,7 +30,7 @@ func Test_keeper_lifecycle_diag(t *testing.T) {
 	}
 
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	tool.DB_close(seedDB)
 
 	for i := 0; i < nWriters; i++ {

@@ -18,7 +18,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func new_test_db(t *testing.T, db_path string) *sql.DB {
+func New_test_db(t *testing.T, db_path string) *sql.DB {
 	t.Helper()
 
 	db, err := sql.Open("sqlite", db_path)
@@ -46,14 +46,14 @@ func new_test_db(t *testing.T, db_path string) *sql.DB {
 	return db
 }
 
-func set_test_setting(db *sql.DB, t *testing.T, name string, value string) {
+func Set_test_setting(db *sql.DB, t *testing.T, name string, value string) {
 	t.Helper()
 	if _, err := db.Exec(`insert into other (name, data, coverage) values (?, ?, '')`, name, value); err != nil {
 		t.Fatalf("set setting %s: %v", name, err)
 	}
 }
 
-func first_string(db *sql.DB, query string, args ...any) string {
+func First_string(db *sql.DB, query string, args ...any) string {
 	row := db.QueryRow(query, args...)
 	var result string
 	if err := row.Scan(&result); err != nil {
@@ -62,7 +62,7 @@ func first_string(db *sql.DB, query string, args ...any) string {
 	return result
 }
 
-func first_int(db *sql.DB, query string, args ...any) int {
+func First_int(db *sql.DB, query string, args ...any) int {
 	row := db.QueryRow(query, args...)
 	var result int
 	if err := row.Scan(&result); err != nil {
@@ -75,7 +75,7 @@ func Test_Backup_run_creates_backup(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "test.db")
 
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
 
 	exec := func(query string, args ...any) {
@@ -84,9 +84,9 @@ func Test_Backup_run_creates_backup(t *testing.T) {
 		}
 	}
 
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "1")
-	set_test_setting(db, t, "backup_where", db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "1")
+	Set_test_setting(db, t, "backup_where", db_path)
 
 	exec(`insert into data (title, data, type) values ('Doc', 'content', 'd')`)
 	if err := os.WriteFile(filepath.Join(dir, "test_not_a_timestamp.db"), []byte("unrelated"), 0600); err != nil {
@@ -149,7 +149,7 @@ func Test_Backup_run_creates_backup(t *testing.T) {
 func Test_Backup_run_wal_restore_proof(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "restore.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
 
 	if _, err := db.Exec(`PRAGMA journal_mode = WAL`); err != nil {
@@ -161,9 +161,9 @@ func Test_Backup_run_wal_restore_proof(t *testing.T) {
 	if _, err := db.Exec(`create table filler (id, value)`); err != nil {
 		t.Fatalf("create filler: %v", err)
 	}
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "0")
-	set_test_setting(db, t, "backup_where", db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "0")
+	Set_test_setting(db, t, "backup_where", db_path)
 
 	marker := "committed WAL marker — 日本語 — 🧪"
 	if _, err := db.Exec(`insert into data (title, data, type) values (?, ?, 'd')`, "文書", marker); err != nil {
@@ -284,22 +284,22 @@ func Test_Backup_run_wal_restore_proof(t *testing.T) {
 	if err := backup_db.QueryRow(`PRAGMA integrity_check`).Scan(&integrity); err != nil || integrity != "ok" {
 		t.Fatalf("backup integrity_check=%q err=%v", integrity, err)
 	}
-	if got := first_string(backup_db, `select data from data where title = ?`, "文書"); got != marker {
+	if got := First_string(backup_db, `select data from data where title = ?`, "文書"); got != marker {
 		t.Fatalf("backup document marker mismatch: %q", got)
 	}
-	if got := first_string(backup_db, `select data from history where title = ?`, "文書"); got != marker {
+	if got := First_string(backup_db, `select data from history where title = ?`, "文書"); got != marker {
 		t.Fatalf("backup history marker mismatch: %q", got)
 	}
-	data_concurrent_count := first_int(backup_db, `select count(*) from data where title like 'Concurrent-%'`)
-	history_concurrent_count := first_int(backup_db, `select count(*) from history where title like 'Concurrent-%'`)
+	data_concurrent_count := First_int(backup_db, `select count(*) from data where title like 'Concurrent-%'`)
+	history_concurrent_count := First_int(backup_db, `select count(*) from history where title like 'Concurrent-%'`)
 	if data_concurrent_count != history_concurrent_count {
 		t.Fatalf("backup contains incoherent concurrent rows: documents=%d histories=%d", data_concurrent_count, history_concurrent_count)
 	}
 	t.Logf("coherent concurrent rows included in backup: %d", data_concurrent_count)
-	if count := first_int(backup_db, `select count(*) from data d left join history h on h.title = d.title where d.title like 'Concurrent-%' and h.title is null`); count != 0 {
+	if count := First_int(backup_db, `select count(*) from data d left join history h on h.title = d.title where d.title like 'Concurrent-%' and h.title is null`); count != 0 {
 		t.Fatalf("backup contains %d concurrent document rows without matching history", count)
 	}
-	if count := first_int(backup_db, `select count(*) from history h left join data d on d.title = h.title where h.title like 'Concurrent-%' and d.title is null`); count != 0 {
+	if count := First_int(backup_db, `select count(*) from history h left join data d on d.title = h.title where h.title like 'Concurrent-%' and d.title is null`); count != 0 {
 		t.Fatalf("backup contains %d concurrent history rows without matching document", count)
 	}
 
@@ -317,7 +317,7 @@ func Test_Backup_run_wal_restore_proof(t *testing.T) {
 		t.Fatalf("open restored database: %v", err)
 	}
 	defer restored_db.Close()
-	if got := first_string(restored_db, `select data from data where title = ?`, "文書"); got != marker {
+	if got := First_string(restored_db, `select data from data where title = ?`, "文書"); got != marker {
 		t.Fatalf("restored document marker mismatch: %q", got)
 	}
 }
@@ -424,9 +424,9 @@ func Test_backup_restore_environment_child(t *testing.T) {
 		if _, err := db.Exec(`insert into history (id, title, data, date, ip, send, leng, hide, type) values ('audit', ?, ?, '2026-10-30', '', '', '0', '0', 'edit')`, "復元文書", marker); err != nil {
 			t.Fatalf("seed source history: %v", err)
 		}
-		set_test_setting(db, t, "back_up", "1")
-		set_test_setting(db, t, "backup_count", "0")
-		set_test_setting(db, t, "backup_where", source_name+".db")
+		Set_test_setting(db, t, "back_up", "1")
+		Set_test_setting(db, t, "backup_count", "0")
+		Set_test_setting(db, t, "backup_where", source_name+".db")
 		if err := tool.Backup_run(db, source_name+".db"); err != nil {
 			t.Fatalf("backup source environment: %v", err)
 		}
@@ -443,10 +443,10 @@ func Test_backup_restore_environment_child(t *testing.T) {
 	restored_db := tool.DB_connect()
 	defer tool.DB_close(restored_db)
 	marker := "restored openNAMU marker — 日本語 — 🧪"
-	if got := first_string(restored_db, `select data from data where title = ?`, "復元文書"); got != marker {
+	if got := First_string(restored_db, `select data from data where title = ?`, "復元文書"); got != marker {
 		t.Fatalf("restored openNAMU document read mismatch: %q", got)
 	}
-	if got := first_string(restored_db, `select data from history where title = ?`, "復元文書"); got != marker {
+	if got := First_string(restored_db, `select data from history where title = ?`, "復元文書"); got != marker {
 		t.Fatalf("restored openNAMU history read mismatch: %q", got)
 	}
 	search_results, ready := tool.Search_index_search("restored", "body", 0, 10)
@@ -461,7 +461,7 @@ func Test_Backup_run_follows_configured_symlink_destination(t *testing.T) {
 	}
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "source.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
 
 	outside_dir := t.TempDir()
@@ -469,9 +469,9 @@ func Test_Backup_run_follows_configured_symlink_destination(t *testing.T) {
 	if err := os.Symlink(outside_dir, link_dir); err != nil {
 		t.Skipf("symlink creation unavailable: %v", err)
 	}
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "3")
-	set_test_setting(db, t, "backup_where", filepath.Join(link_dir, "source.db"))
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "3")
+	Set_test_setting(db, t, "backup_where", filepath.Join(link_dir, "source.db"))
 
 	if err := tool.Backup_run(db, db_path); err != nil {
 		t.Fatalf("configured symlink destination should remain usable: %v", err)
@@ -491,11 +491,11 @@ func Test_Backup_run_follows_configured_symlink_destination(t *testing.T) {
 func Test_Backup_run_preserves_configured_base_name_case(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "source.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "0")
-	set_test_setting(db, t, "backup_where", filepath.Join(dir, "MyBackup.DB"))
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "0")
+	Set_test_setting(db, t, "backup_where", filepath.Join(dir, "MyBackup.DB"))
 
 	if err := tool.Backup_run(db, db_path); err != nil {
 		t.Fatalf("backup with mixed-case base: %v", err)
@@ -633,11 +633,11 @@ func Test_scheduler_recovers_after_maintenance_process_death(t *testing.T) {
 	dir := t.TempDir()
 	db_name := filepath.Join(dir, "maintenance-crash")
 	db_path := db_name + ".db"
-	db := new_test_db(t, db_path)
-	set_test_setting(db, t, "back_up", "")
-	set_test_setting(db, t, "sitemap_auto_make", "")
-	set_test_setting(db, t, "ua_expiration_date", "")
-	set_test_setting(db, t, "auth_history_expiration_date", "")
+	db := New_test_db(t, db_path)
+	Set_test_setting(db, t, "back_up", "")
+	Set_test_setting(db, t, "sitemap_auto_make", "")
+	Set_test_setting(db, t, "ua_expiration_date", "")
+	Set_test_setting(db, t, "auth_history_expiration_date", "")
 	if _, err := db.Exec(`insert into vote (name, id, subject, data, user, type, acl) values ('', 'crash-vote', 'subject', '', '', 'open', '')`); err != nil {
 		t.Fatal(err)
 	}
@@ -657,7 +657,7 @@ func Test_scheduler_recovers_after_maintenance_process_death(t *testing.T) {
 	if output, err := crash_command.CombinedOutput(); err != nil {
 		t.Fatalf("maintenance crash child failed: %v\n%s", err, output)
 	}
-	if first_string(Must_open_db(t, db_path), `select type from vote where id = 'crash-vote' and user = ''`) != "close" {
+	if First_string(Must_open_db(t, db_path), `select type from vote where id = 'crash-vote' and user = ''`) != "close" {
 		t.Fatal("maintenance child did not commit its scheduled group before process death")
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".opennamu_auto_maintenance_last_run")); !os.IsNotExist(err) {
@@ -680,7 +680,7 @@ func Test_scheduler_recovers_after_maintenance_process_death(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, ".opennamu_auto_maintenance_last_run")); err != nil {
 		t.Fatalf("recovered scheduler did not record successful maintenance: %v", err)
 	}
-	if first_string(Must_open_db(t, db_path), `select type from vote where id = 'crash-vote' and user = ''`) != "close" {
+	if First_string(Must_open_db(t, db_path), `select type from vote where id = 'crash-vote' and user = ''`) != "close" {
 		t.Fatal("repeated maintenance changed already-closed vote")
 	}
 }
@@ -725,13 +725,13 @@ func Test_scheduler_multi_process_startup(t *testing.T) {
 	dir := t.TempDir()
 	db_name := filepath.Join(dir, "scheduler")
 	db_path := db_name + ".db"
-	db := new_test_db(t, db_path)
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "0")
-	set_test_setting(db, t, "backup_where", db_path)
-	set_test_setting(db, t, "sitemap_auto_make", "")
-	set_test_setting(db, t, "ua_expiration_date", "")
-	set_test_setting(db, t, "auth_history_expiration_date", "")
+	db := New_test_db(t, db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "0")
+	Set_test_setting(db, t, "backup_where", db_path)
+	Set_test_setting(db, t, "sitemap_auto_make", "")
+	Set_test_setting(db, t, "ua_expiration_date", "")
+	Set_test_setting(db, t, "auth_history_expiration_date", "")
 	if _, err := db.Exec(`insert into user_set (name, id, data) values ('acl', 'scheduled-user', 'admin')`); err != nil {
 		t.Fatal(err)
 	}
@@ -798,7 +798,7 @@ func Test_scheduler_multi_process_startup(t *testing.T) {
 	if backup_count != 1 {
 		t.Fatalf("expected one scheduled backup across two processes, found %d; entries=%v", backup_count, entries)
 	}
-	if got := first_string(Must_open_db(t, db_path), `select data from user_set where id = 'scheduled-user' and name = 'acl'`); got != "user" {
+	if got := First_string(Must_open_db(t, db_path), `select data from user_set where id = 'scheduled-user' and name = 'acl'`); got != "user" {
 		t.Fatalf("daily maintenance did not expire legacy grant: %q", got)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".opennamu_auto_maintenance_last_run")); err != nil {
@@ -813,17 +813,17 @@ func Test_scheduler_failed_backup_does_not_record_success(t *testing.T) {
 	dir := t.TempDir()
 	db_name := filepath.Join(dir, "scheduler-failure")
 	db_path := db_name + ".db"
-	db := new_test_db(t, db_path)
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "0")
+	db := New_test_db(t, db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "0")
 	blocker_path := filepath.Join(dir, "not-a-directory")
 	if err := os.WriteFile(blocker_path, []byte("block"), 0600); err != nil {
 		t.Fatalf("create destination blocker: %v", err)
 	}
-	set_test_setting(db, t, "backup_where", filepath.Join(blocker_path, "source.db"))
-	set_test_setting(db, t, "sitemap_auto_make", "")
-	set_test_setting(db, t, "ua_expiration_date", "")
-	set_test_setting(db, t, "auth_history_expiration_date", "")
+	Set_test_setting(db, t, "backup_where", filepath.Join(blocker_path, "source.db"))
+	Set_test_setting(db, t, "sitemap_auto_make", "")
+	Set_test_setting(db, t, "ua_expiration_date", "")
+	Set_test_setting(db, t, "auth_history_expiration_date", "")
 	tool.DB_close(db)
 
 	command := exec.Command(os.Args[0], "-test.run=^Test_scheduler_child_process$")
@@ -860,13 +860,13 @@ func Test_scheduler_temporary_backup_permission_failure_retries_without_success_
 	if err := os.Mkdir(backup_dir, 0700); err != nil {
 		t.Fatalf("create backup directory: %v", err)
 	}
-	db := new_test_db(t, db_path)
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "1")
-	set_test_setting(db, t, "backup_where", filepath.Join(backup_dir, "source.db"))
-	set_test_setting(db, t, "sitemap_auto_make", "")
-	set_test_setting(db, t, "ua_expiration_date", "")
-	set_test_setting(db, t, "auth_history_expiration_date", "")
+	db := New_test_db(t, db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "1")
+	Set_test_setting(db, t, "backup_where", filepath.Join(backup_dir, "source.db"))
+	Set_test_setting(db, t, "sitemap_auto_make", "")
+	Set_test_setting(db, t, "ua_expiration_date", "")
+	Set_test_setting(db, t, "auth_history_expiration_date", "")
 	if err := tool.Backup_run(db, db_path); err != nil {
 		t.Fatalf("create initial valid backup: %v", err)
 	}
@@ -926,11 +926,11 @@ func Test_scheduler_failed_maintenance_does_not_record_success(t *testing.T) {
 	dir := t.TempDir()
 	db_name := filepath.Join(dir, "scheduler-maintenance-failure")
 	db_path := db_name + ".db"
-	db := new_test_db(t, db_path)
-	set_test_setting(db, t, "back_up", "")
-	set_test_setting(db, t, "sitemap_auto_make", "1")
+	db := New_test_db(t, db_path)
+	Set_test_setting(db, t, "back_up", "")
+	Set_test_setting(db, t, "sitemap_auto_make", "1")
 
-	set_test_setting(db, t, "domain", "wiki.example.org")
+	Set_test_setting(db, t, "domain", "wiki.example.org")
 	if _, err := db.Exec(`drop table data`); err != nil {
 		t.Fatalf("inject sitemap query failure: %v", err)
 	}
@@ -966,13 +966,13 @@ func Test_scheduler_lock_contention_does_not_advance_run_state(t *testing.T) {
 	dir := t.TempDir()
 	db_name := filepath.Join(dir, "scheduler-lock-contention")
 	db_path := db_name + ".db"
-	db := new_test_db(t, db_path)
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "0")
-	set_test_setting(db, t, "backup_where", db_path)
-	set_test_setting(db, t, "sitemap_auto_make", "")
-	set_test_setting(db, t, "ua_expiration_date", "")
-	set_test_setting(db, t, "auth_history_expiration_date", "")
+	db := New_test_db(t, db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "0")
+	Set_test_setting(db, t, "backup_where", db_path)
+	Set_test_setting(db, t, "sitemap_auto_make", "")
+	Set_test_setting(db, t, "ua_expiration_date", "")
+	Set_test_setting(db, t, "auth_history_expiration_date", "")
 	tool.DB_close(db)
 
 	lock_path := filepath.Join(dir, ".opennamu_auto_backup_lock")
@@ -1069,7 +1069,7 @@ func Test_scheduler_turso_startup_runs_daily_maintenance(t *testing.T) {
 	tool.DB_boot()
 	db = tool.DB_connect()
 	defer tool.DB_close(db)
-	if got := first_string(db, `select data from user_set where id = 'turso-scheduled-user' and name = 'acl'`); got != "user" {
+	if got := First_string(db, `select data from user_set where id = 'turso-scheduled-user' and name = 'acl'`); got != "user" {
 		t.Fatalf("Turso scheduler did not run daily maintenance: %q", got)
 	}
 	if _, err := os.Stat(maintenance_state_path); err != nil {
@@ -1100,12 +1100,12 @@ func Test_Backup_run_disabled_and_invalid(t *testing.T) {
 	t.Run("empty interval", func(t *testing.T) {
 		dir := t.TempDir()
 		db_path := filepath.Join(dir, "test.db")
-		db := new_test_db(t, db_path)
+		db := New_test_db(t, db_path)
 		defer tool.DB_close(db)
 
-		set_test_setting(db, t, "back_up", "")
-		set_test_setting(db, t, "backup_count", "3")
-		set_test_setting(db, t, "backup_where", "test.db")
+		Set_test_setting(db, t, "back_up", "")
+		Set_test_setting(db, t, "backup_count", "3")
+		Set_test_setting(db, t, "backup_where", "test.db")
 
 		if err := tool.Backup_run(db, db_path); err != nil {
 			t.Fatalf("empty interval should be disabled, got: %v", err)
@@ -1125,12 +1125,12 @@ func Test_Backup_run_disabled_and_invalid(t *testing.T) {
 	t.Run("invalid interval", func(t *testing.T) {
 		dir := t.TempDir()
 		db_path := filepath.Join(dir, "test.db")
-		db := new_test_db(t, db_path)
+		db := New_test_db(t, db_path)
 		defer tool.DB_close(db)
 
-		set_test_setting(db, t, "back_up", "abc")
-		set_test_setting(db, t, "backup_count", "3")
-		set_test_setting(db, t, "backup_where", "test.db")
+		Set_test_setting(db, t, "back_up", "abc")
+		Set_test_setting(db, t, "backup_count", "3")
+		Set_test_setting(db, t, "backup_where", "test.db")
 
 		if err := tool.Backup_run(db, db_path); err == nil {
 			t.Fatalf("expected invalid interval to fail")
@@ -1140,12 +1140,12 @@ func Test_Backup_run_disabled_and_invalid(t *testing.T) {
 	t.Run("invalid count", func(t *testing.T) {
 		dir := t.TempDir()
 		db_path := filepath.Join(dir, "test.db")
-		db := new_test_db(t, db_path)
+		db := New_test_db(t, db_path)
 		defer tool.DB_close(db)
 
-		set_test_setting(db, t, "back_up", "1")
-		set_test_setting(db, t, "backup_count", "-1")
-		set_test_setting(db, t, "backup_where", "test.db")
+		Set_test_setting(db, t, "back_up", "1")
+		Set_test_setting(db, t, "backup_count", "-1")
+		Set_test_setting(db, t, "backup_where", "test.db")
 
 		if err := tool.Backup_run(db, db_path); err == nil {
 			t.Fatalf("expected invalid backup_count to fail")
@@ -1174,11 +1174,11 @@ func Test_Backup_parse_count_default(t *testing.T) {
 func Test_Backup_run_default_retention_keeps_latest_three(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "default.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "")
-	set_test_setting(db, t, "backup_where", db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "")
+	Set_test_setting(db, t, "backup_where", db_path)
 
 	for index := 0; index < 4; index++ {
 		if err := tool.Backup_run(db, db_path); err != nil {
@@ -1204,11 +1204,11 @@ func Test_Backup_run_default_retention_keeps_latest_three(t *testing.T) {
 func Test_Backup_run_unlimited_and_failed_attempt_preserves_backups(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "source.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
-	set_test_setting(db, t, "back_up", "1")
-	set_test_setting(db, t, "backup_count", "0")
-	set_test_setting(db, t, "backup_where", db_path)
+	Set_test_setting(db, t, "back_up", "1")
+	Set_test_setting(db, t, "backup_count", "0")
+	Set_test_setting(db, t, "backup_where", db_path)
 
 	for index := 0; index < 2; index++ {
 		if err := tool.Backup_run(db, db_path); err != nil {
@@ -1287,7 +1287,7 @@ func Test_Backup_cleanup_temporary_files_removes_only_stale_temporary_files(t *t
 func Test_Maintenance_daily(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "test.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
 
 	exec := func(query string, args ...any) {
@@ -1296,9 +1296,9 @@ func Test_Maintenance_daily(t *testing.T) {
 		}
 	}
 
-	set_test_setting(db, t, "ua_expiration_date", "1")
-	set_test_setting(db, t, "auth_history_expiration_date", "1")
-	set_test_setting(db, t, "sitemap_auto_make", "")
+	Set_test_setting(db, t, "ua_expiration_date", "1")
+	Set_test_setting(db, t, "auth_history_expiration_date", "1")
+	Set_test_setting(db, t, "sitemap_auto_make", "")
 
 	exec(`insert into vote (name, id, subject, data, user, type, acl) values ('', 'vote1', 's', '', '', 'open', '')`)
 	exec(`insert into vote (name, id, subject, data, user, type, acl) values ('end_date', 'vote1', '', '2020-01-01', '', 'option', '')`)
@@ -1338,28 +1338,28 @@ func Test_Maintenance_daily(t *testing.T) {
 		t.Logf("maintenance errors: %v", err)
 	}
 
-	if first_string(db, `select type from vote where id = ?`, "vote1") != "close" {
+	if First_string(db, `select type from vote where id = ?`, "vote1") != "close" {
 		t.Fatalf("expected vote1 to be closed")
 	}
-	if first_string(db, `select type from vote where id = ?`, "vote2") != "n_open" {
+	if First_string(db, `select type from vote where id = ?`, "vote2") != "n_open" {
 		t.Fatalf("expected vote2 to remain n_open")
 	}
-	if first_string(db, `select type from vote where id = ?`, "vote3") != "open" {
+	if First_string(db, `select type from vote where id = ?`, "vote3") != "open" {
 		t.Fatalf("expected same-day vote3 to remain open")
 	}
-	if first_string(db, `select type from vote where id = ?`, "vote4") != "close" {
+	if First_string(db, `select type from vote where id = ?`, "vote4") != "close" {
 		t.Fatalf("expected malformed-date vote4 to fail closed")
 	}
-	if first_string(db, `select type from vote where id = ?`, "vote5") != "n_close" {
+	if First_string(db, `select type from vote where id = ?`, "vote5") != "n_close" {
 		t.Fatalf("expected expired vote5 to be n_close")
 	}
-	if first_string(db, `select ongoing from rb where block = ?`, "user1") != "" {
+	if First_string(db, `select ongoing from rb where block = ?`, "user1") != "" {
 		t.Fatalf("expected rb user1 ongoing to be empty")
 	}
-	if first_string(db, `select ongoing from rb where block = ?`, "user2") != "1" {
+	if First_string(db, `select ongoing from rb where block = ?`, "user2") != "1" {
 		t.Fatalf("expected rb user2 to remain ongoing")
 	}
-	if first_string(db, `select ongoing from rb where block = ?`, "malformed-ban") != "1" {
+	if First_string(db, `select ongoing from rb where block = ?`, "malformed-ban") != "1" {
 		t.Fatalf("malformed restrictive ban was deactivated")
 	}
 	if got := tool.Get_auth_target_group(db, "user1", "private"); got != "ip" {
@@ -1371,31 +1371,31 @@ func Test_Maintenance_daily(t *testing.T) {
 	if got := tool.Get_auth_target_group(db, "malformed-ban", "private"); got != "ban_without_login" {
 		t.Fatalf("malformed restrictive ban lost authorization effect: %q", got)
 	}
-	if first_string(db, `select data from user_set where id = ? and name = ?`, "U1", "acl") != "user" {
+	if First_string(db, `select data from user_set where id = ? and name = ?`, "U1", "acl") != "user" {
 		t.Fatalf("expected U1 acl to be user")
 	}
-	if first_string(db, `select data from user_set where id = ? and name = ?`, "U2", "acl") != "admin" {
+	if First_string(db, `select data from user_set where id = ? and name = ?`, "U2", "acl") != "admin" {
 		t.Fatalf("expected U2 acl to remain admin")
 	}
-	if first_int(db, `select count(*) from data_set where doc_name = ? and doc_rev = ? and set_name = ?`, "Doc1", "view", "acl_date") != 0 {
+	if First_int(db, `select count(*) from data_set where doc_name = ? and doc_rev = ? and set_name = ?`, "Doc1", "view", "acl_date") != 0 {
 		t.Fatalf("expected doc acl_date row to be removed")
 	}
-	if first_int(db, `select count(*) from acl where title = ? and type = ?`, "Doc1", "view") != 0 {
+	if First_int(db, `select count(*) from acl where title = ? and type = ?`, "Doc1", "view") != 0 {
 		t.Fatalf("expected acl row to be removed")
 	}
-	if first_int(db, `select count(*) from ua_d`) != 0 {
+	if First_int(db, `select count(*) from ua_d`) != 0 {
 		t.Fatalf("expected ua_d rows to be removed")
 	}
-	if first_int(db, `select count(*) from re_admin where time < '9999-01-01'`) != 0 {
+	if First_int(db, `select count(*) from re_admin where time < '9999-01-01'`) != 0 {
 		t.Fatalf("expected expired re_admin row to be removed")
 	}
-	if first_string(db, `select data from user_set where id = ? and name = ?`, "U3", "user_title") != "☑️" {
+	if First_string(db, `select data from user_set where id = ? and name = ?`, "U3", "user_title") != "☑️" {
 		t.Fatalf("expected U3 user_title to become checked admin")
 	}
 }
 
 func Test_Maintenance_daily_closed_database_returns_error(t *testing.T) {
-	db := new_test_db(t, filepath.Join(t.TempDir(), "closed.db"))
+	db := New_test_db(t, filepath.Join(t.TempDir(), "closed.db"))
 	if err := db.Close(); err != nil {
 		t.Fatalf("close database: %v", err)
 	}
@@ -1411,7 +1411,7 @@ func Test_Maintenance_daily_closed_database_returns_error(t *testing.T) {
 
 func Test_Maintenance_rb_expire_retries_after_sqlite_busy(t *testing.T) {
 	db_path := filepath.Join(t.TempDir(), "retry-busy.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
 	if _, err := db.Exec(`insert into rb (block, end, today, blocker, why, band, ongoing, login) values ('expired-ban', '2000-01-01', '1999-01-01', 'admin', '', 'private', '1', 'A')`); err != nil {
 		t.Fatal(err)
@@ -1439,7 +1439,7 @@ func Test_Maintenance_rb_expire_retries_after_sqlite_busy(t *testing.T) {
 		_ = lock_tx.Rollback()
 		t.Fatalf("expected temporary SQLITE_BUSY, got %v", busy_err)
 	}
-	if got := first_string(db, `select ongoing from rb where block = 'expired-ban'`); got != "1" {
+	if got := First_string(db, `select ongoing from rb where block = 'expired-ban'`); got != "1" {
 		_ = lock_tx.Rollback()
 		t.Fatalf("failed transaction partially changed expired ban: %q", got)
 	}
@@ -1449,7 +1449,7 @@ func Test_Maintenance_rb_expire_retries_after_sqlite_busy(t *testing.T) {
 	if err := tool.Maintenance_rb_expire(db); err != nil {
 		t.Fatalf("retry after SQLITE_BUSY: %v", err)
 	}
-	if got := first_string(db, `select ongoing from rb where block = 'expired-ban'`); got != "" {
+	if got := First_string(db, `select ongoing from rb where block = 'expired-ban'`); got != "" {
 		t.Fatalf("successful retry left expired ban active: %q", got)
 	}
 	if err := tool.Maintenance_rb_expire(db); err != nil {
@@ -1458,7 +1458,7 @@ func Test_Maintenance_rb_expire_retries_after_sqlite_busy(t *testing.T) {
 }
 
 func Test_Maintenance_vote_close_rolls_back_and_retries(t *testing.T) {
-	db := new_test_db(t, filepath.Join(t.TempDir(), "vote-retry.db"))
+	db := New_test_db(t, filepath.Join(t.TempDir(), "vote-retry.db"))
 	defer tool.DB_close(db)
 	if _, err := db.Exec(`insert into vote (name, id, subject, data, user, type, acl) values ('', 'retry-vote', 'subject', '', '', 'open', '')`); err != nil {
 		t.Fatal(err)
@@ -1473,7 +1473,7 @@ func Test_Maintenance_vote_close_rolls_back_and_retries(t *testing.T) {
 	if err := tool.Maintenance_vote_close(db, today); err == nil {
 		t.Fatal("expected temporary vote maintenance error")
 	}
-	if got := first_string(db, `select type from vote where id = 'retry-vote' and user = ''`); got != "open" {
+	if got := First_string(db, `select type from vote where id = 'retry-vote' and user = ''`); got != "open" {
 		t.Fatalf("failed vote transaction left partial state %q", got)
 	}
 	if _, err := db.Exec(`drop trigger fail_vote_close`); err != nil {
@@ -1482,7 +1482,7 @@ func Test_Maintenance_vote_close_rolls_back_and_retries(t *testing.T) {
 	if err := tool.Maintenance_vote_close(db, today); err != nil {
 		t.Fatalf("retry vote maintenance: %v", err)
 	}
-	if got := first_string(db, `select type from vote where id = 'retry-vote' and user = ''`); got != "close" {
+	if got := First_string(db, `select type from vote where id = 'retry-vote' and user = ''`); got != "close" {
 		t.Fatalf("successful vote retry left state %q", got)
 	}
 	if err := tool.Maintenance_vote_close(db, today); err != nil {
@@ -1491,10 +1491,10 @@ func Test_Maintenance_vote_close_rolls_back_and_retries(t *testing.T) {
 }
 
 func Test_Maintenance_invalid_retention_settings_preserve_rows(t *testing.T) {
-	db := new_test_db(t, filepath.Join(t.TempDir(), "invalid-retention.db"))
+	db := New_test_db(t, filepath.Join(t.TempDir(), "invalid-retention.db"))
 	defer tool.DB_close(db)
-	set_test_setting(db, t, "ua_expiration_date", "-1")
-	set_test_setting(db, t, "auth_history_expiration_date", "not-an-integer")
+	Set_test_setting(db, t, "ua_expiration_date", "-1")
+	Set_test_setting(db, t, "auth_history_expiration_date", "not-an-integer")
 	if _, err := db.Exec(`insert into ua_d (name, ip, ua, today, sub) values ('keep-ua', '1.1.1.1', 'agent', '2000-01-01', '')`); err != nil {
 		t.Fatal(err)
 	}
@@ -1507,10 +1507,10 @@ func Test_Maintenance_invalid_retention_settings_preserve_rows(t *testing.T) {
 	if err := tool.Maintenance_auth_history_expire(db); err == nil {
 		t.Fatal("malformed history retention setting should report invalid configuration")
 	}
-	if first_int(db, `select count(*) from ua_d where name = 'keep-ua'`) != 1 {
+	if First_int(db, `select count(*) from ua_d where name = 'keep-ua'`) != 1 {
 		t.Fatal("invalid UA retention setting deleted data")
 	}
-	if first_int(db, `select count(*) from re_admin where what = 'keep-history'`) != 1 {
+	if First_int(db, `select count(*) from re_admin where what = 'keep-history'`) != 1 {
 		t.Fatal("invalid history retention setting deleted data")
 	}
 
@@ -1529,10 +1529,10 @@ func Test_Maintenance_daily_turso_backend(t *testing.T) {
 	db := Turso_setup_db(t)
 	defer tool.DB_close(db)
 
-	set_test_setting(db, t, "ua_expiration_date", "1")
-	set_test_setting(db, t, "auth_history_expiration_date", "1")
-	set_test_setting(db, t, "sitemap_auto_make", "1")
-	set_test_setting(db, t, "domain", "wiki.example.org")
+	Set_test_setting(db, t, "ua_expiration_date", "1")
+	Set_test_setting(db, t, "auth_history_expiration_date", "1")
+	Set_test_setting(db, t, "sitemap_auto_make", "1")
+	Set_test_setting(db, t, "domain", "wiki.example.org")
 	if _, err := db.Exec(`insert into alist (name, acl) values ('turso_admin_title', 'all_admin_auth')`); err != nil {
 		t.Fatal(err)
 	}
@@ -1639,7 +1639,7 @@ func Test_Maintenance_daily_turso_backend(t *testing.T) {
 		{id: "turso-expired-vote", want: "close"},
 		{id: "turso-future-vote", want: "open"},
 	} {
-		if got := first_string(db, `select type from vote where id = ? and name = ''`, vote.id); got != vote.want {
+		if got := First_string(db, `select type from vote where id = ? and name = ''`, vote.id); got != vote.want {
 			t.Fatalf("Turso vote %s type = %q, want %q", vote.id, got, vote.want)
 		}
 	}
@@ -1651,7 +1651,7 @@ func Test_Maintenance_daily_turso_backend(t *testing.T) {
 		{id: "turso-active-modern", want: "turso_admin_title"},
 		{id: "turso-boundary-user", want: "admin"},
 	} {
-		if got := first_string(db, `select data from user_set where id = ? and name = 'acl'`, user.id); got != user.want {
+		if got := First_string(db, `select data from user_set where id = ? and name = 'acl'`, user.id); got != user.want {
 			t.Fatalf("Turso user %s ACL = %q, want %q", user.id, got, user.want)
 		}
 	}
@@ -1663,17 +1663,17 @@ func Test_Maintenance_daily_turso_backend(t *testing.T) {
 		{block: "turso-future-ban", want: "1"},
 		{block: "turso-malformed-ban", want: "1"},
 	} {
-		if got := first_string(db, `select ongoing from rb where block = ?`, ban.block); got != ban.want {
+		if got := First_string(db, `select ongoing from rb where block = ?`, ban.block); got != ban.want {
 			t.Fatalf("Turso ban %s ongoing = %q, want %q", ban.block, got, ban.want)
 		}
 	}
-	if first_int(db, `select count(*) from ua_d where name = 'turso-old-ua'`) != 0 || first_int(db, `select count(*) from ua_d where name = 'turso-future-ua'`) != 1 {
+	if First_int(db, `select count(*) from ua_d where name = 'turso-old-ua'`) != 0 || First_int(db, `select count(*) from ua_d where name = 'turso-future-ua'`) != 1 {
 		t.Fatal("Turso UA retention result mismatch")
 	}
-	if first_int(db, `select count(*) from re_admin where what = 'turso-old-history'`) != 0 || first_int(db, `select count(*) from re_admin where what = 'turso-future-history'`) != 1 {
+	if First_int(db, `select count(*) from re_admin where what = 'turso-old-history'`) != 0 || First_int(db, `select count(*) from re_admin where what = 'turso-future-history'`) != 1 {
 		t.Fatal("Turso auth-history retention result mismatch")
 	}
-	if first_int(db, `select count(*) from acl where title = 'TursoExpiredDoc'`) != 0 || first_int(db, `select count(*) from acl where title = 'TursoFutureDoc'`) != 1 || first_int(db, `select count(*) from acl where title = 'TursoBoundaryDoc'`) != 1 {
+	if First_int(db, `select count(*) from acl where title = 'TursoExpiredDoc'`) != 0 || First_int(db, `select count(*) from acl where title = 'TursoFutureDoc'`) != 1 || First_int(db, `select count(*) from acl where title = 'TursoBoundaryDoc'`) != 1 {
 		t.Fatal("Turso document ACL expiration result mismatch")
 	}
 	if !tool.Check_permission(db, "all_admin_auth", "turso-active-modern") {
@@ -1682,10 +1682,10 @@ func Test_Maintenance_daily_turso_backend(t *testing.T) {
 	if tool.Check_permission(db, "all_admin_auth", "turso-expired-user") {
 		t.Fatal("Turso expired legacy grant remained effective")
 	}
-	if got := first_string(db, `select data from user_set where id = 'turso-active-modern' and name = 'user_title'`); got != "☑️" {
+	if got := First_string(db, `select data from user_set where id = 'turso-active-modern' and name = 'user_title'`); got != "☑️" {
 		t.Fatalf("Turso former admin title = %q", got)
 	}
-	if got := first_string(db, `select data from user_set where id = 'turso-ordinary-title' and name = 'user_title'`); got != "✅" {
+	if got := First_string(db, `select data from user_set where id = 'turso-ordinary-title' and name = 'user_title'`); got != "✅" {
 		t.Fatalf("Turso ordinary title changed: %q", got)
 	}
 	for _, doc := range []struct {
@@ -1709,7 +1709,7 @@ func Test_Maintenance_daily_turso_backend(t *testing.T) {
 }
 
 func Test_Maintenance_daily_mysql_backend(t *testing.T) {
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 	set_setting := func(name string, value string) {
 		t.Helper()
 		if _, err := db.Exec(`delete from other where name = ? and coverage = ''`, name); err != nil {
@@ -1849,7 +1849,7 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 		{id: "malformed-open", want: "close"},
 		{id: "future-open", want: "open"},
 	} {
-		if got := first_string(db, `select type from vote where id = ? and name = '' limit 1`, vote.id); got != vote.want {
+		if got := First_string(db, `select type from vote where id = ? and name = '' limit 1`, vote.id); got != vote.want {
 			t.Fatalf("MariaDB vote %s type = %q, want %q", vote.id, got, vote.want)
 		}
 	}
@@ -1861,7 +1861,7 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 		{block: "future-ban", want: "1"},
 		{block: "malformed-ban", want: "1"},
 	} {
-		if got := first_string(db, `select ongoing from rb where block = ?`, ban.block); got != ban.want {
+		if got := First_string(db, `select ongoing from rb where block = ?`, ban.block); got != ban.want {
 			t.Fatalf("MariaDB ban %s ongoing = %q, want %q", ban.block, got, ban.want)
 		}
 	}
@@ -1888,7 +1888,7 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 		}
 	}
 	for _, user_id := range []string{"expired-legacy", "malformed-legacy"} {
-		if first_int(db, `select count(*) from user_set where id = ? and name = 'auth_date'`, user_id) != 0 {
+		if First_int(db, `select count(*) from user_set where id = ? and name = 'auth_date'`, user_id) != 0 {
 			t.Fatalf("MariaDB expired auth_date remained for %s", user_id)
 		}
 	}
@@ -1905,7 +1905,7 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 			t.Fatalf("MariaDB viewer access for %s = %v, want %v", doc.title, got, doc.want)
 		}
 	}
-	if first_int(db, `select count(*) from acl where title = 'UnrelatedDoc' and type = 'edit'`) != 1 {
+	if First_int(db, `select count(*) from acl where title = 'UnrelatedDoc' and type = 'edit'`) != 1 {
 		t.Fatal("MariaDB maintenance removed unrelated document ACL")
 	}
 	for _, row := range []struct {
@@ -1916,7 +1916,7 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 		{name: "boundary-ua", want: 1},
 		{name: "future-ua", want: 1},
 	} {
-		if got := first_int(db, `select count(*) from ua_d where name = ?`, row.name); got != row.want {
+		if got := First_int(db, `select count(*) from ua_d where name = ?`, row.name); got != row.want {
 			t.Fatalf("MariaDB UA retention %s count = %d, want %d", row.name, got, row.want)
 		}
 	}
@@ -1928,14 +1928,14 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 		{what: "boundary-history", want: 1},
 		{what: "future-history", want: 1},
 	} {
-		if got := first_int(db, `select count(*) from re_admin where what = ?`, row.what); got != row.want {
+		if got := First_int(db, `select count(*) from re_admin where what = ?`, row.what); got != row.want {
 			t.Fatalf("MariaDB auth history %s count = %d, want %d", row.what, got, row.want)
 		}
 	}
-	if first_string(db, `select data from user_set where id = 'former-admin-title' and name = 'user_title'`) != "☑️" {
+	if First_string(db, `select data from user_set where id = 'former-admin-title' and name = 'user_title'`) != "☑️" {
 		t.Fatal("MariaDB former admin title was not updated")
 	}
-	if first_string(db, `select data from user_set where id = 'ordinary-title' and name = 'user_title'`) != "✅" {
+	if First_string(db, `select data from user_set where id = 'ordinary-title' and name = 'user_title'`) != "✅" {
 		t.Fatal("MariaDB ordinary user title was changed")
 	}
 	if _, err := os.Stat("sitemap.xml"); err != nil {
@@ -1947,7 +1947,7 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 	if err := tool.Maintenance_daily(db); err != nil {
 		t.Fatalf("second MariaDB maintenance pass: %v", err)
 	}
-	if first_string(db, `select type from vote where id = 'expired-open' and name = '' limit 1`) != "close" {
+	if First_string(db, `select type from vote where id = 'expired-open' and name = '' limit 1`) != "close" {
 		t.Fatal("repeated MariaDB maintenance changed expired vote state")
 	}
 
@@ -1959,7 +1959,7 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 	if err := tool.Maintenance_document_acl_expire(db, today_text); err == nil {
 		t.Fatal("expected MariaDB document ACL delete error")
 	}
-	if first_int(db, `select count(*) from acl where title = 'RollbackDoc' and type = 'view'`) != 1 || first_int(db, `select count(*) from data_set where doc_name = 'RollbackDoc' and set_name = 'acl_date'`) != 1 {
+	if First_int(db, `select count(*) from acl where title = 'RollbackDoc' and type = 'view'`) != 1 || First_int(db, `select count(*) from data_set where doc_name = 'RollbackDoc' and set_name = 'acl_date'`) != 1 {
 		t.Fatal("failed MariaDB ACL expiration did not roll back both writes")
 	}
 	if _, err := db.Exec(`DROP TRIGGER maintenance_acl_reject`); err != nil {
@@ -1968,13 +1968,13 @@ func Test_Maintenance_daily_mysql_backend(t *testing.T) {
 	if err := tool.Maintenance_document_acl_expire(db, today_text); err != nil {
 		t.Fatalf("retry MariaDB ACL expiration: %v", err)
 	}
-	if first_int(db, `select count(*) from acl where title = 'RollbackDoc'`) != 0 || first_int(db, `select count(*) from data_set where doc_name = 'RollbackDoc' and set_name = 'acl_date'`) != 0 {
+	if First_int(db, `select count(*) from acl where title = 'RollbackDoc'`) != 0 || First_int(db, `select count(*) from data_set where doc_name = 'RollbackDoc' and set_name = 'acl_date'`) != 0 {
 		t.Fatal("successful MariaDB ACL retry did not remove both rows")
 	}
 }
 
 func Test_Maintenance_mysql_connection_failure_returns_retryable_error(t *testing.T) {
-	db, db_name := mysql_audit_setup(t)
+	db, db_name := Mysql_audit_setup(t)
 	server_dsn := os.Getenv("MYSQL_AUDIT_DSN")
 	credential_end := strings.Index(server_dsn, "@")
 	if credential_end <= 0 {
@@ -1999,7 +1999,7 @@ func Test_Maintenance_mysql_connection_failure_returns_retryable_error(t *testin
 }
 
 func Test_scheduler_mysql_startup_runs_daily_maintenance(t *testing.T) {
-	db, db_name := mysql_audit_setup(t)
+	db, db_name := Mysql_audit_setup(t)
 	set_setting := func(name string, value string) {
 		t.Helper()
 		if _, err := db.Exec(`delete from other where name = ? and coverage = ''`, name); err != nil {
@@ -2021,10 +2021,10 @@ func Test_scheduler_mysql_startup_runs_daily_maintenance(t *testing.T) {
 	if _, err := db.Exec(`insert into user_set (name, id, data) values ('auth_date', 'scheduler-mysql-user', '2000-01-01')`); err != nil {
 		t.Fatal(err)
 	}
-	if got := first_string(db, `select data from user_set where id = 'scheduler-mysql-user' and name = 'acl'`); got != "scheduler_admin" {
+	if got := First_string(db, `select data from user_set where id = 'scheduler-mysql-user' and name = 'acl'`); got != "scheduler_admin" {
 		t.Fatalf("seeded MySQL ACL = %q, want scheduler_admin", got)
 	}
-	if first_int(db, `select count(*) from user_set where id = 'scheduler-mysql-user' and name = 'auth_date'`) != 1 {
+	if First_int(db, `select count(*) from user_set where id = 'scheduler-mysql-user' and name = 'auth_date'`) != 1 {
 		t.Fatal("seeded MySQL legacy expiration row missing")
 	}
 	working_dir, err := os.Getwd()
@@ -2080,7 +2080,7 @@ func Test_scheduler_mysql_startup_runs_daily_maintenance(t *testing.T) {
 	if tool.Check_permission(db, "all_admin_auth", "scheduler-mysql-user") {
 		t.Fatal("MySQL scheduler left the expired legacy grant effective")
 	}
-	if got := first_string(db, `select data from user_set where id = 'scheduler-mysql-user' and name = 'acl'`); got != "user" {
+	if got := First_string(db, `select data from user_set where id = 'scheduler-mysql-user' and name = 'acl'`); got != "user" {
 		t.Fatalf("MySQL scheduler ACL = %q, want user", got)
 	}
 	if _, err := os.Stat(state_path); err != nil {
@@ -2129,7 +2129,7 @@ func Test_scheduler_mysql_connection_failure_records_bounded_retry(t *testing.T)
 func Test_Maintenance_expiry_fail_closed_and_preserve_active_modern_grant(t *testing.T) {
 	dir := t.TempDir()
 	db_path := filepath.Join(dir, "test.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
 
 	today := time.Now().Format("2006-01-02")
@@ -2212,35 +2212,35 @@ func Test_Maintenance_expiry_fail_closed_and_preserve_active_modern_grant(t *tes
 	}
 
 	for _, id := range []string{"malformed-auth", "malformed-modern"} {
-		if got := first_string(db, `select data from user_set where id = ? and name = 'acl'`, id); got != "user" {
+		if got := First_string(db, `select data from user_set where id = ? and name = 'acl'`, id); got != "user" {
 			t.Fatalf("malformed expired grant %q retained ACL %q", id, got)
 		}
 	}
-	if got := first_string(db, `select data from user_set where id = 'malformed-modern-ban' and name = 'acl'`); got != "ban" {
+	if got := First_string(db, `select data from user_set where id = 'malformed-modern-ban' and name = 'acl'`); got != "ban" {
 		t.Fatalf("malformed restrictive ban end was revoked: %q", got)
 	}
-	if got := first_string(db, `select data from user_set where id = 'active-modern' and name = 'acl'`); got != "admin" {
+	if got := First_string(db, `select data from user_set where id = 'active-modern' and name = 'acl'`); got != "admin" {
 		t.Fatalf("active modern grant was revoked: %q", got)
 	}
-	if got := first_string(db, `select data from user_set where id = 'active-modern-unlimited' and name = 'acl'`); got != "admin" {
+	if got := First_string(db, `select data from user_set where id = 'active-modern-unlimited' and name = 'acl'`); got != "admin" {
 		t.Fatalf("unlimited modern grant was revoked: %q", got)
 	}
-	if got := first_string(db, `select data from user_set where id = 'active-modern-zero' and name = 'acl'`); got != "admin" {
+	if got := First_string(db, `select data from user_set where id = 'active-modern-zero' and name = 'acl'`); got != "admin" {
 		t.Fatalf("zero-expiry modern grant was revoked: %q", got)
 	}
-	if got := first_string(db, `select data from user_set where id = 'boundary-auth' and name = 'acl'`); got != "admin" {
+	if got := First_string(db, `select data from user_set where id = 'boundary-auth' and name = 'acl'`); got != "admin" {
 		t.Fatalf("same-day legacy grant expired at boundary: %q", got)
 	}
-	if first_int(db, `select count(*) from acl where title = 'MalformedDoc'`) != 0 {
+	if First_int(db, `select count(*) from acl where title = 'MalformedDoc'`) != 0 {
 		t.Fatal("malformed temporary document ACL was not removed")
 	}
-	if first_int(db, `select count(*) from acl where title = 'BoundaryDoc'`) != 1 {
+	if First_int(db, `select count(*) from acl where title = 'BoundaryDoc'`) != 1 {
 		t.Fatal("same-day temporary document ACL expired at boundary")
 	}
 }
 
 func Test_Maintenance_expiration_changes_effective_authorization(t *testing.T) {
-	db := new_test_db(t, filepath.Join(t.TempDir(), "effective-auth.db"))
+	db := New_test_db(t, filepath.Join(t.TempDir(), "effective-auth.db"))
 	defer tool.DB_close(db)
 	if _, err := db.Exec(`insert into alist (name, acl) values ('maintenance_admin', 'all_admin_auth')`); err != nil {
 		t.Fatal(err)
@@ -2363,7 +2363,7 @@ func Test_Maintenance_expiration_changes_effective_authorization(t *testing.T) {
 }
 
 func Test_Expired_legacy_auth_date_is_ineffective_before_daily_cleanup(t *testing.T) {
-	db := new_test_db(t, filepath.Join(t.TempDir(), "legacy-auth-effective.db"))
+	db := New_test_db(t, filepath.Join(t.TempDir(), "legacy-auth-effective.db"))
 	defer tool.DB_close(db)
 	if _, err := db.Exec(`insert into alist (name, acl) values ('maintenance_admin', 'all_admin_auth')`); err != nil {
 		t.Fatal(err)
@@ -2407,7 +2407,7 @@ func Test_Expired_legacy_auth_date_is_ineffective_before_daily_cleanup(t *testin
 }
 
 func Test_Check_permission_database_failure_does_not_grant(t *testing.T) {
-	db := new_test_db(t, filepath.Join(t.TempDir(), "permission-db-failure.db"))
+	db := New_test_db(t, filepath.Join(t.TempDir(), "permission-db-failure.db"))
 	if err := db.Close(); err != nil {
 		t.Fatalf("close database: %v", err)
 	}
@@ -2431,7 +2431,7 @@ func Test_Check_permission_database_failure_does_not_grant(t *testing.T) {
 
 func Test_Maintenance_malformed_document_acl_expiration_fails_closed(t *testing.T) {
 	dir := t.TempDir()
-	db := new_test_db(t, filepath.Join(dir, "test.db"))
+	db := New_test_db(t, filepath.Join(dir, "test.db"))
 	defer tool.DB_close(db)
 
 	if _, err := db.Exec(`insert into acl (title, data, type) values ('MalformedDoc', 'admin', 'view')`); err != nil {
@@ -2443,14 +2443,14 @@ func Test_Maintenance_malformed_document_acl_expiration_fails_closed(t *testing.
 	if err := tool.Maintenance_document_acl_expire(db, time.Now().Format("2006-01-02")); err != nil {
 		t.Fatalf("document ACL expiration: %v", err)
 	}
-	if first_int(db, `select count(*) from acl where title = 'MalformedDoc'`) != 0 {
+	if First_int(db, `select count(*) from acl where title = 'MalformedDoc'`) != 0 {
 		t.Fatal("malformed temporary document ACL was not removed")
 	}
 }
 
 func Test_Auth_malformed_grant_end_fails_closed(t *testing.T) {
 	dir := t.TempDir()
-	db := new_test_db(t, filepath.Join(dir, "test.db"))
+	db := New_test_db(t, filepath.Join(dir, "test.db"))
 	defer tool.DB_close(db)
 	today := time.Now().Format("2006-01-02")
 	tomorrow := time.Now().AddDate(0, 0, 1).Format("2006-01-02")
@@ -2511,7 +2511,7 @@ func Test_Maintenance_sitemap_auto(t *testing.T) {
 	t.Chdir(dir)
 
 	db_path := filepath.Join(dir, "test.db")
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	defer tool.DB_close(db)
 
 	exec := func(query string, args ...any) {
@@ -2520,10 +2520,10 @@ func Test_Maintenance_sitemap_auto(t *testing.T) {
 		}
 	}
 
-	set_test_setting(db, t, "sitemap_auto_make", "1")
-	set_test_setting(db, t, "domain", "wiki.example.org")
-	set_test_setting(db, t, "ua_expiration_date", "")
-	set_test_setting(db, t, "auth_history_expiration_date", "")
+	Set_test_setting(db, t, "sitemap_auto_make", "1")
+	Set_test_setting(db, t, "domain", "wiki.example.org")
+	Set_test_setting(db, t, "ua_expiration_date", "")
+	Set_test_setting(db, t, "auth_history_expiration_date", "")
 
 	exec(`insert into data (title, data, type) values ('Doc', 'content', 'd')`)
 
@@ -2546,7 +2546,7 @@ func Test_Api_setting_sitemap_post_preserves_file_error(t *testing.T) {
 	dir := t.TempDir()
 	db_name := filepath.Join(dir, "sitemap-api")
 	db_path := db_name + ".db"
-	db := new_test_db(t, db_path)
+	db := New_test_db(t, db_path)
 	if _, err := db.Exec(`insert into alist (name, acl) values ('admin', 'setting_sitemap')`); err != nil {
 		t.Fatal(err)
 	}

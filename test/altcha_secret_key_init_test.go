@@ -7,7 +7,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func altcha_secret_values(t *testing.T, db *sql.DB) []string {
+func Altcha_secret_values(t *testing.T, db *sql.DB) []string {
 	t.Helper()
 
 	rows, err := db.Query("select coalesce(data, '') from other where name = 'altcha_sec_re' and coverage = ''")
@@ -29,11 +29,11 @@ func altcha_secret_values(t *testing.T, db *sql.DB) []string {
 }
 
 func Test_Init_altcha_secret_key_generates_when_missing(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 
 	tool.Init_altcha_secret_key(db)
 
-	values := altcha_secret_values(t, db)
+	values := Altcha_secret_values(t, db)
 	if len(values) != 1 {
 		t.Fatalf("altcha key rows = %d, want 1", len(values))
 	}
@@ -43,7 +43,7 @@ func Test_Init_altcha_secret_key_generates_when_missing(t *testing.T) {
 }
 
 func Test_Init_altcha_secret_key_fills_blank_value(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('altcha_sec_re', '   ', '')"); err != nil {
 		t.Fatalf("seed blank altcha key: %v", err)
@@ -51,7 +51,7 @@ func Test_Init_altcha_secret_key_fills_blank_value(t *testing.T) {
 
 	tool.Init_altcha_secret_key(db)
 
-	values := altcha_secret_values(t, db)
+	values := Altcha_secret_values(t, db)
 	if len(values) != 1 {
 		t.Fatalf("altcha key rows = %d, want 1", len(values))
 	}
@@ -61,7 +61,7 @@ func Test_Init_altcha_secret_key_fills_blank_value(t *testing.T) {
 }
 
 func Test_Init_altcha_secret_key_keeps_existing_value(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 
 	existing := "existing-altcha-secret"
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('altcha_sec_re', ?, '')", existing); err != nil {
@@ -70,14 +70,14 @@ func Test_Init_altcha_secret_key_keeps_existing_value(t *testing.T) {
 
 	tool.Init_altcha_secret_key(db)
 
-	values := altcha_secret_values(t, db)
+	values := Altcha_secret_values(t, db)
 	if len(values) != 1 || values[0] != existing {
 		t.Fatalf("existing altcha key changed: %v", values)
 	}
 }
 
 func Test_Init_altcha_secret_key_ignores_non_global_rows(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('altcha_sec_re', '', 'skin')"); err != nil {
 		t.Fatalf("seed coverage altcha key: %v", err)
@@ -93,7 +93,7 @@ func Test_Init_altcha_secret_key_ignores_non_global_rows(t *testing.T) {
 		t.Fatalf("covered altcha key changed: %q", covered)
 	}
 
-	values := altcha_secret_values(t, db)
+	values := Altcha_secret_values(t, db)
 	if len(values) != 1 || len(values[0]) != 128 {
 		t.Fatalf("global altcha key not generated: %v", values)
 	}

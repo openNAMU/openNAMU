@@ -14,8 +14,8 @@ import (
 func Test_View_edit_file_delete_post_flow(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			file_dir := filepath.Join(t.TempDir(), "images")
 			if err := os.MkdirAll(file_dir, 0o755); err != nil {

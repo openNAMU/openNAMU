@@ -15,8 +15,8 @@ import (
 )
 
 func Test_template_concurrent_render_direct(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	panics := atomic.Int64{}
 	empty := atomic.Int64{}
@@ -57,12 +57,12 @@ func Test_template_concurrent_render_direct(t *testing.T) {
 }
 
 func Test_template_concurrent_render_http(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
-	audit_seed_docs(db, t, 5)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
+	Audit_seed_docs(db, t, 5)
 
 	panic_cnt := atomic.Int64{}
-	ts := audit_http_server(t, &panic_cnt)
+	ts := Audit_http_server(t, &panic_cnt)
 
 	start := make(chan struct{})
 	var wg sync.WaitGroup
@@ -79,7 +79,7 @@ func Test_template_concurrent_render_http(t *testing.T) {
 					t.Logf("http: %v", err)
 					continue
 				}
-				io_copy_discard(resp)
+				Io_copy_discard(resp)
 				if resp.StatusCode == 200 {
 					statuses.Add(1)
 				}
@@ -98,11 +98,11 @@ func Test_template_concurrent_render_http(t *testing.T) {
 }
 
 func Test_template_concurrent_render_isolation(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	panic_cnt := atomic.Int64{}
-	ts := audit_http_server(t, &panic_cnt)
+	ts := Audit_http_server(t, &panic_cnt)
 
 	const clients = 16
 	const iters = 5
@@ -119,7 +119,7 @@ func Test_template_concurrent_render_isolation(t *testing.T) {
 			tool.Exec_DB(db, `insert into data (title, data) values (?, ?)`, doc, own_marker)
 			<-start
 			for i := 0; i < iters; i++ {
-				resp, err := client.Get(ts.URL + "/w/" + doc_label(doc))
+				resp, err := client.Get(ts.URL + "/w/" + Doc_label(doc))
 				if err != nil {
 					mismatches.Add(1)
 					continue
@@ -154,8 +154,8 @@ func Test_template_concurrent_render_isolation(t *testing.T) {
 }
 
 func Test_template_skin_dynamic_reflect(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	skin_dir := filepath.Join("views", "race_test_skin")
 	if err := os.MkdirAll(skin_dir, 0o755); err != nil {

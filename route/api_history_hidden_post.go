@@ -27,7 +27,7 @@ func Api_history_hidden_post(config tool.Config, doc_name string, rev string) (A
 
 	hide := ""
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
-		tool.QueryRow_DB(tx, "select hide from history where title = ? and id = ?", []any{&hide}, doc_name, revision)
+		tool.Query_row_DB(tx, "select hide from history where title = ? and id = ?", []any{&hide}, doc_name, revision)
 		if hide == "" {
 			hide = "O"
 		} else {

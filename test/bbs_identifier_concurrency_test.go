@@ -220,7 +220,7 @@ func Test_Bbs_identifier_transaction_mariadb_lock_lifecycle(t *testing.T) {
 	if os.Getenv("MYSQL_AUDIT_DSN") == "" {
 		t.Skip("MYSQL_AUDIT_DSN is not configured")
 	}
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 	defer tool.DB_close(db)
 	var database_name string
 	if err := db.QueryRow("select database()").Scan(&database_name); err != nil {
@@ -351,11 +351,11 @@ func Test_Bbs_identifier_transaction_mariadb_lock_lifecycle(t *testing.T) {
 func Bbs_identifier_audit_setup(t *testing.T, backend string) *sql.DB {
 	t.Helper()
 	if backend == "mysql" {
-		db, _ := mysql_audit_setup(t)
+		db, _ := Mysql_audit_setup(t)
 		return db
 	}
-	db := audit_setup(t, backend)
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, backend)
+	Audit_seed_auth(db, t)
 	return db
 }
 

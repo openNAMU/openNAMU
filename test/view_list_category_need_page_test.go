@@ -13,7 +13,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func setupNeedCategoryDb(t *testing.T, n int) *sql.DB {
+func Setup_need_category_db(t *testing.T, n int) *sql.DB {
 	t.Helper()
 	db_dir := filepath.Join(t.TempDir(), "db")
 	os.MkdirAll(db_dir, 0755)
@@ -44,19 +44,19 @@ func setupNeedCategoryDb(t *testing.T, n int) *sql.DB {
 	return db
 }
 
-func renderNeedCategory(t *testing.T, n int, page int) string {
+func Render_need_category(t *testing.T, n int, page int) string {
 	t.Helper()
-	db := setupNeedCategoryDb(t, n)
+	db := Setup_need_category_db(t, n)
 	defer tool.DB_close(db)
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	return route.View_list_category_need_page(config, strconv.Itoa(page))
 }
 
-func categoryLinkCount(s string) int {
+func Category_link_count(s string) int {
 	return strings.Count(s, `href="/w/category`)
 }
 
-func hasPageLink(s string, page int) bool {
+func Has_page_link(s string, page int) bool {
 	return strings.Contains(s, fmt.Sprintf(`href="/list/category/need/%d"`, page))
 }
 
@@ -80,21 +80,21 @@ func Test_view_list_category_need_page(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			out := renderNeedCategory(t, c.n, c.page)
-			if got := categoryLinkCount(out); got != c.wantCnt {
+			out := Render_need_category(t, c.n, c.page)
+			if got := Category_link_count(out); got != c.wantCnt {
 				t.Fatalf("want %d cats on page %d, got %d", c.wantCnt, c.page, got)
 			}
-			if hasPageLink(out, c.page+1) != c.wantNext {
-				t.Fatalf("want next page %d, got %v (have=%v)", c.page+1, c.wantNext, hasPageLink(out, c.page+1))
+			if Has_page_link(out, c.page+1) != c.wantNext {
+				t.Fatalf("want next page %d, got %v (have=%v)", c.page+1, c.wantNext, Has_page_link(out, c.page+1))
 			}
-			if hasPageLink(out, c.page-1) != c.wantPrev {
-				t.Fatalf("want prev page %d, got %v (have=%v)", c.page-1, c.wantPrev, hasPageLink(out, c.page-1))
+			if Has_page_link(out, c.page-1) != c.wantPrev {
+				t.Fatalf("want prev page %d, got %v (have=%v)", c.page-1, c.wantPrev, Has_page_link(out, c.page-1))
 			}
 		})
 	}
 
-	p1 := renderNeedCategory(t, 51, 1)
-	p2 := renderNeedCategory(t, 51, 2)
+	p1 := Render_need_category(t, 51, 1)
+	p2 := Render_need_category(t, 51, 2)
 	if !strings.Contains(p1, `href="/w/category:cat-1">`) {
 		t.Fatalf("page1 missing cat-1 link")
 	}

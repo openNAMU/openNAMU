@@ -113,7 +113,7 @@ func Get_user_name_check(db *sql.DB, user_name string) bool {
 	}
 
 	data := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select id from user_set where name = 'user_name' and data = ?`,
 		[]any{&data},
@@ -124,7 +124,7 @@ func Get_user_name_check(db *sql.DB, user_name string) bool {
 		return false
 	}
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select id from user_set where id = ?`,
 		[]any{&data},
@@ -141,7 +141,7 @@ func Get_user_name_check(db *sql.DB, user_name string) bool {
 func Get_user_document(db *sql.DB, user_name string) bool {
 	data := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select title from data where title = ?",
 		[]any{&data},
@@ -154,7 +154,7 @@ func Get_user_document(db *sql.DB, user_name string) bool {
 func Get_user_title(db *sql.DB, user_name string) string {
 	user_title := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from user_set where name = 'user_title' and id = ?",
 		[]any{&user_title},
@@ -166,7 +166,7 @@ func Get_user_title(db *sql.DB, user_name string) string {
 
 func Get_user_point(db DB_runner, user_name string) int {
 	point := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = 'point' limit 1",
 		[]any{&point},
@@ -191,7 +191,7 @@ func Set_user_point(db DB_runner, user_name string, point int) {
 	}
 
 	point_data := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = 'point' limit 1",
 		[]any{&point_data},
@@ -233,7 +233,7 @@ func Change_user_point(db DB_runner, user_name string, amount int) int {
 
 func Get_level(db *sql.DB, ip string) []string {
 	level := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = 'level'",
 		[]any{&level},
@@ -241,7 +241,7 @@ func Get_level(db *sql.DB, ip string) []string {
 	)
 
 	exp := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = 'experience'",
 		[]any{&exp},
@@ -261,14 +261,14 @@ func IP_preprocess(db *sql.DB, ip string, my_ip string) []string {
 	}
 
 	ip_view := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = 'ip_view'",
 		[]any{&ip_view},
 	)
 
 	user_name_view := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = 'user_name_view'",
 		[]any{&user_name_view},
@@ -289,7 +289,7 @@ func IP_preprocess(db *sql.DB, ip string, my_ip string) []string {
 	} else {
 		if user_name_view != "" {
 			sub_user_name := ""
-			QueryRow_DB(
+			Query_row_DB(
 				db,
 				"select data from user_set where id = ? and name = 'sub_user_name'",
 				[]any{&sub_user_name},
@@ -304,7 +304,7 @@ func IP_preprocess(db *sql.DB, ip string, my_ip string) []string {
 			ip_change = "true"
 		} else {
 			user_name := ""
-			QueryRow_DB(
+			Query_row_DB(
 				db,
 				"select data from user_set where name = 'user_name' and id = ?",
 				[]any{&user_name},
@@ -327,7 +327,7 @@ func IP_menu(db *sql.DB, ip string, my_ip string, option string) map[string][][]
 
 	if ip == my_ip && option == "" {
 		alarm_count := "0"
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select count(*) from user_notice where name = ? and readme = ''",
 			[]any{&alarm_count},
@@ -394,7 +394,7 @@ func IP_parser(db *sql.DB, ip string, my_ip string) string {
 
 		if !IP_or_user(raw_ip) {
 			user_name_level := ""
-			QueryRow_DB(
+			Query_row_DB(
 				db,
 				"select data from other where name = 'user_name_level'",
 				[]any{&user_name_level},
@@ -497,7 +497,7 @@ func Do_auth_insert(db DB_runner, user_name string, end_date string, reason stri
 			user_id := ""
 			user_exists := IP_or_user(user_name)
 			if !user_exists {
-				user_exists = QueryRow_DB(
+				user_exists = Query_row_DB(
 					db,
 					"select id from user_set where id = ? limit 1",
 					[]any{&user_id},
@@ -550,7 +550,7 @@ func Get_main_skin_set(db *sql.DB, config Config, set_name string) string {
 	set_data := ""
 
 	if !IP_or_user(config.IP) {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from user_set where name = ? and id = ?",
 			[]any{&set_data},
@@ -562,7 +562,7 @@ func Get_main_skin_set(db *sql.DB, config Config, set_name string) string {
 	}
 
 	if set_data == "default" || set_data == "" {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from other where name = ?",
 			[]any{&set_data},

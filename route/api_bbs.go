@@ -267,7 +267,7 @@ func Bbs_post_comment_count_update(tx *sql.Tx, set_id string, set_code string, c
 	}
 
 	current := "0"
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		tx,
 		"select set_data from bbs_data where set_name = 'comment_count' and set_id = ? and set_code = ? limit 1",
 		[]any{&current},
@@ -294,7 +294,7 @@ func Bbs_post_comment_count_update(tx *sql.Tx, set_id string, set_code string, c
 	}
 
 	if rows == 0 {
-		exists := tool.QueryRow_DB(
+		exists := tool.Query_row_DB(
 			tx,
 			"select set_data from bbs_data where set_name = 'comment_count' and set_id = ? and set_code = ? limit 1",
 			[]any{new(string)},
@@ -512,7 +512,7 @@ func Bbs_post_last_activity_update(tx *sql.Tx, set_id string, set_code string, d
 		return
 	}
 	last_activity := ""
-	if tool.QueryRow_DB(
+	if tool.Query_row_DB(
 		tx,
 		"select set_data from bbs_data where set_name = 'last_activity' and set_id = ? and set_code = ? limit 1",
 		[]any{&last_activity},
@@ -535,7 +535,7 @@ func Bbs_post_last_activity_update(tx *sql.Tx, set_id string, set_code string, d
 func Bbs_post_last_activity_rebuild(tx *sql.Tx, set_id string, set_code string) {
 	comment_set_id := set_id + "-" + set_code
 	last_activity := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		tx,
 		"select coalesce(max(set_data), '') from bbs_data where set_name = 'comment_date' and (set_id = ? or set_id like ?)",
 		[]any{&last_activity},
@@ -543,7 +543,7 @@ func Bbs_post_last_activity_rebuild(tx *sql.Tx, set_id string, set_code string) 
 		comment_set_id+"-%",
 	)
 	if last_activity == "" {
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			tx,
 			"select coalesce(set_data, '') from bbs_data where set_name = 'date' and set_id = ? and set_code = ? limit 1",
 			[]any{&last_activity},
@@ -912,7 +912,7 @@ func Bbs_thread_document(db *sql.DB, set_id string, set_code string) (string, bo
 	}
 
 	document_name := ""
-	exists := tool.QueryRow_DB(
+	exists := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'document' and set_id = ? and set_code = ?",
 		[]any{&document_name},

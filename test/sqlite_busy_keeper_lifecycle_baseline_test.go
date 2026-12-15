@@ -11,7 +11,7 @@ import (
 )
 
 func Test_keeper_lifecycle_baseline(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 
 	const nWriters, nReaders, iters = 4, 4, 25
 	var wg sync.WaitGroup
@@ -28,7 +28,7 @@ func Test_keeper_lifecycle_baseline(t *testing.T) {
 	}
 
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	tool.DB_close(seedDB)
 
 	for i := 0; i < nWriters; i++ {

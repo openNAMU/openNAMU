@@ -15,10 +15,10 @@ import (
 )
 
 func Test_calendar_http_routes(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
-	admin := calendar_test_config("admin_ip")
+	admin := Calendar_test_config("admin_ip")
 	added, add_err := route.Api_calendar_add(admin, "공지", "설명")
 	if add_err != nil {
 		t.Fatalf("seed calendar = %#v", add_err)

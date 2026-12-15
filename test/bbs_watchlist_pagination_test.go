@@ -23,20 +23,20 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			t.Run("totals_page_links", func(t *testing.T) {
 				for _, total := range []int{49, 50, 51, 100, 101} {
 					t.Run(fmt.Sprintf("total=%d", total), func(t *testing.T) {
-						db := new_record_db(t, backend)
+						db := New_record_db(t, backend)
 						defer tool.DB_close(db)
 
 						user := "pag_user"
-						seed_user_auth(db, t, user)
-						seed_bbs_watch_codes(db, t, user, "2", bbs_watch_codes_zero(total))
+						Seed_user_auth(db, t, user)
+						Seed_bbs_watch_codes(db, t, user, "2", Bbs_watch_codes_zero(total))
 
-						page1 := bbs_watch_page_items(db, t, user, 1)
-						page2 := bbs_watch_page_items(db, t, user, 2)
-						page3 := bbs_watch_page_items(db, t, user, 3)
+						page1 := Bbs_watch_page_items(db, t, user, 1)
+						page2 := Bbs_watch_page_items(db, t, user, 2)
+						page3 := Bbs_watch_page_items(db, t, user, 3)
 
-						want1 := bbs_watch_min(total, 50)
-						want2 := bbs_watch_min(bbs_watch_sub(total, 50), 50)
-						want3 := bbs_watch_max(total-100, 0)
+						want1 := Bbs_watch_min(total, 50)
+						want2 := Bbs_watch_min(Bbs_watch_sub(total, 50), 50)
+						want3 := Bbs_watch_max(total-100, 0)
 
 						if len(page1) != want1 {
 							t.Fatalf("total=%d page1 len = %d, want %d", total, len(page1), want1)
@@ -48,34 +48,34 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 							t.Fatalf("total=%d page3 len = %d, want %d", total, len(page3), want3)
 						}
 
-						all := collect_bbs_watch_pages(db, t, user)
-						want_all := bbs_watch_codes_with_set("2", bbs_watch_codes_zero(total))
-						if !slice_equal(all, want_all) {
+						all := Collect_bbs_watch_pages(db, t, user)
+						want_all := Bbs_watch_codes_with_set("2", Bbs_watch_codes_zero(total))
+						if !Slice_equal(all, want_all) {
 							t.Fatalf("total=%d all pages = %v, want %v", total, all, want_all)
 						}
 
-						html1 := view_bbs_watch_page(db, t, user, 1)
-						assert_page_links(t, html1, 1, false, total > 50)
+						html1 := View_bbs_watch_page(db, t, user, 1)
+						Assert_page_links(t, html1, 1, false, total > 50)
 
-						html2 := view_bbs_watch_page(db, t, user, 2)
-						assert_page_links(t, html2, 2, true, total > 100)
+						html2 := View_bbs_watch_page(db, t, user, 2)
+						Assert_page_links(t, html2, 2, true, total > 100)
 
-						html3 := view_bbs_watch_page(db, t, user, 3)
-						assert_page_links(t, html3, 3, true, false)
+						html3 := View_bbs_watch_page(db, t, user, 3)
+						Assert_page_links(t, html3, 3, true, false)
 					})
 				}
 			})
 
 			t.Run("exactly_50_no_false_next", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user := "exactly_50_user"
-				seed_user_auth(db, t, user)
-				seed_bbs_watch_codes(db, t, user, "2", bbs_watch_codes_zero(50))
+				Seed_user_auth(db, t, user)
+				Seed_bbs_watch_codes(db, t, user, "2", Bbs_watch_codes_zero(50))
 
-				html := view_bbs_watch_page(db, t, user, 1)
-				assert_page_links(t, html, 1, false, false)
+				html := View_bbs_watch_page(db, t, user, 1)
+				Assert_page_links(t, html, 1, false, false)
 
 				if strings.Contains(html, `href="/bbs_watch_list_page/2">`) {
 					t.Fatalf("exactly 50 entries still show a next link to page 2")
@@ -83,19 +83,19 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			})
 
 			t.Run("stable_order_and_insertion_order", func(t *testing.T) {
-				codes := bbs_watch_codes_zero(12)
+				codes := Bbs_watch_codes_zero(12)
 
 				t.Run("repeated_calls", func(t *testing.T) {
-					db := new_record_db(t, backend)
+					db := New_record_db(t, backend)
 					defer tool.DB_close(db)
 
 					user := "stable_user"
-					seed_user_auth(db, t, user)
-					seed_bbs_watch_codes(db, t, user, "2", codes)
+					Seed_user_auth(db, t, user)
+					Seed_bbs_watch_codes(db, t, user, "2", codes)
 
-					first := bbs_watch_page_items(db, t, user, 1)
-					second := bbs_watch_page_items(db, t, user, 1)
-					if !slice_equal(first, second) {
+					first := Bbs_watch_page_items(db, t, user, 1)
+					second := Bbs_watch_page_items(db, t, user, 1)
+					if !Slice_equal(first, second) {
 						t.Fatalf("repeated calls differ: first=%v second=%v", first, second)
 					}
 				})
@@ -108,37 +108,37 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 						descending[i] = ascending[len(ascending)-1-i]
 					}
 
-					first_db := new_record_db(t, backend)
+					first_db := New_record_db(t, backend)
 					defer tool.DB_close(first_db)
-					seed_user_auth(first_db, t, user)
-					seed_bbs_watch_codes_order(first_db, t, user, "2", ascending)
-					ascending_ids := bbs_watch_page_items(first_db, t, user, 1)
+					Seed_user_auth(first_db, t, user)
+					Seed_bbs_watch_codes_order(first_db, t, user, "2", ascending)
+					ascending_ids := Bbs_watch_page_items(first_db, t, user, 1)
 
-					second_db := new_record_db(t, backend)
+					second_db := New_record_db(t, backend)
 					defer tool.DB_close(second_db)
-					seed_user_auth(second_db, t, user)
-					seed_bbs_watch_codes_order(second_db, t, user, "2", descending)
-					descending_ids := bbs_watch_page_items(second_db, t, user, 1)
+					Seed_user_auth(second_db, t, user)
+					Seed_bbs_watch_codes_order(second_db, t, user, "2", descending)
+					descending_ids := Bbs_watch_page_items(second_db, t, user, 1)
 
-					if !slice_equal(ascending_ids, descending_ids) {
+					if !Slice_equal(ascending_ids, descending_ids) {
 						t.Fatalf("insertion order changed API order: ascending=%v descending=%v", ascending_ids, descending_ids)
 					}
-					if !slice_equal(ascending_ids, bbs_watch_codes_with_set("2", codes)) {
-						t.Fatalf("stable expected order not produced: got %v want %v", ascending_ids, bbs_watch_codes_with_set("2", codes))
+					if !Slice_equal(ascending_ids, Bbs_watch_codes_with_set("2", codes)) {
+						t.Fatalf("stable expected order not produced: got %v want %v", ascending_ids, Bbs_watch_codes_with_set("2", codes))
 					}
 				})
 			})
 
 			t.Run("legacy_thread_only", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user := "legacy_only_user"
-				seed_user_auth(db, t, user)
-				thread_seed_bbs(db, t, "42", "legacy thread 42")
-				seed_user_watch(db, t, "thread_watchlist", user, "42")
+				Seed_user_auth(db, t, user)
+				Thread_seed_bbs(db, t, "42", "legacy thread 42")
+				Seed_user_watch(db, t, "thread_watchlist", user, "42")
 
-				items := bbs_watch_api_items(db, t, user, 1)
+				items := Bbs_watch_api_items(db, t, user, 1)
 				if len(items) != 1 {
 					t.Fatalf("legacy only items = %d, want 1", len(items))
 				}
@@ -146,7 +146,7 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 					t.Fatalf("legacy item set = %v/%v, want -1/42", items[0].Set_id, items[0].Set_code)
 				}
 
-				html := view_bbs_watch_page(db, t, user, 1)
+				html := View_bbs_watch_page(db, t, user, 1)
 				if !strings.Contains(html, `href="/bbs/w/-1/42">`) {
 					t.Fatalf("legacy thread 42 view link missing")
 				}
@@ -156,15 +156,15 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			})
 
 			t.Run("modern_thread_only", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user := "modern_only_user"
-				seed_user_auth(db, t, user)
-				thread_seed_bbs(db, t, "42", "modern thread 42")
-				seed_user_watch(db, t, "bbs_watchlist", user, "-1-42")
+				Seed_user_auth(db, t, user)
+				Thread_seed_bbs(db, t, "42", "modern thread 42")
+				Seed_user_watch(db, t, "bbs_watchlist", user, "-1-42")
 
-				items := bbs_watch_api_items(db, t, user, 1)
+				items := Bbs_watch_api_items(db, t, user, 1)
 				if len(items) != 1 {
 					t.Fatalf("modern thread only items = %d, want 1", len(items))
 				}
@@ -172,7 +172,7 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 					t.Fatalf("modern thread item set = %v/%v, want -1/42", items[0].Set_id, items[0].Set_code)
 				}
 
-				html := view_bbs_watch_page(db, t, user, 1)
+				html := View_bbs_watch_page(db, t, user, 1)
 				if !strings.Contains(html, `href="/bbs/w/-1/42">`) {
 					t.Fatalf("modern thread 42 view link missing")
 				}
@@ -182,16 +182,16 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			})
 
 			t.Run("duplicate_legacy_and_bbs_shown_once", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user := "dup_user"
-				seed_user_auth(db, t, user)
-				thread_seed_bbs(db, t, "42", "duplicate thread 42")
-				seed_user_watch(db, t, "thread_watchlist", user, "42")
-				seed_user_watch(db, t, "bbs_watchlist", user, "-1-42")
+				Seed_user_auth(db, t, user)
+				Thread_seed_bbs(db, t, "42", "duplicate thread 42")
+				Seed_user_watch(db, t, "thread_watchlist", user, "42")
+				Seed_user_watch(db, t, "bbs_watchlist", user, "-1-42")
 
-				items := bbs_watch_api_items(db, t, user, 1)
+				items := Bbs_watch_api_items(db, t, user, 1)
 				if len(items) != 1 {
 					t.Fatalf("duplicate items = %d, want 1", len(items))
 				}
@@ -199,7 +199,7 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 					t.Fatalf("duplicate item set = %v/%v, want -1/42", items[0].Set_id, items[0].Set_code)
 				}
 
-				html := view_bbs_watch_page(db, t, user, 1)
+				html := View_bbs_watch_page(db, t, user, 1)
 				if strings.Count(html, `href="/bbs/w/-1/42">`) != 1 {
 					t.Errorf("duplicate thread 42 view link count = %d, want 1", strings.Count(html, `href="/bbs/w/-1/42">`))
 				}
@@ -209,19 +209,19 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			})
 
 			t.Run("dedupe_51_with_boundary_duplicates", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user := "dedupe_user"
-				seed_user_auth(db, t, user)
+				Seed_user_auth(db, t, user)
 
-				for _, code := range bbs_watch_codes_zero(51) {
-					seed_user_watch(db, t, "bbs_watchlist", user, "-1-"+code)
-					seed_user_watch(db, t, "thread_watchlist", user, code)
+				for _, code := range Bbs_watch_codes_zero(51) {
+					Seed_user_watch(db, t, "bbs_watchlist", user, "-1-"+code)
+					Seed_user_watch(db, t, "thread_watchlist", user, code)
 				}
 
-				page1 := bbs_watch_page_items(db, t, user, 1)
-				page2 := bbs_watch_page_items(db, t, user, 2)
+				page1 := Bbs_watch_page_items(db, t, user, 1)
+				page2 := Bbs_watch_page_items(db, t, user, 2)
 
 				if len(page1) != 50 {
 					t.Fatalf("dedupe 51 page1 len = %d, want 50", len(page1))
@@ -230,31 +230,31 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 					t.Fatalf("dedupe 51 page2 len = %d, want 1", len(page2))
 				}
 
-				all := collect_bbs_watch_pages(db, t, user)
-				if !slice_equal(all, bbs_watch_codes_zero(51)) {
-					t.Fatalf("dedupe 51 all pages = %v, want %v", all, bbs_watch_codes_zero(51))
+				all := Collect_bbs_watch_pages(db, t, user)
+				if !Slice_equal(all, Bbs_watch_codes_zero(51)) {
+					t.Fatalf("dedupe 51 all pages = %v, want %v", all, Bbs_watch_codes_zero(51))
 				}
 
-				html1 := view_bbs_watch_page(db, t, user, 1)
-				assert_page_links(t, html1, 1, false, true)
-				html2 := view_bbs_watch_page(db, t, user, 2)
-				assert_page_links(t, html2, 2, true, false)
+				html1 := View_bbs_watch_page(db, t, user, 1)
+				Assert_page_links(t, html1, 1, false, true)
+				html2 := View_bbs_watch_page(db, t, user, 2)
+				Assert_page_links(t, html2, 2, true, false)
 			})
 
 			t.Run("normal_bbs_not_confused_with_thread", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user := "normal_user"
-				seed_user_auth(db, t, user)
+				Seed_user_auth(db, t, user)
 
-				seed_bbs_post(db, t, "-1", "42", "thread title 42")
-				seed_bbs_post(db, t, "2", "42", "normal bbs title 2-42")
+				Seed_watchlist_bbs_post(db, t, "-1", "42", "thread title 42")
+				Seed_watchlist_bbs_post(db, t, "2", "42", "normal bbs title 2-42")
 
-				seed_user_watch(db, t, "thread_watchlist", user, "42")
-				seed_user_watch(db, t, "bbs_watchlist", user, "2-42")
+				Seed_user_watch(db, t, "thread_watchlist", user, "42")
+				Seed_user_watch(db, t, "bbs_watchlist", user, "2-42")
 
-				items := bbs_watch_api_items(db, t, user, 1)
+				items := Bbs_watch_api_items(db, t, user, 1)
 				if len(items) != 2 {
 					t.Fatalf("normal/thread mixed items = %d, want 2", len(items))
 				}
@@ -284,7 +284,7 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 					t.Fatalf("expected both thread 42 and normal BBS 2-42 to be visible")
 				}
 
-				html := view_bbs_watch_page(db, t, user, 1)
+				html := View_bbs_watch_page(db, t, user, 1)
 				if !strings.Contains(html, `href="/bbs/w/-1/42">`) {
 					t.Fatalf("thread 42 view link missing")
 				}
@@ -300,40 +300,40 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			})
 
 			t.Run("unwatch_removes_thread_representations_only", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user := "unwatch_user"
-				seed_user_auth(db, t, user)
+				Seed_user_auth(db, t, user)
 
-				seed_bbs_post(db, t, "-1", "42", "thread title 42")
-				seed_bbs_post(db, t, "2", "42", "normal title 2-42")
-				seed_bbs_post(db, t, "3", "42", "normal title 3-42")
+				Seed_watchlist_bbs_post(db, t, "-1", "42", "thread title 42")
+				Seed_watchlist_bbs_post(db, t, "2", "42", "normal title 2-42")
+				Seed_watchlist_bbs_post(db, t, "3", "42", "normal title 3-42")
 
-				seed_user_watch(db, t, "bbs_watchlist", user, "-1-42")
-				seed_user_watch(db, t, "thread_watchlist", user, "42")
-				seed_user_watch(db, t, "bbs_watchlist", user, "2-42")
-				seed_user_watch(db, t, "bbs_watchlist", user, "3-42")
+				Seed_user_watch(db, t, "bbs_watchlist", user, "-1-42")
+				Seed_user_watch(db, t, "thread_watchlist", user, "42")
+				Seed_user_watch(db, t, "bbs_watchlist", user, "2-42")
+				Seed_user_watch(db, t, "bbs_watchlist", user, "3-42")
 
 				out := route.Api_bbs_watch_post(tool.Config{IP: user, Session: &emptySession{}}, "-1", "42")
 				if out != nil {
 					t.Fatalf("unwatch error = %v, want nil", out)
 				}
 
-				if count_user_watch_rows(db, "bbs_watchlist", user, "-1-42") != 0 {
+				if Count_user_watch_rows(db, "bbs_watchlist", user, "-1-42") != 0 {
 					t.Fatalf("modern thread watch row remains after unwatch")
 				}
-				if count_user_watch_rows(db, "thread_watchlist", user, "42") != 0 {
+				if Count_user_watch_rows(db, "thread_watchlist", user, "42") != 0 {
 					t.Fatalf("legacy thread watch row remains after unwatch")
 				}
-				if count_user_watch_rows(db, "bbs_watchlist", user, "2-42") == 0 {
+				if Count_user_watch_rows(db, "bbs_watchlist", user, "2-42") == 0 {
 					t.Fatalf("unrelated normal BBS 2-42 row was deleted by thread unwatch")
 				}
-				if count_user_watch_rows(db, "bbs_watchlist", user, "3-42") == 0 {
+				if Count_user_watch_rows(db, "bbs_watchlist", user, "3-42") == 0 {
 					t.Fatalf("unrelated normal BBS 3-42 row was deleted by thread unwatch")
 				}
 
-				items := bbs_watch_api_items(db, t, user, 1)
+				items := Bbs_watch_api_items(db, t, user, 1)
 				for _, item := range items {
 					if item.Set_id == "-1" && item.Set_code == "42" {
 						t.Fatalf("thread 42 still appears after unwatch")
@@ -345,27 +345,27 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			})
 
 			t.Run("account_separation", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				user_a := "user_a"
 				user_b := "user_b"
 				other_user := "user_c"
 
-				seed_user_auth(db, t, user_a)
-				seed_user_auth(db, t, user_b)
-				seed_user_auth(db, t, other_user)
+				Seed_user_auth(db, t, user_a)
+				Seed_user_auth(db, t, user_b)
+				Seed_user_auth(db, t, other_user)
 
-				seed_bbs_post(db, t, "5", "1", "doc a1")
-				seed_bbs_post(db, t, "5", "2", "doc a2")
-				seed_bbs_post(db, t, "5", "3", "doc b1")
+				Seed_watchlist_bbs_post(db, t, "5", "1", "doc a1")
+				Seed_watchlist_bbs_post(db, t, "5", "2", "doc a2")
+				Seed_watchlist_bbs_post(db, t, "5", "3", "doc b1")
 
-				seed_user_watch(db, t, "bbs_watchlist", user_a, "5-1")
-				seed_user_watch(db, t, "bbs_watchlist", user_a, "5-2")
-				seed_user_watch(db, t, "bbs_watchlist", user_b, "5-3")
+				Seed_user_watch(db, t, "bbs_watchlist", user_a, "5-1")
+				Seed_user_watch(db, t, "bbs_watchlist", user_a, "5-2")
+				Seed_user_watch(db, t, "bbs_watchlist", user_b, "5-3")
 
-				items_a := bbs_watch_api_items(db, t, user_a, 1)
-				items_b := bbs_watch_api_items(db, t, user_b, 1)
+				items_a := Bbs_watch_api_items(db, t, user_a, 1)
+				items_b := Bbs_watch_api_items(db, t, user_b, 1)
 
 				if len(items_a) != 2 {
 					t.Fatalf("user_a items = %d, want 2", len(items_a))
@@ -387,15 +387,15 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 			})
 
 			t.Run("permission_check_unchanged", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
 				owner := "watch_owner"
 				viewer := "watch_viewer"
-				seed_user_auth(db, t, owner)
+				Seed_user_auth(db, t, owner)
 
-				seed_bbs_post(db, t, "2", "99", "permission bbs 2-99")
-				seed_user_watch(db, t, "bbs_watchlist", owner, "2-99")
+				Seed_watchlist_bbs_post(db, t, "2", "99", "permission bbs 2-99")
+				Seed_user_watch(db, t, "bbs_watchlist", owner, "2-99")
 
 				res := route.Api_user_watch_list(tool.Config{IP: viewer, Session: &emptySession{}}, owner, "1", "bbs_watchlist")
 				if res.Response != tool.Api_status_require_auth {
@@ -414,7 +414,7 @@ func Test_bbs_watchlist_pagination(t *testing.T) {
 	}
 }
 
-func seed_bbs_post(db *sql.DB, t *testing.T, set_id, set_code, title string) {
+func Seed_watchlist_bbs_post(db *sql.DB, t *testing.T, set_id, set_code, title string) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed bbs %q: %v", q, err)
@@ -425,7 +425,7 @@ func seed_bbs_post(db *sql.DB, t *testing.T, set_id, set_code, title string) {
 	exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, "user_id", set_code, set_id, "bbs_author")
 }
 
-func bbs_watch_codes_zero(total int) []string {
+func Bbs_watch_codes_zero(total int) []string {
 	codes := make([]string, 0, total)
 	for i := 1; i <= total; i++ {
 		codes = append(codes, fmt.Sprintf("%03d", i))
@@ -433,7 +433,7 @@ func bbs_watch_codes_zero(total int) []string {
 	return codes
 }
 
-func bbs_watch_codes_with_set(set_id string, codes []string) []string {
+func Bbs_watch_codes_with_set(set_id string, codes []string) []string {
 	out := make([]string, 0, len(codes))
 	for _, code := range codes {
 		out = append(out, set_id+"-"+code)
@@ -441,7 +441,7 @@ func bbs_watch_codes_with_set(set_id string, codes []string) []string {
 	return out
 }
 
-func seed_bbs_watch_codes(db *sql.DB, t *testing.T, user, set_id string, codes []string) {
+func Seed_bbs_watch_codes(db *sql.DB, t *testing.T, user, set_id string, codes []string) {
 	for _, code := range codes {
 		data := set_id + "-" + code
 		if _, err := db.Exec(`insert into user_set (name, id, data) values (?, ?, ?)`, "bbs_watchlist", user, data); err != nil {
@@ -450,7 +450,7 @@ func seed_bbs_watch_codes(db *sql.DB, t *testing.T, user, set_id string, codes [
 	}
 }
 
-func seed_bbs_watch_codes_order(db *sql.DB, t *testing.T, user, set_id string, codes []int) {
+func Seed_bbs_watch_codes_order(db *sql.DB, t *testing.T, user, set_id string, codes []int) {
 	for _, code := range codes {
 		data := set_id + "-" + fmt.Sprintf("%03d", code)
 		if _, err := db.Exec(`insert into user_set (name, id, data) values (?, ?, ?)`, "bbs_watchlist", user, data); err != nil {
@@ -459,8 +459,8 @@ func seed_bbs_watch_codes_order(db *sql.DB, t *testing.T, user, set_id string, c
 	}
 }
 
-func bbs_watch_page_items(db *sql.DB, t *testing.T, user string, page int) []string {
-	items := bbs_watch_api_items(db, t, user, page)
+func Bbs_watch_page_items(db *sql.DB, t *testing.T, user string, page int) []string {
+	items := Bbs_watch_api_items(db, t, user, page)
 	ids := []string{}
 	for _, item := range items {
 		ids = append(ids, item.Data)
@@ -468,7 +468,7 @@ func bbs_watch_page_items(db *sql.DB, t *testing.T, user string, page int) []str
 	return ids
 }
 
-func bbs_watch_api_items(db *sql.DB, t *testing.T, user string, page int) []route.User_watch_item {
+func Bbs_watch_api_items(db *sql.DB, t *testing.T, user string, page int) []route.User_watch_item {
 	res := route.Api_user_watch_list(tool.Config{IP: user, Session: &emptySession{}}, user, fmt.Sprint(page), "bbs_watchlist")
 
 	if res.Response != tool.Api_status_ok {
@@ -478,11 +478,11 @@ func bbs_watch_api_items(db *sql.DB, t *testing.T, user string, page int) []rout
 	return res.Data
 }
 
-func collect_bbs_watch_pages(db *sql.DB, t *testing.T, user string) []string {
+func Collect_bbs_watch_pages(db *sql.DB, t *testing.T, user string) []string {
 	all := []string{}
 	page := 1
 	for {
-		items := bbs_watch_page_items(db, t, user, page)
+		items := Bbs_watch_page_items(db, t, user, page)
 		all = append(all, items...)
 		if len(items) < 50 {
 			break
@@ -492,7 +492,7 @@ func collect_bbs_watch_pages(db *sql.DB, t *testing.T, user string) []string {
 	return all
 }
 
-func view_bbs_watch_page(db *sql.DB, t *testing.T, user string, page int) string {
+func View_bbs_watch_page(db *sql.DB, t *testing.T, user string, page int) string {
 	html := route.View_user_watch_list(tool.Config{IP: user, Session: &emptySession{}}, fmt.Sprint(page), "bbs_watchlist")
 	if html == "" {
 		t.Fatalf("view_bbs_watch_page returned empty html")
@@ -500,7 +500,7 @@ func view_bbs_watch_page(db *sql.DB, t *testing.T, user string, page int) string
 	return html
 }
 
-func assert_page_links(t *testing.T, html string, page int, expect_prev bool, expect_next bool) {
+func Assert_page_links(t *testing.T, html string, page int, expect_prev bool, expect_next bool) {
 	if page > 1 {
 		prev_href := `href="/bbs_watch_list_page/` + strconv.Itoa(page-1) + `">`
 		if expect_prev {
@@ -526,21 +526,21 @@ func assert_page_links(t *testing.T, html string, page int, expect_prev bool, ex
 	}
 }
 
-func bbs_watch_min(a, b int) int {
+func Bbs_watch_min(a, b int) int {
 	if a < b {
 		return a
 	}
 	return b
 }
 
-func bbs_watch_max(a, b int) int {
+func Bbs_watch_max(a, b int) int {
 	if a > b {
 		return a
 	}
 	return b
 }
 
-func bbs_watch_sub(a, b int) int {
+func Bbs_watch_sub(a, b int) int {
 	if a > b {
 		return a - b
 	}

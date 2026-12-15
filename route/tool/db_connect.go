@@ -36,7 +36,7 @@ const (
 
 var busyRetryMaxWait = 30 * time.Second
 
-func busyRetryable(err error) bool {
+func Busy_retryable(err error) bool {
 	if err == nil {
 		return false
 	}
@@ -93,7 +93,7 @@ func DB_transaction_retryable(err error) bool {
 	if errors.As(err, &sqlite_error) {
 		return sqlite_error.Code() == sqlite3.SQLITE_BUSY || sqlite_error.Code() == sqlite3.SQLITE_BUSY_SNAPSHOT
 	}
-	return busyRetryable(err)
+	return Busy_retryable(err)
 }
 
 func DB_transaction_retry(db *sql.DB, callback func(*sql.Tx) error) error {
@@ -235,7 +235,7 @@ func Get_DB_set_Postgres(new_db_set map[string]string) map[string]string {
 	return tmp
 }
 
-func Get_DB_set_MySQL(new_db_set map[string]string) map[string]string {
+func Get_DB_set_mysql(new_db_set map[string]string) map[string]string {
 	path := filepath.Join("data", "mysql.json")
 	if !File_exist_check(path) {
 		return new_db_set
@@ -289,7 +289,7 @@ func Exec_DB_internal(db DB_runner, query string, values ...any) {
 			return
 		}
 
-		if !busyRetryable(execErr) ||
+		if !Busy_retryable(execErr) ||
 			attempt >= busyRetryMax ||
 			time.Since(start) >= busyRetryMaxWait {
 			panic(execErr)
@@ -330,7 +330,7 @@ func Query_DB(db DB_runner, query string, values ...any) *sql.Rows {
 			return rows
 		}
 
-		if !busyRetryable(queryErr) ||
+		if !Busy_retryable(queryErr) ||
 			attempt >= busyRetryMax ||
 			time.Since(start) >= busyRetryMaxWait {
 			panic(queryErr)
@@ -341,7 +341,7 @@ func Query_DB(db DB_runner, query string, values ...any) *sql.Rows {
 	}
 }
 
-func QueryRow_DB(db DB_runner, query string, var_list []any, values ...any) bool {
+func Query_row_DB(db DB_runner, query string, var_list []any, values ...any) bool {
 	stmt, err := db.Prepare(DB_change(query))
 	if err != nil {
 		panic(err)
@@ -361,7 +361,7 @@ func QueryRow_DB(db DB_runner, query string, var_list []any, values ...any) bool
 			return false
 		}
 
-		if !busyRetryable(scanErr) ||
+		if !Busy_retryable(scanErr) ||
 			attempt >= busyRetryMax ||
 			time.Since(start) >= busyRetryMaxWait {
 			panic(scanErr)
@@ -375,7 +375,7 @@ func QueryRow_DB(db DB_runner, query string, var_list []any, values ...any) bool
 func DB_boot() map[string]string {
 	new_db_set := Get_DB_set()
 	if new_db_set["db_type"] == "mysql" {
-		new_db_set = Get_DB_set_MySQL(new_db_set)
+		new_db_set = Get_DB_set_mysql(new_db_set)
 	} else if new_db_set["db_type"] == "postgres" {
 		new_db_set = Get_DB_set_Postgres(new_db_set)
 	}
@@ -461,27 +461,27 @@ func DB_close(db *sql.DB) {
 func Start_keeper() error {
 	keeperMutex.Lock()
 	defer keeperMutex.Unlock()
-	return startKeeper_locked()
+	return Start_keeper_locked()
 }
 
 func Stop_keeper() error {
 	keeperMutex.Lock()
 	defer keeperMutex.Unlock()
-	return stopKeeper_locked()
+	return Stop_keeper_locked()
 }
 
-func startKeeper_locked() error {
+func Start_keeper_locked() error {
 	db_type := db_set["db_type"]
 	if db_type != "sqlite" && db_type != "turso" {
 
-		return stopKeeper_locked()
+		return Stop_keeper_locked()
 	}
 	path := filepath.Join(db_set["db_name"] + ".db")
 	key := db_type + "|" + path
 	if keeperDB != nil && keeperConn != nil && keeperKey == key {
 		return nil
 	}
-	stopKeeper_locked()
+	Stop_keeper_locked()
 
 	ctx := context.Background()
 	var db *sql.DB
@@ -520,7 +520,7 @@ func startKeeper_locked() error {
 	return nil
 }
 
-func stopKeeper_locked() error {
+func Stop_keeper_locked() error {
 	if keeperConn != nil {
 		_ = keeperConn.Close()
 	}
@@ -544,7 +544,7 @@ func Get_DB_type() string {
 }
 
 func DB_identity() string {
-	return db_identity_key()
+	return Db_identity_key()
 }
 
 func DB_change(data string) string {

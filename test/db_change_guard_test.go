@@ -63,7 +63,7 @@ func Test_db_calls_use_db_change(t *testing.T) {
 				continue
 			}
 
-			if db_call_prepared_receiver(text, match[0]) {
+			if Db_call_prepared_receiver(text, match[0]) {
 				continue
 			}
 
@@ -84,7 +84,7 @@ func Test_db_calls_use_db_change(t *testing.T) {
 				continue
 			}
 			line := strings.Count(text[:match[0]], "\n") + 1
-			offenders = append(offenders, rel+":"+itoa(line))
+			offenders = append(offenders, rel+":"+Itoa(line))
 		}
 
 		return nil
@@ -97,7 +97,7 @@ func Test_db_calls_use_db_change(t *testing.T) {
 	}
 }
 
-func db_call_prepared_receiver(text string, dot int) bool {
+func Db_call_prepared_receiver(text string, dot int) bool {
 	start := dot
 	for start > 0 {
 		ch := text[start-1]
@@ -112,7 +112,7 @@ func db_call_prepared_receiver(text string, dot int) bool {
 	return strings.Contains(receiver, "stmt") || strings.Contains(receiver, "statement") || strings.Contains(receiver, "prepared")
 }
 
-func itoa(value int) string {
+func Itoa(value int) string {
 	if value == 0 {
 		return "0"
 	}

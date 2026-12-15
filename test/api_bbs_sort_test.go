@@ -8,7 +8,7 @@ import (
 )
 
 func Test_Api_bbs_sort_modes(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	const board_id = "41"
@@ -25,7 +25,7 @@ func Test_Api_bbs_sort_modes(t *testing.T) {
 		{code: "3", views: "10", comments: "2", tabom: "9", tabom_down: "1", last_activity: "2026-01-02 00:00:00"},
 	}
 	for _, post := range posts {
-		bbs_comment_seed_board(db, t, board_id, post.code, "post "+post.code, "admin_ip")
+		Bbs_comment_seed_board(db, t, board_id, post.code, "post "+post.code, "admin_ip")
 		for _, value := range []struct {
 			name string
 			data string

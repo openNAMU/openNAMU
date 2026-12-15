@@ -7,7 +7,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func keeper_switch_to_mysql(t *testing.T, prev_db, prev_type string) {
+func Keeper_switch_to_mysql(t *testing.T, prev_db, prev_type string) {
 	t.Helper()
 
 	t.Setenv("NAMU_DB_TYPE", "mysql")
@@ -39,7 +39,7 @@ func Test_keeper_release_on_switch_to_mysql(t *testing.T) {
 		t.Fatalf("sqlite keeper start: %v", err)
 	}
 
-	keeper_switch_to_mysql(t, dir+"/a", "sqlite")
+	Keeper_switch_to_mysql(t, dir+"/a", "sqlite")
 
 	t.Setenv("NAMU_DB_TYPE", "sqlite")
 	t.Setenv("NAMU_DB", dir+"/a")
@@ -65,17 +65,17 @@ func Test_keeper_release_on_switch_from_turso_to_mysql(t *testing.T) {
 		t.Fatalf("turso keeper start: %v", err)
 	}
 
-	warm := attach_series_ms(t, 3)
+	warm := Attach_series_ms(t, 3)
 	if warm > 10 {
 		t.Fatalf("turso keeper attach = %.2fms before switch, expected warm", warm)
 	}
 
-	keeper_switch_to_mysql(t, dir+"/t", "turso")
+	Keeper_switch_to_mysql(t, dir+"/t", "turso")
 
 	t.Setenv("NAMU_DB_TYPE", "turso")
 	t.Setenv("NAMU_DB", dir+"/t")
 	tool.DB_boot()
-	cold := attach_series_ms(t, 3)
+	cold := Attach_series_ms(t, 3)
 	t.Logf("turso attach: keeper-armed %.2fms -> after mysql switch re-open %.2fms", warm, cold)
 	if cold < 10 {
 		t.Errorf("attach after switch-back = %.2fms, want cold (>=10ms) - old turso keeper survived the mysql switch", cold)
@@ -121,7 +121,7 @@ func Test_keeper_unknown_type_releases(t *testing.T) {
 	}
 }
 
-func attach_series_ms(t *testing.T, n int) float64 {
+func Attach_series_ms(t *testing.T, n int) float64 {
 	t.Helper()
 	var times []float64
 	for i := 0; i < n; i++ {

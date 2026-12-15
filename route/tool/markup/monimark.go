@@ -10,7 +10,7 @@ func Monimark(data string) string {
 	data = strings.ReplaceAll(data, "\r\n", "\n")
 	data = strings.ReplaceAll(data, "\r", "\n")
 
-	data, code_list := monimark_take_code(data)
+	data, code_list := Monimark_take_code(data)
 
 	lines := strings.Split(data, "\n")
 	out := make([]string, 0, len(lines))
@@ -38,7 +38,7 @@ func Monimark(data string) string {
 		}
 
 		if strings.HasPrefix(strings.TrimSpace(line), "||") {
-			table_line := caption_prefix(caption) + monimark_table_line(line)
+			table_line := Caption_prefix(caption) + Monimark_table_line(line)
 			if caption != "" || strings.HasPrefix(strings.TrimSpace(line), "||") {
 				out = append(out, table_line)
 			}
@@ -49,7 +49,7 @@ func Monimark(data string) string {
 
 		if monimark_column_list_regex.MatchString(line) {
 
-			out = append(out, monimark_inline("\\"+line))
+			out = append(out, Monimark_inline("\\"+line))
 			continue
 		}
 
@@ -64,7 +64,7 @@ func Monimark(data string) string {
 					pending_list_start = item
 				}
 			}
-			out = append(out, marker[1]+item+" "+monimark_inline(marker[4]))
+			out = append(out, marker[1]+item+" "+Monimark_inline(marker[4]))
 			continue
 		}
 
@@ -77,11 +77,11 @@ func Monimark(data string) string {
 					line += " " + text
 				}
 			}
-			out = append(out, monimark_inline(line))
+			out = append(out, Monimark_inline(line))
 			continue
 		}
 
-		if monimark_rule_regex.MatchString(line) || monimark_is_heading(line) || strings.HasPrefix(strings.TrimSpace(line), "##") {
+		if monimark_rule_regex.MatchString(line) || Monimark_is_heading(line) || strings.HasPrefix(strings.TrimSpace(line), "##") {
 			out = append(out, line)
 			pending_list_start = ""
 			continue
@@ -96,16 +96,16 @@ func Monimark(data string) string {
 		}
 
 		line = strings.TrimLeft(line, " \t")
-		line = monimark_inline(line)
+		line = Monimark_inline(line)
 
-		if len(out) > 0 && out[len(out)-1] != "" && !monimark_block_line(out[len(out)-1]) {
+		if len(out) > 0 && out[len(out)-1] != "" && !Monimark_block_line(out[len(out)-1]) {
 			out[len(out)-1] += " " + line
 			continue
 		}
 		out = append(out, line)
 	}
 
-	return monimark_restore_code(strings.Join(out, "\n"), code_list)
+	return Monimark_restore_code(strings.Join(out, "\n"), code_list)
 }
 
 var (
@@ -128,7 +128,7 @@ var (
 	monimark_bracket_macro = regexp.MustCompile(`\[\[([A-Za-z0-9_]+)\(([^\]]*)\)\]\]`)
 )
 
-func monimark_take_code(data string) (string, []string) {
+func Monimark_take_code(data string) (string, []string) {
 	code_list := []string{}
 	var builder strings.Builder
 	index := 0
@@ -139,7 +139,7 @@ func monimark_take_code(data string) (string, []string) {
 			break
 		}
 		start += index
-		end := monimark_code_end(data[start+3:])
+		end := Monimark_code_end(data[start+3:])
 		if end < 0 {
 			builder.WriteString(data[index:])
 			break
@@ -147,14 +147,14 @@ func monimark_take_code(data string) (string, []string) {
 		builder.WriteString(data[index:start])
 		body := data[start+3 : start+3+end]
 		builder.WriteString("\x01" + strconv.Itoa(len(code_list)) + "\x01")
-		code_list = append(code_list, monimark_code_body(body))
+		code_list = append(code_list, Monimark_code_body(body))
 		index = start + 3 + end + 3
 	}
 
 	return builder.String(), code_list
 }
 
-func monimark_code_end(data string) int {
+func Monimark_code_end(data string) int {
 	depth := 0
 	for index := 0; index+2 < len(data)+1; index++ {
 		if strings.HasPrefix(data[index:], "{{{") {
@@ -173,7 +173,7 @@ func monimark_code_end(data string) int {
 	return -1
 }
 
-func monimark_code_body(body string) string {
+func Monimark_code_body(body string) string {
 	first_line := body
 	rest := ""
 	if newline := strings.IndexByte(body, '\n'); newline >= 0 {
@@ -185,7 +185,7 @@ func monimark_code_body(body string) string {
 	switch {
 	case strings.HasPrefix(trimmed, "#!monimarkup"):
 
-		options := monimark_wiki_options(strings.TrimSpace(strings.TrimPrefix(trimmed, "#!monimarkup")))
+		options := Monimark_wiki_options(strings.TrimSpace(strings.TrimPrefix(trimmed, "#!monimarkup")))
 		return "#!wiki " + options + rest
 	case strings.HasPrefix(trimmed, "#!html"), strings.HasPrefix(trimmed, "#!syntax"), trimmed == "":
 		return body
@@ -193,7 +193,7 @@ func monimark_code_body(body string) string {
 
 		return "#!syntax text" + rest
 	case strings.HasPrefix(trimmed, ":"):
-		return "#!wiki " + monimark_wiki_options(strings.TrimPrefix(trimmed, ":")) + rest
+		return "#!wiki " + Monimark_wiki_options(strings.TrimPrefix(trimmed, ":")) + rest
 	}
 
 	if match := regexp.MustCompile(`^\s*\{[^{}]*\}\s*`).FindStringIndex(body); match != nil && strings.Contains(body, "}") {
@@ -203,7 +203,7 @@ func monimark_code_body(body string) string {
 	return body
 }
 
-func monimark_wiki_options(options string) string {
+func Monimark_wiki_options(options string) string {
 	result := ""
 	for _, part := range strings.Fields(options) {
 		switch {
@@ -218,7 +218,7 @@ func monimark_wiki_options(options string) string {
 	return strings.TrimSpace(result)
 }
 
-func monimark_table_line(line string) string {
+func Monimark_table_line(line string) string {
 	line = monimark_header_cell.ReplaceAllString(line, "")
 	line = monimark_cell_pipe.ReplaceAllStringFunc(line, func(run string) string {
 		span := strconv.Itoa(len(run) / 2)
@@ -227,17 +227,17 @@ func monimark_table_line(line string) string {
 		}
 		return "||<-" + span + ">"
 	})
-	return monimark_inline(line)
+	return Monimark_inline(line)
 }
 
-func caption_prefix(caption string) string {
+func Caption_prefix(caption string) string {
 	if strings.TrimSpace(caption) == "" {
 		return ""
 	}
 	return "| " + strings.TrimSpace(caption) + " |"
 }
 
-func monimark_block_line(line string) bool {
+func Monimark_block_line(line string) bool {
 	trimmed := strings.TrimSpace(line)
 	if trimmed == "" {
 		return true
@@ -248,11 +248,11 @@ func monimark_block_line(line string) bool {
 		strings.HasPrefix(trimmed, "\x01"):
 		return true
 	}
-	return monimark_rule_regex.MatchString(trimmed) || monimark_is_heading(trimmed) ||
+	return monimark_rule_regex.MatchString(trimmed) || Monimark_is_heading(trimmed) ||
 		strings.HasPrefix(line, "1.") || monimark_list_regex.MatchString(line)
 }
 
-func monimark_inline(data string) string {
+func Monimark_inline(data string) string {
 	data = monimark_inline_url.ReplaceAllStringFunc(data, func(match string) string {
 		parts := monimark_inline_url.FindStringSubmatch(match)
 		label := strings.TrimSpace(parts[2])
@@ -272,7 +272,7 @@ func monimark_inline(data string) string {
 	data = monimark_anchor_macro.ReplaceAllString(data, "[anchor($1)]")
 	data = monimark_bracket_macro.ReplaceAllStringFunc(data, func(match string) string {
 		parts := monimark_bracket_macro.FindStringSubmatch(match)
-		return monimark_macro(parts[1], parts[2], match)
+		return Monimark_macro(parts[1], parts[2], match)
 	})
 	data = monimark_noarg_macro.ReplaceAllStringFunc(data, func(match string) string {
 		name := strings.Trim(match, "[]")
@@ -290,17 +290,17 @@ func monimark_inline(data string) string {
 	})
 	data = monimark_angle_macro.ReplaceAllStringFunc(data, func(match string) string {
 		parts := monimark_angle_macro.FindStringSubmatch(match)
-		return monimark_macro(parts[1], parts[3], match)
+		return Monimark_macro(parts[1], parts[3], match)
 	})
 	data = monimark_bare_url.ReplaceAllString(data, "$1[[$2]]")
 	data = monimark_backtick_code.ReplaceAllString(data, "{{{$1}}}")
-	data = monimark_caret(data)
-	data = monimark_five_quotes(data)
-	data = monimark_escape(data)
+	data = Monimark_caret(data)
+	data = Monimark_five_quotes(data)
+	data = Monimark_escape(data)
 	return data
 }
 
-func monimark_macro(name string, args string, original string) string {
+func Monimark_macro(name string, args string, original string) string {
 	lower := strings.ToLower(name)
 	switch lower {
 	case "include":
@@ -325,7 +325,7 @@ func monimark_macro(name string, args string, original string) string {
 	return original
 }
 
-func monimark_escape(data string) string {
+func Monimark_escape(data string) string {
 	var builder strings.Builder
 	for index := 0; index < len(data); index++ {
 		char := data[index]
@@ -349,14 +349,14 @@ func monimark_escape(data string) string {
 	return builder.String()
 }
 
-func monimark_restore_code(data string, code_list []string) string {
+func Monimark_restore_code(data string, code_list []string) string {
 	for index, body := range code_list {
 		data = strings.Replace(data, "\x01"+strconv.Itoa(index)+"\x01", "{{{"+body+"}}}", 1)
 	}
 	return data
 }
 
-func monimark_is_heading(line string) bool {
+func Monimark_is_heading(line string) bool {
 	trimmed := strings.TrimSpace(line)
 	level := 0
 	for level < len(trimmed) && trimmed[level] == '=' {
@@ -379,7 +379,7 @@ func monimark_is_heading(line string) bool {
 	return title != ""
 }
 
-func monimark_caret(data string) string {
+func Monimark_caret(data string) string {
 	var builder strings.Builder
 	for index := 0; index < len(data); index++ {
 		if data[index] != '^' {

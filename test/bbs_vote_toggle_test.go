@@ -198,11 +198,11 @@ func Bbs_vote_test_assert_totals(t *testing.T, db *sql.DB, set_id string, set_co
 func Test_bbs_vote_toggle_transition_matrix(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Bbs_vote_test_seed_board(db, t, "80")
 			Bbs_vote_test_seed_post(db, t, "80", "1", "admin_ip")
-			bbs_comment_seed_parent(db, t, "80", "1", "1", "admin_ip")
+			Bbs_comment_seed_parent(db, t, "80", "1", "1", "admin_ip")
 
 			config := Bbs_vote_test_config("admin_ip")
 			steps := []struct {
@@ -266,13 +266,13 @@ func Bbs_vote_test_seed_board(db *sql.DB, t *testing.T, set_id string) {
 func Test_bbs_vote_legacy_rows_and_counter_reconciliation(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso", "mysql"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Bbs_vote_test_seed_board(db, t, "81")
 			Bbs_vote_test_seed_post(db, t, "81", "1", "admin_ip")
 			Bbs_vote_test_seed_post(db, t, "81", "2", "admin_ip")
 			Bbs_vote_test_seed_post(db, t, "81", "3", "admin_ip")
-			bbs_comment_seed_parent(db, t, "81", "1", "1", "admin_ip")
+			Bbs_comment_seed_parent(db, t, "81", "1", "1", "admin_ip")
 
 			seed_vote := func(list_name string, user string, set_id string, set_code string) {
 				t.Helper()
@@ -394,15 +394,15 @@ func Test_bbs_vote_legacy_rows_and_counter_reconciliation(t *testing.T) {
 func Test_bbs_vote_updates_existing_recommendation_scores(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Bbs_global_excellent_seed_board(t, db, "87", "normal", "0")
 			Bbs_global_excellent_seed_threshold(t, db, "0")
 			Bbs_global_excellent_seed_post(t, db, "87", "1", "Scored post", "admin_ip", 0, 0, false, false)
 			Bbs_vote_test_seed_post_comment_lock(db, t, "87", "1")
-			bbs_comment_seed_parent(db, t, "87", "1", "1", "admin_ip")
-			bbs_best_comment_set_value(db, t, "87", "bbs_best_comment_enabled", "1")
-			bbs_best_comment_set_value(db, t, "87", "bbs_best_comment_min_score", "1")
+			Bbs_comment_seed_parent(db, t, "87", "1", "1", "admin_ip")
+			Bbs_best_comment_set_value(db, t, "87", "bbs_best_comment_enabled", "1")
+			Bbs_best_comment_set_value(db, t, "87", "bbs_best_comment_min_score", "1")
 
 			config := Bbs_vote_test_config("admin_ip")
 			if got := Bbs_global_excellent_has_post(t, route.Api_bbs(config, "", "1", "excellent"), "87", "1"); got {
@@ -452,11 +452,11 @@ func Bbs_vote_test_seed_post_comment_lock(db *sql.DB, t *testing.T, set_id strin
 }
 
 func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
-	db := new_record_db(t, "sqlite")
+	db := New_record_db(t, "sqlite")
 	defer tool.DB_close(db)
 	Bbs_vote_test_seed_board(db, t, "82")
 	Bbs_vote_test_seed_post(db, t, "82", "1", "admin_ip")
-	bbs_comment_seed_parent(db, t, "82", "1", "1", "admin_ip")
+	Bbs_comment_seed_parent(db, t, "82", "1", "1", "admin_ip")
 
 	if _, err := db.Exec(`insert into alist (name, acl) values ('vote_member_group', 'view')`); err != nil {
 		t.Fatalf("seed view permission: %v", err)
@@ -542,11 +542,11 @@ func Test_bbs_vote_authorization_and_target_visibility(t *testing.T) {
 func Test_bbs_vote_database_errors_roll_back_transitions(t *testing.T) {
 	for _, target := range []string{"post", "comment"} {
 		t.Run(target, func(t *testing.T) {
-			db := new_record_db(t, "sqlite")
+			db := New_record_db(t, "sqlite")
 			defer tool.DB_close(db)
 			Bbs_vote_test_seed_board(db, t, "83")
 			Bbs_vote_test_seed_post(db, t, "83", "1", "admin_ip")
-			bbs_comment_seed_parent(db, t, "83", "1", "1", "admin_ip")
+			Bbs_comment_seed_parent(db, t, "83", "1", "1", "admin_ip")
 			config := Bbs_vote_test_config("admin_ip")
 
 			if result := Bbs_vote_test_call(t, target, config, "83", "1", "1", "up"); result["response"] != "ok" {
@@ -604,11 +604,11 @@ func Test_bbs_vote_revalidates_delete_and_blind_state_under_lock(t *testing.T) {
 		},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			db := new_record_db(t, "sqlite")
+			db := New_record_db(t, "sqlite")
 			defer tool.DB_close(db)
 			Bbs_vote_test_seed_board(db, t, "84")
 			Bbs_vote_test_seed_post(db, t, "84", "1", "admin_ip")
-			bbs_comment_seed_parent(db, t, "84", "1", "1", "admin_ip")
+			Bbs_comment_seed_parent(db, t, "84", "1", "1", "admin_ip")
 			if scenario.name == "comment becomes blind after precheck" {
 				if _, err := db.Exec(`insert into alist (name, acl) values ('vote_member_group', 'view')`); err != nil {
 					t.Fatalf("seed view permission: %v", err)
@@ -643,11 +643,11 @@ func Test_bbs_vote_revalidates_delete_and_blind_state_under_lock(t *testing.T) {
 func Test_bbs_vote_concurrent_toggles_are_serialized(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Bbs_vote_test_seed_board(db, t, "85")
 			Bbs_vote_test_seed_post(db, t, "85", "1", "admin_ip")
-			bbs_comment_seed_parent(db, t, "85", "1", "1", "admin_ip")
+			Bbs_comment_seed_parent(db, t, "85", "1", "1", "admin_ip")
 
 			for _, target := range []string{"post", "comment"} {
 				const toggle_count = 10
@@ -706,12 +706,12 @@ func Test_bbs_vote_concurrent_toggles_are_serialized(t *testing.T) {
 }
 
 func Test_bbs_vote_registered_http_routes_and_comment_page_redirect(t *testing.T) {
-	db := new_record_db(t, "sqlite")
+	db := New_record_db(t, "sqlite")
 	defer tool.DB_close(db)
 	Bbs_vote_test_seed_board(db, t, "86")
 	Bbs_vote_test_seed_post(db, t, "86", "1", "admin_ip")
 	for code := 1; code <= 51; code++ {
-		bbs_comment_seed_parent(db, t, "86", "1", fmt.Sprint(code), "admin_ip")
+		Bbs_comment_seed_parent(db, t, "86", "1", fmt.Sprint(code), "admin_ip")
 	}
 
 	previous_mode := gin.Mode()

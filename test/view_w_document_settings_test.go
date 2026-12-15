@@ -15,8 +15,8 @@ import (
 func Test_View_w_uses_existing_document_settings_and_markup(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			exec := func(query string, args ...any) {
 				t.Helper()
@@ -53,8 +53,8 @@ func Test_View_w_uses_existing_document_settings_and_markup(t *testing.T) {
 func Test_View_w_renders_trusted_html_document_top(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			exec := func(query string, args ...any) {
 				t.Helper()

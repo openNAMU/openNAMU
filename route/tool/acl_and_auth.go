@@ -68,7 +68,7 @@ func List_auth(db *sql.DB) []string {
 
 func Do_insert_auth_history(db DB_runner, ip string, what string) {
 	log_off := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = 'auth_history_off'",
 		[]any{&log_off},
@@ -148,7 +148,7 @@ func Get_user_auth_raw(db *sql.DB, ip string) string {
 	acl_end_exists := 0
 	auth_date := ""
 	auth_date_exists := 0
-	exist := QueryRow_DB(
+	exist := Query_row_DB(
 		db,
 		"select user_set.data, coalesce(acl_end.data, ''), case when acl_end.id is null then 0 else 1 end, coalesce(auth_date.data, ''), case when auth_date.id is null then 0 else 1 end from user_set inner join alist on alist.name = user_set.data left join user_set as acl_end on acl_end.id = user_set.id and acl_end.name = 'acl_end' left join user_set as auth_date on auth_date.id = user_set.id and auth_date.name = 'auth_date' where user_set.id = ? and user_set.name = 'acl' limit 1",
 		[]any{&auth, &acl_end, &acl_end_exists, &auth_date, &auth_date_exists},
@@ -198,7 +198,7 @@ func Get_auth_target_group(db *sql.DB, target string, target_type string) string
 
 	auth := ""
 	end := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select login, end from rb where block = ? and band = ? and ongoing = '1' order by today desc limit 1",
 		[]any{&auth, &end},
@@ -521,7 +521,7 @@ func Get_rankup_auth_info(db *sql.DB, ip string) map[string]bool {
 
 	edit_count := 0
 	if edit_required {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select count(*) from history where ip = ?",
 			[]any{&edit_count},
@@ -531,7 +531,7 @@ func Get_rankup_auth_info(db *sql.DB, ip string) map[string]bool {
 
 	signup_date := ""
 	if time_required {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from user_set where id = ? and name = 'date'",
 			[]any{&signup_date},
@@ -595,7 +595,7 @@ func Get_auth_info_and_name(db *sql.DB, ip string) (map[string]bool, string) {
 	}
 	if !IP_or_user(ip) && auth_info["do_email_verified"] && !auth_info["email_verified"] {
 		email := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from user_set where id = ? and name = 'email'",
 			[]any{&email},
@@ -632,7 +632,7 @@ func Check_permission_with_auth(permission string, auth_info map[string]bool) bo
 func Get_auth_date(db *sql.DB, user_name string) string {
 	data := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = 'auth_date'",
 		[]any{&data},
@@ -719,7 +719,7 @@ func Auth_group_exists(db DB_runner, auth string) bool {
 	}
 
 	name := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select name from alist where name = ? limit 1",
 		[]any{&name},
@@ -738,7 +738,7 @@ func Auth_group_in_use(db *sql.DB, auth string) bool {
 
 	for _, query := range queries {
 		value := ""
-		if QueryRow_DB(db, query, []any{&value}, auth) {
+		if Query_row_DB(db, query, []any{&value}, auth) {
 			return true
 		}
 	}
@@ -1256,7 +1256,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 				end_number += 1
 
 				if topic_number != "" {
-					QueryRow_DB(
+					Query_row_DB(
 						db,
 						"select acl from vote where id = ? and user = ''",
 						[]any{&acl_data},
@@ -1295,7 +1295,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 			case 0:
 				end_number += 1
 
-				QueryRow_DB(
+				Query_row_DB(
 					db,
 					"select set_data from bbs_set where set_name = 'bbs_edit_acl' and set_id = ?",
 					[]any{&acl_data},
@@ -1304,7 +1304,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 			case 1:
 				end_number += 1
 
-				QueryRow_DB(
+				Query_row_DB(
 					db,
 					"select set_data from bbs_set where set_name = 'bbs_acl' and set_id = ?",
 					[]any{&acl_data},
@@ -1313,7 +1313,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 			case 2:
 				end_number += 1
 
-				QueryRow_DB(
+				Query_row_DB(
 					db,
 					"select set_data from bbs_set where set_name = 'bbs_edit_acl_all'",
 					[]any{&acl_data},
@@ -1332,7 +1332,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 			case 0:
 				end_number += 1
 
-				QueryRow_DB(
+				Query_row_DB(
 					db,
 					"select set_data from bbs_set where set_name = 'bbs_comment_acl' and set_id = ?",
 					[]any{&acl_data},
@@ -1341,7 +1341,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 			case 1:
 				end_number += 1
 
-				QueryRow_DB(
+				Query_row_DB(
 					db,
 					"select set_data from bbs_set where set_name = 'bbs_acl' and set_id = ?",
 					[]any{&acl_data},
@@ -1350,7 +1350,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 			case 2:
 				end_number += 1
 
-				QueryRow_DB(
+				Query_row_DB(
 					db,
 					"select set_data from bbs_set where set_name = 'bbs_comment_acl_all'",
 					[]any{&acl_data},
@@ -1368,7 +1368,7 @@ func Check_acl_with_auth(db *sql.DB, name string, topic_number string, tool stri
 			if for_a == 0 {
 				end_number += 1
 
-				QueryRow_DB(
+				Query_row_DB(
 					db,
 					"select set_data from bbs_set where set_name = 'bbs_view_acl' and set_id = ?",
 					[]any{&acl_data},

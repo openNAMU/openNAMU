@@ -82,7 +82,7 @@ func Search_index_open() {
 	if ready {
 		return
 	}
-	search_index_recovery.schedule("document index", "startup or explicit open", Search_index_open_attempt)
+	search_index_recovery.Schedule("document index", "startup or explicit open", Search_index_open_attempt)
 }
 
 func Search_index_ready() bool {
@@ -113,13 +113,13 @@ func Search_index_set_ready(index bleve.Index) {
 			search_index_update_lock.Unlock()
 			log.Printf("[SEARCH] pending document update failed for %q: %v", doc_name, err)
 			if search_index_recovery.started.Load() {
-				search_index_recovery.schedule("document index", "pending update replay failed", Search_index_open_attempt)
+				search_index_recovery.Schedule("document index", "pending update replay failed", Search_index_open_attempt)
 			}
 			return
 		}
 	}
 	if search_index != nil && search_index != index {
-		close_err, close_panicked := search_index_close(search_index)
+		close_err, close_panicked := Search_index_close(search_index)
 		if close_err != nil && !errors.Is(close_err, bleve.ErrorIndexClosed) {
 			if !close_panicked {
 				search_index_ready = false
@@ -144,7 +144,7 @@ func Search_index_set_ready(index bleve.Index) {
 }
 
 func Search_index_open_attempt() error {
-	if err := search_index_restore_previous(search_index_directory, search_index_version_file); err != nil {
+	if err := Search_index_restore_previous(search_index_directory, search_index_version_file); err != nil {
 		return fmt.Errorf("restore interrupted document index installation: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(search_index_directory), 0o755); err != nil {
@@ -154,17 +154,17 @@ func Search_index_open_attempt() error {
 		return Search_index_rebuild_from_database()
 	}
 
-	index, err := search_index_open(search_index_directory)
+	index, err := Search_index_open_path(search_index_directory)
 	if err == nil {
-		version_valid, version_err := search_index_version_matches(search_index_version_file, search_index_version)
+		version_valid, version_err := Search_index_version_matches(search_index_version_file, search_index_version)
 		if version_err != nil {
 			close_err := index.Close()
 			return errors.Join(fmt.Errorf("read document index version: %w", version_err), close_err)
 		}
 		if version_valid {
-			if err := search_index_validate(index); err != nil {
+			if err := Search_index_validate(index); err != nil {
 				close_err := index.Close()
-				if !search_index_missing_or_corrupt(err) {
+				if !Search_index_missing_or_corrupt(err) {
 					return errors.Join(fmt.Errorf("validate document index: %w", err), close_err)
 				}
 				log.Printf("[SEARCH] document index is corrupt: %v", err)
@@ -174,13 +174,13 @@ func Search_index_open_attempt() error {
 					return errors.Join(fmt.Errorf("activate document index: %w", err), close_err)
 				}
 				staging_directory := filepath.Join(filepath.Dir(search_index_directory), filepath.Base(search_index_directory)+".tmp")
-				if err := search_index_cleanup_staging(staging_directory); err != nil {
+				if err := Search_index_cleanup_staging(staging_directory); err != nil {
 					return err
 				}
-				if err := search_index_cleanup_version_staging(search_index_version_file); err != nil {
+				if err := Search_index_cleanup_version_staging(search_index_version_file); err != nil {
 					return err
 				}
-				search_index_cleanup_previous(search_index_directory)
+				Search_index_cleanup_previous(search_index_directory)
 				log.Printf("[SEARCH] document index opened")
 				return nil
 			}
@@ -190,7 +190,7 @@ func Search_index_open_attempt() error {
 			}
 			log.Printf("[SEARCH] document index version is missing or invalid; rebuilding")
 		}
-	} else if !search_index_missing_or_corrupt(err) {
+	} else if !Search_index_missing_or_corrupt(err) {
 		return fmt.Errorf("open document index: %w", err)
 	} else {
 		log.Printf("[SEARCH] document index is missing or has corrupt metadata: %v", err)
@@ -205,7 +205,7 @@ func Search_index_request_rebuild(reason string, cause error) {
 	search_index_recovery.started.Store(true)
 	search_index_recovery.force_rebuild.Store(true)
 	search_index_recovery.rebuild_generation.Add(1)
-	if err := search_index_invalidate_version(search_index_version_file); err != nil {
+	if err := Search_index_invalidate_version(search_index_version_file); err != nil {
 		cause = errors.Join(cause, err)
 	}
 	Search_index_mark_unavailable(reason, cause)
@@ -220,7 +220,7 @@ func Search_index_rebuild_from_database() (return_err error) {
 	}()
 
 	temporary_directory := filepath.Join(filepath.Dir(search_index_directory), filepath.Base(search_index_directory)+".tmp")
-	if err := search_index_cleanup_staging(temporary_directory); err != nil {
+	if err := Search_index_cleanup_staging(temporary_directory); err != nil {
 		return err
 	}
 	index, err := bleve.New(temporary_directory, Search_index_mapping())
@@ -285,7 +285,7 @@ func Search_index_rebuild_from_database() (return_err error) {
 	}
 	index_closed = true
 
-	candidate, err := search_index_open_valid(temporary_directory)
+	candidate, err := Search_index_open_valid(temporary_directory)
 	if err != nil {
 		return fmt.Errorf("verify document staging index: %w", err)
 	}
@@ -313,7 +313,7 @@ func Search_index_rebuild_from_database() (return_err error) {
 			return fmt.Errorf("replay pending document change for %q: %w", doc_name, err)
 		}
 	}
-	if err := search_index_validate(candidate); err != nil {
+	if err := Search_index_validate(candidate); err != nil {
 		return fmt.Errorf("validate document index after pending replay: %w", err)
 	}
 	if err := candidate.Close(); err != nil {
@@ -325,7 +325,7 @@ func Search_index_rebuild_from_database() (return_err error) {
 	search_index_lock.Lock()
 	defer search_index_lock.Unlock()
 	if search_index != nil {
-		close_err, close_panicked := search_index_close(search_index)
+		close_err, close_panicked := Search_index_close(search_index)
 		if close_err != nil && !errors.Is(close_err, bleve.ErrorIndexClosed) && !close_panicked {
 			search_index_ready = false
 			return fmt.Errorf("close active document index before replacement: %w", close_err)
@@ -336,7 +336,7 @@ func Search_index_rebuild_from_database() (return_err error) {
 		search_index = nil
 	}
 
-	installed_index, err := search_index_install(search_index_directory, search_index_version_file, temporary_directory, search_index_version)
+	installed_index, err := Search_index_install(search_index_directory, search_index_version_file, temporary_directory, search_index_version)
 	if err != nil {
 		restored_index, restore_err := Search_index_restore_active()
 		if restore_err != nil {
@@ -364,11 +364,11 @@ func Search_index_rebuild_from_database() (return_err error) {
 }
 
 func Search_index_restore_active() (bleve.Index, error) {
-	index, err := search_index_open_valid(search_index_directory)
+	index, err := Search_index_open_valid(search_index_directory)
 	if err != nil {
 		return nil, err
 	}
-	version_valid, version_err := search_index_version_matches(search_index_version_file, search_index_version)
+	version_valid, version_err := Search_index_version_matches(search_index_version_file, search_index_version)
 	if version_err != nil {
 		close_err := index.Close()
 		return nil, errors.Join(version_err, close_err)
@@ -383,7 +383,7 @@ func Search_index_restore_active() (bleve.Index, error) {
 			return nil, errors.Join(fmt.Errorf("replay pending document change for %q on restored index: %w", doc_name, err), close_err)
 		}
 	}
-	if err := search_index_validate(index); err != nil {
+	if err := Search_index_validate(index); err != nil {
 		close_err := index.Close()
 		return nil, errors.Join(err, close_err)
 	}
@@ -405,11 +405,11 @@ func Search_index_activate(index bleve.Index, managed bool) error {
 			return fmt.Errorf("replay pending document change for %q: %w", doc_name, err)
 		}
 	}
-	if err := search_index_validate(index); err != nil {
+	if err := Search_index_validate(index); err != nil {
 		return fmt.Errorf("validate active document index: %w", err)
 	}
 	if search_index != nil && search_index != index {
-		close_err, close_panicked := search_index_close(search_index)
+		close_err, close_panicked := Search_index_close(search_index)
 		if close_err != nil && !errors.Is(close_err, bleve.ErrorIndexClosed) && !close_panicked {
 			return fmt.Errorf("close previous document index: %w", close_err)
 		}
@@ -500,7 +500,7 @@ func Search_index_mark_unavailable(reason string, err error) {
 	search_index_lock.Unlock()
 	log.Printf("[SEARCH] document index unavailable (%s): %v", reason, err)
 	if search_index_recovery.started.Load() {
-		search_index_recovery.schedule("document index", reason, Search_index_open_attempt)
+		search_index_recovery.Schedule("document index", reason, Search_index_open_attempt)
 	}
 }
 

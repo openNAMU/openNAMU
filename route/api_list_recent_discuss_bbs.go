@@ -65,8 +65,8 @@ func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, s
 		comment_set_id := thread_bbs_id + "-" + code
 		ip := ""
 		id := ""
-		tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? order by set_code + 0 desc limit 1", []any{&ip}, comment_set_id)
-		tool.QueryRow_DB(db, "select set_code from bbs_data where set_name = 'comment' and set_id = ? order by set_code + 0 desc limit 1", []any{&id}, comment_set_id)
+		tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? order by set_code + 0 desc limit 1", []any{&ip}, comment_set_id)
+		tool.Query_row_DB(db, "select set_code from bbs_data where set_name = 'comment' and set_id = ? order by set_code + 0 desc limit 1", []any{&id}, comment_set_id)
 
 		ip_pre := ""
 		ip_render := ""

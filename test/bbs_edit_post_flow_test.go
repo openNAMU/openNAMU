@@ -8,12 +8,12 @@ import (
 )
 
 func Test_bbs_edit_post_workflow_contract(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	const board_id = "72"
 	const post_code = "1"
-	bbs_comment_seed_board(db, t, board_id, post_code, "original title", "admin_ip")
+	Bbs_comment_seed_board(db, t, board_id, post_code, "original title", "admin_ip")
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values ('data', ?, ?, ?)`, post_code, board_id, "original post"); err != nil {
 		t.Fatalf("seed post body: %v", err)
 	}

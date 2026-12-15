@@ -4,7 +4,7 @@ import "database/sql"
 
 func Record_user_agent(db *sql.DB, user_name string, user_ip string, user_agent string, date string) {
 	ua_get := ""
-	QueryRow_DB(db, "select data from other where name = 'ua_get'", []any{&ua_get})
+	Query_row_DB(db, "select data from other where name = 'ua_get'", []any{&ua_get})
 	if ua_get != "" {
 		return
 	}

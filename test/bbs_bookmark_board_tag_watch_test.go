@@ -25,7 +25,7 @@ func Test_bbs_bookmark_board_tag_watch_end_to_end(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Seed_bbs_subscription_board(db, t, "88", "owner")
 
@@ -298,7 +298,7 @@ func Test_bbs_tag_watch_global_scope_exactness_and_visibility(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Seed_bbs_subscription_board(db, t, "88", "normal")
 			Seed_bbs_subscription_board(db, t, "89", "normal")
@@ -482,7 +482,7 @@ func Test_bbs_subscription_notifications_recheck_visibility_and_delivery_errors(
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Seed_bbs_subscription_board(db, t, "88", "normal")
 			author := tool.Config{IP: "admin_ip", Session: &emptySession{}}
@@ -526,7 +526,7 @@ func Test_bbs_subscription_notifications_recheck_visibility_and_delivery_errors(
 			}
 
 			Seed_bbs_subscription_board(db, t, "-1", "owner")
-			thread_seed_bbs(db, t, "25", "Legacy visibility topic")
+			Thread_seed_bbs(db, t, "25", "Legacy visibility topic")
 			thread_watcher := "legacy_visibility_watcher"
 			if _, err := db.Exec(`insert into user_set (id, name, data) values (?, 'thread_watchlist', '25')`, thread_watcher); err != nil {
 				t.Fatalf("seed legacy thread watcher: %v", err)
@@ -599,7 +599,7 @@ func Test_bbs_tag_watch_concurrent_cross_board_toggle(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			Seed_bbs_subscription_board(db, t, "88", "normal")
 			Seed_bbs_subscription_board(db, t, "89", "normal")
@@ -685,7 +685,7 @@ func Test_bbs_tag_watch_concurrent_cross_board_toggle(t *testing.T) {
 }
 
 func Test_bbs_subscription_management_pagination_and_stale_removal(t *testing.T) {
-	db := new_record_db(t, "sqlite")
+	db := New_record_db(t, "sqlite")
 	defer tool.DB_close(db)
 	watcher := tool.Config{IP: "pagination_watcher", Session: &emptySession{}}
 
@@ -788,7 +788,7 @@ func Bbs_user_notice_count(db *sql.DB, t *testing.T, user string) int {
 func Test_bbs_tag_watch_local_lock_without_report_board_settings(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			var version_rows int
 			if err := db.QueryRow(`select count(*) from other where name = 'ver'`).Scan(&version_rows); err != nil {
@@ -820,7 +820,7 @@ func Test_bbs_tag_watch_local_lock_without_report_board_settings(t *testing.T) {
 func Test_bbs_tag_watch_local_lock_uses_user_anchor(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 			user_id := "scoped_tag_watcher"
 			if _, err := db.Exec(`insert into user_set (id, name, data) values (?, 'acl', 'user')`, user_id); err != nil {
@@ -861,7 +861,7 @@ func Test_bbs_tag_watch_advisory_lock_scope(t *testing.T) {
 }
 
 func Test_bbs_subscription_labels_localized(t *testing.T) {
-	db := new_record_db(t, "sqlite")
+	db := New_record_db(t, "sqlite")
 	defer tool.DB_close(db)
 	if _, err := db.Exec(`insert into other (name, data, coverage) values ('language', 'ko-KR', '')`); err != nil {
 		t.Fatalf("set Korean test language: %v", err)

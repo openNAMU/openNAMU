@@ -201,8 +201,8 @@ func Test_namumark_include_acl_protects_stored_history_and_include_views(t *test
 func Test_namumark_include_acl_sqlite_and_embedded_turso(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 			exec := func(query string, args ...any) {
 				t.Helper()
 				if _, err := db.Exec(query, args...); err != nil {

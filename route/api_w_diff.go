@@ -57,7 +57,7 @@ func Get_diff_revision(db *sql.DB, doc_name string, rev string, hidden_auth bool
 
 	data := ""
 	hide := ""
-	exist := tool.QueryRow_DB(
+	exist := tool.Query_row_DB(
 		db,
 		"select data, hide from history where title = ? and id = ?",
 		[]any{&data, &hide},

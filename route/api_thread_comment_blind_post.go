@@ -20,13 +20,13 @@ func Api_thread_comment_blind_post(config tool.Config, topic_num string, comment
 	}
 	comment_set_id := thread_bbs_id + "-" + topic_num
 	comment := ""
-	if !tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?", []any{&comment}, comment_set_id, comment_num) {
+	if !tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?", []any{&comment}, comment_set_id, comment_num) {
 		return Api_thread_comment_blind_result{Response: tool.Api_status_not_exist, Blind: "comment"}
 	}
 
 	blind := ""
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
-		tool.QueryRow_DB(tx, "select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?", []any{&blind}, comment_set_id, comment_num)
+		tool.Query_row_DB(tx, "select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?", []any{&blind}, comment_set_id, comment_num)
 		if blind == "O" {
 			_, err := tx.Exec(tool.DB_change("delete from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?"), comment_set_id, comment_num)
 			blind = ""

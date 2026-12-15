@@ -18,7 +18,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func audit_http_server(t *testing.T, panic_cnt *atomic.Int64) *httptest.Server {
+func Audit_http_server(t *testing.T, panic_cnt *atomic.Int64) *httptest.Server {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
@@ -69,13 +69,13 @@ func audit_http_server(t *testing.T, panic_cnt *atomic.Int64) *httptest.Server {
 	return ts
 }
 
-func audit_post_edit(t *testing.T, ts *httptest.Server, doc, content, send, expected_rev string) (int, string, string) {
+func Audit_post_edit(t *testing.T, ts *httptest.Server, doc, content, send, expected_rev string) (int, string, string) {
 	t.Helper()
-	form := fmt.Sprintf("content=%s&send=%s&copyright_agreement=yes", doc_label(content), doc_label(send))
+	form := fmt.Sprintf("content=%s&send=%s&copyright_agreement=yes", Doc_label(content), Doc_label(send))
 	if expected_rev != "" {
-		form += "&ver=" + doc_label(expected_rev)
+		form += "&ver=" + Doc_label(expected_rev)
 	}
-	resp, err := http.Post(ts.URL+"/edit/"+doc_label(doc), "application/x-www-form-urlencoded", strings.NewReader(form))
+	resp, err := http.Post(ts.URL+"/edit/"+Doc_label(doc), "application/x-www-form-urlencoded", strings.NewReader(form))
 	if err != nil {
 		return 0, "transport_error", err.Error()
 	}
@@ -92,13 +92,13 @@ func audit_post_edit(t *testing.T, ts *httptest.Server, doc, content, send, expe
 	case strings.Contains(body, "permission denied"):
 		return resp.StatusCode, "permission_denied", ""
 	case strings.Contains(body, "error"):
-		return resp.StatusCode, "other_error", cut_body(body)
+		return resp.StatusCode, "other_error", Cut_body(body)
 	default:
 		return resp.StatusCode, "ok", ""
 	}
 }
 
-func doc_label(s string) string {
+func Doc_label(s string) string {
 	var b strings.Builder
 	for _, ch := range s {
 		switch {
@@ -112,7 +112,7 @@ func doc_label(s string) string {
 	return b.String()
 }
 
-func cut_body(body string) string {
+func Cut_body(body string) string {
 
 	if i := strings.Index(body, "오류"); i >= 0 {
 		rest := body[i:]
@@ -128,7 +128,7 @@ func cut_body(body string) string {
 	return body
 }
 
-func io_copy_discard(resp *http.Response) {
+func Io_copy_discard(resp *http.Response) {
 	if resp == nil || resp.Body == nil {
 		return
 	}
@@ -136,14 +136,14 @@ func io_copy_discard(resp *http.Response) {
 	_ = resp.Body.Close()
 }
 
-func audit_http_routes_backend(t *testing.T, backend string) {
+func Audit_http_routes_backend(t *testing.T, backend string) {
 	t.Helper()
-	db := audit_setup(t, backend)
-	audit_seed_auth(db, t)
-	audit_seed_docs(db, t, 10)
+	db := Audit_setup(t, backend)
+	Audit_seed_auth(db, t)
+	Audit_seed_docs(db, t, 10)
 
 	var panic_cnt atomic.Int64
-	ts := audit_http_server(t, &panic_cnt)
+	ts := Audit_http_server(t, &panic_cnt)
 
 	{
 		var wg sync.WaitGroup
@@ -155,7 +155,7 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 			go func(w int) {
 				defer wg.Done()
 				doc := fmt.Sprintf("audit_http_b%02d", w)
-				status, kind, detail := audit_post_edit(t, ts, doc, "content "+doc, "audit b", "")
+				status, kind, detail := Audit_post_edit(t, ts, doc, "content "+doc, "audit b", "")
 				if kind == "ok" {
 					ok_cnt.Add(1)
 				} else {
@@ -168,13 +168,13 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		elapsed := time.Since(start)
 
 		got_hist := 0
-		if !tool.QueryRow_DB(db, `select count(*) from history where title like 'audit_http_b%'`, []any{&got_hist}) {
+		if !tool.Query_row_DB(db, `select count(*) from history where title like 'audit_http_b%'`, []any{&got_hist}) {
 			t.Fatalf("B-http %s: count failed", backend)
 		}
 		got_data := 0
-		_ = tool.QueryRow_DB(db, `select count(*) from data where title like 'audit_http_b%'`, []any{&got_data})
+		_ = tool.Query_row_DB(db, `select count(*) from data where title like 'audit_http_b%'`, []any{&got_data})
 
-		audit_record(t, map[string]any{
+		Audit_record(t, map[string]any{
 			"type": "B_http", "backend": backend,
 			"ok": ok_cnt.Load(), "bad": bad_cnt.Load(),
 			"hist": got_hist, "data": got_data,
@@ -212,8 +212,8 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		wg.Wait()
 
 		got_hist := 0
-		_ = tool.QueryRow_DB(db, `select count(*) from history where title = 'audit_http_c'`, []any{&got_hist})
-		audit_record(t, map[string]any{
+		_ = tool.Query_row_DB(db, `select count(*) from history where title = 'audit_http_c'`, []any{&got_hist})
+		Audit_record(t, map[string]any{
 			"type": "C_http_stale_rev", "backend": backend,
 			"ok": ok_cnt.Load(), "explicit_conflicts": conflict_cnt.Load(), "other": other_cnt.Load(),
 			"hist_rows": got_hist, "panics": panic_cnt.Load(),
@@ -267,7 +267,7 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 				}
 			}
 		}
-		audit_record(t, map[string]any{
+		Audit_record(t, map[string]any{
 			"type": "C_http_no_rev", "backend": backend,
 			"ok": ok_cnt.Load(), "bad": bad_cnt.Load(),
 			"history_ids": strings.Join(ids, ","), "continuous": continuous,
@@ -292,12 +292,12 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 				i := 0
 				for time.Now().Before(deadline) {
 					doc := fmt.Sprintf("audit_%03d", (r+i)%10)
-					resp, err := client.Get(ts.URL + "/w/" + doc_label(doc))
+					resp, err := client.Get(ts.URL + "/w/" + Doc_label(doc))
 					if err != nil {
 						read_err.Add(1)
 						continue
 					}
-					io_copy_discard(resp)
+					Io_copy_discard(resp)
 					if resp.StatusCode == 200 {
 						read_ok.Add(1)
 					} else {
@@ -313,7 +313,7 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 				defer wg.Done()
 				for i := 0; time.Now().Before(deadline); i++ {
 					doc := fmt.Sprintf("audit_http_d%02d_%03d", w, i)
-					status, kind, _ := audit_post_edit(t, ts, doc, "content", "audit d", "")
+					status, kind, _ := Audit_post_edit(t, ts, doc, "content", "audit d", "")
 					_ = status
 					if kind == "ok" {
 						write_ok.Add(1)
@@ -326,8 +326,8 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		wg.Wait()
 
 		got_hist := 0
-		_ = tool.QueryRow_DB(db, `select count(*) from history where title like 'audit_http_d%'`, []any{&got_hist})
-		audit_record(t, map[string]any{
+		_ = tool.Query_row_DB(db, `select count(*) from history where title like 'audit_http_d%'`, []any{&got_hist})
+		Audit_record(t, map[string]any{
 			"type": "D_http_8R2W", "backend": backend,
 			"read_ok": read_ok.Load(), "read_err": read_err.Load(),
 			"write_ok": write_ok.Load(), "write_bad": write_bad.Load(),
@@ -361,13 +361,13 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 		secs := time.Since(start).Seconds()
 		status := 0
 		if err == nil {
-			io_copy_discard(resp)
+			Io_copy_discard(resp)
 			status = resp.StatusCode
 		}
 		<-hold_done
-		audit_record(t, map[string]any{
+		Audit_record(t, map[string]any{
 			"type": "E_http_backlink_reset", "backend": backend,
-			"status": status, "transport_err": err_str(err), "secs": secs,
+			"status": status, "transport_err": Err_str(err), "secs": secs,
 			"panics": panic_cnt.Load(),
 		})
 		if err != nil || status != 200 || secs > 25 {
@@ -383,9 +383,9 @@ func audit_http_routes_backend(t *testing.T, backend string) {
 }
 
 func Test_audit_http_routes_sqlite(t *testing.T) {
-	audit_http_routes_backend(t, "sqlite")
+	Audit_http_routes_backend(t, "sqlite")
 }
 
 func Test_audit_http_routes_turso(t *testing.T) {
-	audit_http_routes_backend(t, "turso")
+	Audit_http_routes_backend(t, "turso")
 }

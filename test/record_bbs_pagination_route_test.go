@@ -16,25 +16,25 @@ type record_pagination_case struct {
 	name string
 }
 
-func seed_record_pagination_n(db *sql.DB, t *testing.T, n int) {
+func Seed_record_pagination_n(db *sql.DB, t *testing.T, n int) {
 	for i := 1; i <= n; i++ {
 		set_id := fmt.Sprintf("%d", i)
-		record_test_seed_post(db, t, set_id, "3", "alice", fmt.Sprintf("Post %d", i), "2026-06-01 00:00:00")
-		record_test_seed_comment(db, t, fmt.Sprintf("%d-3", i), "1", "2026-06-02 00:00:00", "alice")
+		Record_test_seed_post(db, t, set_id, "3", "alice", fmt.Sprintf("Post %d", i), "2026-06-01 00:00:00")
+		Record_test_seed_comment(db, t, fmt.Sprintf("%d-3", i), "1", "2026-06-02 00:00:00", "alice")
 	}
 }
 
-func seed_record_board_posts(db *sql.DB, t *testing.T, set_id string, n int) {
+func Seed_record_board_posts(db *sql.DB, t *testing.T, set_id string, n int) {
 	for i := 1; i <= n; i++ {
 		set_code := fmt.Sprintf("%d", i)
-		record_test_seed_post(db, t, set_id, set_code, "alice", fmt.Sprintf("Board Post %d", i), "2026-06-03 00:00:00")
+		Record_test_seed_post(db, t, set_id, set_code, "alice", fmt.Sprintf("Board Post %d", i), "2026-06-03 00:00:00")
 	}
 }
 
-func seed_record_board_comments(db *sql.DB, t *testing.T, set_id string, n int) {
+func Seed_record_board_comments(db *sql.DB, t *testing.T, set_id string, n int) {
 	for i := 1; i <= n; i++ {
 		set_code := fmt.Sprintf("%d", i)
-		record_test_seed_comment(db, t, set_id+"-3", set_code, "2026-06-03 00:00:00", "alice")
+		Record_test_seed_comment(db, t, set_id+"-3", set_code, "2026-06-03 00:00:00", "alice")
 	}
 }
 
@@ -52,11 +52,11 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 			}
 			for _, case_item := range cases {
 				t.Run("record_bbs_"+case_item.name, func(t *testing.T) {
-					db := new_record_db(t, backend)
+					db := New_record_db(t, backend)
 					defer tool.DB_close(db)
 
-					seed_record_access_auth(db, t)
-					seed_record_pagination_n(db, t, case_item.n)
+					Seed_record_access_auth(db, t)
+					Seed_record_pagination_n(db, t, case_item.n)
 
 					config_self := tool.Config{IP: "alice", Session: &emptySession{}}
 					config_hidel := tool.Config{IP: "hidel_user", Session: &emptySession{}}
@@ -134,11 +134,11 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 
 			for _, case_item := range cases {
 				t.Run("record_bbs_comment_"+case_item.name, func(t *testing.T) {
-					db := new_record_db(t, backend)
+					db := New_record_db(t, backend)
 					defer tool.DB_close(db)
 
-					seed_record_access_auth(db, t)
-					seed_record_pagination_n(db, t, case_item.n)
+					Seed_record_access_auth(db, t)
+					Seed_record_pagination_n(db, t, case_item.n)
 
 					config_self := tool.Config{IP: "alice", Session: &emptySession{}}
 					config_hidel := tool.Config{IP: "hidel_user", Session: &emptySession{}}
@@ -216,11 +216,11 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 
 			for _, case_item := range cases {
 				t.Run("record_bbs_in_"+case_item.name, func(t *testing.T) {
-					db := new_record_db(t, backend)
+					db := New_record_db(t, backend)
 					defer tool.DB_close(db)
 
-					seed_record_access_auth(db, t)
-					seed_record_board_posts(db, t, "5", case_item.n)
+					Seed_record_access_auth(db, t)
+					Seed_record_board_posts(db, t, "5", case_item.n)
 
 					config_self := tool.Config{IP: "alice", Session: &emptySession{}}
 					config_hidel := tool.Config{IP: "hidel_user", Session: &emptySession{}}
@@ -292,11 +292,11 @@ func Test_record_bbs_pagination_route(t *testing.T) {
 
 			for _, case_item := range cases {
 				t.Run("record_bbs_comment_in_"+case_item.name, func(t *testing.T) {
-					db := new_record_db(t, backend)
+					db := New_record_db(t, backend)
 					defer tool.DB_close(db)
 
-					seed_record_access_auth(db, t)
-					seed_record_board_comments(db, t, "5", case_item.n)
+					Seed_record_access_auth(db, t)
+					Seed_record_board_comments(db, t, "5", case_item.n)
 
 					config_self := tool.Config{IP: "alice", Session: &emptySession{}}
 					config_hidel := tool.Config{IP: "hidel_user", Session: &emptySession{}}

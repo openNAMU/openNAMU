@@ -44,7 +44,7 @@ func Api_w_watch_list_post(config tool.Config, name string, do_type string) *too
 
 func User_watch_list_toggle(tx *sql.Tx, user_id string, watch_type string, name string) error {
 	var existing_data string
-	if tool.QueryRow_DB(
+	if tool.Query_row_DB(
 		tx,
 		"select data from user_set where name = ? and id = ? and data = ?",
 		[]any{&existing_data},

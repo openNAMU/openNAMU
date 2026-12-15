@@ -19,7 +19,7 @@ func Api_bbs_w_pinned(config tool.Config, set_id string, set_code string, toggle
 	return_data := Api_bbs_pin_result{}
 
 	bbs_name := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 		[]any{&bbs_name},
@@ -32,7 +32,7 @@ func Api_bbs_w_pinned(config tool.Config, set_id string, set_code string, toggle
 	}
 
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
@@ -46,7 +46,7 @@ func Api_bbs_w_pinned(config tool.Config, set_id string, set_code string, toggle
 	}
 
 	user_id := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?",
 		[]any{&user_id},
@@ -68,7 +68,7 @@ func Api_bbs_w_pinned(config tool.Config, set_id string, set_code string, toggle
 	if toggle {
 		if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
 			pinned := ""
-			pinned_exist := tool.QueryRow_DB(tx, "select set_data from bbs_data where set_name = 'pinned' and set_id = ? and set_code = ?", []any{&pinned}, set_id, set_code)
+			pinned_exist := tool.Query_row_DB(tx, "select set_data from bbs_data where set_name = 'pinned' and set_id = ? and set_code = ?", []any{&pinned}, set_id, set_code)
 			if pinned_exist {
 				_, err := tx.Exec(tool.DB_change("delete from bbs_data where set_name = 'pinned' and set_id = ? and set_code = ?"), set_id, set_code)
 				return err
@@ -84,7 +84,7 @@ func Api_bbs_w_pinned(config tool.Config, set_id string, set_code string, toggle
 	}
 
 	pinned := ""
-	pinned_exist := tool.QueryRow_DB(
+	pinned_exist := tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'pinned' and set_id = ? and set_code = ?",
 		[]any{&pinned},

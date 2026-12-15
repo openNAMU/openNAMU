@@ -155,7 +155,7 @@ func Emergency_db_convert_prompt_set(reader *bufio.Reader, db_type string, label
 		"db_mysql_pw":   "",
 	}
 	if tool.File_exist_check(filepath.Join("data", "mysql.json")) {
-		for key, value := range tool.Get_DB_set_MySQL(map[string]string{}) {
+		for key, value := range tool.Get_DB_set_mysql(map[string]string{}) {
 			if strings.HasPrefix(key, "db_mysql_") && value != "" {
 				default_set[key] = value
 			}

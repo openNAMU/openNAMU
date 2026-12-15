@@ -22,7 +22,7 @@ var File_blob_err_empty = fmt.Errorf("file blob is empty")
 func Get_file_storage_type(db *sql.DB) string {
 	data := ""
 	if db != nil {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from other where name = ?",
 			[]any{&data},
@@ -106,7 +106,7 @@ func File_blob_exists(db *sql.DB, doc_name string) bool {
 	}
 
 	count := 0
-	if !QueryRow_DB(
+	if !Query_row_DB(
 		db,
 		"select count(*) from file_blob where doc_name = ?",
 		[]any{&count},
@@ -160,7 +160,7 @@ func File_blob_open(db *sql.DB, doc_name string) (*File_blob_reader, error) {
 	last_chunk_no := ""
 	blob_size := ""
 	blob_etag := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		"select chunk_no, blob_size, blob_etag from file_blob where doc_name = ? order by chunk_no desc limit 1",
 		[]any{&last_chunk_no, &blob_size, &blob_etag},
@@ -214,7 +214,7 @@ func (reader *File_blob_reader) Read(target []byte) (int, error) {
 
 	chunk_index := int(reader.offset / File_blob_chunk_size)
 	if reader.buffer_index != chunk_index {
-		if err := reader.load_chunk(chunk_index); err != nil {
+		if err := reader.Load_chunk(chunk_index); err != nil {
 			return 0, err
 		}
 	}
@@ -250,13 +250,13 @@ func (reader *File_blob_reader) Seek(offset int64, whence int) (int64, error) {
 	return target, nil
 }
 
-func (reader *File_blob_reader) load_chunk(chunk_index int) error {
+func (reader *File_blob_reader) Load_chunk(chunk_index int) error {
 	if chunk_index < 0 || chunk_index >= reader.chunk_count {
 		return fmt.Errorf("invalid file blob chunk")
 	}
 
 	encoded := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		reader.db,
 		"select data from file_blob where doc_name = ? and chunk_no = ?",
 		[]any{&encoded},

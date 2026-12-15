@@ -12,8 +12,8 @@ import (
 func Test_Api_bbs_search_adapters_match_shared_operation(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			if _, err := db.Exec("insert into bbs_set (set_name, set_code, set_id, set_data) values ('bbs_name', '', '2', 'Search board')"); err != nil {
 				t.Fatal(err)

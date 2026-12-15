@@ -9,7 +9,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func runImageList(t *testing.T, n int, page string) string {
+func Run_image_list(t *testing.T, n int, page string) string {
 	t.Helper()
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
@@ -23,11 +23,11 @@ func runImageList(t *testing.T, n int, page string) string {
 	return route.View_list_image_page(config, page)
 }
 
-func listImageCount(s string) int {
+func List_image_count(s string) int {
 	return strings.Count(s, `alt="file:image`)
 }
 
-func fileLinkCount(s string) int {
+func File_link_count(s string) int {
 	return strings.Count(s, `href="/w/file%3A`)
 }
 
@@ -49,11 +49,11 @@ func Test_view_list_image_page_last_row_file_links(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			out := runImageList(t, c.n, "1")
-			if got := listImageCount(out); got != c.wantImages {
+			out := Run_image_list(t, c.n, "1")
+			if got := List_image_count(out); got != c.wantImages {
 				t.Fatalf("want %d list images, got %d", c.wantImages, got)
 			}
-			if got := fileLinkCount(out); got != c.wantFiles {
+			if got := File_link_count(out); got != c.wantFiles {
 				t.Fatalf("want %d file links, got %d", c.wantFiles, got)
 			}
 			if want := strings.Contains(out, `href="/list/image/2"`); want != c.wantNext {

@@ -31,7 +31,7 @@ func Api_w_raw(config tool.Config, doc_name string, exist_check string, rev stri
 
 	if exist_check != "" {
 		title := ""
-		exist := tool.QueryRow_DB(
+		exist := tool.Query_row_DB(
 			db,
 			"select title from data where title = ? collate nocase",
 			[]any{&title},
@@ -44,14 +44,14 @@ func Api_w_raw(config tool.Config, doc_name string, exist_check string, rev stri
 	data := ""
 	hide := ""
 	if rev != "" {
-		exist = tool.QueryRow_DB(
+		exist = tool.Query_row_DB(
 			db,
 			"select data, hide from history where title = ? and id = ?",
 			[]any{&data, &hide},
 			doc_name, rev,
 		)
 	} else {
-		exist = tool.QueryRow_DB(
+		exist = tool.Query_row_DB(
 			db,
 			"select data from data where title = ?",
 			[]any{&data},

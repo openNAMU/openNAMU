@@ -62,7 +62,7 @@ func Setup_statistics_db(t *testing.T) *sql.DB {
 	return db
 }
 
-func count_for_label(html string, db *sql.DB, key string, t *testing.T) int {
+func Count_for_label(html string, db *sql.DB, key string, t *testing.T) int {
 	label := tool.Get_language(db, key, true)
 	re := regexp.MustCompile(label + `[[:space:]]*:[[:space:]]*([0-9]+)`)
 	m := re.FindStringSubmatch(html)
@@ -89,13 +89,13 @@ func Test_view_statistics_recent_edit_counts(t *testing.T) {
 	config := tool.Config{IP: "1.2.3.4", Session: &emptySession{}}
 	html := route.View_statistics(config)
 
-	if got := count_for_label(html, db, "statistics_recent_24h_edit_count", t); got != 1 {
+	if got := Count_for_label(html, db, "statistics_recent_24h_edit_count", t); got != 1 {
 		t.Errorf("recent 24h edit count = %d, want 1", got)
 	}
-	if got := count_for_label(html, db, "statistics_recent_7d_edit_count", t); got != 2 {
+	if got := Count_for_label(html, db, "statistics_recent_7d_edit_count", t); got != 2 {
 		t.Errorf("recent 7d edit count = %d, want 2", got)
 	}
-	if got := count_for_label(html, db, "statistics_recent_30d_edit_count", t); got != 3 {
+	if got := Count_for_label(html, db, "statistics_recent_30d_edit_count", t); got != 3 {
 		t.Errorf("recent 30d edit count = %d, want 3", got)
 	}
 

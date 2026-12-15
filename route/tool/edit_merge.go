@@ -60,10 +60,10 @@ func Edit_merge_lines(base string, current string, mine string) (string, bool) {
 		return "", false
 	}
 
-	current_hunks := edit_merge_diff_hunks(encoded_base, encoded_current, current_lines)
-	mine_hunks := edit_merge_diff_hunks(encoded_base, encoded_mine, mine_lines)
+	current_hunks := Edit_merge_diff_hunks(encoded_base, encoded_current, current_lines)
+	mine_hunks := Edit_merge_diff_hunks(encoded_base, encoded_mine, mine_lines)
 
-	merged_lines, ok := edit_merge_apply(base_lines, current_hunks, mine_hunks)
+	merged_lines, ok := Edit_merge_apply(base_lines, current_hunks, mine_hunks)
 	if !ok {
 		return "", false
 	}
@@ -71,7 +71,7 @@ func Edit_merge_lines(base string, current string, mine string) (string, bool) {
 	return strings.Join(merged_lines, "\n"), true
 }
 
-func edit_merge_diff_hunks(encoded_base string, encoded_target string, target_lines []string) []edit_merge_hunk {
+func Edit_merge_diff_hunks(encoded_base string, encoded_target string, target_lines []string) []edit_merge_hunk {
 	dmp := diffmatchpatch.New()
 	diffs := dmp.DiffMain(encoded_base, encoded_target, false)
 
@@ -121,7 +121,7 @@ func edit_merge_diff_hunks(encoded_base string, encoded_target string, target_li
 	return hunks
 }
 
-func edit_merge_apply(base_lines []string, current_hunks []edit_merge_hunk, mine_hunks []edit_merge_hunk) ([]string, bool) {
+func Edit_merge_apply(base_lines []string, current_hunks []edit_merge_hunk, mine_hunks []edit_merge_hunk) ([]string, bool) {
 	applied := make([]edit_merge_hunk, 0, len(current_hunks)+len(mine_hunks))
 	current_index := 0
 	mine_index := 0
@@ -130,13 +130,13 @@ func edit_merge_apply(base_lines []string, current_hunks []edit_merge_hunk, mine
 		current_hunk := current_hunks[current_index]
 		mine_hunk := mine_hunks[mine_index]
 
-		if edit_merge_hunks_equal(current_hunk, mine_hunk) {
+		if Edit_merge_hunks_equal(current_hunk, mine_hunk) {
 			applied = append(applied, current_hunk)
 			current_index++
 			mine_index++
 			continue
 		}
-		if edit_merge_hunks_conflict(current_hunk, mine_hunk) {
+		if Edit_merge_hunks_conflict(current_hunk, mine_hunk) {
 			return nil, false
 		}
 		if current_hunk.base_start < mine_hunk.base_start {
@@ -165,7 +165,7 @@ func edit_merge_apply(base_lines []string, current_hunks []edit_merge_hunk, mine
 	return merged, true
 }
 
-func edit_merge_hunks_equal(a edit_merge_hunk, b edit_merge_hunk) bool {
+func Edit_merge_hunks_equal(a edit_merge_hunk, b edit_merge_hunk) bool {
 	if a.base_start != b.base_start || a.base_end != b.base_end || len(a.lines) != len(b.lines) {
 		return false
 	}
@@ -177,7 +177,7 @@ func edit_merge_hunks_equal(a edit_merge_hunk, b edit_merge_hunk) bool {
 	return true
 }
 
-func edit_merge_hunks_conflict(a edit_merge_hunk, b edit_merge_hunk) bool {
+func Edit_merge_hunks_conflict(a edit_merge_hunk, b edit_merge_hunk) bool {
 	if a.base_end < b.base_start || b.base_end < a.base_start {
 		return false
 	}

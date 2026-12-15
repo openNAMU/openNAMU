@@ -86,7 +86,7 @@ func User_watch_list_items(db *sql.DB, data_list []string, do_type string) []Use
 	return item_list
 }
 
-func watch_key(watch_data string) string {
+func Watch_key(watch_data string) string {
 	if strings.HasPrefix(watch_data, "-1-") {
 		return strings.TrimPrefix(watch_data, "-1-")
 	}
@@ -121,7 +121,7 @@ func Bbs_watch_merged_data(db *sql.DB, name string) []string {
 	thread_keys := []string{}
 
 	for _, watch_data := range bbs_rows {
-		key := watch_key(watch_data)
+		key := Watch_key(watch_data)
 		if seen[key] {
 			continue
 		}
@@ -130,7 +130,7 @@ func Bbs_watch_merged_data(db *sql.DB, name string) []string {
 	}
 
 	for _, watch_data := range thread_rows {
-		key := watch_key(watch_data)
+		key := Watch_key(watch_data)
 		if seen[key] {
 			continue
 		}
@@ -147,7 +147,7 @@ func Bbs_watch_merged_data(db *sql.DB, name string) []string {
 	return data_list
 }
 
-func bbs_watch_merged_count(db *sql.DB, name string) int {
+func Bbs_watch_merged_count(db *sql.DB, name string) int {
 	count := 0
 	query := `
 		select count(distinct merge_key)
@@ -161,7 +161,7 @@ func bbs_watch_merged_count(db *sql.DB, name string) int {
 			where name = 'thread_watchlist' and id = ?
 		) as merged
 	`
-	tool.QueryRow_DB(db, query, []any{&count}, name, name)
+	tool.Query_row_DB(db, query, []any{&count}, name, name)
 	return count
 }
 

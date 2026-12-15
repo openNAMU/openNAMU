@@ -10,8 +10,8 @@ import (
 func Test_Api_edit_and_revert_share_content_validation(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			if _, err := db.Exec("insert into other (name, data, coverage) values ('document_content_max_length', '1', '')"); err != nil {
 				t.Fatal(err)

@@ -21,7 +21,7 @@ func Api_bbs_list_post(config tool.Config, bbs_name string, bbs_type string) *to
 	set_id := ""
 	if err := Bbs_board_id_allocation_transaction(db, func(tx *sql.Tx) error {
 		last_id := "0"
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			tx,
 			`select set_id from bbs_set where set_name = "bbs_name" order by set_id + 0 desc`,
 			[]any{&last_id},

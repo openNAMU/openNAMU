@@ -9,7 +9,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func ext_host_check_seed_dead(t *testing.T, db *sql.DB, host string, doc_name string, fail_since string) {
+func Ext_host_check_seed_dead(t *testing.T, db *sql.DB, host string, doc_name string, fail_since string) {
 	t.Helper()
 	if _, err := db.Exec("insert into data (title, data, type) values (?, 'content', '')", doc_name); err != nil {
 		t.Fatalf("seed document: %v", err)
@@ -29,11 +29,11 @@ func ext_host_check_seed_dead(t *testing.T, db *sql.DB, host string, doc_name st
 func Test_Api_external_host_check_dead_list_permissions_and_pagination(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			for index := 0; index < 51; index++ {
-				ext_host_check_seed_dead(
+				Ext_host_check_seed_dead(
 					t,
 					db,
 					fmt.Sprintf("dead%02d.example", index),
@@ -41,7 +41,7 @@ func Test_Api_external_host_check_dead_list_permissions_and_pagination(t *testin
 					fmt.Sprintf("2026-11-%02d 00:00:00", index%28+1),
 				)
 			}
-			ext_host_check_seed_dead(t, db, "alive.example", "AliveDoc", "2026-11-01 00:00:00")
+			Ext_host_check_seed_dead(t, db, "alive.example", "AliveDoc", "2026-11-01 00:00:00")
 			if _, err := db.Exec("update external_host_check set status = 'alive' where host = 'alive.example'"); err != nil {
 				t.Fatalf("mark host alive: %v", err)
 			}
@@ -85,8 +85,8 @@ func Test_Api_external_host_check_dead_list_permissions_and_pagination(t *testin
 }
 
 func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
 	admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	api_err := route.Api_setting_ext_link_post(admin, map[string]string{
@@ -138,10 +138,10 @@ func Test_Api_setting_ext_link_post_validates_and_saves(t *testing.T) {
 }
 
 func Test_Api_external_host_check_status_counts(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
-	ext_host_check_seed_dead(t, db, "dead.example", "DeadDoc", "2026-11-20 00:00:00")
+	Ext_host_check_seed_dead(t, db, "dead.example", "DeadDoc", "2026-11-20 00:00:00")
 	for _, row := range [][]string{
 		{"alive.example", "alive", "", "2026-11-30 00:00:00", "200"},
 		{"failing.example", "fail", "2026-11-29 00:00:00", "2026-11-30 00:00:00", "connect"},

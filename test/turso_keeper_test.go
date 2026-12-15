@@ -7,7 +7,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func keeper_attach_ms(t *testing.T) float64 {
+func Keeper_attach_ms(t *testing.T) float64 {
 	t.Helper()
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -24,7 +24,7 @@ func Test_keeper_turso_start_stop_idempotent(t *testing.T) {
 	if !tool.Turso_platform_supported() {
 		t.Skip("turso unsupported platform")
 	}
-	audit_setup(t, "turso")
+	Audit_setup(t, "turso")
 	tool.Stop_keeper()
 
 	if err := tool.Start_keeper(); err != nil {
@@ -34,7 +34,7 @@ func Test_keeper_turso_start_stop_idempotent(t *testing.T) {
 		t.Fatalf("keeper start x2: %v", err)
 	}
 
-	warm := keeper_attach_ms(t)
+	warm := Keeper_attach_ms(t)
 	if warm > 10 {
 		t.Errorf("attach after Start_keeper = %.2fms, want warm (<10ms) - held connection not warmed", warm)
 	}
@@ -50,7 +50,7 @@ func Test_keeper_turso_start_stop_idempotent(t *testing.T) {
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("keeper re-start: %v", err)
 	}
-	if warm2 := keeper_attach_ms(t); warm2 > 10 {
+	if warm2 := Keeper_attach_ms(t); warm2 > 10 {
 		t.Errorf("attach after re-arm = %.2fms, want warm", warm2)
 	}
 	tool.Stop_keeper()
@@ -75,7 +75,7 @@ func Test_keeper_turso_rebind_on_type_change(t *testing.T) {
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("turso keeper start (rebind): %v", err)
 	}
-	if warm := keeper_attach_ms(t); warm > 10 {
+	if warm := Keeper_attach_ms(t); warm > 10 {
 		t.Errorf("attach after type-change rebind = %.2fms, want warm (<10ms) - keeper likely no-op'd on same path", warm)
 	}
 	tool.Stop_keeper()
@@ -85,10 +85,10 @@ func Test_keeper_turso_off_baseline(t *testing.T) {
 	if !tool.Turso_platform_supported() {
 		t.Skip("turso unsupported platform")
 	}
-	audit_setup(t, "turso")
+	Audit_setup(t, "turso")
 	tool.Stop_keeper()
 
-	cold := keeper_attach_ms(t)
+	cold := Keeper_attach_ms(t)
 	t.Logf("turso keeper OFF cold attach=%.2fms", cold)
 	if cold < 10 {
 		t.Logf("note: cold attach was fast (%.2fms) - instance may still be warm from audit_setup; informational only", cold)
@@ -96,7 +96,7 @@ func Test_keeper_turso_off_baseline(t *testing.T) {
 }
 
 func Test_keeper_sqlite_sanity(t *testing.T) {
-	audit_setup(t, "sqlite")
+	Audit_setup(t, "sqlite")
 
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("sqlite keeper start: %v", err)

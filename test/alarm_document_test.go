@@ -68,7 +68,7 @@ func Setup_alarm_document_db(t *testing.T) *sql.DB {
 	return db
 }
 
-func alarm_document_config(ip string) tool.Config {
+func Alarm_document_config(ip string) tool.Config {
 	return tool.Config{IP: ip, Session: &emptySession{}}
 }
 
@@ -110,7 +110,7 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 	db := Setup_alarm_document_db(t)
 	defer tool.DB_close(db)
 
-	config := alarm_document_config(alarm_document_admin_ip)
+	config := Alarm_document_config(alarm_document_admin_ip)
 
 	result := route.Api_alarm_document_preview(config, "DocA", "<b>hello</b>", "all", 0)
 	if result.Response != tool.Api_status("ok") {
@@ -154,7 +154,7 @@ func Test_Api_alarm_document_preview_and_limits(t *testing.T) {
 		t.Fatalf("over-cap count = %v, want 4", result.Count)
 	}
 
-	if got := route.Api_alarm_document_preview(alarm_document_config("1.2.3.4"), "DocA", "x", "all", 0).Response; got != tool.Api_status("require auth") {
+	if got := route.Api_alarm_document_preview(Alarm_document_config("1.2.3.4"), "DocA", "x", "all", 0).Response; got != tool.Api_status("require auth") {
 		t.Fatalf("non-admin response = %v", got)
 	}
 }
@@ -198,7 +198,7 @@ func Test_Api_alarm_document_send_async(t *testing.T) {
 
 	tool.Start_alarm_document_worker()
 
-	config := alarm_document_config(alarm_document_admin_ip)
+	config := Alarm_document_config(alarm_document_admin_ip)
 	result := route.Api_alarm_document_send(config, "DocA", "<b>async</b>", "all", 0)
 	if result.Response != tool.Api_status("ok") {
 		t.Fatalf("send response = %v", result.Response)
@@ -207,10 +207,10 @@ func Test_Api_alarm_document_send_async(t *testing.T) {
 		t.Fatalf("send count = %v, want 4", result.Count)
 	}
 
-	wait_alarm_document_notices(t, db, []string{"Alice", "Bob", "Carol", "SettingUser"}, "DocA", "<b>async</b>")
+	Wait_alarm_document_notices(t, db, []string{"Alice", "Bob", "Carol", "SettingUser"}, "DocA", "<b>async</b>")
 
 	for _, name := range []string{"203.0.113.7", "NoPwUser", "HiddenUser", alarm_document_admin_ip} {
-		if count := alarm_document_notice_count(t, db, name); count != 0 {
+		if count := Alarm_document_notice_count(t, db, name); count != 0 {
 			t.Fatalf("%s received %d notices, want 0", name, count)
 		}
 	}
@@ -230,13 +230,13 @@ func Test_Api_alarm_document_send_deleted_document(t *testing.T) {
 
 	tool.Start_alarm_document_worker()
 
-	config := alarm_document_config(alarm_document_admin_ip)
+	config := Alarm_document_config(alarm_document_admin_ip)
 	result := route.Api_alarm_document_send(config, "DeletedDoc", "deleted notice", "all", 0)
 	if result.Response != tool.Api_status("ok") {
 		t.Fatalf("deleted doc send response = %v", result.Response)
 	}
 
-	wait_alarm_document_notices(t, db, []string{"Alice"}, "DeletedDoc", "deleted notice")
+	Wait_alarm_document_notices(t, db, []string{"Alice"}, "DeletedDoc", "deleted notice")
 }
 
 func Test_View_alarm_document_flow(t *testing.T) {
@@ -245,7 +245,7 @@ func Test_View_alarm_document_flow(t *testing.T) {
 
 	tool.Start_alarm_document_worker()
 
-	config := alarm_document_config(alarm_document_admin_ip)
+	config := Alarm_document_config(alarm_document_admin_ip)
 
 	output := route.View_alarm_document(config, "", nil)
 	if !strings.Contains(output, `name="doc_name"`) {
@@ -268,9 +268,9 @@ func Test_View_alarm_document_flow(t *testing.T) {
 	if !strings.Contains(output, tool.Get_language(db, "alarm_send_queued", true)) {
 		t.Fatal("queued message is missing")
 	}
-	wait_alarm_document_notices(t, db, []string{"Alice", "Bob", "Carol", "SettingUser"}, "DocA", "<b>view</b>")
+	Wait_alarm_document_notices(t, db, []string{"Alice", "Bob", "Carol", "SettingUser"}, "DocA", "<b>view</b>")
 
-	output = route.View_alarm_document(alarm_document_config("1.2.3.4"), "DocA", nil)
+	output = route.View_alarm_document(Alarm_document_config("1.2.3.4"), "DocA", nil)
 	if !strings.Contains(output, tool.Get_language(db, "authority_error", true)) {
 		t.Fatal("non-admin did not get an authorization error")
 	}
@@ -283,13 +283,13 @@ func Test_View_w_document_alarm_menu(t *testing.T) {
 	context, _ := gin.CreateTestContext(httptest.NewRecorder())
 	context.Request = httptest.NewRequest(http.MethodGet, "/w/DocA", nil)
 
-	output, _ := route.View_w(context, alarm_document_config(alarm_document_admin_ip), "DocA", "")
+	output, _ := route.View_w(context, Alarm_document_config(alarm_document_admin_ip), "DocA", "")
 	if !strings.Contains(output, "/alarm_document/DocA") {
 		t.Fatal("document menu does not link to the contributor notification form")
 	}
 }
 
-func alarm_document_notice_count(t *testing.T, db *sql.DB, name string) int {
+func Alarm_document_notice_count(t *testing.T, db *sql.DB, name string) int {
 	t.Helper()
 	count := 0
 	if err := db.QueryRow("select count(*) from user_notice where name = ?", name).Scan(&count); err != nil {
@@ -298,7 +298,7 @@ func alarm_document_notice_count(t *testing.T, db *sql.DB, name string) int {
 	return count
 }
 
-func wait_alarm_document_notices(t *testing.T, db *sql.DB, names []string, doc_name string, message string) {
+func Wait_alarm_document_notices(t *testing.T, db *sql.DB, names []string, doc_name string, message string) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {

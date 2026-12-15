@@ -18,7 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func file_db_storage_setup(t *testing.T) *sql.DB {
+func File_db_storage_setup(t *testing.T) *sql.DB {
 	t.Helper()
 
 	db_dir := filepath.Join(t.TempDir(), "db")
@@ -53,7 +53,7 @@ func file_db_storage_setup(t *testing.T) *sql.DB {
 	return db
 }
 
-func file_db_storage_upload(t *testing.T, ip string, file_name string, data []byte, replace bool) (route.Api_file_upload_result, *tool.Api_error) {
+func File_db_storage_upload(t *testing.T, ip string, file_name string, data []byte, replace bool) (route.Api_file_upload_result, *tool.Api_error) {
 	t.Helper()
 
 	return route.Api_file_upload_post_reader(
@@ -70,7 +70,7 @@ func file_db_storage_upload(t *testing.T, ip string, file_name string, data []by
 	)
 }
 
-func file_db_storage_count(t *testing.T, db *sql.DB, doc_name string) int {
+func File_db_storage_count(t *testing.T, db *sql.DB, doc_name string) int {
 	t.Helper()
 
 	count := 0
@@ -81,7 +81,7 @@ func file_db_storage_count(t *testing.T, db *sql.DB, doc_name string) int {
 	return count
 }
 
-func file_db_storage_read(t *testing.T, db *sql.DB, doc_name string) []byte {
+func File_db_storage_read(t *testing.T, db *sql.DB, doc_name string) []byte {
 	t.Helper()
 
 	reader, err := tool.File_blob_open(db, doc_name)
@@ -99,12 +99,12 @@ func file_db_storage_read(t *testing.T, db *sql.DB, doc_name string) []byte {
 }
 
 func Test_file_db_storage_roundtrip(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	doc_name := "file:Photo.png"
 	payload := []byte("database backed file bytes")
 
-	result, api_err := file_db_storage_upload(t, "owner_ip", "Photo", payload, false)
+	result, api_err := File_db_storage_upload(t, "owner_ip", "Photo", payload, false)
 	if api_err != nil {
 		t.Fatalf("upload error = %v, want ok", api_err)
 	}
@@ -112,10 +112,10 @@ func Test_file_db_storage_roundtrip(t *testing.T) {
 		t.Fatalf("upload data = %q, want %q", result.Doc_name, doc_name)
 	}
 
-	if got := file_db_storage_read(t, db, doc_name); !bytes.Equal(got, payload) {
+	if got := File_db_storage_read(t, db, doc_name); !bytes.Equal(got, payload) {
 		t.Fatalf("stored bytes = %q, want %q", got, payload)
 	}
-	if got := file_db_storage_count(t, db, doc_name); got != 1 {
+	if got := File_db_storage_count(t, db, doc_name); got != 1 {
 		t.Fatalf("chunk rows = %d, want 1", got)
 	}
 
@@ -141,7 +141,7 @@ func Test_file_db_storage_roundtrip(t *testing.T) {
 }
 
 func Test_file_db_storage_chunk_and_seek(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('upload','8','')"); err != nil {
 		t.Fatalf("seed upload limit: %v", err)
@@ -153,15 +153,15 @@ func Test_file_db_storage_chunk_and_seek(t *testing.T) {
 		payload[index] = byte(index % 251)
 	}
 
-	_, api_err := file_db_storage_upload(t, "owner_ip", "Big", payload, false)
+	_, api_err := File_db_storage_upload(t, "owner_ip", "Big", payload, false)
 	if api_err != nil {
 		t.Fatalf("upload error = %v, want ok", api_err)
 	}
 
-	if got := file_db_storage_count(t, db, doc_name); got != 3 {
+	if got := File_db_storage_count(t, db, doc_name); got != 3 {
 		t.Fatalf("chunk rows = %d, want 3", got)
 	}
-	if got := file_db_storage_read(t, db, doc_name); !bytes.Equal(got, payload) {
+	if got := File_db_storage_read(t, db, doc_name); !bytes.Equal(got, payload) {
 		t.Fatalf("stored bytes differ at chunk boundaries")
 	}
 
@@ -193,11 +193,11 @@ func Test_file_db_storage_chunk_and_seek(t *testing.T) {
 }
 
 func Test_file_db_storage_serve_content_range(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	doc_name := "file:Range.png"
 	payload := []byte("0123456789abcdefghij")
-	_, api_err := file_db_storage_upload(t, "owner_ip", "Range", payload, false)
+	_, api_err := File_db_storage_upload(t, "owner_ip", "Range", payload, false)
 	if api_err != nil {
 		t.Fatalf("upload error = %v, want ok", api_err)
 	}
@@ -233,10 +233,10 @@ func Test_file_db_storage_serve_content_range(t *testing.T) {
 }
 
 func Test_file_db_storage_replace_rename_delete(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	doc_name := "file:Logo.png"
-	if _, api_err := file_db_storage_upload(t, "owner_ip", "Logo", []byte("first-bytes"), false); api_err != nil {
+	if _, api_err := File_db_storage_upload(t, "owner_ip", "Logo", []byte("first-bytes"), false); api_err != nil {
 		t.Fatalf("initial upload failed")
 	}
 
@@ -247,14 +247,14 @@ func Test_file_db_storage_replace_rename_delete(t *testing.T) {
 	first_etag := first_reader.Etag()
 	_ = first_reader.Close()
 
-	_, api_err := file_db_storage_upload(t, "owner_ip", "Logo", []byte("second-bytes"), true)
+	_, api_err := File_db_storage_upload(t, "owner_ip", "Logo", []byte("second-bytes"), true)
 	if api_err != nil {
 		t.Fatalf("replace error = %v, want ok", api_err)
 	}
-	if got := file_db_storage_read(t, db, doc_name); !bytes.Equal(got, []byte("second-bytes")) {
+	if got := File_db_storage_read(t, db, doc_name); !bytes.Equal(got, []byte("second-bytes")) {
 		t.Fatalf("replace stored bytes = %q", got)
 	}
-	if got := file_db_storage_count(t, db, doc_name); got != 1 {
+	if got := File_db_storage_count(t, db, doc_name); got != 1 {
 		t.Fatalf("replace chunk rows = %d, want 1", got)
 	}
 
@@ -275,10 +275,10 @@ func Test_file_db_storage_replace_rename_delete(t *testing.T) {
 		t.Fatalf("rename error = %v, want ok", rename_err)
 	}
 	new_doc_name := "file:Logo2.png"
-	if got := file_db_storage_read(t, db, new_doc_name); !bytes.Equal(got, []byte("second-bytes")) {
+	if got := File_db_storage_read(t, db, new_doc_name); !bytes.Equal(got, []byte("second-bytes")) {
 		t.Fatalf("renamed blob bytes = %q", got)
 	}
-	if got := file_db_storage_count(t, db, doc_name); got != 0 {
+	if got := File_db_storage_count(t, db, doc_name); got != 0 {
 		t.Fatalf("old doc blob rows = %d, want 0", got)
 	}
 
@@ -286,51 +286,51 @@ func Test_file_db_storage_replace_rename_delete(t *testing.T) {
 	if delete_err != nil {
 		t.Fatalf("delete error = %v, want ok", delete_err)
 	}
-	if got := file_db_storage_count(t, db, new_doc_name); got != 0 {
+	if got := File_db_storage_count(t, db, new_doc_name); got != 0 {
 		t.Fatalf("deleted blob rows = %d, want 0", got)
 	}
 }
 
 func Test_file_db_storage_rejects_oversize_and_empty(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('upload','1','')"); err != nil {
 		t.Fatalf("seed upload limit: %v", err)
 	}
 
 	oversize := make([]byte, 1000*1000+1)
-	result, api_err := file_db_storage_upload(t, "owner_ip", "Oversize", oversize, false)
+	result, api_err := File_db_storage_upload(t, "owner_ip", "Oversize", oversize, false)
 	if api_err == nil || api_err.Code != "file too large" {
 		t.Fatalf("oversize result = %v, want file too large", result)
 	}
-	if got := file_db_storage_count(t, db, "file:Oversize.png"); got != 0 {
+	if got := File_db_storage_count(t, db, "file:Oversize.png"); got != 0 {
 		t.Fatalf("oversize chunk rows = %d, want 0 (rolled back)", got)
 	}
 
-	empty_result, empty_result_err := file_db_storage_upload(t, "owner_ip", "Empty", []byte{}, false)
+	empty_result, empty_result_err := File_db_storage_upload(t, "owner_ip", "Empty", []byte{}, false)
 	if empty_result_err == nil || empty_result_err.Code != "invalid data" {
 		t.Fatalf("empty result = %v, want invalid data", empty_result)
 	}
 }
 
 func Test_file_db_storage_requires_upload_permission(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	if _, err := db.Exec("delete from alist where name = 'ip' and acl = 'upload'"); err != nil {
 		t.Fatalf("remove upload permission: %v", err)
 	}
 
-	_, api_err := file_db_storage_upload(t, "1.2.3.4", "Anon", []byte("bytes"), false)
+	_, api_err := File_db_storage_upload(t, "1.2.3.4", "Anon", []byte("bytes"), false)
 	if api_err == nil || api_err.Status != tool.Api_status_require_auth {
 		t.Fatalf("anonymous upload error = %v, want require auth", api_err)
 	}
-	if got := file_db_storage_count(t, db, "file:Anon.png"); got != 0 {
+	if got := File_db_storage_count(t, db, "file:Anon.png"); got != 0 {
 		t.Fatalf("anonymous upload wrote %d chunk rows", got)
 	}
 }
 
 func Test_file_db_storage_reads_legacy_local_files(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	local_dir := filepath.Join(t.TempDir(), "images")
 	if err := os.MkdirAll(local_dir, 0o755); err != nil {
@@ -357,13 +357,13 @@ func Test_file_db_storage_reads_legacy_local_files(t *testing.T) {
 	if page := route.View_w_file_data(db, "file:Legacy.png"); page == "" {
 		t.Fatal("file page is empty for legacy local file")
 	}
-	if got := file_db_storage_count(t, db, "file:Legacy.png"); got != 0 {
+	if got := File_db_storage_count(t, db, "file:Legacy.png"); got != 0 {
 		t.Fatalf("legacy file unexpectedly has %d blob rows", got)
 	}
 }
 
 func Test_file_db_storage_allows_files_over_16mb(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	if _, err := db.Exec("insert into other (name, data, coverage) values ('upload','20','')"); err != nil {
 		t.Fatalf("seed upload limit: %v", err)
@@ -375,22 +375,22 @@ func Test_file_db_storage_allows_files_over_16mb(t *testing.T) {
 		payload[index] = byte(index % 253)
 	}
 
-	_, api_err := file_db_storage_upload(t, "owner_ip", "Huge", payload, false)
+	_, api_err := File_db_storage_upload(t, "owner_ip", "Huge", payload, false)
 	if api_err != nil {
 		t.Fatalf("large upload error = %v, want ok", api_err)
 	}
 
 	want_chunks := (len(payload) + tool.File_blob_chunk_size - 1) / tool.File_blob_chunk_size
-	if got := file_db_storage_count(t, db, doc_name); got != want_chunks {
+	if got := File_db_storage_count(t, db, doc_name); got != want_chunks {
 		t.Fatalf("chunk rows = %d, want %d", got, want_chunks)
 	}
-	if got := file_db_storage_read(t, db, doc_name); !bytes.Equal(got, payload) {
+	if got := File_db_storage_read(t, db, doc_name); !bytes.Equal(got, payload) {
 		t.Fatalf("large file bytes differ")
 	}
 }
 
 func Test_file_first_init_defaults_to_db_storage(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 
 	if got := tool.Get_file_storage_type(db); got != "local" {
 		t.Fatalf("initial storage type = %q, want local before First_init", got)
@@ -411,10 +411,10 @@ func Test_file_first_init_defaults_to_db_storage(t *testing.T) {
 }
 
 func Test_file_db_storage_local_mode_reads_db_blobs(t *testing.T) {
-	db := file_db_storage_setup(t)
+	db := File_db_storage_setup(t)
 
 	payload := []byte("db-backed-bytes")
-	if _, api_err := file_db_storage_upload(t, "owner_ip", "Switch", payload, false); api_err != nil {
+	if _, api_err := File_db_storage_upload(t, "owner_ip", "Switch", payload, false); api_err != nil {
 		t.Fatal("upload failed")
 	}
 

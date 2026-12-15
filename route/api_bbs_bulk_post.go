@@ -206,7 +206,7 @@ func Bbs_bulk_set_value(tx *sql.Tx, set_id string, code string, name string, val
 
 func Bbs_bulk_assign_move_codes_tx(tx *sql.Tx, options Bbs_bulk_options, rows []Bbs_bulk_row) {
 	last_code := "0"
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		tx,
 		"select set_code from bbs_data where set_id = ? and set_name = 'title' order by set_code + 0 desc limit 1",
 		[]any{&last_code},
@@ -277,7 +277,7 @@ func Bbs_ensure_boards_exist(tx *sql.Tx, boards []string) error {
 			continue
 		}
 		var name string
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			tx,
 			"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 			[]any{&name},
@@ -331,7 +331,7 @@ func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row)
 	if row.Document != "" {
 		conflict := false
 		value := ""
-		if tool.QueryRow_DB(
+		if tool.Query_row_DB(
 			tx,
 			"select set_data from bbs_data where set_id = ? and set_name = 'document' and set_data = ? and set_code != ?",
 			[]any{&value}, options.Move_to, row.Document, row.Move_code,
@@ -350,7 +350,7 @@ func Bbs_bulk_move_apply(tx *sql.Tx, options Bbs_bulk_options, row Bbs_bulk_row)
 
 	if row.Prefix != "" && row.Prefix != bbs_bulk_closed_prefix {
 		allowed := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			tx,
 			"select set_data from bbs_set where set_id = ? and set_name = 'bbs_prefix'",
 			[]any{&allowed},

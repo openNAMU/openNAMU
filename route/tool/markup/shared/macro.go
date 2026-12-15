@@ -57,7 +57,7 @@ func Namumark_middle_style(value string) string {
 	value = tool.HTML_unescape(value)
 	lower_value := strings.ToLower(value)
 
-	if namumark_style_value_unsafe(lower_value, false) || strings.Contains(lower_value, "url(") ||
+	if Namumark_style_value_unsafe(lower_value, false) || strings.Contains(lower_value, "url(") ||
 		strings.Contains(lower_value, "position") || strings.ContainsAny(value, "<>") {
 		return ""
 	}

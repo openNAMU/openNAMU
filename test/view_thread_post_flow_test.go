@@ -9,9 +9,9 @@ import (
 )
 
 func Test_view_thread_post_flow(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
-	bbsSlowBoardSeed(db, t, "-1", 0)
+	Bbs_slow_board_seed(db, t, "-1", 0)
 
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	new_topic_values := url.Values{

@@ -16,7 +16,7 @@ func Test_Api_bbs_search_fallback_preserves_board_acl_filter(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			for _, row := range []struct {
 				name string
 				acl  string

@@ -53,14 +53,14 @@ func Wiki_access_middleware() gin.HandlerFunc {
 		db := tool.DB_connect()
 		defer tool.DB_close(db)
 		password_need := ""
-		tool.QueryRow_DB(db, "select data from other where name = 'wiki_access_password_need'", []any{&password_need})
+		tool.Query_row_DB(db, "select data from other where name = 'wiki_access_password_need'", []any{&password_need})
 		if password_need == "" {
 			c.Next()
 			return
 		}
 
 		password := ""
-		tool.QueryRow_DB(db, "select data from other where name = 'wiki_access_password'", []any{&password})
+		tool.Query_row_DB(db, "select data from other where name = 'wiki_access_password'", []any{&password})
 		if password == "" {
 			c.Next()
 			return

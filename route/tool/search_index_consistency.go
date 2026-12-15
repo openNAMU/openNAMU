@@ -593,7 +593,7 @@ func Search_index_consistency_new_state(phase string, database_identity string, 
 }
 
 func Search_index_consistency_signature(index_directory string, version_file string, expected_version string, generation uint64) (string, error) {
-	version_valid, err := search_index_version_matches(version_file, expected_version)
+	version_valid, err := Search_index_version_matches(version_file, expected_version)
 	if err != nil {
 		return "", err
 	}
@@ -625,7 +625,7 @@ func Search_index_consistency_database_identity() string {
 	db_set := Get_DB_set()
 	identity := []string{db_set["db_type"], db_set["db_name"]}
 	if db_set["db_type"] == "mysql" {
-		mysql_set := Get_DB_set_MySQL(db_set)
+		mysql_set := Get_DB_set_mysql(db_set)
 		identity = append(identity, mysql_set["db_mysql_host"], mysql_set["db_mysql_port"])
 	}
 	return Search_index_content_fingerprint(identity...)

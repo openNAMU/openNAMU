@@ -18,10 +18,10 @@ func Namumark_ast_translate(db *sql.DB, doc_name string, data string, render_typ
 		parameter = map[string]any{}
 	}
 	data = shared.Namumark_render_parameter_data(strings.ReplaceAll(data, "\r\n", "\n"), parameter)
-	return namu_ast_translate_inner(db, doc_name, data, render_type, parameter, requester, 0, map[string]int{}, seed)
+	return Namu_ast_translate_inner(db, doc_name, data, render_type, parameter, requester, 0, map[string]int{}, seed)
 }
 
-func namu_ast_category_heading_tail(blocks []namu_node) bool {
+func Namu_ast_category_heading_tail(blocks []namu_node) bool {
 	heading_seen := false
 	var last namu_node
 	for _, block := range blocks {
@@ -45,7 +45,7 @@ func namu_ast_category_heading_tail(blocks []namu_node) bool {
 
 const namu_ast_page_name_key = "__opennamu_page_name"
 
-func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int, seed string) string {
+func Namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int, seed string) string {
 	limited_render := render_type == "thread" || render_type == "bbs"
 	category_trailing := false
 	category_trailing_newline := false
@@ -158,7 +158,7 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 		}
 	}
 
-	data = namu_ast_expand_includes(db, doc_name, data, render_type, parameter, requester, depth, counts)
+	data = Namu_ast_expand_includes(db, doc_name, data, render_type, parameter, requester, depth, counts)
 	if strings.TrimSpace(data) == "" && data != "" {
 		return shared.Namumark_html_escape(data)
 	}
@@ -172,13 +172,13 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 		parameter:   parameter,
 	}
 
-	document := class.parse_document(data)
+	document := class.Parse_document(data)
 
-	category_heading_tail := namu_ast_category_heading_tail(document.blocks)
-	source := redirect_prefix + document.namu_source(class)
+	category_heading_tail := Namu_ast_category_heading_tail(document.blocks)
+	source := redirect_prefix + document.Namu_source(class)
 	if len(class.categories) > 0 && render_type != "include" && render_type != "inter" && !limited_render {
 		separator := `<hr class="main_hr">`
-		if class.get_render_setting("main_css_category_set") == "bottom" {
+		if class.Get_render_setting("main_css_category_set") == "bottom" {
 			separator = `<hr>`
 		}
 		category_title := "category"
@@ -222,7 +222,7 @@ func namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 		}
 	}
 	if render_type != "include" && render_type != "inter" && !limited_render {
-		if block := class.footnote_block_html(); block != "" {
+		if block := class.Footnote_block_html(); block != "" {
 			source = strings.TrimSuffix(source, "\n")
 			source += shared.Macromark_late_block_start + block + shared.Macromark_late_block_end
 		}
@@ -305,14 +305,14 @@ func Render_namumark_with_requester(
 
 var namu_ast_include_regex = regexp.MustCompile(`(?i)\[include\(([^\n]*?)\)\]`)
 
-func namu_ast_literal_mask(data string) []bool {
+func Namu_ast_literal_mask(data string) []bool {
 	mask := make([]bool, len(data))
 	for index := 0; index+3 <= len(data); index++ {
 		if !strings.HasPrefix(data[index:], "{{{") || strings.HasPrefix(data[index+3:], "#!") {
 			continue
 		}
 
-		if namu_ast_is_style_middle(data[index:]) {
+		if Namu_ast_is_style_middle(data[index:]) {
 			continue
 		}
 		depth := 1
@@ -346,7 +346,7 @@ func namu_ast_literal_mask(data string) []bool {
 
 var Namumark_include_render_hook func(db *sql.DB, doc_name string, requester string, actual string, parameter map[string]any, depth int, counts map[string]int) (string, bool)
 
-func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int) string {
+func Namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int) string {
 	if depth >= 8 || db == nil {
 		return data
 	}
@@ -356,7 +356,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 	}
 	limited_render := render_type == "thread" || render_type == "bbs"
 
-	literal_mask := namu_ast_literal_mask(data)
+	literal_mask := Namu_ast_literal_mask(data)
 	expand := func(match string) string {
 		inner := match[len("[include(") : len(match)-len(")]")]
 		inner = strings.TrimSuffix(inner, "\n")
@@ -425,7 +425,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 			return ""
 		}
 		include_data := ""
-		tool.QueryRow_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
+		tool.Query_row_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
 
 		child_parameter := map[string]any{}
 		for key, value := range parameter {
@@ -441,7 +441,7 @@ func namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 				return "\x02" + region + "\x03"
 			}
 		}
-		child_source := namu_ast_translate_inner(
+		child_source := Namu_ast_translate_inner(
 			db, actual,
 			shared.Namumark_render_parameter_data(include_data, child_parameter),
 			"include", child_parameter, requester, depth+1, counts, include_data,

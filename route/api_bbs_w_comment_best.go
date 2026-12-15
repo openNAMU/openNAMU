@@ -128,7 +128,7 @@ func Bbs_comment_page_for_code(db *sql.DB, set_id string, set_code string, comme
 		}
 
 		var ambiguous_code string
-		if tool.QueryRow_DB(
+		if tool.Query_row_DB(
 			db,
 			"select comment_node.set_code from bbs_data comment_node where "+Bbs_comment_node_name_sql("comment_node")+" and comment_node.set_id = ? and comment_node.set_code + 0 = ? and comment_node.set_code <> ? limit 1",
 			[]any{&ambiguous_code},
@@ -140,7 +140,7 @@ func Bbs_comment_page_for_code(db *sql.DB, set_id string, set_code string, comme
 		}
 
 		comment_set_code := ""
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			db,
 			"select comment_node.set_code from bbs_data comment_node where "+Bbs_comment_node_name_sql("comment_node")+" and comment_node.set_id = ? and comment_node.set_code = ?",
 			[]any{&comment_set_code},

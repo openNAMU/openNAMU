@@ -15,7 +15,7 @@ type abCounts struct {
 	total, busyPrep, busyScan, other, panic int64
 }
 
-func (c *abCounts) add(r *churnResult) {
+func (c *abCounts) Add(r *churnResult) {
 	c.total += r.total
 	c.busyPrep += r.busyPrep
 	c.busyScan += r.busyScan
@@ -23,10 +23,10 @@ func (c *abCounts) add(r *churnResult) {
 	c.panic += r.panic
 }
 
-func runABChurn(t *testing.T, mode bool, writerShare int, authMode bool, iters int) *churnResult {
-	_, _ = setup_busy_env(t)
+func Run_abchurn(t *testing.T, mode bool, writerShare int, authMode bool, iters int) *churnResult {
+	_, _ = Setup_busy_env(t)
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	tool.DB_close(seedDB)
 
 	var stopKeeper func()
@@ -46,32 +46,32 @@ func runABChurn(t *testing.T, mode bool, writerShare int, authMode bool, iters i
 		}
 	}()
 
-	return runChurn(t, 16, iters, writerShare, authMode)
+	return Run_churn(t, 16, iters, writerShare, authMode)
 }
 
-func heavyAB(t *testing.T, workers, iters, repeats, writerShare int, authMode bool) (abCounts, abCounts) {
+func Heavy_ab(t *testing.T, workers, iters, repeats, writerShare int, authMode bool) (abCounts, abCounts) {
 	var base, patch abCounts
 	for rep := 1; rep <= repeats; rep++ {
-		base.add(runABChurn(t, false, writerShare, authMode, iters))
-		patch.add(runABChurn(t, true, writerShare, authMode, iters))
+		base.Add(Run_abchurn(t, false, writerShare, authMode, iters))
+		patch.Add(Run_abchurn(t, true, writerShare, authMode, iters))
 	}
 	return base, patch
 }
 
-func logAB(t *testing.T, label string, base, patch abCounts) {
+func Log_ab(t *testing.T, label string, base, patch abCounts) {
 	t.Logf("%s baseline: total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
 		label, base.total, base.busyPrep, base.busyScan, base.other, base.panic)
 	t.Logf("%s patched : total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
 		label, patch.total, patch.busyPrep, patch.busyScan, patch.other, patch.panic)
 }
 
-func keeper_ab_read_churn_once(t *testing.T, rep int) {
+func Keeper_ab_read_churn_once(t *testing.T, rep int) {
 	t.Helper()
 	const iters = 300
 	var base, patch abCounts
 	start := time.Now()
-	base.add(runABChurn(t, false, 0, false, iters))
-	patch.add(runABChurn(t, true, 0, false, iters))
+	base.Add(Run_abchurn(t, false, 0, false, iters))
+	patch.Add(Run_abchurn(t, true, 0, false, iters))
 	elapsed := time.Since(start)
 	t.Logf("read-churn A/B rep=%d elapsed=%s iters=%d", rep, elapsed, iters)
 	t.Logf("  baseline: total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
@@ -90,17 +90,17 @@ func keeper_ab_read_churn_once(t *testing.T, rep int) {
 	}
 }
 
-func Test_keeper_ab_read_churn_1(t *testing.T) { keeper_ab_read_churn_once(t, 1) }
-func Test_keeper_ab_read_churn_2(t *testing.T) { keeper_ab_read_churn_once(t, 2) }
-func Test_keeper_ab_read_churn_3(t *testing.T) { keeper_ab_read_churn_once(t, 3) }
+func Test_keeper_ab_read_churn_1(t *testing.T) { Keeper_ab_read_churn_once(t, 1) }
+func Test_keeper_ab_read_churn_2(t *testing.T) { Keeper_ab_read_churn_once(t, 2) }
+func Test_keeper_ab_read_churn_3(t *testing.T) { Keeper_ab_read_churn_once(t, 3) }
 
-func keeper_ab_auth_churn_once(t *testing.T, rep int) {
+func Keeper_ab_auth_churn_once(t *testing.T, rep int) {
 	t.Helper()
 	const iters = 200
 	var base, patch abCounts
 	start := time.Now()
-	base.add(runABChurn(t, false, 0, true, iters))
-	patch.add(runABChurn(t, true, 0, true, iters))
+	base.Add(Run_abchurn(t, false, 0, true, iters))
+	patch.Add(Run_abchurn(t, true, 0, true, iters))
 	elapsed := time.Since(start)
 	t.Logf("auth-churn A/B rep=%d elapsed=%s iters=%d", rep, elapsed, iters)
 	t.Logf("  baseline: total=%d busy@prepare=%d busy@scan=%d other=%d panic=%d",
@@ -119,12 +119,12 @@ func keeper_ab_auth_churn_once(t *testing.T, rep int) {
 	}
 }
 
-func Test_keeper_ab_auth_churn_1(t *testing.T) { keeper_ab_auth_churn_once(t, 1) }
-func Test_keeper_ab_auth_churn_2(t *testing.T) { keeper_ab_auth_churn_once(t, 2) }
-func Test_keeper_ab_auth_churn_3(t *testing.T) { keeper_ab_auth_churn_once(t, 3) }
+func Test_keeper_ab_auth_churn_1(t *testing.T) { Keeper_ab_auth_churn_once(t, 1) }
+func Test_keeper_ab_auth_churn_2(t *testing.T) { Keeper_ab_auth_churn_once(t, 2) }
+func Test_keeper_ab_auth_churn_3(t *testing.T) { Keeper_ab_auth_churn_once(t, 3) }
 
 func Test_keeper_pragmas(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("keeper start: %v", err)
 	}
@@ -149,9 +149,9 @@ func Test_keeper_pragmas(t *testing.T) {
 }
 
 func Test_keeper_read_parallelism(t *testing.T) {
-	_, _ = setup_busy_env(t)
+	_, _ = Setup_busy_env(t)
 	seedDB := tool.DB_connect()
-	seed_auth(seedDB, t)
+	Seed_auth(seedDB, t)
 	if _, err := seedDB.Exec("insert into data (title) values ('Para')"); err != nil {
 		tool.DB_close(seedDB)
 		t.Fatalf("seed para: %v", err)

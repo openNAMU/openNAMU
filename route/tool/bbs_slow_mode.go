@@ -14,7 +14,7 @@ const Bbs_post_creation_time_name = "creation_date"
 
 var BbsSlowModeError = errors.New("bbs slow mode")
 
-func bbs_parse_last_write(raw string) (int64, bool) {
+func Bbs_parse_last_write(raw string) (int64, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return 0, false
@@ -30,7 +30,7 @@ func Bbs_slow_remaining_at(last string, interval int, now time.Time) int {
 	if interval <= 0 || strings.TrimSpace(last) == "" {
 		return 0
 	}
-	lastUnix, ok := bbs_parse_last_write(last)
+	lastUnix, ok := Bbs_parse_last_write(last)
 	if !ok {
 		return 0
 	}

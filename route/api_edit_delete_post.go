@@ -23,7 +23,7 @@ func Api_edit_delete_post(config tool.Config, doc_name string, send string, agre
 	defer backlink_mutex.Unlock()
 
 	var raw_data string
-	exist := tool.QueryRow_DB(
+	exist := tool.Query_row_DB(
 		db,
 		"select data from data where title = ?",
 		[]any{&raw_data},

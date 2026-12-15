@@ -23,7 +23,7 @@ func Invite_required(db *sql.DB) bool {
 	}
 
 	id := ""
-	return QueryRow_DB(db, "select id from user_set limit 1", []any{&id})
+	return Query_row_DB(db, "select id from user_set limit 1", []any{&id})
 }
 
 func Invite_valid(db DB_runner, invite_hash string) bool {
@@ -33,7 +33,7 @@ func Invite_valid(db DB_runner, invite_hash string) bool {
 	}
 
 	data := ""
-	if !QueryRow_DB(
+	if !Query_row_DB(
 		db,
 		"select data from user_set where id = ? and name = 'invite' limit 1",
 		[]any{&data},

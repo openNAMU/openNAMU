@@ -20,7 +20,7 @@ func Test_Api_add_user_preserves_creation_and_invite_flow(t *testing.T) {
 		t.Fatal("ordinary registration did not store a verifiable password")
 	}
 	var email string
-	if !tool.QueryRow_DB(db, "select data from user_set where id = ? and name = 'email'", []any{&email}, "new_user") {
+	if !tool.Query_row_DB(db, "select data from user_set where id = ? and name = 'email'", []any{&email}, "new_user") {
 		t.Fatal("ordinary registration did not store the email")
 	}
 	if email != "user@example.test" {

@@ -35,7 +35,7 @@ func Api_category_manual_post(config tool.Config, action string, category_name s
 
 	if action == "add" {
 		value := ""
-		if tool.QueryRow_DB(
+		if tool.Query_row_DB(
 			db,
 			"select link from back where link = ? and title = ? and type = 'cat_manual' limit 1",
 			[]any{&value},

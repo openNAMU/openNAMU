@@ -75,17 +75,17 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			const (
 				owner_identity = "203.0.113.42"
 				admin_identity = "203.0.113.43"
 			)
-			grant(t, db, owner_identity, "owner")
-			grant(t, db, admin_identity, "admin")
-			loadSetting(t, db, "load_ip_select", "default")
-			loadSetting(t, db, "trusted_proxies", "127.0.0.1")
+			Grant(t, db, owner_identity, "owner")
+			Grant(t, db, admin_identity, "admin")
+			Load_setting(t, db, "load_ip_select", "default")
+			Load_setting(t, db, "trusted_proxies", "127.0.0.1")
 			tool.Get_ip_select(db)
 			tool.Get_trusted_proxies(db)
 
@@ -206,7 +206,7 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 				{mode: "HTTP_X_FORWARDED_FOR", header: "X-Forwarded-For", client_ip: "198.51.100.88"},
 				{mode: "HTTP_CF_CONNECTING_IP", header: "CF-Connecting-IP", client_ip: "198.51.100.89"},
 			} {
-				loadSetting(t, db, "load_ip_select", mode_case.mode)
+				Load_setting(t, db, "load_ip_select", mode_case.mode)
 				tool.Get_ip_select(db)
 				mode_results := Run_python_wsgi_cases(t, python_path, server_host, server_port, []wsgi_identity_case{{
 					Remote_addr: mode_case.client_ip,
@@ -225,8 +225,8 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 			}
 
 			for _, trusted_proxy_setting := range []string{"", "127.0.0.1,not-an-ip"} {
-				loadSetting(t, db, "load_ip_select", "default")
-				loadSetting(t, db, "trusted_proxies", trusted_proxy_setting)
+				Load_setting(t, db, "load_ip_select", "default")
+				Load_setting(t, db, "trusted_proxies", trusted_proxy_setting)
 				tool.Get_ip_select(db)
 				tool.Get_trusted_proxies(db)
 				fallback_results := Run_python_wsgi_cases(t, python_path, server_host, server_port, []wsgi_identity_case{{
@@ -246,11 +246,11 @@ func Test_SEC04_wsgi_to_go_authorization_identity_boundary(t *testing.T) {
 }
 
 func Test_SEC04_direct_go_client_cannot_spoof_owner_or_admin(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
-	grant(t, db, "203.0.113.42", "owner")
-	grant(t, db, "203.0.113.43", "admin")
-	loadSetting(t, db, "trusted_proxies", "127.0.0.1")
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
+	Grant(t, db, "203.0.113.42", "owner")
+	Grant(t, db, "203.0.113.43", "admin")
+	Load_setting(t, db, "trusted_proxies", "127.0.0.1")
 
 	for _, mode_case := range []struct {
 		mode   string
@@ -260,11 +260,11 @@ func Test_SEC04_direct_go_client_cannot_spoof_owner_or_admin(t *testing.T) {
 		{mode: "HTTP_X_FORWARDED_FOR", header: "X-Forwarded-For"},
 		{mode: "HTTP_CF_CONNECTING_IP", header: "CF-Connecting-IP"},
 	} {
-		loadSetting(t, db, "load_ip_select", mode_case.mode)
+		Load_setting(t, db, "load_ip_select", mode_case.mode)
 		tool.Get_ip_select(db)
 		tool.Get_trusted_proxies(db)
 		for _, spoofed_identity := range []string{"203.0.113.42", "203.0.113.43"} {
-			request_context := ipContext("198.51.100.77:443", map[string]string{mode_case.header: spoofed_identity}, "")
+			request_context := Ip_context("198.51.100.77:443", map[string]string{mode_case.header: spoofed_identity}, "")
 			identity := tool.Get_IP(request_context)
 			if identity != "198.51.100.77" {
 				t.Fatalf("direct untrusted peer in mode %s resolved to %q, want peer IP", mode_case.mode, identity)

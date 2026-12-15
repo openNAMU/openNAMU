@@ -9,7 +9,7 @@ import (
 
 func Challenge_is_complete_tx(db tool.DB_runner, id string, name string) bool {
 	value := ""
-	return tool.QueryRow_DB(db, "select data from user_set where id = ? and name = ? limit 1", []any{&value}, id, name) && value != ""
+	return tool.Query_row_DB(db, "select data from user_set where id = ? and name = ? limit 1", []any{&value}, id, name) && value != ""
 }
 
 func Api_challenge_post(config tool.Config) *tool.Api_error {

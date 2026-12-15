@@ -78,18 +78,18 @@ func Topic_reference_notify(db *sql.DB, config tool.Config, data string, num str
 		target := ""
 		if do_type == "thread" {
 			if reference_id == "0" {
-				tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?", []any{&target}, thread_bbs_id, reference_code)
+				tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?", []any{&target}, thread_bbs_id, reference_code)
 			} else {
-				tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? and set_code = ?", []any{&target}, thread_bbs_id+"-"+reference_code, reference_id)
+				tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? and set_code = ?", []any{&target}, thread_bbs_id+"-"+reference_code, reference_id)
 			}
 		} else if reference_id == "0" {
-			tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?", []any{&target}, set_id, topic_num)
+			tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?", []any{&target}, set_id, topic_num)
 		} else {
 			comment_set_id := set_id + "-" + topic_num
 			if match[2] != "" {
 				comment_set_id = set_id + "-" + match[2]
 			}
-			tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? and set_code = ?", []any{&target}, comment_set_id, reference_id)
+			tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? and set_code = ?", []any{&target}, comment_set_id, reference_id)
 		}
 
 		send(target)
@@ -103,9 +103,9 @@ func Topic_reference_notify(db *sql.DB, config tool.Config, data string, num str
 		}
 
 		target := ""
-		tool.QueryRow_DB(db, "select ip from history where ip = ? limit 1", []any{&target}, match[1])
+		tool.Query_row_DB(db, "select ip from history where ip = ? limit 1", []any{&target}, match[1])
 		if target == "" {
-			tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_data = ? and set_id like '-1-%' limit 1", []any{&target}, match[1])
+			tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'comment_user_id' and set_data = ? and set_id like '-1-%' limit 1", []any{&target}, match[1])
 		}
 		send(target)
 		return value

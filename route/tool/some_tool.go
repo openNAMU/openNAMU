@@ -82,7 +82,7 @@ func Get_month() string {
 
 func Get_ip_select(db *sql.DB) {
 	setting := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "load_ip_select"`,
 		[]any{&setting},
@@ -111,7 +111,7 @@ func Get_IP(c *gin.Context) string {
 
 	mode := strings.TrimSpace(load_ip_select)
 
-	peer, peer_ok := parse_remote_addr(c.Request.RemoteAddr)
+	peer, peer_ok := Parse_remote_addr(c.Request.RemoteAddr)
 
 	if !peer_ok {
 
@@ -125,9 +125,9 @@ func Get_IP(c *gin.Context) string {
 		return peer.String()
 	}
 
-	if is_trusted_peer(peer) {
-		for _, header_name := range selected_header_names(mode) {
-			if addr, ok := read_single_ip_header(c, header_name); ok {
+	if Is_trusted_peer(peer) {
+		for _, header_name := range Selected_header_names(mode) {
+			if addr, ok := Read_single_ip_header(c, header_name); ok {
 				return addr.String()
 			}
 		}
@@ -249,7 +249,7 @@ func Get_domain(db *sql.DB, full_string bool) string {
 
 	if full_string {
 		http_select := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from other where name = 'http_select'",
 			[]any{&http_select},
@@ -262,7 +262,7 @@ func Get_domain(db *sql.DB, full_string bool) string {
 		domain = http_select + "://"
 
 		db_domain := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from other where name = 'domain'",
 			[]any{&db_domain},
@@ -275,7 +275,7 @@ func Get_domain(db *sql.DB, full_string bool) string {
 		}
 	} else {
 		db_domain := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from other where name = 'domain'",
 			[]any{&db_domain},
@@ -315,9 +315,9 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 		if value, ok := session.Get("head").(string); ok {
 			user_head_main = value
 		} else {
-			QueryRow_DB(db, "select data from user_set where id = ? and name = ?", []any{&user_head_main}, ip, "custom_css")
+			Query_row_DB(db, "select data from user_set where id = ? and name = ?", []any{&user_head_main}, ip, "custom_css")
 			if user_head_main == "" {
-				QueryRow_DB(db, "select data from user_set where id = ? and name = ?", []any{&user_head_main}, ip, "head")
+				Query_row_DB(db, "select data from user_set where id = ? and name = ?", []any{&user_head_main}, ip, "head")
 			}
 		}
 
@@ -325,12 +325,12 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 		if value, ok := session.Get("head" + skin_name).(string); ok {
 			user_head_skin = value
 		} else {
-			QueryRow_DB(db, "select data from user_set where id = ? and name = ?", []any{&user_head_skin}, ip, "custom_css"+skin_name)
+			Query_row_DB(db, "select data from user_set where id = ? and name = ?", []any{&user_head_skin}, ip, "custom_css"+skin_name)
 		}
 
 		user_head += user_head_main + user_head_skin
 
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select data from user_set where name = 'email' and id = ?",
 			[]any{&user_email},
@@ -346,7 +346,7 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 
 		var user_notice_count_int int
 
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select count(*) from user_notice where name = ? and readme = ''",
 			[]any{&user_notice_count_int},
@@ -373,7 +373,7 @@ func Get_wiki_custom(db *sql.DB, ip string, session sessions.Session, cookies st
 	var title string
 
 	user_topic := "0"
-	user_topic_check := QueryRow_DB(
+	user_topic_check := Query_row_DB(
 		db,
 		"select set_code from bbs_data document_data where document_data.set_id = '-1' and document_data.set_name = 'document' and document_data.set_data = ? limit 1",
 		[]any{&title},
@@ -523,7 +523,7 @@ func Get_wiki_set(db *sql.DB, ip string, session sessions.Session, cookies strin
 	set_top_menu := other_data["top_menu"]
 
 	set_top_menu_user := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from user_set where name = 'top_menu' and id = ?",
 		[]any{&set_top_menu_user},
@@ -725,7 +725,7 @@ func JS_escape(data string) string {
 
 func Get_image_url(db *sql.DB) string {
 	image_url := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "image_where"`,
 		[]any{&image_url},

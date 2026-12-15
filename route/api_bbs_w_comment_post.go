@@ -18,7 +18,7 @@ func Bbs_comment_closed(db *sql.DB, set_id string, set_code string) bool {
 	}
 
 	closed := ""
-	return tool.QueryRow_DB(
+	return tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'comment_close' and set_id = ? and set_code = ?",
 		[]any{&closed},
@@ -44,7 +44,7 @@ func Bbs_comment_parent(db *sql.DB, set_id string, set_code string, comment_sele
 	}
 
 	parent_user := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'comment_user_id' and set_id = ? and set_code = ?",
 		[]any{&parent_user},
@@ -55,7 +55,7 @@ func Bbs_comment_parent(db *sql.DB, set_id string, set_code string, comment_sele
 	}
 
 	blind := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?",
 		[]any{&blind},
@@ -83,23 +83,23 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 	bbs_type := "comment"
 	title := ""
 	post_user := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_name = 'bbs_name' and set_id = ?",
 		[]any{&bbs_name},
 		set_id,
-	) || !tool.QueryRow_DB(
+	) || !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_name = 'bbs_type' and set_id = ?",
 		[]any{&bbs_type},
 		set_id,
-	) || !tool.QueryRow_DB(
+	) || !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},
 		set_id,
 		set_code,
-	) || !tool.QueryRow_DB(
+	) || !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?",
 		[]any{&post_user},
@@ -168,7 +168,7 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 	retry_after := 0
 	if err := Bbs_board_write_transaction(db, set_id, set_code, func(tx *sql.Tx) error {
 
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			tx,
 			"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ? limit 1",
 			[]any{new(string)},
@@ -187,7 +187,7 @@ func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, 
 		}
 
 		last_code := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			tx,
 			"select set_code from bbs_data where set_name = 'comment' and set_id = ? order by set_code + 0 desc limit 1",
 			[]any{&last_code},

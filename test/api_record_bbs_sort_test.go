@@ -10,26 +10,26 @@ import (
 	"opennamu/route/tool"
 )
 
-func new_record_db(t *testing.T, backend string) *sql.DB {
+func New_record_db(t *testing.T, backend string) *sql.DB {
 	switch backend {
 	case "mysql":
-		db, _ := mysql_audit_setup(t)
+		db, _ := Mysql_audit_setup(t)
 		return db
 	default:
-		db := audit_setup(t, backend)
-		audit_seed_auth(db, t)
+		db := Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
 		return db
 	}
 }
 
-func record_test_seed_user_id(db *sql.DB, t *testing.T, set_code, set_id, set_data string) {
+func Record_test_seed_user_id(db *sql.DB, t *testing.T, set_code, set_id, set_data string) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
 		"user_id", set_code, set_id, set_data); err != nil {
 		t.Fatalf("seed user_id: %v", err)
 	}
 }
 
-func record_test_seed_comment(db *sql.DB, t *testing.T, set_id, set_code, date, user string) {
+func Record_test_seed_comment(db *sql.DB, t *testing.T, set_id, set_code, date, user string) {
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values ('comment_user_id', ?, ?, ?)`,
 		set_code, set_id, user); err != nil {
 		t.Fatalf("seed comment_user_id: %v", err)
@@ -40,9 +40,9 @@ func record_test_seed_comment(db *sql.DB, t *testing.T, set_id, set_code, date, 
 	}
 }
 
-func sc_bbs_in_numeric(db *sql.DB, t *testing.T) {
+func Sc_bbs_in_numeric(db *sql.DB, t *testing.T) {
 	for _, code := range []string{"2", "9", "10", "11"} {
-		record_test_seed_user_id(db, t, code, "5", "admin_ip")
+		Record_test_seed_user_id(db, t, code, "5", "admin_ip")
 	}
 
 	var buggy []string
@@ -76,9 +76,9 @@ func sc_bbs_in_numeric(db *sql.DB, t *testing.T) {
 	t.Logf("pre-fix lex=%v post-fix numeric=%v", buggy, got)
 }
 
-func sc_bbs_in_boundary(db *sql.DB, t *testing.T) {
+func Sc_bbs_in_boundary(db *sql.DB, t *testing.T) {
 	for i := 1; i <= 60; i++ {
-		record_test_seed_user_id(db, t, fmt.Sprintf("%d", i), "5", "admin_ip")
+		Record_test_seed_user_id(db, t, fmt.Sprintf("%d", i), "5", "admin_ip")
 	}
 
 	page1 := func() []string {
@@ -128,9 +128,9 @@ func sc_bbs_in_boundary(db *sql.DB, t *testing.T) {
 	}
 }
 
-func sc_bbs_numeric(db *sql.DB, t *testing.T) {
+func Sc_bbs_numeric(db *sql.DB, t *testing.T) {
 	for _, set_id := range []string{"2", "9", "10", "11"} {
-		record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
+		Record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
 	}
 
 	res, api_err := route.Api_record_bbs(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
@@ -149,9 +149,9 @@ func sc_bbs_numeric(db *sql.DB, t *testing.T) {
 	}
 }
 
-func sc_bbs_comment_numeric(db *sql.DB, t *testing.T) {
+func Sc_bbs_comment_numeric(db *sql.DB, t *testing.T) {
 	for _, set_id := range []string{"2-1", "9-1", "10-1", "11-1"} {
-		record_test_seed_comment(db, t, set_id, "1", "2026-01-01 00:00:00", "admin_ip")
+		Record_test_seed_comment(db, t, set_id, "1", "2026-01-01 00:00:00", "admin_ip")
 	}
 
 	res, api_err := route.Api_record_bbs_comment(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
@@ -170,10 +170,10 @@ func sc_bbs_comment_numeric(db *sql.DB, t *testing.T) {
 	}
 }
 
-func sc_bbs_comment_in_date(db *sql.DB, t *testing.T) {
+func Sc_bbs_comment_in_date(db *sql.DB, t *testing.T) {
 
-	record_test_seed_comment(db, t, "5-3", "2", "2026-10-01 00:00:00", "admin_ip")
-	record_test_seed_comment(db, t, "5-7", "1", "2026-10-05 00:00:00", "admin_ip")
+	Record_test_seed_comment(db, t, "5-3", "2", "2026-10-01 00:00:00", "admin_ip")
+	Record_test_seed_comment(db, t, "5-7", "1", "2026-10-05 00:00:00", "admin_ip")
 
 	var buggy []string
 	brows, berr := db.Query(`select set_id, set_code from bbs_data where set_name = 'comment_user_id' and set_id like '5-%' and set_data = 'admin_ip' order by set_code desc limit 0, 50`)
@@ -211,9 +211,9 @@ func sc_bbs_comment_in_date(db *sql.DB, t *testing.T) {
 	t.Logf("pre-fix set_code=%v post-fix date order=[%s %s]", buggy, got[0][2], got[1][2])
 }
 
-func sc_special_boards(db *sql.DB, t *testing.T) {
+func Sc_special_boards(db *sql.DB, t *testing.T) {
 	for _, set_id := range []string{"2", "10", "0", "-1"} {
-		record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
+		Record_test_seed_user_id(db, t, "1", set_id, "admin_ip")
 	}
 
 	res, api_err := route.Api_record_bbs(tool.Config{IP: "admin_ip"}, "admin_ip", "1")
@@ -242,18 +242,18 @@ func Test_record_bbs_sort(t *testing.T) {
 		name string
 		fn   func(db *sql.DB, t *testing.T)
 	}{
-		{"post_in_numeric", sc_bbs_in_numeric},
-		{"post_in_boundary_60", sc_bbs_in_boundary},
-		{"board_numeric", sc_bbs_numeric},
-		{"comment_board_numeric", sc_bbs_comment_numeric},
-		{"comment_in_date", sc_bbs_comment_in_date},
-		{"special_boards", sc_special_boards},
+		{"post_in_numeric", Sc_bbs_in_numeric},
+		{"post_in_boundary_60", Sc_bbs_in_boundary},
+		{"board_numeric", Sc_bbs_numeric},
+		{"comment_board_numeric", Sc_bbs_comment_numeric},
+		{"comment_in_date", Sc_bbs_comment_in_date},
+		{"special_boards", Sc_special_boards},
 	}
 
 	for _, b := range backends {
 		for _, sc := range scenarios {
 			t.Run(sc.name+"_"+b, func(t *testing.T) {
-				db := new_record_db(t, b)
+				db := New_record_db(t, b)
 				sc.fn(db, t)
 			})
 		}

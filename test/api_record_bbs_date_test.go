@@ -10,8 +10,8 @@ import (
 	"opennamu/route/tool"
 )
 
-func record_test_seed_post_with_date(db *sql.DB, t *testing.T, set_id, set_code, user, date string) {
-	record_test_seed_user_id(db, t, set_code, set_id, user)
+func Record_test_seed_post_with_date(db *sql.DB, t *testing.T, set_id, set_code, user, date string) {
+	Record_test_seed_user_id(db, t, set_code, set_id, user)
 
 	if date == "" {
 		return
@@ -25,7 +25,7 @@ func record_test_seed_post_with_date(db *sql.DB, t *testing.T, set_id, set_code,
 	}
 }
 
-func bbs_date_backends() []string {
+func Bbs_date_backends() []string {
 	backends := []string{"sqlite", "turso"}
 	if os.Getenv("MYSQL_AUDIT_DSN") != "" {
 		backends = append(backends, "mysql")
@@ -33,7 +33,7 @@ func bbs_date_backends() []string {
 	return backends
 }
 
-func assert_bbs_data(t *testing.T, res route.Api_record_list_result, api_err *tool.Api_error, want [][]string) {
+func Assert_bbs_data(t *testing.T, res route.Api_record_list_result, api_err *tool.Api_error, want [][]string) {
 	if api_err != nil {
 		t.Fatalf("response = %v, want ok", api_err)
 	}
@@ -52,59 +52,59 @@ func assert_bbs_data(t *testing.T, res route.Api_record_list_result, api_err *to
 }
 
 func Test_api_record_bbs_latest_post_date(t *testing.T) {
-	for _, backend := range bbs_date_backends() {
+	for _, backend := range Bbs_date_backends() {
 		t.Run(backend, func(t *testing.T) {
 			t.Run("other_user_date_not_mixed", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				seed_record_access_auth(db, t)
-				record_test_seed_post_with_date(db, t, "5", "1", "alice", "2020-01-01")
-				record_test_seed_post_with_date(db, t, "5", "2", "bob", "2025-01-01")
+				Seed_record_access_auth(db, t)
+				Record_test_seed_post_with_date(db, t, "5", "1", "alice", "2020-01-01")
+				Record_test_seed_post_with_date(db, t, "5", "2", "bob", "2025-01-01")
 
 				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, api_err, [][]string{{"5", "2020-01-01"}})
+				Assert_bbs_data(t, res, api_err, [][]string{{"5", "2020-01-01"}})
 			})
 
 			t.Run("own_latest_date", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				seed_record_access_auth(db, t)
-				record_test_seed_post_with_date(db, t, "5", "1", "alice", "2020-01-01")
-				record_test_seed_post_with_date(db, t, "5", "2", "alice", "2024-01-01")
-				record_test_seed_post_with_date(db, t, "5", "3", "bob", "2025-01-01")
+				Seed_record_access_auth(db, t)
+				Record_test_seed_post_with_date(db, t, "5", "1", "alice", "2020-01-01")
+				Record_test_seed_post_with_date(db, t, "5", "2", "alice", "2024-01-01")
+				Record_test_seed_post_with_date(db, t, "5", "3", "bob", "2025-01-01")
 
 				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, api_err, [][]string{{"5", "2024-01-01"}})
+				Assert_bbs_data(t, res, api_err, [][]string{{"5", "2024-01-01"}})
 			})
 
 			t.Run("legacy_missing_date", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				seed_record_access_auth(db, t)
-				record_test_seed_post_with_date(db, t, "5", "1", "alice", "")
-				record_test_seed_post_with_date(db, t, "5", "2", "bob", "2025-01-01")
+				Seed_record_access_auth(db, t)
+				Record_test_seed_post_with_date(db, t, "5", "1", "alice", "")
+				Record_test_seed_post_with_date(db, t, "5", "2", "bob", "2025-01-01")
 
 				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, api_err, [][]string{{"5", ""}})
+				Assert_bbs_data(t, res, api_err, [][]string{{"5", ""}})
 			})
 
 			t.Run("special_and_numeric_sort", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				seed_record_access_auth(db, t)
-				record_test_seed_post_with_date(db, t, "2", "1", "alice", "2020-01-01")
-				record_test_seed_post_with_date(db, t, "9", "1", "alice", "2020-01-09")
-				record_test_seed_post_with_date(db, t, "10", "1", "alice", "2020-01-10")
-				record_test_seed_post_with_date(db, t, "11", "1", "alice", "2020-01-11")
-				record_test_seed_post_with_date(db, t, "0", "1", "alice", "2020-02-01")
-				record_test_seed_post_with_date(db, t, "-1", "1", "alice", "2020-03-01")
+				Seed_record_access_auth(db, t)
+				Record_test_seed_post_with_date(db, t, "2", "1", "alice", "2020-01-01")
+				Record_test_seed_post_with_date(db, t, "9", "1", "alice", "2020-01-09")
+				Record_test_seed_post_with_date(db, t, "10", "1", "alice", "2020-01-10")
+				Record_test_seed_post_with_date(db, t, "11", "1", "alice", "2020-01-11")
+				Record_test_seed_post_with_date(db, t, "0", "1", "alice", "2020-02-01")
+				Record_test_seed_post_with_date(db, t, "-1", "1", "alice", "2020-03-01")
 
 				res, api_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
-				assert_bbs_data(t, res, api_err, [][]string{
+				Assert_bbs_data(t, res, api_err, [][]string{
 					{"11", "2020-01-11"},
 					{"10", "2020-01-10"},
 					{"9", "2020-01-09"},
@@ -115,12 +115,12 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 			})
 
 			t.Run("page_boundary_51", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				seed_record_access_auth(db, t)
+				Seed_record_access_auth(db, t)
 				for i := 1; i <= 51; i++ {
-					record_test_seed_post_with_date(db, t, fmt.Sprintf("%d", i), "1", "alice", "2026-01-01")
+					Record_test_seed_post_with_date(db, t, fmt.Sprintf("%d", i), "1", "alice", "2026-01-01")
 				}
 
 				page1, page1_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
@@ -149,12 +149,12 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 			})
 
 			t.Run("exact_50_no_page2", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				seed_record_access_auth(db, t)
+				Seed_record_access_auth(db, t)
 				for i := 1; i <= 50; i++ {
-					record_test_seed_post_with_date(db, t, fmt.Sprintf("%d", i), "1", "alice", "2026-01-01")
+					Record_test_seed_post_with_date(db, t, fmt.Sprintf("%d", i), "1", "alice", "2026-01-01")
 				}
 
 				page1, page1_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
@@ -175,11 +175,11 @@ func Test_api_record_bbs_latest_post_date(t *testing.T) {
 			})
 
 			t.Run("permission_regression", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				seed_record_access_auth(db, t)
-				record_test_seed_post_with_date(db, t, "5", "1", "alice", "2026-01-01")
+				Seed_record_access_auth(db, t)
+				Record_test_seed_post_with_date(db, t, "5", "1", "alice", "2026-01-01")
 
 				_, self_err := route.Api_record_bbs(tool.Config{IP: "alice", Session: &emptySession{}}, "alice", "1")
 				_, hidel_err := route.Api_record_bbs(tool.Config{IP: "hidel_user", Session: &emptySession{}}, "alice", "1")

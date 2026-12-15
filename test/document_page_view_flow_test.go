@@ -16,8 +16,8 @@ import (
 func Test_api_w_page_view_standalone_contract(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 			const doc_name = "PageViewApiTarget"
@@ -40,7 +40,7 @@ func Test_api_w_page_view_standalone_contract(t *testing.T) {
 
 			counter_for := func(doc_rev string) string {
 				var counter string
-				tool.QueryRow_DB(db,
+				tool.Query_row_DB(db,
 					"select set_data from data_set where doc_name = ? and set_name = 'view_count' and doc_rev = ?",
 					[]any{&counter}, doc_name, doc_rev,
 				)
@@ -77,8 +77,8 @@ func Test_api_w_page_view_standalone_contract(t *testing.T) {
 func Test_api_w_page_view_post_concurrent_updates(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			const doc_name = "ConcurrentPageViewTarget"
 			const writer_count = 8
@@ -111,7 +111,7 @@ func Test_api_w_page_view_post_concurrent_updates(t *testing.T) {
 			}
 			for _, doc_rev := range []string{tool.Get_month(), tool.Get_date()} {
 				var counter string
-				tool.QueryRow_DB(db,
+				tool.Query_row_DB(db,
 					"select set_data from data_set where doc_name = ? and set_name = 'view_count' and doc_rev = ?",
 					[]any{&counter}, doc_name, doc_rev,
 				)
@@ -126,8 +126,8 @@ func Test_api_w_page_view_post_concurrent_updates(t *testing.T) {
 func Test_View_w_concurrent_page_view_counts(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 			if _, err := db.Exec(`delete from other where name = 'related_document_enabled'`); err != nil {
 				t.Fatalf("clear related-document setting: %v", err)
 			}
@@ -177,8 +177,8 @@ func Test_View_w_concurrent_page_view_counts(t *testing.T) {
 func Test_View_w_records_page_views_for_normal_and_redirect_requests(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			exec := func(query string, args ...any) {
 				t.Helper()

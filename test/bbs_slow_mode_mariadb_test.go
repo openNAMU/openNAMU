@@ -17,14 +17,14 @@ import (
 	"opennamu/route/tool"
 )
 
-func mariadbSlowDB(t *testing.T) *sql.DB {
+func Mariadb_slow_db(t *testing.T) *sql.DB {
 	t.Helper()
-	db, _ := mysql_audit_setup(t)
-	audit_seed_auth(db, t)
+	db, _ := Mysql_audit_setup(t)
+	Audit_seed_auth(db, t)
 	return db
 }
 
-func seedBbsBoard(db *sql.DB, t *testing.T, setID string) {
+func Seed_bbs_board(db *sql.DB, t *testing.T, setID string) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed board %q: %v", q, err)
@@ -37,7 +37,7 @@ func seedBbsBoard(db *sql.DB, t *testing.T, setID string) {
 	exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, "user_id", setID, setID, "board_owner")
 }
 
-func seedBbsPost(db *sql.DB, t *testing.T, setID, setCode string) {
+func Seed_bbs_post(db *sql.DB, t *testing.T, setID, setCode string) {
 	exec := func(q string, args ...any) {
 		if _, err := db.Exec(q, args...); err != nil {
 			t.Fatalf("seed post %q: %v", q, err)
@@ -48,21 +48,21 @@ func seedBbsPost(db *sql.DB, t *testing.T, setID, setCode string) {
 	exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, "user_id", setCode, setID, "post_author")
 }
 
-func seedNonExempt(db *sql.DB, t *testing.T, user string) {
+func Seed_non_exempt(db *sql.DB, t *testing.T, user string) {
 	if _, err := db.Exec(`insert into user_set (name, id, data) values ('acl', ?, 'ip')`, user); err != nil {
 		t.Fatalf("seed non-exempt %s: %v", user, err)
 	}
 }
 
-func cfg(ip string) tool.Config {
+func Cfg(ip string) tool.Config {
 	return tool.Config{IP: ip, Session: &emptySession{}}
 }
 
-func walltimeAt(when time.Time) string {
+func Walltime_at(when time.Time) string {
 	return when.Format("2006-01-02 15:04:05")
 }
 
-func boardLastWrite(db *sql.DB, actor, board string) string {
+func Board_last_write(db *sql.DB, actor, board string) string {
 	lw, err := tool.Bbs_last_board_write(db, actor, board)
 	if err != nil {
 		return ""
@@ -70,7 +70,7 @@ func boardLastWrite(db *sql.DB, actor, board string) string {
 	return lw
 }
 
-func postLastWrite(db *sql.DB, actor, board, post string) string {
+func Post_last_write(db *sql.DB, actor, board, post string) string {
 	lw, err := tool.Bbs_last_post_write(db, actor, board, post)
 	if err != nil {
 		return ""
@@ -78,11 +78,11 @@ func postLastWrite(db *sql.DB, actor, board, post string) string {
 	return lw
 }
 
-func seedCommentAt(db *sql.DB, t *testing.T, actor, board, post, commentCode string, when time.Time) {
+func Seed_comment_at(db *sql.DB, t *testing.T, actor, board, post, commentCode string, when time.Time) {
 	t.Helper()
 	commentSetID := board + "-" + post
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
-		"comment_date", commentCode, commentSetID, walltimeAt(when)); err != nil {
+		"comment_date", commentCode, commentSetID, Walltime_at(when)); err != nil {
 		t.Fatalf("seedCommentAt comment_date: %v", err)
 	}
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`,
@@ -92,41 +92,41 @@ func seedCommentAt(db *sql.DB, t *testing.T, actor, board, post, commentCode str
 }
 
 func Test_MariadbBbsSlowMode_A_WorksWithoutDedicatedTable(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "100"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_a")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_a")
+	Bss_slow_board_seed(db, t, setID, 5)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_a"), setID, setID, "0", "a1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_a"), setID, setID, "0", "a1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
-	r2 := route.Api_bbs_w_comment_post(cfg("user_a"), setID, setID, "0", "a2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_a"), setID, setID, "0", "a2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
 
-	lw := boardLastWrite(db, "user_a", setID)
+	lw := Board_last_write(db, "user_a", setID)
 	if lw == "" {
 		t.Errorf("board last write empty after a comment; record-based cooldown not observable")
 	}
-	if postLastWrite(db, "user_a", setID, setID) == "" {
+	if Post_last_write(db, "user_a", setID, setID) == "" {
 		t.Errorf("post last write empty after a comment; record-based cooldown not observable")
 	}
 	t.Logf("works without a dedicated table; board last write=%s", lw)
 }
 
 func Test_MariadbBbsSlowMode_B_Idempotent(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "101"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_b")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_b")
+	Bss_slow_board_seed(db, t, setID, 5)
 
 	tx, err := db.Begin()
 	if err != nil {
@@ -143,29 +143,29 @@ func Test_MariadbBbsSlowMode_B_Idempotent(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_C_NoClobber(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID, setCode = "102", "1"
-	seedBbsBoard(db, t, setID)
-	seedBbsPost(db, t, setID, setCode)
-	seedNonExempt(db, t, "user_c")
-	bssSlowBoardSeed(db, t, setID, 5)
-	bssSlowPostSeed(db, t, setID, setCode, 5)
-	seedBbsPost(db, t, setID, setCode)
+	Seed_bbs_board(db, t, setID)
+	Seed_bbs_post(db, t, setID, setCode)
+	Seed_non_exempt(db, t, "user_c")
+	Bss_slow_board_seed(db, t, setID, 5)
+	Bss_slow_post_seed(db, t, setID, setCode, 5)
+	Seed_bbs_post(db, t, setID, setCode)
 
-	before := commentUserCount(db, setID, setCode)
+	before := Comment_user_count(db, setID, setCode)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_c"), setID, setCode, "0", "c1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_c"), setID, setCode, "0", "c1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment = %v, want ok", r1)
 	}
-	afterFirst := commentUserCount(db, setID, setCode)
-	r2 := route.Api_bbs_w_comment_post(cfg("user_c"), setID, setCode, "0", "c2")
+	afterFirst := Comment_user_count(db, setID, setCode)
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_c"), setID, setCode, "0", "c2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second comment = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
-	afterSecond := commentUserCount(db, setID, setCode)
+	afterSecond := Comment_user_count(db, setID, setCode)
 	if afterSecond != afterFirst || afterFirst != before+1 {
 		t.Fatalf("record clobbered or missing: before=%d afterFirst=%d afterSecond=%d",
 			before, afterFirst, afterSecond)
@@ -174,19 +174,19 @@ func Test_MariadbBbsSlowMode_C_NoClobber(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_D_BoardSetting(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "103"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_d")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_d")
+	Bss_slow_board_seed(db, t, setID, 5)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_d"), setID, setID, "0", "board comment 1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_d"), setID, setID, "0", "board comment 1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
-	r2 := route.Api_bbs_w_comment_post(cfg("user_d"), setID, setID, "0", "board comment 2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_d"), setID, setID, "0", "board comment 2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
@@ -201,20 +201,20 @@ func Test_MariadbBbsSlowMode_D_BoardSetting(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_E_PostSetting(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID, setCode = "104", "1"
-	seedBbsBoard(db, t, setID)
-	seedBbsPost(db, t, setID, setCode)
-	seedNonExempt(db, t, "user_e")
-	bssSlowPostSeed(db, t, setID, setCode, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_bbs_post(db, t, setID, setCode)
+	Seed_non_exempt(db, t, "user_e")
+	Bss_slow_post_seed(db, t, setID, setCode, 5)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_e"), setID, setCode, "0", "post comment 1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_e"), setID, setCode, "0", "post comment 1")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
-	r2 := route.Api_bbs_w_comment_post(cfg("user_e"), setID, setCode, "0", "post comment 2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_e"), setID, setCode, "0", "post comment 2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second comment response=%q data=%q, want error/slow_mode", r2.Response, r2.Data)
 	}
@@ -225,42 +225,42 @@ func Test_MariadbBbsSlowMode_E_PostSetting(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_F_FirstWrite(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "105"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_f")
-	bssSlowBoardSeed(db, t, setID, 10)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_f")
+	Bss_slow_board_seed(db, t, setID, 10)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_f"), setID, setID, "0", "first")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_f"), setID, setID, "0", "first")
 	if r1.Response != "ok" {
 		t.Fatalf("first comment response=%v, want ok", r1)
 	}
 
-	if n := commentUserCount(db, setID, setID); n != 1 {
+	if n := Comment_user_count(db, setID, setID); n != 1 {
 		t.Fatalf("no comment record after first write; count=%d want 1", n)
 	}
-	if boardLastWrite(db, "user_f", setID) == "" {
+	if Board_last_write(db, "user_f", setID) == "" {
 		t.Fatalf("board last write empty after first write")
 	}
 	t.Log("first write OK; record-based cooldown observable")
 }
 
 func Test_MariadbBbsSlowMode_G_ImmediateSecondDenied(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "106"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_g")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_g")
+	Bss_slow_board_seed(db, t, setID, 5)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_g"), setID, setID, "0", "g1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_g"), setID, setID, "0", "g1")
 	if r1.Response != "ok" {
 		t.Fatalf("first = %v, want ok", r1)
 	}
-	r2 := route.Api_bbs_w_comment_post(cfg("user_g"), setID, setID, "0", "g2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_g"), setID, setID, "0", "g2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
@@ -268,21 +268,21 @@ func Test_MariadbBbsSlowMode_G_ImmediateSecondDenied(t *testing.T) {
 		t.Fatalf("retry_after invalid: %v", r2.Retry_after_seconds)
 	}
 
-	if n := commentUserCount(db, setID, setID); n != 1 {
+	if n := Comment_user_count(db, setID, setID); n != 1 {
 		t.Fatalf("second denied write added content; count=%d want 1", n)
 	}
 	t.Log("immediate second write denied, no content")
 }
 
 func Test_MariadbBbsSlowMode_H_DifferentActor(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "107"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_h1")
-	seedNonExempt(db, t, "user_h2")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_h1")
+	Seed_non_exempt(db, t, "user_h2")
+	Bss_slow_board_seed(db, t, setID, 5)
 
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
@@ -299,21 +299,21 @@ func Test_MariadbBbsSlowMode_H_DifferentActor(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_I_DifferentBoard(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID1, setID2 = "108", "109"
-	seedBbsBoard(db, t, setID1)
-	seedBbsBoard(db, t, setID2)
-	seedNonExempt(db, t, "user_i")
-	bssSlowBoardSeed(db, t, setID1, 5)
+	Seed_bbs_board(db, t, setID1)
+	Seed_bbs_board(db, t, setID2)
+	Seed_non_exempt(db, t, "user_i")
+	Bss_slow_board_seed(db, t, setID1, 5)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_i"), setID1, setID1, "0", "i1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_i"), setID1, setID1, "0", "i1")
 	if r1.Response != "ok" {
 		t.Fatalf("i1 = %v, want ok", r1)
 	}
 
-	r2 := route.Api_bbs_w_comment_post(cfg("user_i"), setID2, setID2, "0", "i2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_i"), setID2, setID2, "0", "i2")
 	if r2.Response != "ok" {
 		t.Fatalf("i2 (different board) = %v, want ok", r2)
 	}
@@ -321,22 +321,22 @@ func Test_MariadbBbsSlowMode_I_DifferentBoard(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_J_DifferentPost(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "110"
-	seedBbsBoard(db, t, setID)
-	seedBbsPost(db, t, setID, "jp1")
-	seedBbsPost(db, t, setID, "jp2")
-	seedNonExempt(db, t, "user_j")
-	bssSlowPostSeed(db, t, setID, "jp1", 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_bbs_post(db, t, setID, "jp1")
+	Seed_bbs_post(db, t, setID, "jp2")
+	Seed_non_exempt(db, t, "user_j")
+	Bss_slow_post_seed(db, t, setID, "jp1", 5)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_j"), setID, "jp1", "0", "j1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_j"), setID, "jp1", "0", "j1")
 	if r1.Response != "ok" {
 		t.Fatalf("jp1 first = %v, want ok", r1)
 	}
 
-	r2 := route.Api_bbs_w_comment_post(cfg("user_j"), setID, "jp2", "0", "j2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_j"), setID, "jp2", "0", "j2")
 	if r2.Response != "ok" {
 		t.Fatalf("jp2 (different post) = %v, want ok", r2)
 	}
@@ -344,22 +344,22 @@ func Test_MariadbBbsSlowMode_J_DifferentPost(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_K_Combined(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "111"
-	seedBbsBoard(db, t, setID)
-	seedBbsPost(db, t, setID, "kp1")
-	seedNonExempt(db, t, "user_k")
-	bssSlowBoardSeed(db, t, setID, 100)
-	bssSlowPostSeed(db, t, setID, "kp1", 300)
+	Seed_bbs_board(db, t, setID)
+	Seed_bbs_post(db, t, setID, "kp1")
+	Seed_non_exempt(db, t, "user_k")
+	Bss_slow_board_seed(db, t, setID, 100)
+	Bss_slow_post_seed(db, t, setID, "kp1", 300)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_k"), setID, "kp1", "0", "k1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_k"), setID, "kp1", "0", "k1")
 	if r1.Response != "ok" {
 		t.Fatalf("k1 = %v, want ok", r1)
 	}
 
-	r2 := route.Api_bbs_w_comment_post(cfg("user_k"), setID, "kp1", "0", "k2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_k"), setID, "kp1", "0", "k2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("k2 = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
@@ -372,13 +372,13 @@ func Test_MariadbBbsSlowMode_K_Combined(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "112"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_l")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_l")
+	Bss_slow_board_seed(db, t, setID, 5)
 
 	tx, err := db.Begin()
 	if err != nil {
@@ -400,18 +400,18 @@ func Test_MariadbBbsSlowMode_L_RollbackNoContent(t *testing.T) {
 		t.Fatalf("rollback: %v", err)
 	}
 
-	if n := commentUserCount(db, setID, setID); n != 0 {
+	if n := Comment_user_count(db, setID, setID); n != 0 {
 		t.Fatalf("content persisted across rollback: count=%d want 0", n)
 	}
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_l"), setID, setID, "0", "l1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_l"), setID, setID, "0", "l1")
 	if r1.Response != "ok" {
 		t.Fatalf("post-rollback write = %v, want ok", r1)
 	}
 	t.Log("rollback added no content; fresh write allowed")
 }
 
-func makeCommentSafe(config tool.Config, board, post, title, body string) (result route.Api_bbs_post_result) {
+func Make_comment_safe(config tool.Config, board, post, title, body string) (result route.Api_bbs_post_result) {
 	defer func() {
 		if value := recover(); value != nil {
 			result = route.Api_bbs_post_result{
@@ -424,18 +424,18 @@ func makeCommentSafe(config tool.Config, board, post, title, body string) (resul
 }
 
 func Test_MariadbBbsSlowMode_M_Simultaneous(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "113"
-	seedBbsBoard(db, t, setID)
+	Seed_bbs_board(db, t, setID)
 	for _, value := range [][]string{{"comment_count", "0"}, {"last_activity", tool.Get_time()}} {
 		if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, value[0], setID, setID, value[1]); err != nil {
 			t.Fatalf("seed post write-lock metadata %s: %v", value[0], err)
 		}
 	}
-	seedNonExempt(db, t, "user_m")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_non_exempt(db, t, "user_m")
+	Bss_slow_board_seed(db, t, setID, 5)
 
 	var allowedCount int64
 	var mu sync.Mutex
@@ -447,7 +447,7 @@ func Test_MariadbBbsSlowMode_M_Simultaneous(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r := makeCommentSafe(cfg("user_m"), setID, setID, "0", "m-content")
+			r := Make_comment_safe(Cfg("user_m"), setID, setID, "0", "m-content")
 			if r.Response != "ok" && r.Data != "slow_mode" && r.Response != "error" {
 				mu.Lock()
 				if firstErr == nil {
@@ -490,19 +490,19 @@ func Test_MariadbBbsSlowMode_M_Simultaneous(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_M_DifferentActorsSimultaneous(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 	const setID = "119"
-	seedBbsBoard(db, t, setID)
+	Seed_bbs_board(db, t, setID)
 	for _, value := range [][]string{{"comment_count", "0"}, {"last_activity", tool.Get_time()}} {
 		if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, value[0], setID, setID, value[1]); err != nil {
 			t.Fatalf("seed post write-lock metadata %s: %v", value[0], err)
 		}
 	}
 	for _, actor := range []string{"user_m_different_a", "user_m_different_b"} {
-		seedNonExempt(db, t, actor)
+		Seed_non_exempt(db, t, actor)
 	}
-	bssSlowBoardSeed(db, t, setID, 5)
+	Bss_slow_board_seed(db, t, setID, 5)
 
 	var mutex sync.Mutex
 	var firstErr error
@@ -513,7 +513,7 @@ func Test_MariadbBbsSlowMode_M_DifferentActorsSimultaneous(t *testing.T) {
 		wait_group.Add(1)
 		go func() {
 			defer wait_group.Done()
-			response := makeCommentSafe(cfg(actor), setID, setID, "0", "different actor comment")
+			response := Make_comment_safe(Cfg(actor), setID, setID, "0", "different actor comment")
 			mutex.Lock()
 			defer mutex.Unlock()
 			if response.Response == "ok" {
@@ -542,7 +542,7 @@ func Test_MariadbBbsSlowMode_M_DifferentActorsSimultaneous(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
-	open := mariadbFixedSetup(t)
+	open := Mariadb_fixed_setup(t)
 	if open == nil {
 		t.Skip("MYSQL_AUDIT_DSN not set")
 	}
@@ -550,15 +550,15 @@ func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 	defer tool.DB_close(db)
 
 	const setID = "114"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_n")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_n")
+	Bss_slow_board_seed(db, t, setID, 5)
 
-	r1 := route.Api_bbs_w_comment_post(cfg("user_n"), setID, setID, "0", "n1")
+	r1 := route.Api_bbs_w_comment_post(Cfg("user_n"), setID, setID, "0", "n1")
 	if r1.Response != "ok" {
 		t.Fatalf("first = %v, want ok", r1)
 	}
-	firstLw := boardLastWrite(db, "user_n", setID)
+	firstLw := Board_last_write(db, "user_n", setID)
 	if firstLw == "" {
 		t.Fatalf("board last write empty after first write")
 	}
@@ -567,11 +567,11 @@ func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 	db2 := open()
 	defer tool.DB_close(db2)
 
-	if boardLastWrite(db2, "user_n", setID) == "" {
+	if Board_last_write(db2, "user_n", setID) == "" {
 		t.Fatalf("board last write lost across reconnection")
 	}
 
-	r2 := route.Api_bbs_w_comment_post(cfg("user_n"), setID, setID, "0", "n2")
+	r2 := route.Api_bbs_w_comment_post(Cfg("user_n"), setID, setID, "0", "n2")
 	if r2.Response != "error" || r2.Data != "slow_mode" {
 		t.Fatalf("second (new conn) = %q/%q, want error/slow_mode", r2.Response, r2.Data)
 	}
@@ -579,12 +579,12 @@ func Test_MariadbBbsSlowMode_N_ReconnectPersistence(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "115"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_o")
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_o")
 
 	if _, err := db.Exec(`delete from bbs_set where set_name = 'bbs_slow_mode_seconds' and set_id = ?`, setID); err != nil {
 		t.Fatalf("seed delete: %v", err)
@@ -596,8 +596,8 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 
 	const interval = 1
 
-	boundaryWall := walltimeAt(time.Now().Add(-time.Duration(interval) * time.Second))
-	seedCommentAt(db, t, "user_o", setID, setID, "c-boundary", time.Now().Add(-time.Duration(interval)*time.Second))
+	boundaryWall := Walltime_at(time.Now().Add(-time.Duration(interval) * time.Second))
+	Seed_comment_at(db, t, "user_o", setID, setID, "c-boundary", time.Now().Add(-time.Duration(interval)*time.Second))
 
 	tx, err := db.Begin()
 	if err != nil {
@@ -614,7 +614,7 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 	}
 	t.Logf("boundary test: write at now-interval ALLOWED (retry=%d)", remaining)
 
-	seedCommentAt(db, t, "user_o", setID, setID, "c-fresh", time.Now())
+	Seed_comment_at(db, t, "user_o", setID, setID, "c-fresh", time.Now())
 	tx2, err3 := db.Begin()
 	if err3 != nil {
 		t.Fatalf("begin second tx: %v", err3)
@@ -626,13 +626,13 @@ func Test_MariadbBbsSlowMode_O_Boundary(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_P_UnicodeAndCase(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 
 	const setID = "116"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, "user_p")
-	bssSlowBoardSeed(db, t, setID, 5)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, "user_p")
+	Bss_slow_board_seed(db, t, setID, 5)
 
 	cfg := func(ip string) tool.Config { return tool.Config{IP: ip, Session: &emptySession{}} }
 
@@ -651,7 +651,7 @@ func Test_MariadbBbsSlowMode_P_UnicodeAndCase(t *testing.T) {
 		t.Fatalf("User_P (same case) = %q/%q, want error/slow_mode", r3.Response, r3.Data)
 	}
 
-	if boardLastWrite(db, "User_P", setID) == "" {
+	if Board_last_write(db, "User_P", setID) == "" {
 		t.Fatalf("case-sensitive User_P board last write empty after its write")
 	}
 	t.Log("case-sensitive: User_P vs user_p are separate identities")
@@ -666,17 +666,17 @@ func Test_MariadbBbsSlowMode_P_UnicodeAndCase(t *testing.T) {
 		t.Fatalf("사용자 (repeat) = %q/%q, want error/slow_mode", r5.Response, r5.Data)
 	}
 
-	if boardLastWrite(db, "사용자", setID) == "" {
+	if Board_last_write(db, "사용자", setID) == "" {
 		t.Fatalf("Unicode actor board last write missing")
 	}
 	t.Log("unicode identity: 사용자 stored and enforced")
 }
 
 func Test_MariadbBbsSlowMode_P_LongAndAddressIdentities(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 	const setID = "120"
-	seedBbsBoard(db, t, setID)
+	Seed_bbs_board(db, t, setID)
 	addComment := func(actor, code string) {
 		t.Helper()
 		for _, value := range [][]string{{"comment_date", tool.Get_time()}, {"comment_user_id", actor}} {
@@ -711,12 +711,12 @@ func Test_MariadbBbsSlowMode_P_LongAndAddressIdentities(t *testing.T) {
 }
 
 func Test_MariadbBbsSlowMode_API_CommentContract(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 	const setID, setCode, user = "117", "117", "m_user"
-	seedBbsBoard(db, t, setID)
-	seedNonExempt(db, t, user)
-	bssSlowBoardSeed(db, t, setID, 2)
+	Seed_bbs_board(db, t, setID)
+	Seed_non_exempt(db, t, user)
+	Bss_slow_board_seed(db, t, setID, 2)
 
 	cfg := func() tool.Config { return tool.Config{IP: user, Session: &emptySession{}} }
 	r1 := route.Api_bbs_w_comment_post(cfg(), setID, setCode, "0", "m1c")
@@ -730,18 +730,18 @@ func Test_MariadbBbsSlowMode_API_CommentContract(t *testing.T) {
 	if ra := r2.Retry_after_seconds; ra <= 0 {
 		t.Fatalf("second retry invalid: %v", r2.Retry_after_seconds)
 	}
-	if n := commentUserCount(db, setID, setCode); n != 1 {
+	if n := Comment_user_count(db, setID, setCode); n != 1 {
 		t.Fatalf("denied comment added content; count=%d want 1", n)
 	}
 	t.Log("MariaDB API comment contract OK")
 }
 
 func Test_MariadbBbsSlowMode_API_ThreadContract(t *testing.T) {
-	db := mariadbSlowDB(t)
+	db := Mariadb_slow_db(t)
 	defer tool.DB_close(db)
 	const user = "m_user"
-	seedNonExempt(db, t, user)
-	bssSlowBoardSeed(db, t, "-1", 2)
+	Seed_non_exempt(db, t, user)
+	Bss_slow_board_seed(db, t, "-1", 2)
 
 	cfg := func() tool.Config { return tool.Config{IP: user, Session: &emptySession{}} }
 	r1 := route.Api_thread_bbs_post(cfg(), "0", "", "content", "New Topic", "")
@@ -758,7 +758,7 @@ func Test_MariadbBbsSlowMode_API_ThreadContract(t *testing.T) {
 	t.Log("MariaDB API thread contract OK")
 }
 
-func commentUserCount(db *sql.DB, setID, setCode string) int {
+func Comment_user_count(db *sql.DB, setID, setCode string) int {
 	var n int64
 	q := `select count(*) from bbs_data where set_name = 'comment_user_id' and set_id = ?`
 	if err := db.QueryRow(q, setID+"-"+setCode).Scan(&n); err != nil {
@@ -767,7 +767,7 @@ func commentUserCount(db *sql.DB, setID, setCode string) int {
 	return int(n)
 }
 
-func bssSlowBoardSeed(db *sql.DB, t *testing.T, setID string, seconds int) {
+func Bss_slow_board_seed(db *sql.DB, t *testing.T, setID string, seconds int) {
 	if _, err := db.Exec(`delete from bbs_set where set_name = 'bbs_slow_mode_seconds' and set_id = ?`, setID); err != nil {
 		t.Fatalf("bssSlowBoardSeed delete: %v", err)
 	}
@@ -777,7 +777,7 @@ func bssSlowBoardSeed(db *sql.DB, t *testing.T, setID string, seconds int) {
 	}
 }
 
-func bssSlowPostSeed(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
+func Bss_slow_post_seed(db *sql.DB, t *testing.T, setID, setCode string, seconds int) {
 	if _, err := db.Exec(`delete from bbs_data where set_name = 'post_slow_mode_seconds' and set_id = ? and set_code = ?`, setID, setCode); err != nil {
 		t.Fatalf("bssSlowPostSeed delete: %v", err)
 	}
@@ -787,7 +787,7 @@ func bssSlowPostSeed(db *sql.DB, t *testing.T, setID, setCode string, seconds in
 	}
 }
 
-func mariadbFixedSetup(t *testing.T) func() *sql.DB {
+func Mariadb_fixed_setup(t *testing.T) func() *sql.DB {
 	dsn := os.Getenv("MYSQL_AUDIT_DSN")
 	if dsn == "" {
 		return nil
@@ -841,7 +841,7 @@ func mariadbFixedSetup(t *testing.T) func() *sql.DB {
 
 	tool.DB_init()
 	seed_db := tool.DB_connect()
-	audit_seed_auth(seed_db, t)
+	Audit_seed_auth(seed_db, t)
 	tool.DB_close(seed_db)
 
 	return func() *sql.DB {

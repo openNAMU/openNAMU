@@ -12,7 +12,7 @@ import (
 )
 
 type namu_node interface {
-	namu_source(class *namu_ast) string
+	Namu_source(class *namu_ast) string
 }
 
 type namu_document struct {
@@ -112,7 +112,7 @@ type namu_joined struct {
 }
 
 type namu_inline interface {
-	namu_inline_source(class *namu_ast) string
+	Namu_inline_source(class *namu_ast) string
 }
 
 type namu_text struct {
@@ -203,7 +203,7 @@ type namu_ast struct {
 	conditions map[string]any
 }
 
-func (class *namu_ast) get_render_setting(name string) string {
+func (class *namu_ast) Get_render_setting(name string) string {
 	if class.parameter != nil {
 		if setting, ok := class.parameter["__opennamu_skin_set"].(map[string]string); ok {
 			if value := setting[name]; value != "" {
@@ -219,17 +219,17 @@ func (class *namu_ast) get_render_setting(name string) string {
 	return "default"
 }
 
-func (node *namu_text) namu_inline_source(class *namu_ast) string {
+func (node *namu_text) Namu_inline_source(class *namu_ast) string {
 
 	escaped := strings.ReplaceAll(shared.Namumark_html_escape(node.value), "\\", shared.Macromark_literal_backslash)
 
-	return namu_ast_escape_macromark_text(escaped)
+	return Namu_ast_escape_macromark_text(escaped)
 }
 
-func (node *namu_emphasis) namu_inline_source(class *namu_ast) string {
+func (node *namu_emphasis) Namu_inline_source(class *namu_ast) string {
 	inner := ""
 	for _, item := range node.inlines {
-		inner += item.namu_inline_source(class)
+		inner += item.Namu_inline_source(class)
 	}
 	macro_name := map[string]string{
 		"bold": "b", "italic": "i", "strike": "s",
@@ -239,10 +239,10 @@ func (node *namu_emphasis) namu_inline_source(class *namu_ast) string {
 	use_macro := false
 	switch node.kind {
 	case "bold":
-		setting := class.get_render_setting("main_css_bold")
+		setting := class.Get_render_setting("main_css_bold")
 		use_macro = setting == "delete" || setting == "change"
 	case "strike":
-		setting := class.get_render_setting("main_css_strike")
+		setting := class.Get_render_setting("main_css_strike")
 		use_macro = setting == "delete" || setting == "change"
 	}
 	if !use_macro {
@@ -255,7 +255,7 @@ func (node *namu_emphasis) namu_inline_source(class *namu_ast) string {
 	}
 	if macro_name != "" && use_macro {
 
-		return "[" + macro_name + "(" + namu_ast_escape_argument_commas(inner) + ")]"
+		return "[" + macro_name + "(" + Namu_ast_escape_argument_commas(inner) + ")]"
 	}
 	switch node.kind {
 	case "bold":
@@ -274,28 +274,28 @@ func (node *namu_emphasis) namu_inline_source(class *namu_ast) string {
 	return inner
 }
 
-func (node *namu_inline_code) namu_inline_source(*namu_ast) string {
-	return "<code>" + namu_ast_hide_brackets(shared.Namumark_html_escape(strings.TrimSpace(node.value))) + "</code>"
+func (node *namu_inline_code) Namu_inline_source(*namu_ast) string {
+	return "<code>" + Namu_ast_hide_brackets(shared.Namumark_html_escape(strings.TrimSpace(node.value))) + "</code>"
 }
 
-func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
+func (node *namu_inline_macro) Namu_inline_source(class *namu_ast) string {
 	lower_macro := strings.ToLower(strings.TrimSpace(node.source))
 	if lower_macro == "[comment()]" {
 		return ""
 	}
 	if strings.HasPrefix(lower_macro, "[lastedit(") && strings.HasSuffix(lower_macro, ")]") {
-		return namu_ast_lastedit(class, node.source)
+		return Namu_ast_lastedit(class, node.source)
 	}
 	if strings.HasPrefix(lower_macro, "[include(") {
 
-		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
+		return Namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
 	}
 	if class.render_type == "include" {
 		switch lower_macro {
 		case "[toc]", "[목차]", "[tableofcontents]":
-			return namu_ast_escape_macromark_text("[toc]")
+			return Namu_ast_escape_macromark_text("[toc]")
 		case "[각주]", "[footnote]", "[fnblock()]":
-			return namu_ast_escape_macromark_text("[각주]")
+			return Namu_ast_escape_macromark_text("[각주]")
 		}
 	}
 	switch lower_macro {
@@ -314,10 +314,10 @@ func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
 	case "[각주]", "[footnote]", "[fnblock()]":
 
 		class.footnote_refs++
-		return class.footnote_block_html()
+		return class.Footnote_block_html()
 	}
 	if strings.HasPrefix(lower_macro, "[anchor(") && strings.HasSuffix(lower_macro, ")]") {
-		anchor := namu_ast_unescape_backslashes(strings.TrimSpace(node.source[len("[anchor(") : len(node.source)-2]))
+		anchor := Namu_ast_unescape_backslashes(strings.TrimSpace(node.source[len("[anchor(") : len(node.source)-2]))
 		if anchor == "" {
 
 			return "\x07" + node.source[1:]
@@ -333,17 +333,17 @@ func (node *namu_inline_macro) namu_inline_source(class *namu_ast) string {
 	if strings.HasPrefix(lower_macro, "[joke(") && strings.HasSuffix(lower_macro, ")]") {
 		inner := node.source[len("[joke(") : len(node.source)-2]
 		inline := ""
-		for _, item := range class.parse_inlines(inner) {
-			inline += item.namu_inline_source(class)
+		for _, item := range class.Parse_inlines(inner) {
+			inline += item.Namu_inline_source(class)
 		}
 
-		return "[joke(" + namu_ast_escape_argument_commas(inline) + ")]"
+		return "[joke(" + Namu_ast_escape_argument_commas(inline) + ")]"
 	}
 
-	return shared.Namumark_html_escape(namu_ast_lower_macro_name(node.source))
+	return shared.Namumark_html_escape(Namu_ast_lower_macro_name(node.source))
 }
 
-func namu_ast_lower_macro_name(source string) string {
+func Namu_ast_lower_macro_name(source string) string {
 	if !strings.HasPrefix(source, "[") {
 		return source
 	}
@@ -355,7 +355,7 @@ func namu_ast_lower_macro_name(source string) string {
 	return "[" + strings.ToLower(source[1:end]) + source[end:]
 }
 
-func namu_ast_lastedit(class *namu_ast, source string) string {
+func Namu_ast_lastedit(class *namu_ast, source string) string {
 	lower_source := strings.ToLower(source)
 	open_index := strings.Index(lower_source, "[lastedit(")
 	if open_index < 0 || !strings.HasSuffix(lower_source, ")]") {
@@ -385,7 +385,7 @@ func namu_ast_lastedit(class *namu_ast, source string) string {
 	}
 	target = shared.Namumark_normalize_target(class.doc_name, tool.HTML_unescape(target))
 	date_data := ""
-	tool.QueryRow_DB(class.db, "select set_data from data_set where doc_name = ? and set_name = 'last_edit'", []any{&date_data}, target)
+	tool.Query_row_DB(class.db, "select set_data from data_set where doc_name = ? and set_name = 'last_edit'", []any{&date_data}, target)
 	if date_data == "" {
 		return "0"
 	}
@@ -395,11 +395,11 @@ func namu_ast_lastedit(class *namu_ast, source string) string {
 	return date_data
 }
 
-func (node *namu_inline_html) namu_inline_source(*namu_ast) string {
+func (node *namu_inline_html) Namu_inline_source(*namu_ast) string {
 	return node.source
 }
 
-func (node *namu_inline_literal) namu_inline_source(class *namu_ast) string {
+func (node *namu_inline_literal) Namu_inline_source(class *namu_ast) string {
 	literal := &namu_literal{kind: node.kind, attrs: node.attrs, raw: node.raw}
 	switch literal.kind {
 	case "if", "dark", "white":
@@ -407,41 +407,41 @@ func (node *namu_inline_literal) namu_inline_source(class *namu_ast) string {
 		literal.inline_body = true
 	case "wiki", "folding":
 		class.folding_depth++
-		literal.blocks = class.parse_document(node.raw).blocks
+		literal.blocks = class.Parse_document(node.raw).blocks
 		class.folding_depth--
 	}
-	return literal.namu_source(class)
+	return literal.Namu_source(class)
 }
 
-func (node *namu_inline_style) namu_inline_source(class *namu_ast) string {
+func (node *namu_inline_style) Namu_inline_source(class *namu_ast) string {
 	inner := ""
 	if node.raw != "" {
 
-		for _, item := range class.parse_inlines(node.raw) {
-			inner += item.namu_inline_source(class)
+		for _, item := range class.Parse_inlines(node.raw) {
+			inner += item.Namu_inline_source(class)
 		}
 	} else {
 		for _, item := range node.inlines {
-			inner += item.namu_inline_source(class)
+			inner += item.Namu_inline_source(class)
 		}
 	}
 	return `<span style="` + shared.Namumark_html_escape(node.style) + `">` + inner + `</span>`
 }
 
-func (node *namu_inline_category) namu_inline_source(class *namu_ast) string {
+func (node *namu_inline_category) Namu_inline_source(class *namu_ast) string {
 	class.categories = append(class.categories, namu_category_name{name: node.name, ascii: node.ascii, blur: node.blur})
 	return ""
 }
 
-func (node *namu_footnote) namu_inline_source(class *namu_ast) string {
+func (node *namu_footnote) Namu_inline_source(class *namu_ast) string {
 	if class.render_type == "include" {
 
-		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
+		return Namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
 	}
-	parsed := class.parse_inlines(node.body)
+	parsed := class.Parse_inlines(node.body)
 	body_html := ""
 	for _, item := range parsed {
-		body_html += item.namu_inline_source(class)
+		body_html += item.Namu_inline_source(class)
 	}
 	class.footnote_refs++
 	ref_number := class.footnote_refs
@@ -463,45 +463,45 @@ func (node *namu_footnote) namu_inline_source(class *namu_ast) string {
 		class.footnotes = append(class.footnotes, body_html)
 		class.footnote_names = append(class.footnote_names, node.name)
 		class.footnote_numbers = append(class.footnote_numbers, ref_number)
-		class.footnote_title_map[ref_number] = namu_ast_footnote_title(class, body_html)
+		class.footnote_title_map[ref_number] = Namu_ast_footnote_title(class, body_html)
 		class.footnote_index[dedupe_key] = existing
 	}
 	class.footnote_ref_map[existing] = append(class.footnote_ref_map[existing], ref_number)
 
-	label := itoa(existing)
+	label := Itoa(existing)
 	if node.name != "" {
 		label = node.name
 	}
-	if class.get_render_setting("main_css_footnote_number") == "only_number" {
-		label = itoa(existing)
+	if class.Get_render_setting("main_css_footnote_number") == "only_number" {
+		label = Itoa(existing)
 	}
-	if node.name != "" && class.get_render_setting("main_css_view_real_footnote_num") == "on" {
-		label += " (" + itoa(ref_number) + ")"
+	if node.name != "" && class.Get_render_setting("main_css_view_real_footnote_num") == "on" {
+		label += " (" + Itoa(ref_number) + ")"
 	}
-	prefix := class.footnote_prefix()
+	prefix := class.Footnote_prefix()
 	return shared.Macromark_footnote_reference_html(
-		class.get_render_setting("main_css_footnote_set"),
+		class.Get_render_setting("main_css_footnote_set"),
 		class.footnote_title_map[existing],
 		shared.Namumark_escape_value(label),
-		prefix+"rfn_"+itoa(ref_number),
-		prefix+"fn_"+itoa(existing),
+		prefix+"rfn_"+Itoa(ref_number),
+		prefix+"fn_"+Itoa(existing),
 	)
 }
 
-func namu_ast_footnote_title(class *namu_ast, body_html string) string {
+func Namu_ast_footnote_title(class *namu_ast, body_html string) string {
 
 	plain := body_html
 	if strings.Contains(plain, "[") {
 
-		plain = class.resolve_macros(plain)
+		plain = class.Resolve_macros(plain)
 	}
-	plain = namu_ast_strip_tags(plain)
+	plain = Namu_ast_strip_tags(plain)
 
 	plain = strings.NewReplacer("[", "&#91;", "]", "&#93;").Replace(plain)
 	return shared.Namumark_escape_value(plain)
 }
 
-func namu_ast_flatten_anchors(data string) string {
+func Namu_ast_flatten_anchors(data string) string {
 	lower_data := strings.ToLower(data)
 	result := strings.Builder{}
 	for index := 0; index < len(data); {
@@ -521,7 +521,7 @@ func namu_ast_flatten_anchors(data string) string {
 	return result.String()
 }
 
-func namu_ast_strip_tags(data string) string {
+func Namu_ast_strip_tags(data string) string {
 	result := strings.Builder{}
 	in_tag := false
 	for index := 0; index < len(data); index++ {
@@ -539,22 +539,22 @@ func namu_ast_strip_tags(data string) string {
 	return result.String()
 }
 
-func (class *namu_ast) footnote_prefix() string {
+func (class *namu_ast) Footnote_prefix() string {
 	return "open_namu_fn_" + tool.Sha224(class.doc_name + class.data)[:12]
 }
 
-func (node *namu_link) namu_inline_source(class *namu_ast) string {
+func (node *namu_link) Namu_inline_source(class *namu_ast) string {
 	label := ""
 	if node.hasLabel {
 		for _, item := range node.label {
-			label += item.namu_inline_source(class)
+			label += item.Namu_inline_source(class)
 		}
 	}
 	if label == "" {
-		label = shared.Namumark_html_escape(namu_ast_trim_label_colon(node.rawTarget))
+		label = shared.Namumark_html_escape(Namu_ast_trim_label_colon(node.rawTarget))
 	}
 
-	label = namu_ast_flatten_anchors(label)
+	label = Namu_ast_flatten_anchors(label)
 	if node.anchorLink {
 		href := "#" + shared.Namumark_url_parser(strings.TrimPrefix(node.target, "#"))
 		return `<a class=" " title="` + shared.Namumark_html_escape(node.target) + `" href="` + shared.Namumark_html_escape(href) + `">` + label + `</a>`
@@ -579,7 +579,7 @@ func (node *namu_link) namu_inline_source(class *namu_ast) string {
 			if link, ok := shared.Namumark_interwiki_link(class.db, parts[1], page, anchor); ok {
 				icon := ""
 				icon_text := ""
-				tool.QueryRow_DB(class.db, "select plus, plus_t from html_filter where kind = 'inter_wiki' and html = ?", []any{&icon, &icon_text}, parts[1])
+				tool.Query_row_DB(class.db, "select plus, plus_t from html_filter where kind = 'inter_wiki' and html = ?", []any{&icon, &icon_text}, parts[1])
 				if icon_text == "" {
 					icon_text = parts[1] + ":"
 				}
@@ -618,11 +618,11 @@ func (node *namu_link) namu_inline_source(class *namu_ast) string {
 	return `<a class="` + exist_class + " " + same_class + `" title="` + shared.Namumark_html_escape(target+node.anchor) + `" href="` + shared.Namumark_html_escape(href) + `">` + label + `</a>`
 }
 
-func (node *namu_file) namu_inline_source(class *namu_ast) string {
+func (node *namu_file) Namu_inline_source(class *namu_ast) string {
 	label := ""
 	if node.hasLab {
 		for _, item := range node.label {
-			label += item.namu_inline_source(class)
+			label += item.Namu_inline_source(class)
 		}
 	}
 	if class.db != nil {
@@ -631,17 +631,17 @@ func (node *namu_file) namu_inline_source(class *namu_ast) string {
 			Doc_name: class.doc_name,
 			Target:   node.target,
 			Label:    label,
-			VideoSet: class.get_render_setting("main_css_video_set"),
-			Darkmode: class.get_render_setting("main_css_darkmode"),
+			VideoSet: class.Get_render_setting("main_css_video_set"),
+			Darkmode: class.Get_render_setting("main_css_darkmode"),
 		})
 	}
-	return "[file(" + macro.Macromark_escape_argument(node.target) + ",label=" + namu_ast_escape_argument_commas(label) + ")]"
+	return "[file(" + macro.Macromark_escape_argument(node.target) + ",label=" + Namu_ast_escape_argument_commas(label) + ")]"
 }
 
-func (node *namu_paragraph) namu_source(class *namu_ast) string {
+func (node *namu_paragraph) Namu_source(class *namu_ast) string {
 	source := ""
 	for _, item := range node.inlines {
-		source += item.namu_inline_source(class)
+		source += item.Namu_inline_source(class)
 	}
 	if class.category_trim && len(node.inlines) > 0 {
 		if _, ends_with_category := node.inlines[len(node.inlines)-1].(*namu_inline_category); ends_with_category {
@@ -651,32 +651,32 @@ func (node *namu_paragraph) namu_source(class *namu_ast) string {
 	return source
 }
 
-func (node *namu_heading) namu_source(class *namu_ast) string {
+func (node *namu_heading) Namu_source(class *namu_ast) string {
 	if class.render_type == "include" {
 
-		return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
+		return Namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.source))
 	}
 	source := ""
 	for _, item := range node.inline {
-		source += item.namu_inline_source(class)
+		source += item.Namu_inline_source(class)
 	}
 	option := ""
 	if node.folded {
 		option = ",folded=true"
 	}
 
-	return "[h" + itoa(node.level) + "(" + namu_ast_escape_argument_commas(source) + option + ")]"
+	return "[h" + Itoa(node.level) + "(" + Namu_ast_escape_argument_commas(source) + option + ")]"
 }
 
-func (node *namu_rule) namu_source(*namu_ast) string { return "[hr()]" }
+func (node *namu_rule) Namu_source(*namu_ast) string { return "[hr()]" }
 
-func (node *namu_list) namu_source(class *namu_ast) string {
+func (node *namu_list) Namu_source(class *namu_ast) string {
 	items := make([]namumark_list_line, 0, len(node.items))
 	if !node.ordered {
 		for _, item := range node.items {
 			body := ""
 			for _, inline := range item.inlines {
-				body += inline.namu_inline_source(class)
+				body += inline.Namu_inline_source(class)
 			}
 			items = append(items, namumark_list_line{depth: item.depth, body: body})
 		}
@@ -684,11 +684,11 @@ func (node *namu_list) namu_source(class *namu_ast) string {
 	}
 
 	list_numbers := map[string][]int{}
-	view_change := class.get_render_setting("main_css_list_view_change") == "on"
+	view_change := class.Get_render_setting("main_css_list_view_change") == "on"
 	for _, item := range node.items {
 		body := ""
 		for _, inline := range item.inlines {
-			body += inline.namu_inline_source(class)
+			body += inline.Namu_inline_source(class)
 		}
 		kind := item.kind
 		if kind == "" {
@@ -727,22 +727,22 @@ func (node *namu_list) namu_source(class *namu_ast) string {
 			number_data := []string{}
 			for _, number_value := range list_numbers[kind] {
 				if number_value != 0 {
-					number_data = append(number_data, itoa(number_value))
+					number_data = append(number_data, Itoa(number_value))
 				}
 			}
 			prefix = strings.Join(number_data, "-")
 		} else {
 			switch kind {
 			case "a":
-				prefix = namu_alpha(number)
+				prefix = Namu_alpha(number)
 			case "A":
-				prefix = strings.ToUpper(namu_alpha(number))
+				prefix = strings.ToUpper(Namu_alpha(number))
 			case "i":
-				prefix = strings.ToLower(namu_roman(number))
+				prefix = strings.ToLower(Namu_roman(number))
 			case "I":
-				prefix = namu_roman(number)
+				prefix = Namu_roman(number)
 			default:
-				prefix = itoa(number)
+				prefix = Itoa(number)
 			}
 		}
 		items = append(items, namumark_list_line{depth: item.depth, body: prefix + ". " + body})
@@ -750,10 +750,10 @@ func (node *namu_list) namu_source(class *namu_ast) string {
 	return Namumark_list_fragment_source("ol", true, items)
 }
 
-func (node *namu_quote) namu_source(class *namu_ast) string {
+func (node *namu_quote) Namu_source(class *namu_ast) string {
 	parts := []string{}
 	for _, block := range node.blocks {
-		part := block.namu_source(class)
+		part := block.Namu_source(class)
 
 		if _, is_rule := block.(*namu_rule); is_rule {
 			part = "<hr>"
@@ -771,10 +771,10 @@ func (node *namu_quote) namu_source(class *namu_ast) string {
 		}
 		body += part
 	}
-	return "[q(" + macro.Macromark_escape_argument(class.resolve_macros(body)) + ")]" + node.suffix
+	return "[q(" + macro.Macromark_escape_argument(class.Resolve_macros(body)) + ")]" + node.suffix
 }
 
-func (node *namu_table) namu_source(class *namu_ast) string {
+func (node *namu_table) Namu_source(class *namu_ast) string {
 	source := "[table("
 	column_styles := map[int]string{}
 	rowspan_slots := map[int]int{}
@@ -794,16 +794,16 @@ func (node *namu_table) namu_source(class *namu_ast) string {
 				column_index++
 			}
 
-			body := namu_blocks_source(class, cell.blocks, false)
+			body := Namu_blocks_source(class, cell.blocks, false)
 
 			body += strings.Repeat("<br>", cell.trailing_br)
 			column_styles[column_index] += cell.col_style
 			cell_style := column_styles[column_index] + cell.style
 			if !strings.Contains(cell.style, "text-align:") {
-				cell_style += "text-align: " + default_value(cell.align, "left") + ";"
+				cell_style += "text-align: " + Default_value(cell.align, "left") + ";"
 			}
-			row_source += "[td(" + namu_ast_escape_argument_commas(body) +
-				",colspan=" + macro.Macromark_escape_argument(default_value(cell.colspan, "1")) +
+			row_source += "[td(" + Namu_ast_escape_argument_commas(body) +
+				",colspan=" + macro.Macromark_escape_argument(Default_value(cell.colspan, "1")) +
 				",rowspan=" + macro.Macromark_escape_argument(cell.rowspan) +
 				",style=" + macro.Macromark_escape_argument(cell_style) + ")]"
 			column_span := 1
@@ -823,24 +823,24 @@ func (node *namu_table) namu_source(class *namu_ast) string {
 	source += ",class=" + macro.Macromark_escape_argument(node.class) + ",style=" + macro.Macromark_escape_argument(node.style) + ",wrapper_style=" + macro.Macromark_escape_argument(node.wrapper)
 	if node.caption != "" {
 		caption_html := ""
-		for _, item := range class.parse_inlines(node.caption) {
-			caption_html += item.namu_inline_source(class)
+		for _, item := range class.Parse_inlines(node.caption) {
+			caption_html += item.Namu_inline_source(class)
 		}
-		source += ",caption=" + namu_ast_escape_argument_commas(caption_html)
+		source += ",caption=" + Namu_ast_escape_argument_commas(caption_html)
 	}
 	return source + ")]"
 }
 
-func (node *namu_category) namu_source(class *namu_ast) string {
+func (node *namu_category) Namu_source(class *namu_ast) string {
 	class.categories = append(class.categories, node.names...)
-	return namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.gap))
+	return Namu_ast_escape_macromark_text(shared.Namumark_html_escape(node.gap))
 }
 
-func (node *namu_literal) namu_source(class *namu_ast) string {
-	return node.literal_source(class) + node.suffix
+func (node *namu_literal) Namu_source(class *namu_ast) string {
+	return node.Literal_source(class) + node.suffix
 }
 
-func (node *namu_literal) literal_source(class *namu_ast) string {
+func (node *namu_literal) Literal_source(class *namu_ast) string {
 	if class.render_type == "thread" || class.render_type == "bbs" {
 
 		switch node.kind {
@@ -858,16 +858,16 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		}
 		saved := class.conditions
 		class.conditions = scope
-		source := namu_literal_body_source(class, node)
+		source := Namu_literal_body_source(class, node)
 		class.conditions = saved
 		return source
 	case "dark", "white":
-		darkmode := class.get_render_setting("main_css_darkmode")
+		darkmode := class.Get_render_setting("main_css_darkmode")
 		if darkmode == "" || darkmode == "default" {
 			darkmode = "0"
 		}
 		if (node.kind == "dark" && darkmode == "1") || (node.kind == "white" && darkmode != "1") {
-			return namu_literal_body_source(class, node)
+			return Namu_literal_body_source(class, node)
 		}
 		return ""
 	case "code":
@@ -875,7 +875,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		if node.attrs != "" {
 			language = node.attrs
 		}
-		return "[code(" + macro.Macromark_escape_argument(namu_ast_unescape_slash(node.raw)) + ",lang=" + macro.Macromark_escape_argument(language) + ",block=true)]"
+		return "[code(" + macro.Macromark_escape_argument(Namu_ast_unescape_slash(node.raw)) + ",lang=" + macro.Macromark_escape_argument(language) + ",block=true)]"
 	case "latex":
 
 		expression := strings.TrimSpace(node.raw)
@@ -894,9 +894,9 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		if !shared.Namumark_language_regex.MatchString(language) {
 			language = "text"
 		}
-		return "[code(" + macro.Macromark_escape_argument(namu_ast_unescape_slash(node.raw)) + ",lang=" + macro.Macromark_escape_argument(language) + ",block=true)]"
+		return "[code(" + macro.Macromark_escape_argument(Namu_ast_unescape_slash(node.raw)) + ",lang=" + macro.Macromark_escape_argument(language) + ",block=true)]"
 	case "wiki":
-		body := namu_blocks_source(class, node.blocks, true)
+		body := Namu_blocks_source(class, node.blocks, true)
 		body = strings.TrimRight(body, "\n")
 		for strings.HasSuffix(body, "<br>") {
 			body = strings.TrimSuffix(body, "<br>")
@@ -929,7 +929,7 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		if title == "" {
 			title = "test"
 		}
-		body := namu_blocks_source(class, node.blocks, true)
+		body := Namu_blocks_source(class, node.blocks, true)
 		body = strings.TrimRight(body, "\n")
 		for strings.HasSuffix(body, "<br>") {
 			body = strings.TrimSuffix(body, "<br>")
@@ -939,8 +939,8 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 		body = strings.ReplaceAll(body, "\n[ul(", "<br>[ul(")
 		body = strings.ReplaceAll(body, "\n[ol(", "<br>[ol(")
 		title_html := ""
-		for _, item := range class.parse_inlines(title) {
-			title_html += item.namu_inline_source(class)
+		for _, item := range class.Parse_inlines(title) {
+			title_html += item.Namu_inline_source(class)
 		}
 		return `<details><summary>` + title_html + `</summary><div class="opennamu_folding">` + body + `</div></details>`
 	}
@@ -954,22 +954,22 @@ func (node *namu_literal) literal_source(class *namu_ast) string {
 	}
 
 	plain := strings.TrimSpace(node.raw)
-	return "<code>" + strings.ReplaceAll(namu_ast_hide_brackets(shared.Namumark_html_escape(plain)), "\n", shared.Macromark_literal_newline) + "</code>"
+	return "<code>" + strings.ReplaceAll(Namu_ast_hide_brackets(shared.Namumark_html_escape(plain)), "\n", shared.Macromark_literal_newline) + "</code>"
 }
 
-func (node *namu_raw_block) namu_source(*namu_ast) string { return node.source }
+func (node *namu_raw_block) Namu_source(*namu_ast) string { return node.source }
 
-func (node *namu_joined) namu_source(class *namu_ast) string { return node.block.namu_source(class) }
+func (node *namu_joined) Namu_source(class *namu_ast) string { return node.block.Namu_source(class) }
 
-func (node *namu_document) namu_source(class *namu_ast) string {
-	return namu_blocks_source(class, node.blocks, false)
+func (node *namu_document) Namu_source(class *namu_ast) string {
+	return Namu_blocks_source(class, node.blocks, false)
 }
 
 const namu_ast_hidden_newline = "<opennamu_ast_hidden_newline_4b1e>"
 
 const namu_ast_hidden_backslash = "<opennamu_ast_hidden_backslash_7f2c>"
 
-func (class *namu_ast) resolve_macros(body string) string {
+func (class *namu_ast) Resolve_macros(body string) string {
 	if !strings.Contains(body, "[") {
 		return body
 	}
@@ -986,11 +986,11 @@ func (class *namu_ast) resolve_macros(body string) string {
 	return strings.ReplaceAll(resolved_data, namu_ast_hidden_backslash, shared.Macromark_literal_backslash)
 }
 
-func (class *namu_ast) footnote_block_html() string {
+func (class *namu_ast) Footnote_block_html() string {
 	if class.footnote_flushed >= len(class.footnotes) {
 		return ""
 	}
-	prefix := class.footnote_prefix()
+	prefix := class.Footnote_prefix()
 	block := `<div class="opennamu_footnote">`
 	for index := class.footnote_flushed; index < len(class.footnotes); index++ {
 		if index > class.footnote_flushed {
@@ -999,41 +999,41 @@ func (class *namu_ast) footnote_block_html() string {
 		body := class.footnotes[index]
 		number := class.footnote_numbers[index]
 		refs := class.footnote_ref_map[number]
-		label := itoa(number)
+		label := Itoa(number)
 		if index < len(class.footnote_names) && class.footnote_names[index] != "" {
 			label = class.footnote_names[index]
 		} else if len(refs) > 0 {
-			label = itoa(refs[0])
+			label = Itoa(refs[0])
 		}
 		if len(refs) > 1 {
 			block += `(` + shared.Namumark_escape_value(label) + `) `
 			for _, ref := range refs {
-				ref_text := itoa(ref)
+				ref_text := Itoa(ref)
 				block += `<sup><a id="` + prefix + `fn_` + ref_text + `" href="#` + prefix + `rfn_` + ref_text + `">(` + ref_text + `)</a></sup> `
 			}
 		} else {
-			block += `<a id="` + prefix + `fn_` + itoa(number) + `" href="#` + prefix + `rfn_` + itoa(number) + `">(` + label + `) </a> `
+			block += `<a id="` + prefix + `fn_` + Itoa(number) + `" href="#` + prefix + `rfn_` + Itoa(number) + `">(` + label + `) </a> `
 		}
-		block += `<footnote_title id="` + prefix + `fn_` + itoa(number) + `_title">` + body + `</footnote_title>`
+		block += `<footnote_title id="` + prefix + `fn_` + Itoa(number) + `_title">` + body + `</footnote_title>`
 	}
 	block += `</div>`
 	class.footnote_flushed = len(class.footnotes)
 	return block
 }
 
-func namu_unwrap_block(block namu_node) namu_node {
+func Namu_unwrap_block(block namu_node) namu_node {
 	if joined, ok := block.(*namu_joined); ok {
 		return joined.block
 	}
 	return block
 }
 
-func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) string {
+func Namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) string {
 	source := ""
 	previous_text := false
 	for index, block := range blocks {
 		if index > 0 {
-			previous := namu_unwrap_block(blocks[index-1])
+			previous := Namu_unwrap_block(blocks[index-1])
 			_, previous_blank := previous.(*namu_raw_block)
 			previous_blank = previous_blank && source != "" && previous_text
 			no_break := false
@@ -1115,7 +1115,7 @@ func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) st
 				source += "\n"
 			}
 		}
-		source += block.namu_source(class)
+		source += block.Namu_source(class)
 		if _, blank := block.(*namu_raw_block); !blank {
 			_, previous_text = block.(*namu_paragraph)
 		}
@@ -1123,7 +1123,7 @@ func namu_blocks_source(class *namu_ast, blocks []namu_node, in_folding bool) st
 	return source
 }
 
-func namu_ast_hide_brackets(data string) string {
+func Namu_ast_hide_brackets(data string) string {
 	return strings.NewReplacer(
 		"[", "\x07",
 		"(", "\ue001",
@@ -1139,11 +1139,11 @@ var namu_ast_macromark_text_escapes = strings.NewReplacer(
 	")", `\)`,
 )
 
-func namu_ast_escape_macromark_text(data string) string {
+func Namu_ast_escape_macromark_text(data string) string {
 	return namu_ast_macromark_text_escapes.Replace(data)
 }
 
-func namu_ast_escape_argument_commas(data string) string {
+func Namu_ast_escape_argument_commas(data string) string {
 	depth := 0
 	var builder strings.Builder
 	builder.Grow(len(data))
@@ -1178,7 +1178,7 @@ func namu_ast_escape_argument_commas(data string) string {
 	return builder.String()
 }
 
-func namu_ast_unescape_slash(data string) string {
+func Namu_ast_unescape_slash(data string) string {
 	var builder strings.Builder
 	builder.Grow(len(data))
 	for index := 0; index < len(data); index++ {
@@ -1193,7 +1193,7 @@ func namu_ast_unescape_slash(data string) string {
 	return builder.String()
 }
 
-func namu_alpha(number int) string {
+func Namu_alpha(number int) string {
 	result := ""
 	for number > 0 {
 		number--
@@ -1203,7 +1203,7 @@ func namu_alpha(number int) string {
 	return result
 }
 
-func namu_roman(number int) string {
+func Namu_roman(number int) string {
 	values := []int{1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1}
 	symbols := []string{"M", "CM", "shared.D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"}
 	result := ""
@@ -1216,7 +1216,7 @@ func namu_roman(number int) string {
 	return result
 }
 
-func itoa(value int) string {
+func Itoa(value int) string {
 	if value == 0 {
 		return "0"
 	}
@@ -1228,21 +1228,21 @@ func itoa(value int) string {
 	return digits
 }
 
-func default_value(value string, fallback string) string {
+func Default_value(value string, fallback string) string {
 	if strings.TrimSpace(value) == "" {
 		return fallback
 	}
 	return value
 }
 
-func namu_literal_body_source(class *namu_ast, node *namu_literal) string {
+func Namu_literal_body_source(class *namu_ast, node *namu_literal) string {
 	if !node.inline_body {
-		return namu_blocks_source(class, node.blocks, false)
+		return Namu_blocks_source(class, node.blocks, false)
 	}
 
 	source := ""
-	for _, item := range class.parse_inlines(node.raw) {
-		source += item.namu_inline_source(class)
+	for _, item := range class.Parse_inlines(node.raw) {
+		source += item.Namu_inline_source(class)
 	}
 	return source
 }

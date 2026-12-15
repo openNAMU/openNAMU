@@ -24,7 +24,7 @@ func Api_bbs_w_tabom(config tool.Config, set_id string, set_code string) Api_bbs
 		return Api_bbs_w_tabom_result{Response: tool.Api_status_require_auth, Data: "0", Down_data: "0"}
 	} else {
 		tabom_count := "0"
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = ? and set_id = ? and set_code = ?",
 			[]any{&tabom_count},
@@ -34,7 +34,7 @@ func Api_bbs_w_tabom(config tool.Config, set_id string, set_code string) Api_bbs
 		)
 
 		tabom_down_count := "0"
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = ? and set_id = ? and set_code = ?",
 			[]any{&tabom_down_count},

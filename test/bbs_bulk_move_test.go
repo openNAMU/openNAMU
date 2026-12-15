@@ -41,7 +41,7 @@ func Setup_bbs_move_boards(t *testing.T, db *sql.DB) {
 func Bbs_move_post_exists(t *testing.T, db *sql.DB, board string, code string) bool {
 	t.Helper()
 
-	return tool.QueryRow_DB(
+	return tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{new(string)},
@@ -86,7 +86,7 @@ func Test_bbs_bulk_move_same_type(t *testing.T) {
 		t.Fatalf("target posts missing")
 	}
 
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'comment' and set_id = '11-1' and set_code = '1'",
 		[]any{new(string)},
@@ -95,12 +95,12 @@ func Test_bbs_bulk_move_same_type(t *testing.T) {
 	}
 
 	watch := ""
-	tool.QueryRow_DB(db, "select data from user_set where name = 'bbs_watchlist' and id = 'watcher'", []any{&watch})
+	tool.Query_row_DB(db, "select data from user_set where name = 'bbs_watchlist' and id = 'watcher'", []any{&watch})
 	if watch != "11-1" {
 		t.Fatalf("watchlist = %q", watch)
 	}
 	target := ""
-	tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'report_target' and set_code = '1'", []any{&target})
+	tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'report_target' and set_code = '1'", []any{&target})
 	if target != "/bbs/w/11/1" {
 		t.Fatalf("report target = %q", target)
 	}
@@ -182,7 +182,7 @@ func Test_bbs_bulk_move_document_conflict(t *testing.T) {
 		t.Fatalf("move: %v", api_err)
 	}
 
-	if tool.QueryRow_DB(
+	if tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'document' and set_id = '20' and set_code = '1'",
 		[]any{new(string)},

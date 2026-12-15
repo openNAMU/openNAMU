@@ -17,6 +17,6 @@ func Read(name string) ([]byte, error) {
 	return files.ReadFile(name)
 }
 
-func ReadDir(name string) ([]fs.DirEntry, error) {
+func Read_dir(name string) ([]fs.DirEntry, error) {
 	return files.ReadDir(name)
 }

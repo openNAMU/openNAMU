@@ -20,13 +20,13 @@ func Api_thread_comment_notice_post(config tool.Config, topic_num string, commen
 	}
 	comment_set_id := thread_bbs_id + "-" + topic_num
 	comment := ""
-	if !tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?", []any{&comment}, comment_set_id, comment_num) {
+	if !tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?", []any{&comment}, comment_set_id, comment_num) {
 		return Api_thread_comment_notice_result{Response: tool.Api_status_not_exist, Top: "comment"}
 	}
 
 	top := ""
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
-		tool.QueryRow_DB(tx, "select set_data from bbs_data where set_name = 'top' and set_id = ? and set_code = ?", []any{&top}, comment_set_id, comment_num)
+		tool.Query_row_DB(tx, "select set_data from bbs_data where set_name = 'top' and set_id = ? and set_code = ?", []any{&top}, comment_set_id, comment_num)
 		if top == "O" {
 			_, err := tx.Exec(tool.DB_change("delete from bbs_data where set_name = 'top' and set_id = ? and set_code = ?"), comment_set_id, comment_num)
 			top = ""

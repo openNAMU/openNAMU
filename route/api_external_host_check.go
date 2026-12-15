@@ -30,7 +30,7 @@ func Api_external_host_check_dead_list(config tool.Config, page_str string) Api_
 	}
 
 	total := 0
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		`select count(*)
 		from back b
@@ -111,7 +111,7 @@ func Api_external_host_check_status(config tool.Config) Api_external_status_resu
 	rows.Close()
 
 	last_checked := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select coalesce(max(last_checked), '') from external_host_check where host not like 'youtube:%'",
 		[]any{&last_checked},

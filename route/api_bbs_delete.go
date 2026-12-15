@@ -12,7 +12,7 @@ func Api_bbs_delete(config tool.Config, set_id string) *tool.Api_error {
 	defer tool.DB_close(db)
 
 	bbs_name := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 		[]any{&bbs_name},

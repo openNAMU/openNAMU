@@ -62,7 +62,7 @@ func Api_bbs_w_comment_tabom_post(config tool.Config, set_id string, set_code st
 	}
 
 	comment := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'comment' and set_id = ? and set_code = ?",
 		[]any{&comment},
@@ -72,7 +72,7 @@ func Api_bbs_w_comment_tabom_post(config tool.Config, set_id string, set_code st
 		return Api_bbs_tabom_post_result{}, tool.Api_error_not_exist("comment")
 	}
 	blind := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'blind' and set_id = ? and set_code = ?",
 		[]any{&blind},

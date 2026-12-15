@@ -16,7 +16,7 @@ var lang_db_lock sync.RWMutex
 var lang_db_pool *sql.DB
 var lang_db_key string
 
-func db_identity_key() string {
+func Db_identity_key() string {
 	key := Get_DB_type() + "|" + db_set["db_name"]
 	if Get_DB_type() == "mysql" {
 		key += "|" + db_set["db_mysql_user"] + "|" + db_set["db_mysql_pw"] +
@@ -25,7 +25,7 @@ func db_identity_key() string {
 	return key
 }
 
-func ensure_lang_db_locked(identity string) *sql.DB {
+func Ensure_lang_db_locked(identity string) *sql.DB {
 	if lang_db_pool != nil && lang_db_key == identity {
 		return lang_db_pool
 	}
@@ -41,7 +41,7 @@ func ensure_lang_db_locked(identity string) *sql.DB {
 }
 
 func Get_language_shared(key string, safe bool) string {
-	identity := db_identity_key()
+	identity := Db_identity_key()
 
 	lang_db_lock.RLock()
 	if lang_db_pool != nil && lang_db_key == identity {
@@ -52,19 +52,19 @@ func Get_language_shared(key string, safe bool) string {
 
 	lang_db_lock.Lock()
 	defer lang_db_lock.Unlock()
-	db := ensure_lang_db_locked(db_identity_key())
+	db := Ensure_lang_db_locked(Db_identity_key())
 	return Get_language(db, key, safe)
 }
 
 func Get_lang_db() *sql.DB {
 	lang_db_lock.Lock()
 	defer lang_db_lock.Unlock()
-	return ensure_lang_db_locked(db_identity_key())
+	return Ensure_lang_db_locked(Db_identity_key())
 }
 
 func Get_language(db *sql.DB, data string, safe bool) string {
 	language := "ko-KR"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = 'language'",
 		[]any{&language},

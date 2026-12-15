@@ -134,7 +134,7 @@ func Test_Bbs_board_creation_permission_and_transaction_rollback(t *testing.T) {
 	}
 }
 
-func bbs_board_creation_concurrent_api_paths_backend(t *testing.T, backend string, actor_mode string) {
+func Bbs_board_creation_concurrent_api_paths_backend(t *testing.T, backend string, actor_mode string) {
 	t.Helper()
 	db := Bbs_board_creation_audit_setup(t, backend, true)
 	for _, api_path := range []string{"make", "list_post", "mixed"} {
@@ -149,34 +149,34 @@ func bbs_board_creation_concurrent_api_paths_backend(t *testing.T, backend strin
 }
 
 func Test_Bbs_board_creation_concurrent_api_paths_sqlite_distinct(t *testing.T) {
-	bbs_board_creation_concurrent_api_paths_backend(t, "sqlite", "distinct")
+	Bbs_board_creation_concurrent_api_paths_backend(t, "sqlite", "distinct")
 }
 
 func Test_Bbs_board_creation_concurrent_api_paths_sqlite_same(t *testing.T) {
-	bbs_board_creation_concurrent_api_paths_backend(t, "sqlite", "same")
+	Bbs_board_creation_concurrent_api_paths_backend(t, "sqlite", "same")
 }
 
 func Test_Bbs_board_creation_concurrent_api_paths_turso_distinct(t *testing.T) {
-	bbs_board_creation_concurrent_api_paths_backend(t, "turso", "distinct")
+	Bbs_board_creation_concurrent_api_paths_backend(t, "turso", "distinct")
 }
 
 func Test_Bbs_board_creation_concurrent_api_paths_turso_same(t *testing.T) {
-	bbs_board_creation_concurrent_api_paths_backend(t, "turso", "same")
+	Bbs_board_creation_concurrent_api_paths_backend(t, "turso", "same")
 }
 
 func Test_Bbs_board_creation_concurrent_api_paths_mysql_distinct(t *testing.T) {
-	bbs_board_creation_concurrent_api_paths_backend(t, "mysql", "distinct")
+	Bbs_board_creation_concurrent_api_paths_backend(t, "mysql", "distinct")
 }
 
 func Test_Bbs_board_creation_concurrent_api_paths_mysql_same(t *testing.T) {
-	bbs_board_creation_concurrent_api_paths_backend(t, "mysql", "same")
+	Bbs_board_creation_concurrent_api_paths_backend(t, "mysql", "same")
 }
 
 func Test_Bbs_board_id_allocation_mariadb_lock_lifecycle_and_scope(t *testing.T) {
 	if os.Getenv("MYSQL_AUDIT_DSN") == "" {
 		t.Skip("MYSQL_AUDIT_DSN is not configured")
 	}
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 	var database_name string
 	if err := db.QueryRow("select database()").Scan(&database_name); err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func Test_Bbs_board_id_allocation_mariadb_lock_timeout(t *testing.T) {
 	if os.Getenv("MYSQL_AUDIT_DSN") == "" {
 		t.Skip("MYSQL_AUDIT_DSN is not configured")
 	}
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 	var database_name string
 	if err := db.QueryRow("select database()").Scan(&database_name); err != nil {
 		t.Fatal(err)
@@ -311,10 +311,10 @@ func Bbs_board_creation_audit_setup(t *testing.T, backend string, seed_reserved 
 		if os.Getenv("MYSQL_AUDIT_DSN") == "" {
 			t.Skip("MYSQL_AUDIT_DSN is not configured")
 		}
-		db, _ = mysql_audit_setup(t)
+		db, _ = Mysql_audit_setup(t)
 	} else {
-		db = audit_setup(t, backend)
-		audit_seed_auth(db, t)
+		db = Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
 	}
 
 	var version_count int

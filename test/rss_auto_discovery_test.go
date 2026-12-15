@@ -12,7 +12,7 @@ func Test_view_list_recent_change_rss(t *testing.T) {
 	db := Setup_rss_db(t, false)
 	defer tool.DB_close(db)
 
-	seed_change(db, t, "1", "RSS Test Doc", "2026-10-19 12:00:00", "")
+	Seed_change(db, t, "1", "RSS Test Doc", "2026-10-19 12:00:00", "")
 
 	config := tool.Config{IP: "192.168.0.1", Session: &emptySession{}}
 	out := route.View_list_recent_change(config, "normal", "10", "1")

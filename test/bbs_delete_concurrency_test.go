@@ -20,10 +20,10 @@ func Bbs_delete_test_setup(t *testing.T, backend string) *sql.DB {
 		if os.Getenv("MYSQL_AUDIT_DSN") == "" {
 			t.Skip("MYSQL_AUDIT_DSN is not configured for the deletion-race test")
 		}
-		db, _ = mysql_audit_setup(t)
+		db, _ = Mysql_audit_setup(t)
 	} else {
-		db = audit_setup(t, backend)
-		audit_seed_auth(db, t)
+		db = Audit_setup(t, backend)
+		Audit_seed_auth(db, t)
 	}
 
 	execute := func(q string, args ...any) {
@@ -471,7 +471,7 @@ func Test_bbs_delete_mariadb_lock_lifecycle(t *testing.T) {
 	if os.Getenv("MYSQL_AUDIT_DSN") == "" {
 		t.Skip("MYSQL_AUDIT_DSN is not configured")
 	}
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 	admin := Identifier_config("admin_ip")
 	var database_name string
 	if err := db.QueryRow("select database()").Scan(&database_name); err != nil {

@@ -42,12 +42,12 @@ var (
 )
 
 func Scss_compile_view(view_path string) ([]byte, error) {
-	css, _, _, err := scss_compile_view(view_path)
+	css, _, _, err := Scss_compile_view_internal(view_path)
 	return css, err
 }
 
 func Scss_cached_css(view_path string) ([]byte, bool) {
-	css, ok, _ := scss_cached_css(view_path)
+	css, ok, _ := Scss_cached_css_internal(view_path)
 	return css, ok
 }
 
@@ -112,7 +112,7 @@ func Scss_precompile_views() (int, []error) {
 			return nil
 		}
 		view_path := filepath.ToSlash(rel)
-		if _, ok, compile_err := scss_cached_css(view_path); ok {
+		if _, ok, compile_err := Scss_cached_css_internal(view_path); ok {
 			compiled++
 		} else if compile_err != nil {
 			compile_errors = append(compile_errors, fmt.Errorf("%s: %w", view_path, compile_err))
@@ -129,14 +129,14 @@ func Scss_precompile_views() (int, []error) {
 	return compiled, compile_errors
 }
 
-func scss_compile_view(view_path string) ([]byte, []scss_source_stamp, string, error) {
+func Scss_compile_view_internal(view_path string) ([]byte, []scss_source_stamp, string, error) {
 	view_path = Clean_view_path(view_path)
 	lower_path := strings.ToLower(view_path)
 	if view_path == "" || (!strings.HasSuffix(lower_path, ".scss") && !strings.HasSuffix(lower_path, ".sass")) {
 		return nil, nil, "", fmt.Errorf("unsupported stylesheet path")
 	}
 
-	source_path, skin_root, err := scss_resolve_path(view_path)
+	source_path, skin_root, err := Scss_resolve_path(view_path)
 	if err != nil {
 		return nil, nil, "", err
 	}
@@ -172,7 +172,7 @@ func scss_compile_view(view_path string) ([]byte, []scss_source_stamp, string, e
 		Syntax:               syntax,
 		Style:                scss.Expanded,
 		BaseDir:              base_dir,
-		ImporterWithReferrer: scss_sandbox_importer(skin_root, base_dir, &source_stamps),
+		ImporterWithReferrer: Scss_sandbox_importer(skin_root, base_dir, &source_stamps),
 	}
 
 	var css []byte
@@ -190,12 +190,12 @@ func scss_compile_view(view_path string) ([]byte, []scss_source_stamp, string, e
 		return nil
 	}()
 	if compile_err != nil {
-		return nil, scss_unique_stamps(source_stamps), source_path, compile_err
+		return nil, Scss_unique_stamps(source_stamps), source_path, compile_err
 	}
-	return css, scss_unique_stamps(source_stamps), source_path, nil
+	return css, Scss_unique_stamps(source_stamps), source_path, nil
 }
 
-func scss_resolve_path(view_path string) (string, string, error) {
+func Scss_resolve_path(view_path string) (string, string, error) {
 	views_abs, err := filepath.Abs("views")
 	if err != nil {
 		return "", "", err
@@ -205,7 +205,7 @@ func scss_resolve_path(view_path string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if !scss_path_within(views_abs, source_abs) {
+	if !Scss_path_within(views_abs, source_abs) {
 		return "", "", fmt.Errorf("stylesheet escapes views")
 	}
 
@@ -231,20 +231,20 @@ func scss_resolve_path(view_path string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if !scss_path_within(skin_real, source_real) {
+	if !Scss_path_within(skin_real, source_real) {
 		return "", "", fmt.Errorf("stylesheet escapes its skin")
 	}
 
 	return source_real, skin_real, nil
 }
 
-func scss_cached_css(view_path string) ([]byte, bool, error) {
+func Scss_cached_css_internal(view_path string) ([]byte, bool, error) {
 	view_path = Clean_view_path(view_path)
 	if view_path == "" {
 		return nil, false, nil
 	}
 
-	current_source, _, resolve_err := scss_resolve_path(view_path)
+	current_source, _, resolve_err := Scss_resolve_path(view_path)
 	if resolve_err != nil {
 		return nil, false, nil
 	}
@@ -253,10 +253,10 @@ func scss_cached_css(view_path string) ([]byte, bool, error) {
 	entry, exists := scss_cache[view_path]
 	scss_cache_mu.RUnlock()
 
-	if exists && entry.err == nil && entry.source == current_source && scss_stamps_match(entry.stamps) {
+	if exists && entry.err == nil && entry.source == current_source && Scss_stamps_match(entry.stamps) {
 		return entry.css, true, nil
 	}
-	if exists && entry.err != nil && entry.source == current_source && scss_stamps_match(entry.stamps) && time.Since(entry.checked) < scss_error_retry {
+	if exists && entry.err != nil && entry.source == current_source && Scss_stamps_match(entry.stamps) && time.Since(entry.checked) < scss_error_retry {
 		return nil, false, entry.err
 	}
 
@@ -266,14 +266,14 @@ func scss_cached_css(view_path string) ([]byte, bool, error) {
 	scss_cache_mu.RLock()
 	entry, exists = scss_cache[view_path]
 	scss_cache_mu.RUnlock()
-	if exists && entry.err == nil && entry.source == current_source && scss_stamps_match(entry.stamps) {
+	if exists && entry.err == nil && entry.source == current_source && Scss_stamps_match(entry.stamps) {
 		return entry.css, true, nil
 	}
-	if exists && entry.err != nil && entry.source == current_source && scss_stamps_match(entry.stamps) && time.Since(entry.checked) < scss_error_retry {
+	if exists && entry.err != nil && entry.source == current_source && Scss_stamps_match(entry.stamps) && time.Since(entry.checked) < scss_error_retry {
 		return nil, false, entry.err
 	}
 
-	css, stamps, source, err := scss_compile_view(view_path)
+	css, stamps, source, err := Scss_compile_view_internal(view_path)
 
 	entry = scss_cache_entry{
 		source:  source,
@@ -293,7 +293,7 @@ func scss_cached_css(view_path string) ([]byte, bool, error) {
 	return css, true, nil
 }
 
-func scss_sandbox_importer(skin_root string, base_dir string, stamps *[]scss_source_stamp) scss.ReferrerImporter {
+func Scss_sandbox_importer(skin_root string, base_dir string, stamps *[]scss_source_stamp) scss.ReferrerImporter {
 	root_real, err := filepath.EvalSymlinks(skin_root)
 	if err != nil {
 		root_real = skin_root
@@ -327,9 +327,9 @@ func scss_sandbox_importer(skin_root string, base_dir string, stamps *[]scss_sou
 			}
 		}
 
-		for _, candidate := range scss_import_candidates(import_url, for_import) {
+		for _, candidate := range Scss_import_candidates(import_url, for_import) {
 			target := filepath.Clean(filepath.Join(base, filepath.FromSlash(candidate)))
-			if !scss_path_within(root_real, target) {
+			if !Scss_path_within(root_real, target) {
 				continue
 			}
 			info, err := os.Stat(target)
@@ -344,7 +344,7 @@ func scss_sandbox_importer(skin_root string, base_dir string, stamps *[]scss_sou
 				continue
 			}
 			target_real, err = filepath.Abs(target_real)
-			if err != nil || !scss_path_within(root_real, target_real) {
+			if err != nil || !Scss_path_within(root_real, target_real) {
 				continue
 			}
 			raw, err := os.ReadFile(target_real)
@@ -368,7 +368,7 @@ func scss_sandbox_importer(skin_root string, base_dir string, stamps *[]scss_sou
 	}
 }
 
-func scss_import_candidates(import_url string, for_import bool) []string {
+func Scss_import_candidates(import_url string, for_import bool) []string {
 	import_url = strings.TrimSpace(import_url)
 	if import_url == "" {
 		return nil
@@ -412,7 +412,7 @@ func scss_import_candidates(import_url string, for_import bool) []string {
 	return candidates
 }
 
-func scss_path_within(root string, target string) bool {
+func Scss_path_within(root string, target string) bool {
 	rel, err := filepath.Rel(root, target)
 	if err != nil || filepath.IsAbs(rel) {
 		return false
@@ -420,7 +420,7 @@ func scss_path_within(root string, target string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
 }
 
-func scss_unique_stamps(stamps []scss_source_stamp) []scss_source_stamp {
+func Scss_unique_stamps(stamps []scss_source_stamp) []scss_source_stamp {
 	seen := map[string]bool{}
 	result := make([]scss_source_stamp, 0, len(stamps))
 	for _, stamp := range stamps {
@@ -433,7 +433,7 @@ func scss_unique_stamps(stamps []scss_source_stamp) []scss_source_stamp {
 	return result
 }
 
-func scss_stamps_match(stamps []scss_source_stamp) bool {
+func Scss_stamps_match(stamps []scss_source_stamp) bool {
 	if len(stamps) == 0 {
 		return false
 	}

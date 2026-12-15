@@ -38,14 +38,14 @@ func Alarm_document_resolve_title(db *sql.DB, doc_name string) (string, bool) {
 	}
 
 	link_case_insensitive := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select data from other where name = 'link_case_insensitive'",
 		[]any{&link_case_insensitive},
 	)
 	if link_case_insensitive != "" {
 		actual := ""
-		if tool.QueryRow_DB(db, "select title from data where title = ? collate nocase limit 1", []any{&actual}, title) {
+		if tool.Query_row_DB(db, "select title from data where title = ? collate nocase limit 1", []any{&actual}, title) {
 			title = actual
 		}
 	}

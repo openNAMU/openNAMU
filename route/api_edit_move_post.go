@@ -35,7 +35,7 @@ func Move_title_exists(db *sql.DB, title string) bool {
 	}
 	for _, query := range queries {
 		var value string
-		if tool.QueryRow_DB(db, query, []any{&value}, title) {
+		if tool.Query_row_DB(db, query, []any{&value}, title) {
 			return true
 		}
 	}
@@ -54,20 +54,20 @@ func Move_temporary_title(db *sql.DB) string {
 
 func Move_document_exists(db *sql.DB, title string) (bool, bool) {
 	var value string
-	data_exists := tool.QueryRow_DB(db, "select title from data where title = ? limit 1", []any{&value}, title)
-	history_exists := tool.QueryRow_DB(db, "select title from history where title = ? limit 1", []any{&value}, title)
+	data_exists := tool.Query_row_DB(db, "select title from data where title = ? limit 1", []any{&value}, title)
+	history_exists := tool.Query_row_DB(db, "select title from history where title = ? limit 1", []any{&value}, title)
 	topic_exists := Move_topic_exists(db, title)
 	return data_exists || history_exists || topic_exists, history_exists && !data_exists
 }
 
 func Move_topic_exists(db *sql.DB, title string) bool {
 	var value string
-	return tool.QueryRow_DB(db, "select set_code from bbs_data where set_id = ? and set_name = 'document' and set_data = ? limit 1", []any{&value}, thread_bbs_id, title)
+	return tool.Query_row_DB(db, "select set_code from bbs_data where set_id = ? and set_name = 'document' and set_data = ? limit 1", []any{&value}, thread_bbs_id, title)
 }
 
 func Move_data_value(db *sql.DB, title string) string {
 	value := ""
-	tool.QueryRow_DB(db, "select data from data where title = ?", []any{&value}, title)
+	tool.Query_row_DB(db, "select data from data where title = ?", []any{&value}, title)
 	return value
 }
 
@@ -199,10 +199,10 @@ func Move_data_set_rotate(executor tool.DB_runner, temp_name string, old_name st
 
 func Move_document_settings_exists(db *sql.DB, title string) bool {
 	var value string
-	if tool.QueryRow_DB(db, "select doc_name from data_set where doc_name = ? limit 1", []any{&value}, title) {
+	if tool.Query_row_DB(db, "select doc_name from data_set where doc_name = ? limit 1", []any{&value}, title) {
 		return true
 	}
-	return tool.QueryRow_DB(db, "select title from acl where title = ? limit 1", []any{&value}, title)
+	return tool.Query_row_DB(db, "select title from acl where title = ? limit 1", []any{&value}, title)
 }
 
 func Move_document_options(config tool.Config, db *sql.DB, old_name string, new_name string, send string, move_option string, topic_option string, data_set_option string) string {
@@ -217,7 +217,7 @@ func Move_document_options(config tool.Config, db *sql.DB, old_name string, new_
 	}
 
 	var source_title string
-	if !tool.QueryRow_DB(db, "select title from data where title = ?", []any{&source_title}, old_name) {
+	if !tool.Query_row_DB(db, "select title from data where title = ?", []any{&source_title}, old_name) {
 		return "not exist"
 	}
 	if !tool.Arr_in_str([]string{"none", "normal", "reverse", "merge"}, move_option) || !tool.Arr_in_str([]string{"none", "normal", "reverse", "merge"}, topic_option) || !tool.Arr_in_str([]string{"none", "normal", "reverse"}, data_set_option) {

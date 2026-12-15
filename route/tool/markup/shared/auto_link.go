@@ -52,15 +52,15 @@ func Auto_link_setting_get(db *sql.DB) Auto_link_setting {
 	})
 
 	setting.Enabled = strings.TrimSpace(values["auto_link"]) != ""
-	setting.TextLimit = auto_link_setting_number(values["auto_link_text_limit"], setting.TextLimit, 10000, 500000)
-	setting.MaxCount = auto_link_setting_number(values["auto_link_max_count"], setting.MaxCount, 1, 50)
-	setting.MinLength = auto_link_setting_number(values["auto_link_min_length"], setting.MinLength, 1, 10)
-	setting.SkipOver = auto_link_setting_number(values["auto_link_skip_over"], setting.SkipOver, 0, 5000000)
+	setting.TextLimit = Auto_link_setting_number(values["auto_link_text_limit"], setting.TextLimit, 10000, 500000)
+	setting.MaxCount = Auto_link_setting_number(values["auto_link_max_count"], setting.MaxCount, 1, 50)
+	setting.MinLength = Auto_link_setting_number(values["auto_link_min_length"], setting.MinLength, 1, 10)
+	setting.SkipOver = Auto_link_setting_number(values["auto_link_skip_over"], setting.SkipOver, 0, 5000000)
 
 	return setting
 }
 
-func auto_link_setting_number(value string, default_value int, min_value int, max_value int) int {
+func Auto_link_setting_number(value string, default_value int, min_value int, max_value int) int {
 	number, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || number < min_value || number > max_value {
 		return default_value
@@ -94,7 +94,7 @@ func Auto_link_cache_reset() {
 	auto_link_cache_time = time.Time{}
 }
 
-func auto_link_matcher_get(db *sql.DB, setting Auto_link_setting) *auto_link_matcher {
+func Auto_link_matcher_get(db *sql.DB, setting Auto_link_setting) *auto_link_matcher {
 	key := tool.DB_identity() + "|" + strconv.Itoa(setting.MinLength)
 
 	auto_link_cache_mutex.RLock()
@@ -105,7 +105,7 @@ func auto_link_matcher_get(db *sql.DB, setting Auto_link_setting) *auto_link_mat
 		return matcher
 	}
 
-	built := auto_link_matcher_build(db, setting)
+	built := Auto_link_matcher_build(db, setting)
 
 	auto_link_cache_mutex.Lock()
 	auto_link_cache_matcher = built
@@ -116,7 +116,7 @@ func auto_link_matcher_get(db *sql.DB, setting Auto_link_setting) *auto_link_mat
 	return built
 }
 
-func auto_link_matcher_build(db *sql.DB, setting Auto_link_setting) *auto_link_matcher {
+func Auto_link_matcher_build(db *sql.DB, setting Auto_link_setting) *auto_link_matcher {
 	rows := tool.Query_DB(db, "select title from data order by title limit ?", auto_link_title_limit)
 	defer rows.Close()
 
@@ -135,7 +135,7 @@ func auto_link_matcher_build(db *sql.DB, setting Auto_link_setting) *auto_link_m
 	matcher := &auto_link_matcher{patterns: titles, nodes: []auto_link_node{{next: map[rune]int32{}}}}
 	for index, title := range titles {
 		state := int32(0)
-		for _, letter := range auto_link_fold([]rune(title)) {
+		for _, letter := range Auto_link_fold([]rune(title)) {
 			next, exists := matcher.nodes[state].next[letter]
 			if !exists {
 				matcher.nodes = append(matcher.nodes, auto_link_node{next: map[rune]int32{}})
@@ -177,7 +177,7 @@ func auto_link_matcher_build(db *sql.DB, setting Auto_link_setting) *auto_link_m
 
 func Auto_link_title_candidate(title string, min_length int) bool {
 	title = strings.TrimSpace(title)
-	if title == "" || !utf8_length_at_least(title, min_length) {
+	if title == "" || !Utf8_length_at_least(title, min_length) {
 		return false
 	}
 
@@ -200,7 +200,7 @@ func Auto_link_title_candidate(title string, min_length int) bool {
 	return has_letter
 }
 
-func utf8_length_at_least(data string, length int) bool {
+func Utf8_length_at_least(data string, length int) bool {
 	count := 0
 	for range data {
 		count++
@@ -212,7 +212,7 @@ func utf8_length_at_least(data string, length int) bool {
 	return false
 }
 
-func auto_link_fold(runes []rune) []rune {
+func Auto_link_fold(runes []rune) []rune {
 	folded := make([]rune, len(runes))
 	for index, letter := range runes {
 		if letter >= 'A' && letter <= 'Z' {
@@ -224,7 +224,7 @@ func auto_link_fold(runes []rune) []rune {
 	return folded
 }
 
-func auto_link_is_word(letter rune) bool {
+func Auto_link_is_word(letter rune) bool {
 	return (letter >= '0' && letter <= '9') || (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z')
 }
 
@@ -234,8 +234,8 @@ type auto_link_match struct {
 	pattern int
 }
 
-func (matcher *auto_link_matcher) matches(text []rune) []auto_link_match {
-	folded := auto_link_fold(text)
+func (matcher *auto_link_matcher) Matches(text []rune) []auto_link_match {
+	folded := Auto_link_fold(text)
 	found := make([]auto_link_match, 0, 8)
 
 	state := int32(0)
@@ -258,10 +258,10 @@ func (matcher *auto_link_matcher) matches(text []rune) []auto_link_match {
 			if start < 0 {
 				continue
 			}
-			if start > 0 && auto_link_is_word(text[start-1]) {
+			if start > 0 && Auto_link_is_word(text[start-1]) {
 				continue
 			}
-			if position+1 < len(text) && auto_link_is_word(text[position+1]) {
+			if position+1 < len(text) && Auto_link_is_word(text[position+1]) {
 				continue
 			}
 			found = append(found, auto_link_match{start: start, end: position + 1, pattern: int(pattern)})
@@ -343,14 +343,14 @@ func (state *Auto_link_state) Segment(data string) string {
 	}
 
 	if state.matcher == nil {
-		state.matcher = auto_link_matcher_get(state.db, state.setting)
+		state.matcher = Auto_link_matcher_get(state.db, state.setting)
 	}
-	matches := state.matcher.matches(search)
+	matches := state.matcher.Matches(search)
 	if len(matches) == 0 {
 		return ""
 	}
 
-	protected := auto_link_entity_spans(search)
+	protected := Auto_link_entity_spans(search)
 	var builder strings.Builder
 	linked := 0
 	index := 0
@@ -358,7 +358,7 @@ func (state *Auto_link_state) Segment(data string) string {
 		if state.count >= state.setting.MaxCount {
 			break
 		}
-		if auto_link_span_overlaps(match.start, match.end, protected) {
+		if Auto_link_span_overlaps(match.start, match.end, protected) {
 			continue
 		}
 
@@ -366,7 +366,7 @@ func (state *Auto_link_state) Segment(data string) string {
 		if title == state.page_name || state.seen[title] {
 			continue
 		}
-		if !state.allowed(title) {
+		if !state.Allowed(title) {
 			continue
 		}
 
@@ -387,7 +387,7 @@ func (state *Auto_link_state) Segment(data string) string {
 	return builder.String()
 }
 
-func auto_link_entity_spans(runes []rune) [][2]int {
+func Auto_link_entity_spans(runes []rune) [][2]int {
 	spans := make([][2]int, 0, 4)
 	for index := 0; index < len(runes); index++ {
 		if runes[index] != '&' {
@@ -406,7 +406,7 @@ func auto_link_entity_spans(runes []rune) [][2]int {
 	return spans
 }
 
-func auto_link_span_overlaps(start int, end int, spans [][2]int) bool {
+func Auto_link_span_overlaps(start int, end int, spans [][2]int) bool {
 	for _, span := range spans {
 		if start < span[1] && end > span[0] {
 			return true
@@ -416,7 +416,7 @@ func auto_link_span_overlaps(start int, end int, spans [][2]int) bool {
 	return false
 }
 
-func (state *Auto_link_state) allowed(title string) bool {
+func (state *Auto_link_state) Allowed(title string) bool {
 	if state.auth_info == nil {
 		state.auth_info = tool.Get_auth_info(state.db, state.requester)
 	}
@@ -466,7 +466,7 @@ func Auto_link_html(db *sql.DB, requester string, page_name string, html string)
 			}
 		}
 
-		tag_end := auto_link_tag_end(html, next)
+		tag_end := Auto_link_tag_end(html, next)
 		if tag_end < 0 {
 
 			builder.WriteString(html[text_start:])
@@ -477,13 +477,13 @@ func Auto_link_html(db *sql.DB, requester string, page_name string, html string)
 		tag := html[next:tag_end]
 		builder.WriteString(tag)
 
-		name, closing, self_closing := auto_link_tag_name(tag)
+		name, closing, self_closing := Auto_link_tag_name(tag)
 		if name != "" && !self_closing {
 			if closing {
 				if skip_depth[name] > 0 {
 					skip_depth[name]--
 				}
-			} else if auto_link_skip_tag(name) {
+			} else if Auto_link_skip_tag(name) {
 				skip_depth[name]++
 			}
 		}
@@ -506,7 +506,7 @@ func Auto_link_html(db *sql.DB, requester string, page_name string, html string)
 	return builder.String()
 }
 
-func auto_link_skip_tag(name string) bool {
+func Auto_link_skip_tag(name string) bool {
 	switch name {
 	case "a", "code", "pre", "syntax", "textarea", "script", "style", "option", "title",
 		"button", "select", "label", "svg", "math", "iframe", "canvas", "audio", "video",
@@ -517,7 +517,7 @@ func auto_link_skip_tag(name string) bool {
 	return false
 }
 
-func auto_link_tag_end(html string, start int) int {
+func Auto_link_tag_end(html string, start int) int {
 	if strings.HasPrefix(html[start:], "<!--") {
 		if end := strings.Index(html[start:], "-->"); end >= 0 {
 			return start + end + 3
@@ -545,7 +545,7 @@ func auto_link_tag_end(html string, start int) int {
 	return -1
 }
 
-func auto_link_tag_name(tag string) (string, bool, bool) {
+func Auto_link_tag_name(tag string) (string, bool, bool) {
 	body := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(tag, "<"), ">"))
 	closing := strings.HasPrefix(body, "/")
 	body = strings.TrimPrefix(body, "/")

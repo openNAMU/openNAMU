@@ -26,15 +26,15 @@ func Trusted_proxies_error() string {
 }
 
 func Validate_trusted_proxies(raw string) error {
-	_, err := parse_trusted_proxies(raw)
+	_, err := Parse_trusted_proxies(raw)
 	return err
 }
 
 func Get_trusted_proxies(db *sql.DB) {
 	raw := ""
-	QueryRow_DB(db, `select data from other where name = "trusted_proxies"`, []any{&raw})
+	Query_row_DB(db, `select data from other where name = "trusted_proxies"`, []any{&raw})
 	raw = strings.TrimSpace(raw)
-	prefixes, err := parse_trusted_proxies(raw)
+	prefixes, err := Parse_trusted_proxies(raw)
 	if err != nil {
 		trusted_prefixes = nil
 		trusted_proxies_error = err.Error()
@@ -45,13 +45,13 @@ func Get_trusted_proxies(db *sql.DB) {
 	trusted_proxies_error = ""
 }
 
-func parse_trusted_proxies(raw string) ([]netip.Prefix, error) {
+func Parse_trusted_proxies(raw string) ([]netip.Prefix, error) {
 	tokens := strings.FieldsFunc(raw, func(r rune) bool {
 		return r == ',' || r == '\n' || r == '\r' || r == ' ' || r == '\t'
 	})
 	prefixes := make([]netip.Prefix, 0, len(tokens))
 	for _, tok := range tokens {
-		p, err := parse_trusted_token(tok)
+		p, err := Parse_trusted_token(tok)
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +60,7 @@ func parse_trusted_proxies(raw string) ([]netip.Prefix, error) {
 	return prefixes, nil
 }
 
-func parse_trusted_token(tok string) (netip.Prefix, error) {
+func Parse_trusted_token(tok string) (netip.Prefix, error) {
 	s := strings.TrimSpace(tok)
 	if s == "" {
 		return netip.Prefix{}, fmt.Errorf("empty token")
@@ -81,7 +81,7 @@ func parse_trusted_token(tok string) (netip.Prefix, error) {
 	return netip.PrefixFrom(addr, addr.BitLen()), nil
 }
 
-func parse_remote_addr(remote string) (netip.Addr, bool) {
+func Parse_remote_addr(remote string) (netip.Addr, bool) {
 	if remote == "" {
 		return netip.Addr{}, false
 	}
@@ -100,7 +100,7 @@ func parse_remote_addr(remote string) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
-func parse_single_ip(raw string) (netip.Addr, bool) {
+func Parse_single_ip(raw string) (netip.Addr, bool) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return netip.Addr{}, false
@@ -124,18 +124,18 @@ func parse_single_ip(raw string) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
-func read_single_ip_header(c *gin.Context, name string) (netip.Addr, bool) {
-	return parse_single_ip(c.GetHeader(name))
+func Read_single_ip_header(c *gin.Context, name string) (netip.Addr, bool) {
+	return Parse_single_ip(c.GetHeader(name))
 }
 
-func is_trusted_peer(peer netip.Addr) bool {
+func Is_trusted_peer(peer netip.Addr) bool {
 	if trusted_proxies_error != "" || len(trusted_prefixes) == 0 {
 		return false
 	}
-	return peer_in_prefixes(peer, trusted_prefixes)
+	return Peer_in_prefixes(peer, trusted_prefixes)
 }
 
-func peer_in_prefixes(peer netip.Addr, prefixes []netip.Prefix) bool {
+func Peer_in_prefixes(peer netip.Addr, prefixes []netip.Prefix) bool {
 	if peer.Is4In6() {
 		if v4 := peer.Unmap(); v4.IsValid() {
 			for _, p := range prefixes {
@@ -153,7 +153,7 @@ func peer_in_prefixes(peer netip.Addr, prefixes []netip.Prefix) bool {
 	return false
 }
 
-func selected_header_names(setting string) []string {
+func Selected_header_names(setting string) []string {
 	s := strings.TrimSpace(setting)
 	if s == "" || strings.EqualFold(s, "default") {
 		return []string{"X-Real-IP", "CF-Connecting-IP"}

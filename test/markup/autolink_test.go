@@ -10,7 +10,7 @@ import (
 	"opennamu/route/tool/markup/shared"
 )
 
-func markup_render_for_test(t *testing.T, db *sql.DB, doc_name string, source string) string {
+func Markup_render_for_test(t *testing.T, db *sql.DB, doc_name string, source string) string {
 	t.Helper()
 
 	return markup.Get_render_direct_with_requester(
@@ -63,7 +63,7 @@ func Test_auto_link_render(t *testing.T) {
 	render := func(source string) string {
 		t.Helper()
 
-		return markup_render_for_test(t, db, "AutoLinkDoc", source)
+		return Markup_render_for_test(t, db, "AutoLinkDoc", source)
 	}
 
 	html := render("파이썬은 프로그래밍 언어다. 파이썬은 인기 있다.")
@@ -89,7 +89,7 @@ func Test_auto_link_render(t *testing.T) {
 	if html := render(""); html != "" && strings.Contains(html, "opennamu_auto_link") {
 		t.Fatalf("empty document has links")
 	}
-	self_html := markup_render_for_test(t, db, "파이썬", "파이썬은 좋다.")
+	self_html := Markup_render_for_test(t, db, "파이썬", "파이썬은 좋다.")
 	if strings.Contains(self_html, `class="opennamu_auto_link"`) {
 		t.Fatalf("self link was created:\n%s", self_html)
 	}
@@ -195,20 +195,20 @@ func Test_auto_link_limits(t *testing.T) {
 	})
 
 	source := strings.Join(titles, " 그리고 ")
-	html := markup_render_for_test(t, db, "LimitDoc", source)
+	html := Markup_render_for_test(t, db, "LimitDoc", source)
 	if got := strings.Count(html, "opennamu_auto_link"); got != 3 {
 		t.Fatalf("auto link count = %d, want 3:\n%s", got, html)
 	}
 
 	Seed_auto_link_documents(t, db, "가")
 	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
-	if html := markup_render_for_test(t, db, "MinDoc", "가는 것이 좋다"); strings.Contains(html, "opennamu_auto_link") {
+	if html := Markup_render_for_test(t, db, "MinDoc", "가는 것이 좋다"); strings.Contains(html, "opennamu_auto_link") {
 		t.Fatalf("one character title was linked:\n%s", html)
 	}
 
 	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on", "auto_link_skip_over": "10"})
 	long := strings.Repeat("가나다라마바사 ", 10) + "파이썬"
-	if html := markup_render_for_test(t, db, "SkipDoc", long); strings.Contains(html, "opennamu_auto_link") {
+	if html := Markup_render_for_test(t, db, "SkipDoc", long); strings.Contains(html, "opennamu_auto_link") {
 		t.Fatalf("skip_over did not disable auto link:\n%s", html)
 	}
 }
@@ -223,7 +223,7 @@ func Test_auto_link_acl(t *testing.T) {
 	}
 	Set_auto_link_setting(t, db, map[string]string{"auto_link": "on"})
 
-	html := markup_render_for_test(t, db, "AclDoc", "비밀문서와 공개문서")
+	html := Markup_render_for_test(t, db, "AclDoc", "비밀문서와 공개문서")
 	if strings.Contains(html, `href="/w/%EB%B9%84%EB%B0%80%EB%AC%B8%EC%84%9C"`) {
 		t.Fatalf("restricted document was linked:\n%s", html)
 	}
@@ -239,7 +239,7 @@ func Test_auto_link_disabled(t *testing.T) {
 	Seed_auto_link_documents(t, db, "파이썬")
 	Set_auto_link_setting(t, db, nil)
 
-	html := markup_render_for_test(t, db, "OffDoc", "파이썬은 좋다")
+	html := Markup_render_for_test(t, db, "OffDoc", "파이썬은 좋다")
 	if strings.Contains(html, "opennamu_auto_link") {
 		t.Fatalf("auto link ran while disabled:\n%s", html)
 	}

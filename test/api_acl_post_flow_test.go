@@ -11,8 +11,8 @@ import (
 func Test_api_acl_post_preserves_owner_document_settings(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 
 			exec := func(query string, args ...any) {
 				t.Helper()

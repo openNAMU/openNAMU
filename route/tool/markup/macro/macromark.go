@@ -261,7 +261,7 @@ var heading_html = func(class *macromark, macro_name string, macro_data string, 
 	class.render_data = strings.Replace(class.render_data, m_string, sentinel, 1)
 }
 
-func (class *macromark) toc_number_text(level int) string {
+func (class *macromark) Toc_number_text(level int) string {
 	parts := []string{}
 	for index := 0; index < level; index++ {
 		if class.toc_struct[index] > 0 {
@@ -300,7 +300,7 @@ func (class *macromark) Resolve_pending_headings() {
 		for reset_index := level; reset_index < 6; reset_index++ {
 			class.toc_struct[reset_index] = 0
 		}
-		number := class.toc_number_text(level)
+		number := class.Toc_number_text(level)
 		if class.Is_limited_render() {
 			class.render_data = strings.Replace(class.render_data, "\n"+heading.token, heading.token, 1)
 			body_text := strings.ReplaceAll(heading.text, "\\", shared.Macromark_literal_backslash)
@@ -1287,7 +1287,7 @@ func Macromark_render_pagecount(class *macromark, _ string, macro_data string, m
 	count := "0"
 
 	if class.db != nil && strings.TrimSpace(Macromark_unescape_argument(macro_data)) == "" {
-		tool.QueryRow_DB(class.db, "select data from other where name = 'count_all_title'", []any{&count})
+		tool.Query_row_DB(class.db, "select data from other where name = 'count_all_title'", []any{&count})
 	}
 	temp_name := class.Func_temp_save(count, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
@@ -1426,7 +1426,7 @@ func Macromark_render_lastedit(class *macromark, _ string, macro_data string, m_
 	if class.db != nil && target != "" {
 		target = shared.Namumark_normalize_target(class.data["doc_name"], target)
 		date_data := ""
-		tool.QueryRow_DB(class.db, "select set_data from data_set where doc_name = ? and set_name = 'last_edit'", []any{&date_data}, target)
+		tool.Query_row_DB(class.db, "select set_data from data_set where doc_name = ? and set_name = 'last_edit'", []any{&date_data}, target)
 		if date_data != "" {
 			result = date_data
 			if !full && strings.Contains(date_data, " ") {
@@ -1598,7 +1598,7 @@ func Macromark_render_conditional(class *macromark, _ string, macro_data string,
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-func (class *macromark) macromark_is_dark_mode() bool {
+func (class *macromark) Macromark_is_dark_mode() bool {
 	darkmode := class.Get_render_setting("main_css_darkmode")
 	return darkmode == "1"
 }
@@ -1651,7 +1651,7 @@ func Macromark_render_theme_block(class *macromark, macro_name string, macro_dat
 		return
 	}
 	want_dark := macro_name == "dark"
-	if class.macromark_is_dark_mode() != want_dark {
+	if class.Macromark_is_dark_mode() != want_dark {
 		class.render_data = strings.Replace(class.render_data, m_string, "", 1)
 		return
 	}
@@ -1972,7 +1972,7 @@ func Macromark_render_inter(class *macromark, _ string, macro_data string, m_str
 	}
 	plus := ""
 	icon := ""
-	tool.QueryRow_DB(class.db, "select plus, plus_t from html_filter where kind = 'inter_wiki' and html = ?", []any{&plus, &icon}, name)
+	tool.Query_row_DB(class.db, "select plus, plus_t from html_filter where kind = 'inter_wiki' and html = ?", []any{&plus, &icon}, name)
 	if icon == "" {
 		icon = name + ":"
 	}

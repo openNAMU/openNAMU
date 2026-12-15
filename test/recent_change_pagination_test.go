@@ -11,33 +11,33 @@ import (
 	"opennamu/route/tool"
 )
 
-func recent_change_exec(db *sql.DB, t *testing.T, q string, args ...any) {
+func Recent_change_exec(db *sql.DB, t *testing.T, q string, args ...any) {
 	if _, err := db.Exec(q, args...); err != nil {
 		t.Fatalf("recent_change seed %q: %v", q, err)
 	}
 }
 
-func recent_change_seed_watch(db *sql.DB, t *testing.T, user string, titles []string) {
+func Recent_change_seed_watch(db *sql.DB, t *testing.T, user string, titles []string) {
 	for _, title := range titles {
-		recent_change_exec(db, t,
+		Recent_change_exec(db, t,
 			`insert into user_set (name, id, data) values ('watchlist', ?, ?)`,
 			user, title,
 		)
 	}
 }
 
-func recent_change_seed_rc(db *sql.DB, t *testing.T, titles []string) {
+func Recent_change_seed_rc(db *sql.DB, t *testing.T, titles []string) {
 	for i, title := range titles {
 		id := fmt.Sprintf("rc_%d", i+1)
 		date := fmt.Sprintf("2026-01-02 %02d:00:00", i+1)
-		recent_change_exec(db, t,
+		Recent_change_exec(db, t,
 			`insert into rc (id, title, date, type) values (?, ?, ?, 'normal')`,
 			id, title, date,
 		)
 	}
 }
 
-func recent_change_seed_history(db *sql.DB, t *testing.T, titles []string, hidden int) {
+func Recent_change_seed_history(db *sql.DB, t *testing.T, titles []string, hidden int) {
 	for i, title := range titles {
 		id := fmt.Sprintf("his_%d", i+1)
 		date := fmt.Sprintf("2026-01-01 %02d:00:00", i+1)
@@ -45,14 +45,14 @@ func recent_change_seed_history(db *sql.DB, t *testing.T, titles []string, hidde
 		if hidden > 0 && i == hidden-1 {
 			hide = "hide"
 		}
-		recent_change_exec(db, t,
+		Recent_change_exec(db, t,
 			`insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, ?, 'normal')`,
 			id, title, "", date, "1.1.1.1", "", "0", hide,
 		)
 	}
 }
 
-func recent_change_backends() []string {
+func Recent_change_backends() []string {
 	backends := []string{"sqlite", "turso"}
 	if os.Getenv("MYSQL_AUDIT_DSN") != "" {
 		backends = append(backends, "mysql")
@@ -61,14 +61,14 @@ func recent_change_backends() []string {
 }
 
 func Test_recent_change_pagination(t *testing.T) {
-	for _, backend := range recent_change_backends() {
+	for _, backend := range Recent_change_backends() {
 		t.Run(backend, func(t *testing.T) {
 			t.Run("50_items_no_next", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				audit_seed_auth(db, t)
-				recent_change_seed_history(db, t, make_titles(50), 0)
+				Audit_seed_auth(db, t)
+				Recent_change_seed_history(db, t, Make_titles(50), 0)
 
 				config_admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 				out := route.View_list_recent_change(config_admin, "normal", "50", "1")
@@ -79,11 +79,11 @@ func Test_recent_change_pagination(t *testing.T) {
 			})
 
 			t.Run("49_items_no_next", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				audit_seed_auth(db, t)
-				recent_change_seed_history(db, t, make_titles(49), 0)
+				Audit_seed_auth(db, t)
+				Recent_change_seed_history(db, t, Make_titles(49), 0)
 
 				config_admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 				out := route.View_list_recent_change(config_admin, "normal", "50", "1")
@@ -94,11 +94,11 @@ func Test_recent_change_pagination(t *testing.T) {
 			})
 
 			t.Run("51_items_next", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				audit_seed_auth(db, t)
-				recent_change_seed_history(db, t, make_titles(51), 0)
+				Audit_seed_auth(db, t)
+				Recent_change_seed_history(db, t, Make_titles(51), 0)
 
 				config_admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 				page1 := route.View_list_recent_change(config_admin, "normal", "50", "1")
@@ -116,17 +116,17 @@ func Test_recent_change_pagination(t *testing.T) {
 			})
 
 			t.Run("rc_history_mixed_boundary", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				audit_seed_auth(db, t)
-				rc_titles := make_titles(30)
-				his_titles := make_titles(30)
+				Audit_seed_auth(db, t)
+				rc_titles := Make_titles(30)
+				his_titles := Make_titles(30)
 				for i := range his_titles {
 					his_titles[i] = "his_" + strings.TrimPrefix(his_titles[i], "doc_")
 				}
-				recent_change_seed_rc(db, t, rc_titles)
-				recent_change_seed_history(db, t, his_titles, 0)
+				Recent_change_seed_rc(db, t, rc_titles)
+				Recent_change_seed_history(db, t, his_titles, 0)
 
 				config_admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 				page1 := route.Api_list_recent_change(config_admin, "normal", "50", "1")
@@ -155,11 +155,11 @@ func Test_recent_change_pagination(t *testing.T) {
 			})
 
 			t.Run("hidden_records_maintained", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				audit_seed_auth(db, t)
-				recent_change_seed_history(db, t, make_titles(50), 25)
+				Audit_seed_auth(db, t)
+				Recent_change_seed_history(db, t, Make_titles(50), 25)
 
 				config_admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 				config_ip := tool.Config{IP: "1.1.1.1", Session: &emptySession{}}
@@ -199,16 +199,16 @@ func Test_recent_change_pagination(t *testing.T) {
 			})
 
 			t.Run("no_history_view_excludes_history", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				audit_seed_auth(db, t)
-				recent_change_exec(db, t,
+				Audit_seed_auth(db, t)
+				Recent_change_exec(db, t,
 					`insert into alist (name, acl) values ('nothing_user_group','nothing')`)
-				recent_change_exec(db, t,
+				Recent_change_exec(db, t,
 					`insert into user_set (name, id, data) values ('acl','nothing_user','nothing_user_group')`)
 
-				recent_change_seed_history(db, t, make_titles(51), 0)
+				Recent_change_seed_history(db, t, Make_titles(51), 0)
 
 				config_admin := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 				config_ip := tool.Config{IP: "1.1.1.1", Session: &emptySession{}}
@@ -230,21 +230,21 @@ func Test_recent_change_pagination(t *testing.T) {
 			})
 
 			t.Run("watch_list_boundary", func(t *testing.T) {
-				db := new_record_db(t, backend)
+				db := New_record_db(t, backend)
 				defer tool.DB_close(db)
 
-				audit_seed_auth(db, t)
+				Audit_seed_auth(db, t)
 
-				watched := make_titles(50)
-				unwatched := make_titles(50)
+				watched := Make_titles(50)
+				unwatched := Make_titles(50)
 				for i := range unwatched {
 					title := unwatched[i]
 					unwatched[i] = "unwatched_" + strings.TrimPrefix(title, "doc_")
 				}
 
-				recent_change_seed_watch(db, t, "watch_user", watched)
-				recent_change_seed_rc(db, t, watched)
-				recent_change_seed_rc(db, t, unwatched)
+				Recent_change_seed_watch(db, t, "watch_user", watched)
+				Recent_change_seed_rc(db, t, watched)
+				Recent_change_seed_rc(db, t, unwatched)
 
 				config_watch := tool.Config{IP: "watch_user", Session: &emptySession{}}
 
@@ -280,7 +280,7 @@ func Test_recent_change_pagination(t *testing.T) {
 	}
 }
 
-func make_titles(n int) []string {
+func Make_titles(n int) []string {
 	titles := []string{}
 	for i := 1; i <= n; i++ {
 		titles = append(titles, fmt.Sprintf("doc_%d", i))

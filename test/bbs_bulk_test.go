@@ -29,7 +29,7 @@ func Bbs_bulk_value(t *testing.T, db *sql.DB, code string, name string) string {
 	t.Helper()
 
 	value := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = ? and set_id = '7' and set_code = ?",
 		[]any{&value},
@@ -43,7 +43,7 @@ func Bbs_bulk_value(t *testing.T, db *sql.DB, code string, name string) string {
 func Bbs_bulk_post_exists(t *testing.T, db *sql.DB, code string) bool {
 	t.Helper()
 
-	return tool.QueryRow_DB(
+	return tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = '7' and set_code = ?",
 		[]any{new(string)},
@@ -113,7 +113,7 @@ func Test_bbs_bulk_rename_and_flags(t *testing.T) {
 		t.Fatalf("rename: %v", api_err)
 	}
 	title := ""
-	tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'title' and set_id = '7' and set_code = '1'", []any{&title})
+	tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'title' and set_id = '7' and set_code = '1'", []any{&title})
 	if title != "[공지] identifier test post" {
 		t.Fatalf("renamed title = %q", title)
 	}
@@ -127,7 +127,7 @@ func Test_bbs_bulk_rename_and_flags(t *testing.T) {
 	if _, api_err := route.Api_bbs_bulk_post(config, replace); api_err != nil {
 		t.Fatalf("replace: %v", api_err)
 	}
-	tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'title' and set_id = '7' and set_code = '1'", []any{&title})
+	tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'title' and set_id = '7' and set_code = '1'", []any{&title})
 	if title != "[공지] identifier test 글" {
 		t.Fatalf("replaced title = %q", title)
 	}

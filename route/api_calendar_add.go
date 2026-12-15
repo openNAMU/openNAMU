@@ -34,11 +34,11 @@ func Api_calendar_add(config tool.Config, name string, subject string) (Api_cale
 	if err := tool.DB_transaction_retry(db, func(tx *sql.Tx) error {
 		if tool.Get_DB_type() == "mysql" {
 			anchor := ""
-			tool.QueryRow_DB(tx, "select data from other where name = 'ver' for update", []any{&anchor})
+			tool.Query_row_DB(tx, "select data from other where name = 'ver' for update", []any{&anchor})
 		}
 
 		last_id := ""
-		tool.QueryRow_DB(
+		tool.Query_row_DB(
 			tx,
 			"select set_id from calendar where set_name = 'name' order by set_id + 0 desc limit 1",
 			[]any{&last_id},

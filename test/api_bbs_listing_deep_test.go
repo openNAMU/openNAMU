@@ -11,7 +11,7 @@ import (
 )
 
 func Test_Api_bbs_listing_pinned_pagination_and_activity_cache(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	const board_id = "71"
@@ -123,10 +123,10 @@ func Seed_bbs_listing_post(db *sql.DB, t *testing.T, board_id string, post_code 
 }
 
 func Test_Api_bbs_listing_closes_cursors_after_metadata_scan_panic(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
-	bbs_comment_seed_board(db, t, "73", "1", "scan failure", "admin_ip")
+	Bbs_comment_seed_board(db, t, "73", "1", "scan failure", "admin_ip")
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values ('scan_failure', '1', '73', NULL)`); err != nil {
 		t.Fatalf("seed null metadata: %v", err)
 	}
@@ -155,7 +155,7 @@ func Test_Api_bbs_listing_closes_cursors_after_metadata_scan_panic(t *testing.T)
 }
 
 func Test_sql_db_close_does_not_close_active_rows(t *testing.T) {
-	db := audit_setup(t, "sqlite")
+	db := Audit_setup(t, "sqlite")
 	rows, err := db.Query(`select 1 union all select 2`)
 	if err != nil {
 		t.Fatalf("open rows: %v", err)

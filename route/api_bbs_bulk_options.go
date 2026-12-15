@@ -75,7 +75,7 @@ func Bbs_bulk_options_validate(db tool.DB_runner, options Bbs_bulk_options) *too
 				return tool.Api_error_general("bbs bulk target")
 			}
 			name := ""
-			if !tool.QueryRow_DB(
+			if !tool.Query_row_DB(
 				db,
 				"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 				[]any{&name},

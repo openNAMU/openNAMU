@@ -10,20 +10,20 @@ import (
 	"opennamu/route/tool"
 )
 
-func calendar_test_config(ip string) tool.Config {
+func Calendar_test_config(ip string) tool.Config {
 	return tool.Config{IP: ip, Session: &emptySession{}}
 }
 
 func Test_calendar_api_crud_and_permissions(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 	if _, err := db.Exec(`insert into user_set (name, id, data) values ('acl', 'normal_user', 'user')`); err != nil {
 		t.Fatalf("seed normal user: %v", err)
 	}
 
-	admin := calendar_test_config("admin_ip")
-	user := calendar_test_config("normal_user")
-	anon := calendar_test_config("192.0.2.10")
+	admin := Calendar_test_config("admin_ip")
+	user := Calendar_test_config("normal_user")
+	anon := Calendar_test_config("192.0.2.10")
 
 	if _, add_err := route.Api_calendar_add(anon, "공지", "설명"); add_err == nil || add_err.Status != tool.Api_status_require_auth {
 		t.Fatalf("anonymous add response = %#v, want require auth", add_err)
@@ -153,10 +153,10 @@ func Test_calendar_api_crud_and_permissions(t *testing.T) {
 }
 
 func Test_calendar_api_month_and_isolation(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
-	admin := calendar_test_config("admin_ip")
-	anon := calendar_test_config("192.0.2.11")
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
+	admin := Calendar_test_config("admin_ip")
+	anon := Calendar_test_config("192.0.2.11")
 
 	first, first_err := route.Api_calendar_add(admin, "첫 번째", "")
 	second, second_err := route.Api_calendar_add(admin, "두 번째", "")
@@ -211,9 +211,9 @@ func Test_calendar_api_month_and_isolation(t *testing.T) {
 }
 
 func Test_calendar_view_escapes_user_content(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
-	admin := calendar_test_config("admin_ip")
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
+	admin := Calendar_test_config("admin_ip")
 
 	added, add_err := route.Api_calendar_add(admin, "공지", "")
 	if add_err != nil {
@@ -250,9 +250,9 @@ func Test_calendar_view_escapes_user_content(t *testing.T) {
 }
 
 func Test_calendar_event_concurrent_add(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
-	admin := calendar_test_config("admin_ip")
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
+	admin := Calendar_test_config("admin_ip")
 
 	added, add_err := route.Api_calendar_add(admin, "동시성", "")
 	if add_err != nil {
@@ -296,9 +296,9 @@ func Test_calendar_event_concurrent_add(t *testing.T) {
 }
 
 func Test_calendar_concurrent_add(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
-	admin := calendar_test_config("admin_ip")
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
+	admin := Calendar_test_config("admin_ip")
 
 	const workers = 4
 	ids := make([]string, workers)

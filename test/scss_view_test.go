@@ -15,7 +15,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func setup_scss_views(t *testing.T) {
+func Setup_scss_views(t *testing.T) {
 	t.Helper()
 
 	old_dir, err := os.Getwd()
@@ -33,7 +33,7 @@ func setup_scss_views(t *testing.T) {
 	})
 }
 
-func write_scss_view(t *testing.T, view_path string, content string) string {
+func Write_scss_view(t *testing.T, view_path string, content string) string {
 	t.Helper()
 
 	file_path := filepath.Join("views", filepath.FromSlash(view_path))
@@ -47,10 +47,10 @@ func write_scss_view(t *testing.T, view_path string, content string) string {
 }
 
 func Test_Scss_compile_and_import_cache(t *testing.T) {
-	setup_scss_views(t)
+	Setup_scss_views(t)
 
-	write_scss_view(t, "scss_compile_test/css/_vars.scss", "$accent: #3498db;\n")
-	write_scss_view(t, "scss_compile_test/css/main.scss", `@use "sass:math";
+	Write_scss_view(t, "scss_compile_test/css/_vars.scss", "$accent: #3498db;\n")
+	Write_scss_view(t, "scss_compile_test/css/main.scss", `@use "sass:math";
 @use "vars";
 
 @mixin card($color) {
@@ -78,7 +78,7 @@ func Test_Scss_compile_and_import_cache(t *testing.T) {
 		t.Fatalf("cached CSS = %q (ok=%v), want the first compile", cached, ok)
 	}
 
-	partial_path := write_scss_view(t, "scss_compile_test/css/_vars.scss", "$accent: #123456;\n")
+	partial_path := Write_scss_view(t, "scss_compile_test/css/_vars.scss", "$accent: #123456;\n")
 	future := time.Now().Add(2 * time.Second)
 	if err := os.Chtimes(partial_path, future, future); err != nil {
 		t.Fatalf("touch partial: %v", err)
@@ -97,9 +97,9 @@ func Test_Scss_compile_and_import_cache(t *testing.T) {
 }
 
 func Test_Scss_sandbox_rejects_escapes(t *testing.T) {
-	setup_scss_views(t)
+	Setup_scss_views(t)
 
-	write_scss_view(t, "outside.scss", "$outside: red;\n")
+	Write_scss_view(t, "outside.scss", "$outside: red;\n")
 
 	test_cases := []struct {
 		name    string
@@ -133,7 +133,7 @@ func Test_Scss_sandbox_rejects_escapes(t *testing.T) {
 	for index, test_case := range test_cases {
 		t.Run(test_case.name, func(t *testing.T) {
 			view_path := "scss_escape_test/css/main" + string(rune('a'+index)) + ".scss"
-			write_scss_view(t, view_path, test_case.source)
+			Write_scss_view(t, view_path, test_case.source)
 			if test_case.prepare != nil {
 				test_case.prepare(t)
 			}
@@ -145,12 +145,12 @@ func Test_Scss_sandbox_rejects_escapes(t *testing.T) {
 }
 
 func Test_Scss_precompile_and_css_precedence(t *testing.T) {
-	setup_scss_views(t)
+	Setup_scss_views(t)
 
-	write_scss_view(t, "scss_precompile_test/css/_partial.scss", "$unused: red;\n")
-	write_scss_view(t, "scss_precompile_test/css/main.scss", ".main { color: red; }\n")
-	write_scss_view(t, "scss_precompile_test/css/with_css.scss", ".scss { color: blue; }\n")
-	write_scss_view(t, "scss_precompile_test/css/with_css.css", "/* plain css */\n")
+	Write_scss_view(t, "scss_precompile_test/css/_partial.scss", "$unused: red;\n")
+	Write_scss_view(t, "scss_precompile_test/css/main.scss", ".main { color: red; }\n")
+	Write_scss_view(t, "scss_precompile_test/css/with_css.scss", ".scss { color: blue; }\n")
+	Write_scss_view(t, "scss_precompile_test/css/with_css.css", "/* plain css */\n")
 
 	compiled, compile_errors := tool.Scss_precompile_views()
 	if len(compile_errors) != 0 {
@@ -170,11 +170,11 @@ func Test_Scss_precompile_and_css_precedence(t *testing.T) {
 }
 
 func Test_View_view_file_serves_scss(t *testing.T) {
-	setup_scss_views(t)
+	Setup_scss_views(t)
 
-	write_scss_view(t, "scss_view_test/css/main.scss", ".compiled { color: red; }\n")
-	write_scss_view(t, "scss_view_test/css/plain.scss", ".ignored { color: blue; }\n")
-	write_scss_view(t, "scss_view_test/css/plain.css", "/* plain css */\n")
+	Write_scss_view(t, "scss_view_test/css/main.scss", ".compiled { color: red; }\n")
+	Write_scss_view(t, "scss_view_test/css/plain.scss", ".ignored { color: blue; }\n")
+	Write_scss_view(t, "scss_view_test/css/plain.css", "/* plain css */\n")
 
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -225,15 +225,15 @@ func Test_View_view_file_serves_scss(t *testing.T) {
 }
 
 func Test_Scss_error_retry_after_source_change(t *testing.T) {
-	setup_scss_views(t)
+	Setup_scss_views(t)
 
 	view_path := "scss_error_test/css/main.scss"
-	write_scss_view(t, view_path, `@use "does-not-exist"; .a { color: red; }`)
+	Write_scss_view(t, view_path, `@use "does-not-exist"; .a { color: red; }`)
 	if _, ok := tool.Scss_cached_css(view_path); ok {
 		t.Fatal("broken SCSS unexpectedly compiled")
 	}
 
-	file_path := write_scss_view(t, view_path, `.a { color: red; }`)
+	file_path := Write_scss_view(t, view_path, `.a { color: red; }`)
 	future := time.Now().Add(2 * time.Second)
 	if err := os.Chtimes(file_path, future, future); err != nil {
 		t.Fatalf("touch fixed source: %v", err)

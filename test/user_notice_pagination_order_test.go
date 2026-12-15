@@ -28,25 +28,25 @@ func Test_user_notice_pagination_order(t *testing.T) {
 
 	for _, backend := range backends {
 		t.Run(backend, func(t *testing.T) {
-			db := new_record_db(t, backend)
+			db := New_record_db(t, backend)
 			defer tool.DB_close(db)
 
 			t.Run("counts_and_order", func(t *testing.T) {
 				user := "order_user"
 				for i := 1; i <= 101; i++ {
-					exec_user_notice(t, db, user, fmt.Sprint(i), "order_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
+					Exec_user_notice(t, db, user, fmt.Sprint(i), "order_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
 				}
 
-				page1 := user_notice_ids(db, user, 0)
-				page2 := user_notice_ids(db, user, 50)
-				page3 := user_notice_ids(db, user, 100)
+				page1 := User_notice_ids(db, user, 0)
+				page2 := User_notice_ids(db, user, 50)
+				page3 := User_notice_ids(db, user, 100)
 
 				t.Run("page1_order", func(t *testing.T) {
 					if len(page1) != 50 {
 						t.Fatalf("page1 count = %d, want 50", len(page1))
 					}
-					expected := ids_desc(101, 52)
-					if !slice_equal(page1, expected) {
+					expected := Ids_desc(101, 52)
+					if !Slice_equal(page1, expected) {
 						t.Errorf("page1 order = %v, want %v", page1, expected)
 					}
 				})
@@ -55,8 +55,8 @@ func Test_user_notice_pagination_order(t *testing.T) {
 					if len(page2) != 50 {
 						t.Fatalf("page2 count = %d, want 50", len(page2))
 					}
-					expected := ids_desc(51, 2)
-					if !slice_equal(page2, expected) {
+					expected := Ids_desc(51, 2)
+					if !Slice_equal(page2, expected) {
 						t.Errorf("page2 order = %v, want %v", page2, expected)
 					}
 				})
@@ -74,7 +74,7 @@ func Test_user_notice_pagination_order(t *testing.T) {
 				if len(all) != 101 {
 					t.Fatalf("total collected = %d, want 101", len(all))
 				}
-				if !sorted_slice_equal(all, ids_asc(1, 101)) {
+				if !Sorted_slice_equal(all, Ids_asc(1, 101)) {
 					t.Errorf("all pages missing or duplicated IDs; want sorted 1..101")
 				}
 			})
@@ -82,25 +82,25 @@ func Test_user_notice_pagination_order(t *testing.T) {
 			t.Run("same_timestamp", func(t *testing.T) {
 				user := "same_ts_user"
 				for i := 1; i <= 55; i++ {
-					exec_user_notice(t, db, user, fmt.Sprint(i), "same_ts_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
+					Exec_user_notice(t, db, user, fmt.Sprint(i), "same_ts_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
 				}
 
-				page1 := user_notice_ids(db, user, 0)
-				page2 := user_notice_ids(db, user, 50)
+				page1 := User_notice_ids(db, user, 0)
+				page2 := User_notice_ids(db, user, 50)
 
 				if len(page1) != 50 || len(page2) != 5 {
 					t.Fatalf("same_timestamp page counts = %d, %d, want 50, 5", len(page1), len(page2))
 				}
-				if !slice_equal(page1, ids_desc(55, 6)) {
-					t.Errorf("same_timestamp page1 = %v, want %v", page1, ids_desc(55, 6))
+				if !Slice_equal(page1, Ids_desc(55, 6)) {
+					t.Errorf("same_timestamp page1 = %v, want %v", page1, Ids_desc(55, 6))
 				}
-				if !slice_equal(page2, ids_desc(5, 1)) {
-					t.Errorf("same_timestamp page2 = %v, want %v", page2, ids_desc(5, 1))
+				if !Slice_equal(page2, Ids_desc(5, 1)) {
+					t.Errorf("same_timestamp page2 = %v, want %v", page2, Ids_desc(5, 1))
 				}
 
-				repeat1 := user_notice_ids(db, user, 0)
-				repeat2 := user_notice_ids(db, user, 50)
-				if !slice_equal(page1, repeat1) || !slice_equal(page2, repeat2) {
+				repeat1 := User_notice_ids(db, user, 0)
+				repeat2 := User_notice_ids(db, user, 50)
+				if !Slice_equal(page1, repeat1) || !Slice_equal(page2, repeat2) {
 					t.Errorf("same_timestamp ordering is not stable across repeated queries")
 				}
 			})
@@ -110,12 +110,12 @@ func Test_user_notice_pagination_order(t *testing.T) {
 					t.Run(fmt.Sprintf("total=%d", total), func(t *testing.T) {
 						user := fmt.Sprintf("boundary_user_%d", total)
 						for i := 1; i <= total; i++ {
-							exec_user_notice(t, db, user, fmt.Sprint(i), "boundary_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
+							Exec_user_notice(t, db, user, fmt.Sprint(i), "boundary_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
 						}
 
-						page1 := user_notice_ids(db, user, 0)
-						page2 := user_notice_ids(db, user, 50)
-						page3 := user_notice_ids(db, user, 100)
+						page1 := User_notice_ids(db, user, 0)
+						page2 := User_notice_ids(db, user, 50)
+						page3 := User_notice_ids(db, user, 100)
 
 						want1 := total
 						if want1 > 50 {
@@ -142,54 +142,54 @@ func Test_user_notice_pagination_order(t *testing.T) {
 
 			t.Run("read_unread_states", func(t *testing.T) {
 				user := "readme_user"
-				exec_user_notice(t, db, user, "1", "readme_unread", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, user, "2", "readme_read", "2026-01-01 12:00:00", "1")
-				exec_user_notice(t, db, user, "3", "readme_unread_second", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, user, "1", "readme_unread", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, user, "2", "readme_read", "2026-01-01 12:00:00", "1")
+				Exec_user_notice(t, db, user, "3", "readme_unread_second", "2026-01-01 12:00:00", "")
 
-				rows := user_notice_rows(db, user, 0)
+				rows := User_notice_rows(db, user, 0)
 				if len(rows) != 3 {
 					t.Fatalf("readme rows = %d, want 3", len(rows))
 				}
 				if rows[0].id != "3" || rows[1].id != "2" || rows[2].id != "1" {
-					t.Fatalf("readme order = %v, want 3,2,1", ids_of_rows(rows))
+					t.Fatalf("readme order = %v, want 3,2,1", Ids_of_rows(rows))
 				}
 				if rows[1].readme != "1" {
 					t.Errorf("id 2 readme = %q, want 1", rows[1].readme)
 				}
 
-				html := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
+				html := View_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
 				if !strings.Contains(html, "style=\"opacity: 0.75;\"") {
 					t.Error("view missing read notification opacity style")
 				}
 			})
 
 			t.Run("separate_inboxes", func(t *testing.T) {
-				exec_user_notice(t, db, "user_a", "1", "a_data_1", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, "user_a", "2", "a_data_2", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, "user_b", "1", "b_data_1", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, "user_b", "2", "b_data_2", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, "user_b", "3", "b_data_3", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "user_a", "1", "a_data_1", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "user_a", "2", "a_data_2", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "user_b", "1", "b_data_1", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "user_b", "2", "b_data_2", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "user_b", "3", "b_data_3", "2026-01-01 12:00:00", "")
 
-				a := user_notice_ids(db, "user_a", 0)
-				b := user_notice_ids(db, "user_b", 0)
+				a := User_notice_ids(db, "user_a", 0)
+				b := User_notice_ids(db, "user_b", 0)
 
 				if len(a) != 2 || len(b) != 3 {
 					t.Fatalf("inbox counts = %d, %d, want 2, 3", len(a), len(b))
 				}
-				if !slice_equal(a, ids_desc(2, 1)) {
-					t.Errorf("user_a IDs = %v, want %v", a, ids_desc(2, 1))
+				if !Slice_equal(a, Ids_desc(2, 1)) {
+					t.Errorf("user_a IDs = %v, want %v", a, Ids_desc(2, 1))
 				}
-				if !slice_equal(b, ids_desc(3, 1)) {
-					t.Errorf("user_b IDs = %v, want %v", b, ids_desc(3, 1))
+				if !Slice_equal(b, Ids_desc(3, 1)) {
+					t.Errorf("user_b IDs = %v, want %v", b, Ids_desc(3, 1))
 				}
 			})
 
 			t.Run("owner_viewing_another_user", func(t *testing.T) {
-				exec_user_notice(t, db, "bob1", "1", "bob_data_1", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, "bob1", "2", "bob_data_2", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, "alice", "1", "alice_data_1", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "bob1", "1", "bob_data_1", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "bob1", "2", "bob_data_2", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, "alice", "1", "alice_data_1", "2026-01-01 12:00:00", "")
 
-				html := view_page(tool.Config{IP: "admin_ip", Session: &emptySession{}}, "bob1", 1)
+				html := View_page(tool.Config{IP: "admin_ip", Session: &emptySession{}}, "bob1", 1)
 				if strings.Contains(html, "alice_data_1") {
 					t.Errorf("owner viewing another user leaked alice's notification into bob's inbox")
 				}
@@ -204,7 +204,7 @@ func Test_user_notice_pagination_order(t *testing.T) {
 			t.Run("delete_single_and_pagination", func(t *testing.T) {
 				user := "delete_user"
 				for i := 1; i <= 101; i++ {
-					exec_user_notice(t, db, user, fmt.Sprint(i), "delete_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
+					Exec_user_notice(t, db, user, fmt.Sprint(i), "delete_data_"+fmt.Sprint(i), "2026-01-01 12:00:00", "")
 				}
 
 				delete_id := "75"
@@ -212,13 +212,13 @@ func Test_user_notice_pagination_order(t *testing.T) {
 					t.Fatalf("delete response = %v, want ok", api_err)
 				}
 
-				page1 := user_notice_ids(db, user, 0)
-				page2 := user_notice_ids(db, user, 50)
+				page1 := User_notice_ids(db, user, 0)
+				page2 := User_notice_ids(db, user, 50)
 				if len(page1) != 50 || len(page2) != 50 {
 					t.Fatalf("delete page counts = %d, %d, want 50, 50", len(page1), len(page2))
 				}
 
-				all := append(append(page1, page2...), page3_ids(db, user, 100)...)
+				all := append(append(page1, page2...), Page3_ids(db, user, 100)...)
 				if len(all) != 100 {
 					t.Fatalf("post-delete collected = %d, want 100", len(all))
 				}
@@ -227,30 +227,30 @@ func Test_user_notice_pagination_order(t *testing.T) {
 						t.Fatalf("deleted notification id %s still present", id)
 					}
 				}
-				if !sorted_slice_equal(all, ids_except(1, 101, delete_id)) {
+				if !Sorted_slice_equal(all, Ids_except(1, 101, delete_id)) {
 					t.Errorf("post-delete pagination missing or duplicated IDs")
 				}
 
-				html1 := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
-				html2 := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 2)
-				if !has_next(html1, db) {
+				html1 := View_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
+				html2 := View_page(tool.Config{IP: user, Session: &emptySession{}}, user, 2)
+				if !Has_next(html1, db) {
 					t.Errorf("page 1 after deletion should have next link because 100 records remain")
 				}
-				if !has_prev(html2, db) {
+				if !Has_prev(html2, db) {
 					t.Errorf("page 2 after deletion missing previous link")
 				}
-				if has_next(html2, db) {
+				if Has_next(html2, db) {
 					t.Errorf("page 2 after deletion still has next link, want none")
 				}
 			})
 
 			t.Run("view_links_read_status", func(t *testing.T) {
 				user := "link_user"
-				exec_user_notice(t, db, user, "1", "one", "2026-01-01 12:00:00", "")
-				exec_user_notice(t, db, user, "2", "two", "2026-01-01 12:00:00", "1")
-				exec_user_notice(t, db, user, "3", "three", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, user, "1", "one", "2026-01-01 12:00:00", "")
+				Exec_user_notice(t, db, user, "2", "two", "2026-01-01 12:00:00", "1")
+				Exec_user_notice(t, db, user, "3", "three", "2026-01-01 12:00:00", "")
 
-				html := view_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
+				html := View_page(tool.Config{IP: user, Session: &emptySession{}}, user, 1)
 				for _, id := range []string{"3", "2", "1"} {
 					if !strings.Contains(html, `/alarm/delete/`+id) {
 						t.Errorf("missing delete link for notification %s", id)
@@ -267,22 +267,22 @@ func Test_user_notice_pagination_order(t *testing.T) {
 	}
 }
 
-func has_prev(html string, db *sql.DB) bool {
+func Has_prev(html string, db *sql.DB) bool {
 	label := tool.Get_language(db, "previous", true)
 	return strings.Contains(html, "("+label+")")
 }
 
-func has_next(html string, db *sql.DB) bool {
+func Has_next(html string, db *sql.DB) bool {
 	label := tool.Get_language(db, "next", true)
 	return strings.Contains(html, "("+label+")")
 }
 
-func view_page(config tool.Config, user_name string, page int) string {
-	values := to_url_values(map[string]string{"num": fmt.Sprint(page)})
+func View_page(config tool.Config, user_name string, page int) string {
+	values := To_url_values(map[string]string{"num": fmt.Sprint(page)})
 	return route.View_alarm(config, user_name, values)
 }
 
-func to_url_values(values map[string]string) url.Values {
+func To_url_values(values map[string]string) url.Values {
 	v := url.Values{}
 	for key, value := range values {
 		v.Set(key, value)
@@ -290,7 +290,7 @@ func to_url_values(values map[string]string) url.Values {
 	return v
 }
 
-func exec_user_notice(t *testing.T, db *sql.DB, name string, id, data, date, readme string) {
+func Exec_user_notice(t *testing.T, db *sql.DB, name string, id, data, date, readme string) {
 	if _, err := db.Exec(
 		"insert into user_notice (id, name, data, date, readme) values (?, ?, ?, ?, ?)",
 		id, name, data, date, readme,
@@ -299,7 +299,7 @@ func exec_user_notice(t *testing.T, db *sql.DB, name string, id, data, date, rea
 	}
 }
 
-func user_notice_ids(db *sql.DB, name string, offset int) []string {
+func User_notice_ids(db *sql.DB, name string, offset int) []string {
 	rows := tool.Get_user_notice_rows(db, name, offset)
 	defer rows.Close()
 
@@ -314,7 +314,7 @@ func user_notice_ids(db *sql.DB, name string, offset int) []string {
 	return ids
 }
 
-func user_notice_rows(db *sql.DB, name string, offset int) []user_notice_row {
+func User_notice_rows(db *sql.DB, name string, offset int) []user_notice_row {
 	rows := tool.Get_user_notice_rows(db, name, offset)
 	defer rows.Close()
 
@@ -329,11 +329,11 @@ func user_notice_rows(db *sql.DB, name string, offset int) []user_notice_row {
 	return result
 }
 
-func page3_ids(db *sql.DB, name string, offset int) []string {
-	return user_notice_ids(db, name, offset)
+func Page3_ids(db *sql.DB, name string, offset int) []string {
+	return User_notice_ids(db, name, offset)
 }
 
-func ids_of_rows(rows []user_notice_row) []string {
+func Ids_of_rows(rows []user_notice_row) []string {
 	ids := []string{}
 	for _, row := range rows {
 		ids = append(ids, row.id)
@@ -341,7 +341,7 @@ func ids_of_rows(rows []user_notice_row) []string {
 	return ids
 }
 
-func ids_desc(start, stop int) []string {
+func Ids_desc(start, stop int) []string {
 	out := []string{}
 	for i := start; i >= stop; i-- {
 		out = append(out, fmt.Sprint(i))
@@ -349,7 +349,7 @@ func ids_desc(start, stop int) []string {
 	return out
 }
 
-func ids_asc(start, stop int) []string {
+func Ids_asc(start, stop int) []string {
 	out := []string{}
 	for i := start; i <= stop; i++ {
 		out = append(out, fmt.Sprint(i))
@@ -357,7 +357,7 @@ func ids_asc(start, stop int) []string {
 	return out
 }
 
-func ids_except(start, stop int, remove string) []string {
+func Ids_except(start, stop int, remove string) []string {
 	out := []string{}
 	for i := start; i <= stop; i++ {
 		id := fmt.Sprint(i)
@@ -369,7 +369,7 @@ func ids_except(start, stop int, remove string) []string {
 	return out
 }
 
-func slice_equal(a, b []string) bool {
+func Slice_equal(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -381,7 +381,7 @@ func slice_equal(a, b []string) bool {
 	return true
 }
 
-func sorted_slice_equal(a, b []string) bool {
+func Sorted_slice_equal(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -389,5 +389,5 @@ func sorted_slice_equal(a, b []string) bool {
 	sb := append([]string{}, b...)
 	sort.Strings(sa)
 	sort.Strings(sb)
-	return slice_equal(sa, sb)
+	return Slice_equal(sa, sb)
 }

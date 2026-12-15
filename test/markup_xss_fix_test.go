@@ -57,8 +57,8 @@ func Markup_xss_assert_escaped(t *testing.T, context string, rendered string) {
 func Test_markup_retirement_legacy_rendering_and_surfaces(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 			seed := func(query string, args ...any) {
 				t.Helper()
 				if _, err := db.Exec(query, args...); err != nil {
@@ -204,8 +204,8 @@ func Test_markup_retirement_legacy_rendering_and_surfaces(t *testing.T) {
 func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 			exec := func(query string, args ...any) {
 				t.Helper()
 				if _, err := db.Exec(query, args...); err != nil {
@@ -381,8 +381,8 @@ func Test_markup_retirement_rejects_new_writes_without_partial_updates(t *testin
 func Test_markup_link_xss_and_external_target_parsing(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 			for _, test_case := range []struct {
 				name   string
 				markup string
@@ -454,8 +454,8 @@ func Test_markup_link_xss_and_external_target_parsing(t *testing.T) {
 func Test_acl_bulk_self_page_exception_does_not_authorize_other_documents(t *testing.T) {
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
-			db := audit_setup(t, backend)
-			audit_seed_auth(db, t)
+			db := Audit_setup(t, backend)
+			Audit_seed_auth(db, t)
 			exec := func(query string, args ...any) {
 				t.Helper()
 				if _, err := db.Exec(query, args...); err != nil {

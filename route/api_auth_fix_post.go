@@ -15,7 +15,7 @@ func Api_auth_fix_post(config tool.Config, user_name string, values url.Values) 
 		return tool.Api_error_require_auth("")
 	}
 	password := ""
-	if !tool.QueryRow_DB(db, "select data from user_set where id = ? and name = 'pw'", []any{&password}, user_name) {
+	if !tool.Query_row_DB(db, "select data from user_set where id = ? and name = 'pw'", []any{&password}, user_name) {
 		return tool.Api_error_general("")
 	}
 

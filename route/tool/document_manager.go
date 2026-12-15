@@ -73,7 +73,7 @@ func Do_edit_send_require_check(db *sql.DB, config Config, data string) bool {
 	if !Check_permission(db, "edit_bottom_compulsion_pass", config.IP) {
 		var check string
 
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select data from other where name = "edit_bottom_compulsion"`,
 			[]any{&check},
@@ -89,7 +89,7 @@ func Do_edit_send_require_check(db *sql.DB, config Config, data string) bool {
 func Do_edit_text_checkbox_check(db *sql.DB, config Config, data string) bool {
 	var check string
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "copyright_checkbox_text"`,
 		[]any{&check},
@@ -115,7 +115,7 @@ func Do_edit_slow_check(db *sql.DB, config Config, do_type string) bool {
 	}
 
 	var check string
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = ?",
 		[]any{&check},
@@ -126,7 +126,7 @@ func Do_edit_slow_check(db *sql.DB, config Config, do_type string) bool {
 	}
 
 	var last_edit string
-	QueryRow_DB(db, last_edit_query, []any{&last_edit}, config.IP)
+	Query_row_DB(db, last_edit_query, []any{&last_edit}, config.IP)
 	if last_edit == "" {
 		return true
 	}
@@ -154,7 +154,7 @@ func Do_bbs_max_length_check(db *sql.DB, config Config, data string) bool {
 func Do_max_length_check(db *sql.DB, name string, data string) bool {
 	var check string
 
-	exist := QueryRow_DB(
+	exist := Query_row_DB(
 		db,
 		"select data from other where name = ?",
 		[]any{&check},
@@ -175,7 +175,7 @@ func Get_title_length_limit(db *sql.DB, type_check string) string {
 	}
 
 	limit := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select data from other where name = ? and coverage = ''",
 		[]any{&limit},
@@ -201,7 +201,7 @@ func Do_title_length_check(db *sql.DB, title string, type_check string) bool {
 
 func Get_document_revision(db *sql.DB, doc_name string) string {
 	revision := "0"
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select id from history where title = ? order by id + 0 desc limit 1",
 		[]any{&revision},
@@ -272,7 +272,7 @@ func Do_add_history(db DB_runner, doc_name string, data string, date string, ip 
 
 	var history_recording_off_check string
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "history_recording_off"`,
 		[]any{&history_recording_off_check},
@@ -290,7 +290,7 @@ func Do_add_history(db DB_runner, doc_name string, data string, date string, ip 
 		history_id_order = "asc"
 		history_id_change = -1
 	}
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select id from history where title = ? order by id + 0 "+history_id_order+" limit 1",
 		[]any{&old_id_data},
@@ -326,7 +326,7 @@ func Do_add_history(db DB_runner, doc_name string, data string, date string, ip 
 
 		var document_count int
 
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			`select count(*) from data`,
 			[]any{&document_count},
@@ -385,7 +385,7 @@ func Do_add_history(db DB_runner, doc_name string, data string, date string, ip 
 func Do_add_recent_history(db DB_runner, mode string, id string, title string, date string) {
 	var length int
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select count(*) from rc where type = ?`,
 		[]any{&length},
@@ -395,7 +395,7 @@ func Do_add_recent_history(db DB_runner, mode string, id string, title string, d
 		var id string
 		var title string
 
-		exist := QueryRow_DB(
+		exist := Query_row_DB(
 			db,
 			`select id, title from rc where type = ? order by date asc limit 1`,
 			[]any{&id, &title},
@@ -436,7 +436,7 @@ func Get_document_markup(db *sql.DB, doc_name string, do_type string) string {
 	markup := ""
 
 	if do_type == "document" {
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select set_data from data_set where doc_name = ? and set_name = 'document_markup'",
 			[]any{&markup},
@@ -444,7 +444,7 @@ func Get_document_markup(db *sql.DB, doc_name string, do_type string) string {
 		)
 
 		if markup == "" {
-			QueryRow_DB(
+			Query_row_DB(
 				db,
 				"select data from other where name = 'markup'",
 				[]any{&markup},
@@ -462,7 +462,7 @@ func Get_document_markup(db *sql.DB, doc_name string, do_type string) string {
 func Get_document_is_redirect(db *sql.DB, doc_name string) bool {
 	var is_redirect string
 
-	exist := QueryRow_DB(
+	exist := Query_row_DB(
 		db,
 		"select distinct type from back where link = ? and type = 'redirect'",
 		[]any{&is_redirect},

@@ -25,7 +25,7 @@ func Vote_identity_key(db *sql.DB, id string, vote_type string, identity string)
 
 func Vote_user_exists(db *sql.DB, id string, vote_type string, identity string) bool {
 	value := ""
-	return QueryRow_DB(
+	return Query_row_DB(
 		db,
 		"select user from vote where id = ? and user = ?",
 		[]any{&value},

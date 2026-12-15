@@ -70,12 +70,12 @@ func Find_namumark_document(db *sql.DB, name string) (string, bool) {
 	actual := ""
 	query := "select title from data where title = ?"
 	case_insensitive := ""
-	tool.QueryRow_DB(db, "select data from other where name = 'link_case_insensitive'", []any{&case_insensitive})
+	tool.Query_row_DB(db, "select data from other where name = 'link_case_insensitive'", []any{&case_insensitive})
 	if case_insensitive != "" {
 		query += " collate nocase"
 	}
 
-	if tool.QueryRow_DB(db, query, []any{&actual}, name) {
+	if tool.Query_row_DB(db, query, []any{&actual}, name) {
 		return actual, true
 	}
 	return name, false
@@ -196,11 +196,11 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 		}
 	}
 
-	data := namumark_strip_comments(strings.ReplaceAll(raw_data, "\r", ""))
+	data := Namumark_strip_comments(strings.ReplaceAll(raw_data, "\r", ""))
 
-	if target, is_redirect := namumark_redirect_target(data); is_redirect {
+	if target, is_redirect := Namumark_redirect_target(data); is_redirect {
 		redirect = true
-		main_target, _ := namumark_split_anchor(target)
+		main_target, _ := Namumark_split_anchor(target)
 		switch {
 		case Is_external_target(main_target):
 			add_external_link(main_target)
@@ -209,11 +209,11 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 		case main_target != "":
 			add_document_link(main_target, "redirect")
 		}
-		data = namumark_remove_redirect_line(data)
+		data = Namumark_remove_redirect_line(data)
 	}
 
 	include_count := map[string]int{}
-	data = replace_regex2(data, namumark_collect_include_regex, func(match regexp2.Match) string {
+	data = Replace_regex2(data, namumark_collect_include_regex, func(match regexp2.Match) string {
 		name := ""
 		for _, item := range Split_macro_args(match.GroupByNumber(1).String()) {
 			if item == "" {
@@ -241,9 +241,9 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 		return match.String()
 	})
 
-	data = namumark_mask_middle_blocks(data)
+	data = Namumark_mask_middle_blocks(data)
 
-	data = replace_regex2(data, namumark_collect_youtube_regex, func(match regexp2.Match) string {
+	data = Replace_regex2(data, namumark_collect_youtube_regex, func(match regexp2.Match) string {
 		for _, argument := range Split_macro_args(match.GroupByNumber(1).String()) {
 			argument = strings.TrimSpace(tool.HTML_unescape(argument))
 			if argument == "" {
@@ -263,7 +263,7 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 		return match.String()
 	})
 
-	data = replace_regex2(data, namumark_collect_link_regex, func(match regexp2.Match) string {
+	data = Replace_regex2(data, namumark_collect_link_regex, func(match regexp2.Match) string {
 		if match.Index > 0 {
 			backslash_count := 0
 			for index := match.Index - 1; index >= 0 && data[index] == '\\'; index-- {
@@ -290,7 +290,7 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 			return match.String()
 		}
 
-		main_target, _ := namumark_split_anchor(body)
+		main_target, _ := Namumark_split_anchor(body)
 		if strings.HasPrefix(body, "#") {
 			return match.String()
 		}
@@ -309,7 +309,7 @@ func Collect_namumark(db *sql.DB, doc_name string, raw_data string) ([]Namumark_
 	return entries, link_count, redirect
 }
 
-func namumark_strip_comments(data string) string {
+func Namumark_strip_comments(data string) string {
 	lines := strings.Split(data, "\n")
 	if len(lines) == 0 {
 		return data
@@ -324,7 +324,7 @@ func namumark_strip_comments(data string) string {
 	return strings.Join(result, "\n")
 }
 
-func namumark_redirect_target(data string) (string, bool) {
+func Namumark_redirect_target(data string) (string, bool) {
 	for _, line := range strings.Split(data, "\n") {
 		line = strings.TrimSpace(line)
 		lower := strings.ToLower(line)
@@ -349,7 +349,7 @@ func namumark_redirect_target(data string) (string, bool) {
 	return "", false
 }
 
-func namumark_remove_redirect_line(data string) string {
+func Namumark_remove_redirect_line(data string) string {
 	lines := strings.Split(data, "\n")
 	for index, line := range lines {
 		trimmed := strings.ToLower(strings.TrimSpace(line))
@@ -360,14 +360,14 @@ func namumark_remove_redirect_line(data string) string {
 	return strings.Join(lines, "\n")
 }
 
-func namumark_split_anchor(target string) (string, string) {
+func Namumark_split_anchor(target string) (string, string) {
 	if hash_index := strings.Index(target, "#"); hash_index >= 0 {
 		return strings.TrimSpace(target[:hash_index]), target[hash_index:]
 	}
 	return strings.TrimSpace(target), ""
 }
 
-func namumark_mask_middle_blocks(data string) string {
+func Namumark_mask_middle_blocks(data string) string {
 	var result strings.Builder
 	index := 0
 	for index < len(data) {
@@ -385,7 +385,7 @@ func namumark_mask_middle_blocks(data string) string {
 		}
 		close_index := open + 3 + close_offset + 3
 		body := data[open+3 : open+3+close_offset]
-		masked := namumark_middle_block_hidden(body)
+		masked := Namumark_middle_block_hidden(body)
 		if masked {
 			result.WriteString(strings.Repeat(" ", close_index-open))
 		} else {
@@ -396,7 +396,7 @@ func namumark_mask_middle_blocks(data string) string {
 	return result.String()
 }
 
-func replace_regex2(data string, regex *regexp2.Regexp, fn func(regexp2.Match) string) string {
+func Replace_regex2(data string, regex *regexp2.Regexp, fn func(regexp2.Match) string) string {
 	result, err := regex.ReplaceFunc(data, fn, -1, -1)
 	if err != nil {
 		return data
@@ -424,7 +424,7 @@ func Split_macro_args(data string) []string {
 	return parts
 }
 
-func namumark_middle_block_hidden(body string) bool {
+func Namumark_middle_block_hidden(body string) bool {
 	trimmed := strings.TrimSpace(body)
 	lower := strings.ToLower(trimmed)
 	switch {
@@ -433,14 +433,14 @@ func namumark_middle_block_hidden(body string) bool {
 	case strings.HasPrefix(lower, "#!white"):
 		return false
 	case strings.HasPrefix(lower, "#!if"):
-		return !namumark_if_matches(trimmed)
+		return !Namumark_if_matches(trimmed)
 	}
 	return false
 }
 
 var namumark_if_regex = regexp2.MustCompile(`^\s*([^\s]+)\s*(==|!=)\s*(.*?)\s*$`, regexp2.None)
 
-func namumark_if_matches(data string) bool {
+func Namumark_if_matches(data string) bool {
 	condition := data
 	if newline_index := strings.IndexByte(data, '\n'); newline_index >= 0 {
 		condition = data[:newline_index]

@@ -58,7 +58,7 @@ func DB_table_list() map[string][]string {
 	return create_data
 }
 
-func DB_make_MySQL(db *sql.DB, new_db_set map[string]string) {
+func DB_make_mysql(db *sql.DB, new_db_set map[string]string) {
 	Exec_DB(
 		db,
 		`create database if not exists `+new_db_set["db_name"]+` default character set utf8mb4`,
@@ -227,7 +227,7 @@ func DB_make(db *sql.DB, new_db_set map[string]string) error {
 
 		Exec_DB(db, `create collation if not exists opennamu_ci (provider = icu, locale = 'und-u-ks-level2', deterministic = false)`)
 	} else if new_db_set["db_type"] == "mysql" {
-		DB_make_MySQL(db, new_db_set)
+		DB_make_mysql(db, new_db_set)
 
 		target_db, err := DB_open_set(new_db_set)
 		if err != nil {
@@ -299,7 +299,7 @@ func Check_update_version() {
 	}
 
 	now_version := ""
-	if !QueryRow_DB(
+	if !Query_row_DB(
 		db,
 		`select coalesce(data, '') from other where name = "ver"`,
 		[]any{&now_version},
@@ -355,7 +355,7 @@ func Main_init() string {
 	defer DB_close(db)
 
 	now_version := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "ver"`,
 		[]any{&now_version},
@@ -394,7 +394,7 @@ func Get_last_version() map[string]string {
 
 func First_init(db *sql.DB) {
 	email := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		`select html from html_filter where kind = 'email'`,
 		[]any{&email},
@@ -410,7 +410,7 @@ func First_init(db *sql.DB) {
 	}
 
 	extension := ""
-	exists = QueryRow_DB(
+	exists = Query_row_DB(
 		db,
 		`select html from html_filter where kind = 'extension'`,
 		[]any{&extension},
@@ -426,7 +426,7 @@ func First_init(db *sql.DB) {
 	}
 
 	file_storage := ""
-	exists = QueryRow_DB(
+	exists = Query_row_DB(
 		db,
 		`select data from other where name = "file_storage"`,
 		[]any{&file_storage},
@@ -439,7 +439,7 @@ func First_init(db *sql.DB) {
 	}
 
 	smtp_server := ""
-	exists = QueryRow_DB(
+	exists = Query_row_DB(
 		db,
 		`select data from other where name = "smtp_server"`,
 		[]any{&smtp_server},
@@ -460,7 +460,7 @@ func First_init(db *sql.DB) {
 	}
 
 	name_filter := ""
-	exists = QueryRow_DB(
+	exists = Query_row_DB(
 		db,
 		`select html from html_filter where kind = 'name'`,
 		[]any{&name_filter},
@@ -581,7 +581,7 @@ func Migrate_legacy_acl(db DB_runner) {
 
 		for _, name := range names {
 			exists := ""
-			if !QueryRow_DB(db, "select acl from alist where name = ? and acl = ? limit 1", []any{&exists}, name, new_auth) {
+			if !Query_row_DB(db, "select acl from alist where name = ? and acl = ? limit 1", []any{&exists}, name, new_auth) {
 				Exec_DB(db, "insert into alist (name, acl) values (?, ?)", name, new_auth)
 			}
 			Exec_DB(db, "delete from alist where name = ? and acl = ?", name, old_auth)
@@ -621,7 +621,7 @@ func Migrate_legacy_acl(db DB_runner) {
 				continue
 			}
 			exist := ""
-			if !QueryRow_DB(db, "select data from acl where title = ? and data = ? and type = ? limit 1", []any{&exist}, title, new_value, acl_type) {
+			if !Query_row_DB(db, "select data from acl where title = ? and data = ? and type = ? limit 1", []any{&exist}, title, new_value, acl_type) {
 				Exec_DB(db, "insert into acl (title, data, type) values (?, ?, ?)", title, new_value, acl_type)
 			}
 		}
@@ -644,7 +644,7 @@ func Update_init(db *sql.DB) {
 
 func Init_rankup_conditions(db *sql.DB) {
 	initialized := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from other where name = 'rankup_condition_initialized' limit 1",
 		[]any{&initialized},
@@ -678,7 +678,7 @@ func Init_rankup_conditions(db *sql.DB) {
 
 func Init_bbs_comment_count(db *sql.DB) {
 	initialized := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from other where name = 'bbs_comment_count_initialized' limit 1",
 		[]any{&initialized},
@@ -703,7 +703,7 @@ func Init_bbs_comment_count(db *sql.DB) {
 	for _, post_data := range post_list {
 		post_id := post_data[0] + "-" + post_data[1]
 		comment_count := 0
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select count(*) from bbs_data where set_name = 'comment' and set_data != '' and (set_id = ? or set_id like ?)",
 			[]any{&comment_count},
@@ -712,7 +712,7 @@ func Init_bbs_comment_count(db *sql.DB) {
 		)
 
 		current := ""
-		if QueryRow_DB(
+		if Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = 'comment_count' and set_id = ? and set_code = ? limit 1",
 			[]any{&current},
@@ -746,7 +746,7 @@ func Init_bbs_comment_count(db *sql.DB) {
 
 func Init_bbs_last_activity(db *sql.DB) {
 	initialized := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from other where name = 'bbs_last_activity_initialized' limit 1",
 		[]any{&initialized},
@@ -881,7 +881,7 @@ func Init_bbs_last_activity(db *sql.DB) {
 
 func Init_audio_extensions(db *sql.DB) {
 	initialized := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from other where name = 'audio_extension_initialized' limit 1",
 		[]any{&initialized},
@@ -910,7 +910,7 @@ func Init_audio_extensions(db *sql.DB) {
 
 func Init_video_extensions(db *sql.DB) {
 	initialized := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from other where name = 'video_extension_initialized' limit 1",
 		[]any{&initialized},
@@ -939,7 +939,7 @@ func Init_video_extensions(db *sql.DB) {
 
 func Init_document_extensions(db *sql.DB) {
 	initialized := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from other where name = 'document_extension_initialized' limit 1",
 		[]any{&initialized},
@@ -1089,7 +1089,7 @@ func Init_altcha_secret_key(db *sql.DB) {
 	}
 
 	check := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		"select coalesce(data, '') from other where name = 'altcha_sec_re' and coverage = '' limit 1",
 		[]any{&check},
@@ -1130,7 +1130,7 @@ func Always_init(db *sql.DB, version string) {
 	for _, name := range legacy_groups {
 		for _, acl := range []string{"edit_filter_manage", "application_manage"} {
 			current := ""
-			QueryRow_DB(
+			Query_row_DB(
 				db,
 				"select acl from alist where name = ? and acl = ? limit 1",
 				[]any{&current},
@@ -1161,7 +1161,7 @@ func Always_init(db *sql.DB, version string) {
 
 	for _, auth_data := range [][]string{{"admin", "admin"}, {"user", "user"}, {"ip", "ip"}} {
 		acl := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select acl from alist where name = ? and acl = ? limit 1",
 			[]any{&acl},
@@ -1180,7 +1180,7 @@ func Always_init(db *sql.DB, version string) {
 
 	for _, ban_data := range [][]string{{"ip", "image_view"}, {"ban", "view"}, {"ban", "login_available"}, {"ban", "image_view"}, {"ban_without_login", "view"}, {"ban_without_login", "image_view"}, {"ban_without_site", "nothing"}} {
 		ban_acl := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select acl from alist where name = ? and acl = ? limit 1",
 			[]any{&ban_acl},
@@ -1196,7 +1196,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 	for _, trust_name := range []string{"email_verified", "up_to_level_10", "up_to_level_3", "trust_a", "trust_b", "trust_c", "trust_d"} {
 		trust_acl := ""
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select acl from alist where name = ? and acl = ? limit 1",
 			[]any{&trust_acl},
@@ -1240,7 +1240,7 @@ func Always_init(db *sql.DB, version string) {
 		user_id := ""
 		user_exists := IP_or_user(ban_data[0])
 		if !user_exists {
-			user_exists = QueryRow_DB(db, "select id from user_set where id = ? limit 1", []any{&user_id}, ban_data[0])
+			user_exists = Query_row_DB(db, "select id from user_set where id = ? limit 1", []any{&user_id}, ban_data[0])
 		}
 		if !user_exists {
 			continue
@@ -1255,7 +1255,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 
 	length := 0
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select count(*) from bbs_set where set_id = "0" and set_name = "bbs_name"`,
 		[]any{&length},
@@ -1286,7 +1286,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 
 	length = 0
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select count(*) from bbs_set where set_id = "-1" and set_name = "bbs_name"`,
 		[]any{&length},
@@ -1312,7 +1312,7 @@ func Always_init(db *sql.DB, version string) {
 		{"bbs_view_acl", "bbs_manage"},
 	} {
 		length = 0
-		QueryRow_DB(
+		Query_row_DB(
 			db,
 			"select count(*) from bbs_set where set_id = ? and set_code = '' and set_name = ?",
 			[]any{&length},
@@ -1343,7 +1343,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 
 	key := ""
-	exists := QueryRow_DB(
+	exists := Query_row_DB(
 		db,
 		`select data from other where name = "key"`,
 		[]any{&key},
@@ -1357,7 +1357,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 
 	session_key := ""
-	exists = QueryRow_DB(
+	exists = Query_row_DB(
 		db,
 		`select data from other where name = "session_key"`,
 		[]any{&session_key},
@@ -1371,7 +1371,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 
 	salt := ""
-	exists = QueryRow_DB(
+	exists = Query_row_DB(
 		db,
 		`select data from other where name = "salt_key"`,
 		[]any{&salt},
@@ -1385,7 +1385,7 @@ func Always_init(db *sql.DB, version string) {
 	}
 
 	document_count := ""
-	exists = QueryRow_DB(
+	exists = Query_row_DB(
 		db,
 		`select data from other where name = "count_all_title"`,
 		[]any{&document_count},
@@ -1426,7 +1426,7 @@ func DB_make_Postgres(db *sql.DB, new_db_set map[string]string) error {
 
 func Init_dedupe_duplicate_rows(db *sql.DB) {
 	initialized := ""
-	if QueryRow_DB(
+	if Query_row_DB(
 		db,
 		"select data from other where name = 'duplicate_rows_dedupe_initialized' limit 1",
 		[]any{&initialized},

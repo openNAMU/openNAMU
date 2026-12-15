@@ -8,7 +8,7 @@ import (
 )
 
 func Test_Move_document_normal_preserves_document_and_backlinks(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	if _, err := db.Exec(`insert into data (title, data, type) values (?, ?, '')`, "MoveSource", "source body"); err != nil {
@@ -67,7 +67,7 @@ func Test_Move_document_normal_preserves_document_and_backlinks(t *testing.T) {
 }
 
 func Test_Move_document_options_none_preserves_existing_documents(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	for _, document := range []struct {
@@ -111,7 +111,7 @@ func Test_Move_document_options_none_preserves_existing_documents(t *testing.T) 
 }
 
 func Test_Move_document_normal_rolls_back_on_history_failure(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 
 	if _, err := db.Exec(`insert into data (title, data, type) values (?, ?, '')`, "RollbackSource", "rollback body"); err != nil {

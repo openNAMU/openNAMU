@@ -39,12 +39,12 @@ func Test_TLS_mode_normalization(t *testing.T) {
 func Test_IsValid_tls_mode(t *testing.T) {
 	valids, invalids := []string{"off", "file", "auto"}, []string{"weird", "HTTP"}
 	for _, v := range valids {
-		if !tool.IsValid_tls_mode(v) {
+		if !tool.Is_valid_tls_mode(v) {
 			t.Fatalf("IsValid_tls_mode(%q) = false, want true", v)
 		}
 	}
 	for _, v := range invalids {
-		if tool.IsValid_tls_mode(v) {
+		if tool.Is_valid_tls_mode(v) {
 			t.Fatalf("IsValid_tls_mode(%q) = true, want false", v)
 		}
 	}
@@ -123,10 +123,10 @@ func Test_TLS_mode_env_priority_and_default(t *testing.T) {
 		}
 	}
 
-	if !tool.IsValid_tls_mode("") || !tool.IsValid_tls_mode("off") || !tool.IsValid_tls_mode("file") || !tool.IsValid_tls_mode("auto") {
+	if !tool.Is_valid_tls_mode("") || !tool.Is_valid_tls_mode("off") || !tool.Is_valid_tls_mode("file") || !tool.Is_valid_tls_mode("auto") {
 		t.Fatalf("empty/off/file/auto must be valid modes")
 	}
-	if tool.IsValid_tls_mode("atuo") {
+	if tool.Is_valid_tls_mode("atuo") {
 		t.Fatalf("'atuo' must be invalid so Start_servers returns an error instead of opening a listener")
 	}
 }

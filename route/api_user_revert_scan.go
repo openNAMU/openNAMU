@@ -196,7 +196,7 @@ func User_revert_skip_reason(row User_revert_row, options User_revert_options) s
 
 func User_revert_revision_before(db *sql.DB, title string, rev string) string {
 	revision := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select id from history where title = ? and id + 0 < ? + 0 order by id + 0 desc limit 1",
 		[]any{&revision},
@@ -209,7 +209,7 @@ func User_revert_revision_before(db *sql.DB, title string, rev string) string {
 
 func User_revert_last_editor(db *sql.DB, title string) string {
 	editor := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select ip from history where title = ? order by id + 0 desc limit 1",
 		[]any{&editor},
@@ -221,7 +221,7 @@ func User_revert_last_editor(db *sql.DB, title string) string {
 
 func User_revert_conflict_check(db *sql.DB, title string, rev string, user string) bool {
 	count := 0
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select count(*) from history where title = ? and id + 0 > ? + 0 and ip <> ?",
 		[]any{&count},
@@ -235,7 +235,7 @@ func User_revert_conflict_check(db *sql.DB, title string, rev string, user strin
 
 func User_revert_doc_exists(db *sql.DB, title string) bool {
 	count := 0
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select count(*) from data where title = ?",
 		[]any{&count},

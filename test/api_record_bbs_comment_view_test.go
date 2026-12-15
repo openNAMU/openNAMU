@@ -10,7 +10,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func sc_date_correctness(db *sql.DB, t *testing.T) {
+func Sc_date_correctness(db *sql.DB, t *testing.T) {
 
 	post_date := "2020-01-01 00:00:00"
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values ('user_id', ?, ?, ?)`,
@@ -27,7 +27,7 @@ func sc_date_correctness(db *sql.DB, t *testing.T) {
 	}
 
 	comment_date := "2026-10-15 12:00:00"
-	record_test_seed_comment(db, t, "5-3", "1", comment_date, "admin_ip")
+	Record_test_seed_comment(db, t, "5-3", "1", comment_date, "admin_ip")
 
 	res, api_err := route.Api_record_bbs_comment_in(tool.Config{IP: "admin_ip"}, "admin_ip", "5", "1")
 	if api_err != nil {
@@ -56,11 +56,11 @@ func sc_date_correctness(db *sql.DB, t *testing.T) {
 	}
 }
 
-func sc_comment_in_legacy_missing_date(db *sql.DB, t *testing.T) {
+func Sc_comment_in_legacy_missing_date(db *sql.DB, t *testing.T) {
 
-	record_test_seed_comment(db, t, "5-7", "1", "2026-10-10 00:00:00", "admin_ip")
+	Record_test_seed_comment(db, t, "5-7", "1", "2026-10-10 00:00:00", "admin_ip")
 
-	record_test_seed_comment_only(db, t, "5-3", "2", "admin_ip")
+	Record_test_seed_comment_only(db, t, "5-3", "2", "admin_ip")
 
 	var buggy []string
 	brows, berr := db.Query(
@@ -107,7 +107,7 @@ func sc_comment_in_legacy_missing_date(db *sql.DB, t *testing.T) {
 	}
 }
 
-func sc_anchor_helper(db *sql.DB, t *testing.T) {
+func Sc_anchor_helper(db *sql.DB, t *testing.T) {
 	cases := []struct {
 		name      string
 		set_id    string
@@ -130,7 +130,7 @@ func sc_anchor_helper(db *sql.DB, t *testing.T) {
 	}
 }
 
-func sc_view_render(db *sql.DB, t *testing.T) {
+func Sc_view_render(db *sql.DB, t *testing.T) {
 	post_date := "2020-01-01 00:00:00"
 	comment_date := "2026-10-15 12:00:00"
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values ('user_id', ?, ?, ?)`,
@@ -146,7 +146,7 @@ func sc_view_render(db *sql.DB, t *testing.T) {
 		t.Fatalf("seed post date: %v", err)
 	}
 
-	record_test_seed_comment(db, t, "5-3", "1", comment_date, "alice")
+	Record_test_seed_comment(db, t, "5-3", "1", comment_date, "alice")
 
 	out := route.View_record_bbs_comment_in(
 		tool.Config{IP: "admin_ip", Session: &emptySession{}},
@@ -179,16 +179,16 @@ func Test_record_bbs_comment_view(t *testing.T) {
 		name string
 		fn   func(db *sql.DB, t *testing.T)
 	}{
-		{"date_correctness", sc_date_correctness},
-		{"comment_in_legacy_missing_date", sc_comment_in_legacy_missing_date},
-		{"anchor_helper", sc_anchor_helper},
-		{"view_render", sc_view_render},
+		{"date_correctness", Sc_date_correctness},
+		{"comment_in_legacy_missing_date", Sc_comment_in_legacy_missing_date},
+		{"anchor_helper", Sc_anchor_helper},
+		{"view_render", Sc_view_render},
 	}
 
 	for _, b := range backends {
 		for _, sc := range scenarios {
 			t.Run(sc.name+"_"+b, func(t *testing.T) {
-				db := new_record_db(t, b)
+				db := New_record_db(t, b)
 				sc.fn(db, t)
 			})
 		}

@@ -11,12 +11,12 @@ func Api_bbs_watch_view(config tool.Config, set_id string, set_code string) Api_
 
 	bbs_name := ""
 	title := ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_set where set_name = 'bbs_name' and set_id = ?",
 		[]any{&bbs_name},
 		set_id,
-	) || !tool.QueryRow_DB(
+	) || !tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 		[]any{&title},

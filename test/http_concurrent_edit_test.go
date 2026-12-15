@@ -18,7 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func newEditServer(t *testing.T, adminIP string) *httptest.Server {
+func New_edit_server(t *testing.T, adminIP string) *httptest.Server {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 
@@ -52,7 +52,7 @@ func newEditServer(t *testing.T, adminIP string) *httptest.Server {
 	return httptest.NewServer(r)
 }
 
-func postEdit(client *http.Client, base, docName string, content, send, agree, ver string) (map[string]any, error) {
+func Post_edit(client *http.Client, base, docName string, content, send, agree, ver string) (map[string]any, error) {
 	body := fmt.Sprintf("content=%s&send=%s&copyright_agreement=%s&ver=%s", content, send, agree, ver)
 	resp, err := client.Post(base+"/w/"+docName+"/edit", "application/x-www-form-urlencoded", strings.NewReader(body))
 	if err != nil {
@@ -66,7 +66,7 @@ func postEdit(client *http.Client, base, docName string, content, send, agree, v
 	return out, nil
 }
 
-func postRebuild(client *http.Client, base string, load string) (map[string]any, error) {
+func Post_rebuild(client *http.Client, base string, load string) (map[string]any, error) {
 	resp, err := http.Post(base+"/setting/backlink_reset", "application/x-www-form-urlencoded",
 		strings.NewReader("backlink_reset_load="+load))
 	if err != nil {
@@ -78,7 +78,7 @@ func postRebuild(client *http.Client, base string, load string) (map[string]any,
 	return out, nil
 }
 
-func countBacklinks(db *sql.DB, link, title, typ string) int {
+func Count_backlinks_filtered(db *sql.DB, link, title, typ string) int {
 	var n int
 	q := "select count(*) from back where link = ? and title = ?"
 	args := []any{link, title}
@@ -92,7 +92,7 @@ func countBacklinks(db *sql.DB, link, title, typ string) int {
 	return n
 }
 
-func backlinkTotal(db *sql.DB, link string) int {
+func Backlink_total(db *sql.DB, link string) int {
 	var n int
 	if err := db.QueryRow("select count(*) from back where link = ?", link).Scan(&n); err != nil {
 		return -1
@@ -111,7 +111,7 @@ func Test_http_edit_different_docs_concurrent(t *testing.T) {
 	exec("insert into data (title, data) values ('DocA','alpha initial')")
 	exec("insert into data (title, data) values ('DocB','beta initial')")
 
-	server := newEditServer(t, "admin_ip")
+	server := New_edit_server(t, "admin_ip")
 	defer server.Close()
 	client := &http.Client{}
 
@@ -126,7 +126,7 @@ func Test_http_edit_different_docs_concurrent(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out, err := postEdit(client, server.URL, "DocA", "[[https://alpha.example.com/a2|a2]]", "ok", "yes", "")
+		out, err := Post_edit(client, server.URL, "DocA", "[[https://alpha.example.com/a2|a2]]", "ok", "yes", "")
 		if err != nil {
 			panic(fmt.Sprintf("edit request failed: %v", err))
 		}
@@ -139,7 +139,7 @@ func Test_http_edit_different_docs_concurrent(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out, err := postEdit(client, server.URL, "DocB", "[[https://beta.example.com/b2|b2]]", "ok", "yes", "")
+		out, err := Post_edit(client, server.URL, "DocB", "[[https://beta.example.com/b2|b2]]", "ok", "yes", "")
 		if err != nil {
 			panic(fmt.Sprintf("edit request failed: %v", err))
 		}
@@ -154,16 +154,16 @@ func Test_http_edit_different_docs_concurrent(t *testing.T) {
 		t.Fatalf("edits not ok: A=%q B=%q Afull=%v Bfull=%v", aOut["response"], bOut["response"], aOut, bOut)
 	}
 
-	if n := countBacklinks(db, "DocA", "alpha.example.com", "external"); n != 1 {
+	if n := Count_backlinks_filtered(db, "DocA", "alpha.example.com", "external"); n != 1 {
 		t.Errorf("DocA external backlink alpha.example.com count=%d, want 1", n)
 	}
-	if n := countBacklinks(db, "DocA", "beta.example.com", "external"); n != 0 {
+	if n := Count_backlinks_filtered(db, "DocA", "beta.example.com", "external"); n != 0 {
 		t.Errorf("DocA cross-contamination beta.example.com count=%d, want 0", n)
 	}
-	if n := countBacklinks(db, "DocB", "beta.example.com", "external"); n != 1 {
+	if n := Count_backlinks_filtered(db, "DocB", "beta.example.com", "external"); n != 1 {
 		t.Errorf("DocB external backlink beta.example.com count=%d, want 1", n)
 	}
-	if n := countBacklinks(db, "DocB", "alpha.example.com", "external"); n != 0 {
+	if n := Count_backlinks_filtered(db, "DocB", "alpha.example.com", "external"); n != 0 {
 		t.Errorf("DocB cross-contamination alpha.example.com count=%d, want 0", n)
 	}
 }
@@ -178,11 +178,11 @@ func Test_http_edit_same_doc_conflict(t *testing.T) {
 	}
 	exec("insert into data (title, data) values ('TestDoc','TestDoc v0 [[https://zeta.example.com/v0|v0]]')")
 
-	server := newEditServer(t, "admin_ip")
+	server := New_edit_server(t, "admin_ip")
 	defer server.Close()
 	client := &http.Client{}
 
-	out, err := postEdit(client, server.URL, "TestDoc", "TestDoc v1 [[https://zeta.example.com/v1|v1]]", "ok", "yes", "")
+	out, err := Post_edit(client, server.URL, "TestDoc", "TestDoc v1 [[https://zeta.example.com/v1|v1]]", "ok", "yes", "")
 	if err != nil {
 		t.Fatalf("first edit request failed: %v", err)
 	}
@@ -195,7 +195,7 @@ func Test_http_edit_same_doc_conflict(t *testing.T) {
 	}
 	t.Logf("revision after v1 = %q", rev)
 
-	out, err = postEdit(client, server.URL, "TestDoc", "TestDoc v2 [[https://zeta.example.com/v2|v2]]", "ok", "yes", rev)
+	out, err = Post_edit(client, server.URL, "TestDoc", "TestDoc v2 [[https://zeta.example.com/v2|v2]]", "ok", "yes", rev)
 	if err != nil {
 		t.Fatalf("v2 edit request failed: %v", err)
 	}
@@ -210,7 +210,7 @@ func Test_http_edit_same_doc_conflict(t *testing.T) {
 		t.Errorf("revision did not advance after v2: rev=%q rev2=%q", rev, rev2)
 	}
 
-	out, err = postEdit(client, server.URL, "TestDoc", "TestDoc v3 CORRUPT [[https://zeta.example.com/v3|v3]]", "ok", "yes", rev)
+	out, err = Post_edit(client, server.URL, "TestDoc", "TestDoc v3 CORRUPT [[https://zeta.example.com/v3|v3]]", "ok", "yes", rev)
 	if err != nil {
 		t.Fatalf("stale edit request failed: %v", err)
 	}
@@ -226,7 +226,7 @@ func Test_http_edit_same_doc_conflict(t *testing.T) {
 		t.Errorf("content after rejected stale edit: %q (want v2)", data)
 	}
 
-	if n := countBacklinks(db, "TestDoc", "zeta.example.com", "external"); n != 1 {
+	if n := Count_backlinks_filtered(db, "TestDoc", "zeta.example.com", "external"); n != 1 {
 		t.Errorf("TestDoc external backlink count=%d, want 1", n)
 	}
 }
@@ -241,7 +241,7 @@ func Test_http_edit_same_doc_concurrent(t *testing.T) {
 	}
 	exec("insert into data (title, data) values ('RaceDoc','RaceDoc v0')")
 
-	server := newEditServer(t, "admin_ip")
+	server := New_edit_server(t, "admin_ip")
 	defer server.Close()
 	client := &http.Client{}
 
@@ -264,7 +264,7 @@ func Test_http_edit_same_doc_concurrent(t *testing.T) {
 					atomic.AddInt64(&panicCount, 1)
 				}
 			}()
-			out, err := postEdit(client, server.URL, "RaceDoc", contents[i], "ok", "yes", "")
+			out, err := Post_edit(client, server.URL, "RaceDoc", contents[i], "ok", "yes", "")
 			if err != nil {
 				panic(fmt.Sprintf("edit request failed: %v", err))
 			}
@@ -297,7 +297,7 @@ func Test_http_edit_same_doc_concurrent(t *testing.T) {
 		t.Fatalf("final content %q is not one of the submitted contents (possible corruption)", data)
 	}
 	wantHost := fmt.Sprintf("host%03d.example.com", win)
-	if n := countBacklinks(db, "RaceDoc", wantHost, "external"); n != 1 {
+	if n := Count_backlinks_filtered(db, "RaceDoc", wantHost, "external"); n != 1 {
 		t.Errorf("RaceDoc backlink must match the winning content (win=%d) but host %q count=%d", win, wantHost, n)
 	}
 	for i := range contents {
@@ -305,7 +305,7 @@ func Test_http_edit_same_doc_concurrent(t *testing.T) {
 			continue
 		}
 		other := fmt.Sprintf("host%03d.example.com", i)
-		if n := countBacklinks(db, "RaceDoc", other, "external"); n != 0 {
+		if n := Count_backlinks_filtered(db, "RaceDoc", other, "external"); n != 0 {
 			t.Errorf("stale RaceDoc backlink to non-winning host %q (win=%d): count=%d", other, win, n)
 		}
 	}
@@ -329,7 +329,7 @@ func Test_http_edit_during_rebuild(t *testing.T) {
 		exec(fmt.Sprintf("insert into data (title, data) values ('Pad%03d','pad content %d')", i, i))
 	}
 
-	server := newEditServer(t, "admin_ip")
+	server := New_edit_server(t, "admin_ip")
 	defer server.Close()
 	client := &http.Client{}
 
@@ -346,13 +346,13 @@ func Test_http_edit_during_rebuild(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out, err := postRebuild(client, server.URL, "slow")
+		out, err := Post_rebuild(client, server.URL, "slow")
 		rebuildOut = out
 		rebuildErr = err
 	}()
 
 	for i := 0; i < 300; i++ {
-		if backlinkTotal(db, "zSentinel") == 0 {
+		if Backlink_total(db, "zSentinel") == 0 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -364,7 +364,7 @@ func Test_http_edit_during_rebuild(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out, err := postEdit(client, server.URL, "RaceTarget", "[[https://gamma.example.com/2|two]]", "ok", "yes", "")
+		out, err := Post_edit(client, server.URL, "RaceTarget", "[[https://gamma.example.com/2|two]]", "ok", "yes", "")
 
 		if err != nil {
 			panic(fmt.Sprintf("edit request failed: %v", err))
@@ -383,14 +383,14 @@ func Test_http_edit_during_rebuild(t *testing.T) {
 	}
 	t.Logf("rebuild response=%q error_count=%v", rebuildOut["response"], rebuildOut["error_count"])
 
-	if n := countBacklinks(db, "RaceTarget", "gamma.example.com", "external"); n != 1 {
+	if n := Count_backlinks_filtered(db, "RaceTarget", "gamma.example.com", "external"); n != 1 {
 		t.Errorf("RaceTarget external backlink gamma.example.com count=%d, want 1 (stale index? alpha survived?)", n)
 	}
-	if n := countBacklinks(db, "RaceTarget", "alpha.example.com", "external"); n != 0 {
+	if n := Count_backlinks_filtered(db, "RaceTarget", "alpha.example.com", "external"); n != 0 {
 		t.Errorf("RaceTarget stale external backlink alpha.example.com count=%d, want 0", n)
 	}
 
-	if n := backlinkTotal(db, "RaceTarget"); n != 1 {
+	if n := Backlink_total(db, "RaceTarget"); n != 1 {
 		t.Errorf("RaceTarget total backlinks=%d, want 1 (no duplicates)", n)
 	}
 }
@@ -398,7 +398,7 @@ func Test_http_edit_during_rebuild(t *testing.T) {
 func Test_http_rebuild_concurrent_reject(t *testing.T) {
 	db := Setup_rebuild_db(t)
 	defer tool.DB_close(db)
-	server := newEditServer(t, "admin_ip")
+	server := New_edit_server(t, "admin_ip")
 	defer server.Close()
 	client := &http.Client{}
 
@@ -413,7 +413,7 @@ func Test_http_rebuild_concurrent_reject(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out1, _ = postRebuild(client, server.URL, "fast")
+		out1, _ = Post_rebuild(client, server.URL, "fast")
 	}()
 	go func() {
 		defer wg.Done()
@@ -422,7 +422,7 @@ func Test_http_rebuild_concurrent_reject(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out2, _ = postRebuild(client, server.URL, "fast")
+		out2, _ = Post_rebuild(client, server.URL, "fast")
 	}()
 	wg.Wait()
 	t.Logf("rebuild1=%q rebuild2=%q", out1["response"], out2["response"])
@@ -435,7 +435,7 @@ func Test_http_rebuild_concurrent_reject(t *testing.T) {
 		}
 	}
 
-	if n := countBacklinks(db, "Example", "example.com", "external"); n != 1 {
+	if n := Count_backlinks_filtered(db, "Example", "example.com", "external"); n != 1 {
 		t.Errorf("Example external backlink example.com count=%d, want 1 (no duplicate)", n)
 	}
 }
@@ -450,7 +450,7 @@ func Test_http_write_bounded_under_lock(t *testing.T) {
 	}
 	exec("insert into data (title, data) values ('LockedDoc','[[https://locked.example.com/doc|locked]]')")
 
-	server := newEditServer(t, "admin_ip")
+	server := New_edit_server(t, "admin_ip")
 	defer server.Close()
 	client := &http.Client{}
 

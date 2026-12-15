@@ -12,7 +12,7 @@ import (
 
 func Get_version_branch(db *sql.DB) string {
 	branch := ""
-	tool.QueryRow_DB(db, `select data from other where name = "update"`, []any{&branch})
+	tool.Query_row_DB(db, `select data from other where name = "update"`, []any{&branch})
 	if branch != "stable" && branch != "beta" {
 		branch = "stable"
 	}

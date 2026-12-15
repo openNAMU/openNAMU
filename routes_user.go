@@ -14,12 +14,12 @@ func Set_skin_language_cookie(c *gin.Context) {
 	defer tool.DB_close(db)
 
 	language := "ko-KR"
-	tool.QueryRow_DB(db, "select data from other where name = 'language'", []any{&language})
+	tool.Query_row_DB(db, "select data from other where name = 'language'", []any{&language})
 	if language == "" {
 		language = "ko-KR"
 	}
 	user_language := language
-	tool.QueryRow_DB(db, "select data from user_set where name = 'lang' and id = ?", []any{&user_language}, tool.Get_IP(c))
+	tool.Query_row_DB(db, "select data from user_set where name = 'lang' and id = ?", []any{&user_language}, tool.Get_IP(c))
 	if user_language == "" {
 		user_language = language
 	}

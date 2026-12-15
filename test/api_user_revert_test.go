@@ -133,7 +133,7 @@ func Get_user_revert_data(t *testing.T, db *sql.DB, title string) (string, bool)
 	t.Helper()
 
 	content := ""
-	exists := tool.QueryRow_DB(db, "select data from data where title = ?", []any{&content}, title)
+	exists := tool.Query_row_DB(db, "select data from data where title = ?", []any{&content}, title)
 
 	return content, exists
 }
@@ -182,7 +182,7 @@ func Test_user_revert_run_reverts_safe_documents(t *testing.T) {
 	}
 
 	kind := ""
-	tool.QueryRow_DB(db, "select type from history where title = ? order by id + 0 desc limit 1", []any{&kind}, "Vandal_B")
+	tool.Query_row_DB(db, "select type from history where title = ? order by id + 0 desc limit 1", []any{&kind}, "Vandal_B")
 	if kind != "revert" {
 		t.Fatalf("latest history type = %q, want revert", kind)
 	}

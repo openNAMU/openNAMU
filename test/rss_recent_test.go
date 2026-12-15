@@ -34,7 +34,7 @@ type parse_item struct {
 	Description string `xml:"description"`
 }
 
-func parse_rss_xml(t *testing.T, body string) parse_rss {
+func Parse_rss_xml(t *testing.T, body string) parse_rss {
 	var feed parse_rss
 	if err := xml.Unmarshal([]byte(body), &feed); err != nil {
 		t.Fatalf("parse rss: %v (xml=%s)", err, body)
@@ -42,7 +42,7 @@ func parse_rss_xml(t *testing.T, body string) parse_rss {
 	return feed
 }
 
-func rss_item_titles(feed parse_rss) []string {
+func Rss_item_titles(feed parse_rss) []string {
 	titles := []string{}
 	for _, item := range feed.Channel.Item {
 		titles = append(titles, item.Title)
@@ -50,7 +50,7 @@ func rss_item_titles(feed parse_rss) []string {
 	return titles
 }
 
-func contains_str(list []string, target string) bool {
+func Contains_str(list []string, target string) bool {
 	for _, v := range list {
 		if v == target {
 			return true
@@ -96,7 +96,7 @@ func Setup_rss_db(t *testing.T, withDomain bool) *sql.DB {
 	return db
 }
 
-func seed_change(db *sql.DB, t *testing.T, id, title, date, hide string) {
+func Seed_change(db *sql.DB, t *testing.T, id, title, date, hide string) {
 	_, err := db.Exec(
 		`insert into history (id, title, data, date, ip, send, leng, hide, type) values (?, ?, ?, ?, ?, ?, ?, ?, '')`,
 		id, title, "content "+id, date, "192.168.0.1", "edit", "+5", hide,
@@ -110,7 +110,7 @@ func seed_change(db *sql.DB, t *testing.T, id, title, date, hide string) {
 	}
 }
 
-func seed_admin(db *sql.DB, t *testing.T) {
+func Seed_admin(db *sql.DB, t *testing.T) {
 
 	_, err := db.Exec(`insert into user_set (id, name, data) values ('rss_admin', 'acl', 'admin')`)
 	if err != nil {
@@ -122,14 +122,14 @@ func Test_rss_recent_parsing(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
 
-	seed_change(db, t, "1", "한국 문서", "2026-10-19 12:34:56", "")
-	seed_change(db, t, "2", "문서 & 예외 <name>", "2026-10-19 12:33:56", "")
-	seed_change(db, t, "3", `Quote "Special" Doc`, "2026-10-19 12:32:56", "")
+	Seed_change(db, t, "1", "한국 문서", "2026-10-19 12:34:56", "")
+	Seed_change(db, t, "2", "문서 & 예외 <name>", "2026-10-19 12:33:56", "")
+	Seed_change(db, t, "3", `Quote "Special" Doc`, "2026-10-19 12:32:56", "")
 
 	config := tool.Config{IP: "192.168.0.1"}
 	xml_out := route.View_rss_recent(config, "ignored.local")
 
-	feed := parse_rss_xml(t, xml_out)
+	feed := Parse_rss_xml(t, xml_out)
 
 	if feed.Channel.Title != "TestWiki" {
 		t.Errorf("channel title = %q, want TestWiki", feed.Channel.Title)
@@ -141,9 +141,9 @@ func Test_rss_recent_parsing(t *testing.T) {
 		t.Fatalf("items = %d, want 3", len(feed.Channel.Item))
 	}
 
-	titles := rss_item_titles(feed)
+	titles := Rss_item_titles(feed)
 	for _, want := range []string{"한국 문서", "문서 & 예외 <name>", `Quote "Special" Doc`} {
-		if !contains_str(titles, want) {
+		if !Contains_str(titles, want) {
 			t.Errorf("missing title %q (got %v)", want, titles)
 		}
 	}
@@ -186,12 +186,12 @@ func Test_rss_recent_max_20(t *testing.T) {
 		id := fmt.Sprintf("%d", i)
 		title := "doc " + id
 		date := fmt.Sprintf("2026-10-19 12:%02d:00", i)
-		seed_change(db, t, id, title, date, "")
+		Seed_change(db, t, id, title, date, "")
 	}
 
 	config := tool.Config{IP: "192.168.0.1"}
 	xml_out := route.View_rss_recent(config, "ignored.local")
-	feed := parse_rss_xml(t, xml_out)
+	feed := Parse_rss_xml(t, xml_out)
 
 	if len(feed.Channel.Item) != 20 {
 		t.Fatalf("items = %d, want 20 (max)", len(feed.Channel.Item))
@@ -202,18 +202,18 @@ func Test_rss_recent_hidden_excluded_normal(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
 
-	seed_change(db, t, "1", "Visible Doc", "2026-10-19 12:00:00", "")
-	seed_change(db, t, "2", "Hidden Doc", "2026-10-19 11:00:00", "1")
+	Seed_change(db, t, "1", "Visible Doc", "2026-10-19 12:00:00", "")
+	Seed_change(db, t, "2", "Hidden Doc", "2026-10-19 11:00:00", "1")
 
 	config := tool.Config{IP: "192.168.0.1"}
 	xml_out := route.View_rss_recent(config, "ignored.local")
-	feed := parse_rss_xml(t, xml_out)
+	feed := Parse_rss_xml(t, xml_out)
 
-	titles := rss_item_titles(feed)
-	if !contains_str(titles, "Visible Doc") {
+	titles := Rss_item_titles(feed)
+	if !Contains_str(titles, "Visible Doc") {
 		t.Errorf("visible doc missing, got %v", titles)
 	}
-	if contains_str(titles, "Hidden Doc") {
+	if Contains_str(titles, "Hidden Doc") {
 		t.Fatalf("hidden doc leaked to non-admin: %v", titles)
 	}
 
@@ -226,20 +226,20 @@ func Test_rss_recent_hidden_excluded_admin(t *testing.T) {
 	db := Setup_rss_db(t, true)
 	defer tool.DB_close(db)
 
-	seed_admin(db, t)
+	Seed_admin(db, t)
 
-	seed_change(db, t, "1", "Visible Doc", "2026-10-19 12:00:00", "")
-	seed_change(db, t, "2", "Hidden Doc", "2026-10-19 11:00:00", "1")
+	Seed_change(db, t, "1", "Visible Doc", "2026-10-19 12:00:00", "")
+	Seed_change(db, t, "2", "Hidden Doc", "2026-10-19 11:00:00", "1")
 
 	config := tool.Config{IP: "rss_admin"}
 	xml_out := route.View_rss_recent(config, "ignored.local")
-	feed := parse_rss_xml(t, xml_out)
+	feed := Parse_rss_xml(t, xml_out)
 
-	titles := rss_item_titles(feed)
-	if !contains_str(titles, "Visible Doc") {
+	titles := Rss_item_titles(feed)
+	if !Contains_str(titles, "Visible Doc") {
 		t.Errorf("visible doc missing for admin, got %v", titles)
 	}
-	if contains_str(titles, "Hidden Doc") {
+	if Contains_str(titles, "Hidden Doc") {
 		t.Fatalf("hidden doc leaked to admin despite hide filter: %v", titles)
 	}
 	if strings.Contains(xml_out, "Hidden Doc") {
@@ -254,7 +254,7 @@ func Test_rss_recent_empty(t *testing.T) {
 	config := tool.Config{IP: "192.168.0.1"}
 	xml_out := route.View_rss_recent(config, "ignored.local")
 
-	feed := parse_rss_xml(t, xml_out)
+	feed := Parse_rss_xml(t, xml_out)
 
 	if feed.Channel.Title != "TestWiki" {
 		t.Errorf("channel title = %q, want TestWiki", feed.Channel.Title)
@@ -268,11 +268,11 @@ func Test_rss_recent_domain_fallback(t *testing.T) {
 	db := Setup_rss_db(t, false)
 	defer tool.DB_close(db)
 
-	seed_change(db, t, "1", "Fallback Doc", "2026-10-19 12:00:00", "")
+	Seed_change(db, t, "1", "Fallback Doc", "2026-10-19 12:00:00", "")
 
 	config := tool.Config{IP: "192.168.0.1"}
 	xml_out := route.View_rss_recent(config, "fallback.example.com")
-	feed := parse_rss_xml(t, xml_out)
+	feed := Parse_rss_xml(t, xml_out)
 
 	if feed.Channel.Link != "http://fallback.example.com/recent_change" {
 		t.Errorf("channel link = %q, want http://fallback.example.com/recent_change", feed.Channel.Link)

@@ -130,7 +130,7 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 	}
 	exec("insert into data (title, data) values ('RenderRace', '[[https://alpha.example.com/1|one]]')")
 
-	server := newEditServer(t, "admin_ip")
+	server := New_edit_server(t, "admin_ip")
 	defer server.Close()
 	client := &http.Client{}
 
@@ -145,7 +145,7 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 				atomic.AddInt64(&panicCount, 1)
 			}
 		}()
-		out, err := postEdit(client, server.URL, "RenderRace", "[[https://gamma.example.com/2|two]]", "ok", "yes", "")
+		out, err := Post_edit(client, server.URL, "RenderRace", "[[https://gamma.example.com/2|two]]", "ok", "yes", "")
 		if err != nil {
 			panic(fmt.Sprintf("edit request failed: %v", err))
 		}
@@ -181,7 +181,7 @@ func Test_api_w_render_backlink_serialized_with_edit(t *testing.T) {
 		t.Errorf("final content lacks gamma (edit lost): %q", data)
 	}
 
-	if n := countBacklinks(db, "RenderRace", "beta.example.com", "external"); n != 0 {
+	if n := Count_backlinks_filtered(db, "RenderRace", "beta.example.com", "external"); n != 0 {
 		t.Errorf("unsaved render backlink recorded: beta.example.com count=%d, want 0", n)
 	}
 }

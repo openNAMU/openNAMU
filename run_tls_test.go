@@ -27,7 +27,7 @@ func Test_Start_servers_invalid_mode(t *testing.T) {
 		}
 	}
 
-	if !tool.IsValid_tls_mode(tool.TLS_mode()) {
+	if !tool.Is_valid_tls_mode(tool.TLS_mode()) {
 
 	}
 }
@@ -59,13 +59,13 @@ func Test_Autocert_host_whitelist_exact(t *testing.T) {
 func Test_Start_servers_valid_gate(t *testing.T) {
 	for _, m := range []string{"off", "file", "auto"} {
 		t.Setenv("NAMU_TLS_MODE", m)
-		if !tool.IsValid_tls_mode(tool.TLS_mode()) {
+		if !tool.Is_valid_tls_mode(tool.TLS_mode()) {
 			t.Fatalf("mode %q should be valid (TLS_mode=%q)", m, tool.TLS_mode())
 		}
 	}
 
 	t.Setenv("NAMU_TLS_MODE", "atuo")
-	if tool.IsValid_tls_mode(tool.TLS_mode()) {
+	if tool.Is_valid_tls_mode(tool.TLS_mode()) {
 		t.Fatalf("mode should be treated as invalid; Start_servers must not open a listener for it")
 	}
 }

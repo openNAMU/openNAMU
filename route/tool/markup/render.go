@@ -246,11 +246,11 @@ func Render_namumark_backlink(db *sql.DB, doc_name string, data string) map[stri
 }
 
 func init() {
-	macro.Macromark_include_resolver = resolve_macromark_include
-	namumark.Namumark_include_render_hook = render_include_other_markup
+	macro.Macromark_include_resolver = Resolve_macromark_include
+	namumark.Namumark_include_render_hook = Render_include_other_markup
 }
 
-func resolve_macromark_include(db *sql.DB, doc_name string, requester string, target string, parameters map[string]any, depth int, counts map[string]int) (string, bool) {
+func Resolve_macromark_include(db *sql.DB, doc_name string, requester string, target string, parameters map[string]any, depth int, counts map[string]int) (string, bool) {
 	if db == nil || target == "" {
 		return "", false
 	}
@@ -280,7 +280,7 @@ func resolve_macromark_include(db *sql.DB, doc_name string, requester string, ta
 		return "", true
 	}
 	include_data := ""
-	tool.QueryRow_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
+	tool.Query_row_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
 
 	child_parameter := map[string]any{}
 	for key, value := range parameters {
@@ -304,7 +304,7 @@ func resolve_macromark_include(db *sql.DB, doc_name string, requester string, ta
 	return rendered_data, true
 }
 
-func render_include_other_markup(db *sql.DB, doc_name string, requester string, actual string, parameter map[string]any, depth int, counts map[string]int) (string, bool) {
+func Render_include_other_markup(db *sql.DB, doc_name string, requester string, actual string, parameter map[string]any, depth int, counts map[string]int) (string, bool) {
 	if db == nil || depth >= 8 {
 		return "", false
 	}
@@ -316,7 +316,7 @@ func render_include_other_markup(db *sql.DB, doc_name string, requester string, 
 	}
 	counts[strings.ToLower(actual)]++
 	include_data := ""
-	tool.QueryRow_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
+	tool.Query_row_DB(db, "select data from data where title = ?", []any{&include_data}, actual)
 
 	child_parameter := map[string]any{}
 	for key, value := range parameter {

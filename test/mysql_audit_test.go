@@ -15,7 +15,7 @@ import (
 	"opennamu/route/tool"
 )
 
-func mysql_audit_dsn(t *testing.T) (string, string) {
+func Mysql_audit_dsn(t *testing.T) (string, string) {
 	t.Helper()
 	dsn := os.Getenv("MYSQL_AUDIT_DSN")
 	if dsn == "" {
@@ -24,10 +24,10 @@ func mysql_audit_dsn(t *testing.T) (string, string) {
 	return dsn, fmt.Sprintf("opennamu_audit_run_%d", time.Now().UnixNano()%1_000_000)
 }
 
-func mysql_audit_setup(t *testing.T) (*sql.DB, string) {
+func Mysql_audit_setup(t *testing.T) (*sql.DB, string) {
 	t.Helper()
-	audit_restore_db_config(t)
-	dsn, dbname := mysql_audit_dsn(t)
+	Audit_restore_db_config(t)
+	dsn, dbname := Mysql_audit_dsn(t)
 
 	tmp_dir := t.TempDir()
 	data_dir := tmp_dir + "/data"
@@ -96,12 +96,12 @@ func mysql_audit_setup(t *testing.T) (*sql.DB, string) {
 	tool.DB_init()
 	db := tool.DB_connect()
 	t.Cleanup(func() { tool.DB_close(db) })
-	audit_seed_auth(db, t)
+	Audit_seed_auth(db, t)
 
 	return db, dbname
 }
 
-func set_other_language_mysql(db *sql.DB, language string) {
+func Set_other_language_mysql(db *sql.DB, language string) {
 	if _, err := db.Exec(`delete from other where name = 'language'`); err != nil {
 		panic(err)
 	}
@@ -111,7 +111,7 @@ func set_other_language_mysql(db *sql.DB, language string) {
 }
 
 func Test_mysql_boot_and_basics(t *testing.T) {
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 
 	var one int
 	if err := db.QueryRow(`select 1`).Scan(&one); err != nil {
@@ -121,11 +121,11 @@ func Test_mysql_boot_and_basics(t *testing.T) {
 	if got := tool.Get_language_shared("language_tag", false); got != "ko-KR" {
 		t.Fatalf("default language = %q, want ko-KR", got)
 	}
-	set_other_language_mysql(db, "en-US")
+	Set_other_language_mysql(db, "en-US")
 	if got := tool.Get_language_shared("language_tag", false); got != "en-US" {
 		t.Fatalf("after switch = %q, want en-US", got)
 	}
-	set_other_language_mysql(db, "ko-KR")
+	Set_other_language_mysql(db, "ko-KR")
 	if got := tool.Get_language_shared("language_tag", false); got != "ko-KR" {
 		t.Fatalf("after switch-back = %q, want ko-KR", got)
 	}
@@ -139,7 +139,7 @@ func Test_mysql_boot_and_basics(t *testing.T) {
 }
 
 func Test_mysql_lang_pool_reuse_and_swap(t *testing.T) {
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 
 	p1 := tool.Get_lang_db().Stats()
 	for i := 0; i < 50; i++ {
@@ -153,19 +153,19 @@ func Test_mysql_lang_pool_reuse_and_swap(t *testing.T) {
 			p1.MaxOpenConnections, p2.MaxOpenConnections)
 	}
 
-	set_other_language_mysql(db, "en-US")
+	Set_other_language_mysql(db, "en-US")
 	if got := tool.Get_language_shared("language_tag", false); got != "en-US" {
 		t.Fatalf("immediate reflection broken on mysql: %q", got)
 	}
-	set_other_language_mysql(db, "ko-KR")
+	Set_other_language_mysql(db, "ko-KR")
 	if got := tool.Get_language_shared("language_tag", false); got != "ko-KR" {
 		t.Fatalf("switch-back broken on mysql: %q", got)
 	}
 }
 
 func Test_mysql_concurrency_integrity(t *testing.T) {
-	db, _ := mysql_audit_setup(t)
-	audit_seed_docs(db, t, 10)
+	db, _ := Mysql_audit_setup(t)
+	Audit_seed_docs(db, t, 10)
 
 	var wg sync.WaitGroup
 	var panics atomic.Int64
@@ -205,7 +205,7 @@ func Test_mysql_concurrency_integrity(t *testing.T) {
 	}
 
 	hist := 0
-	if !tool.QueryRow_DB(db, `select count(*) from history where title like 'mysql_w%'`, []any{&hist}) {
+	if !tool.Query_row_DB(db, `select count(*) from history where title like 'mysql_w%'`, []any{&hist}) {
 		t.Fatalf("count failed")
 	}
 	if hist != 8*3*3 {
@@ -245,7 +245,7 @@ func Test_mysql_concurrency_integrity(t *testing.T) {
 		t.Fatalf("expected explicit rollback error")
 	}
 	n := 0
-	_ = tool.QueryRow_DB(db, `select count(*) from history where title = 'mysql_rollback'`, []any{&n})
+	_ = tool.Query_row_DB(db, `select count(*) from history where title = 'mysql_rollback'`, []any{&n})
 	if n != 0 {
 		t.Errorf("rollback left %d partial rows", n)
 	}
@@ -278,8 +278,8 @@ func Test_mysql_concurrency_integrity(t *testing.T) {
 }
 
 func Test_mysql_keeper_noop_and_transition(t *testing.T) {
-	dsn, _ := mysql_audit_dsn(t)
-	db, _ := mysql_audit_setup(t)
+	dsn, _ := Mysql_audit_dsn(t)
+	db, _ := Mysql_audit_setup(t)
 
 	if err := tool.Start_keeper(); err != nil {
 		t.Fatalf("mysql keeper start (should be no-op): %v", err)

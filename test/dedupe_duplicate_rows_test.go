@@ -38,32 +38,32 @@ func Test_init_dedupe_duplicate_rows(t *testing.T) {
 	}
 	tool.Init_dedupe_duplicate_rows(db)
 	count := 0
-	tool.QueryRow_DB(db, "select count(*) from bbs_data where set_name = 'comment_count' and set_id = '50' and set_code = '1'", []any{&count})
+	tool.Query_row_DB(db, "select count(*) from bbs_data where set_name = 'comment_count' and set_id = '50' and set_code = '1'", []any{&count})
 	if count != 1 {
 		t.Fatalf("counter rows = %d, want 1", count)
 	}
 	counter := ""
-	tool.QueryRow_DB(db, "select set_data from bbs_data where set_name = 'comment_count' and set_id = '50' and set_code = '1'", []any{&counter})
+	tool.Query_row_DB(db, "select set_data from bbs_data where set_name = 'comment_count' and set_id = '50' and set_code = '1'", []any{&counter})
 	if counter != "2" {
 		t.Fatalf("kept counter = %q, want 2", counter)
 	}
 
 	tool.Init_dedupe_duplicate_rows(db)
 
-	tool.QueryRow_DB(db, "select count(*) from other where name = 'dup_key'", []any{&count})
+	tool.Query_row_DB(db, "select count(*) from other where name = 'dup_key'", []any{&count})
 	if count != 1 {
 		t.Fatalf("other duplicates = %d, want 1", count)
 	}
 	value := ""
-	tool.QueryRow_DB(db, "select data from other where name = 'dup_key'", []any{&value})
+	tool.Query_row_DB(db, "select data from other where name = 'dup_key'", []any{&value})
 	if value != "new" {
 		t.Fatalf("kept value = %q, want new", value)
 	}
-	tool.QueryRow_DB(db, "select count(*) from user_set where name = 'dup_set' and id = 'user_a'", []any{&count})
+	tool.Query_row_DB(db, "select count(*) from user_set where name = 'dup_set' and id = 'user_a'", []any{&count})
 	if count != 1 {
 		t.Fatalf("user_set duplicates = %d, want 1", count)
 	}
-	tool.QueryRow_DB(db, "select count(*) from other where name = 'unique_key'", []any{&count})
+	tool.Query_row_DB(db, "select count(*) from other where name = 'unique_key'", []any{&count})
 	if count != 1 {
 		t.Fatalf("unique row removed")
 	}

@@ -67,7 +67,7 @@ func List_view_dir(data string) ([]fs.DirEntry, error) {
 		builtin_path = "."
 	}
 
-	entries, err := builtin_views.ReadDir(builtin_path)
+	entries, err := builtin_views.Read_dir(builtin_path)
 	if err == nil {
 		for _, entry := range entries {
 			entry_map[entry.Name()] = entry

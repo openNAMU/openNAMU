@@ -32,7 +32,7 @@ func Test_Search_index_consistency_resumes_after_restart(t *testing.T) {
 		{name: "turso"},
 	}
 	if os.Getenv("MYSQL_AUDIT_DSN") != "" {
-		mysql_config, _ := search_index_recovery_mysql_setup(t)
+		mysql_config, _ := Search_index_recovery_mysql_setup(t)
 		backends = append(backends, struct {
 			name         string
 			mysql_config string
@@ -62,13 +62,13 @@ func Test_Search_index_consistency_resumes_after_restart(t *testing.T) {
 				command_context, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 				command := exec.CommandContext(command_context, os.Args[0], "-test.run=^Test_Search_index_consistency_restart_child$")
 				command.Dir = root
-				command.Env = search_index_recovery_environment(os.Environ(), search_index_consistency_restart_child_env, "1")
-				command.Env = search_index_recovery_environment(command.Env, search_index_consistency_restart_phase_env, phase)
-				command.Env = search_index_recovery_environment(command.Env, search_index_consistency_restart_backend_env, backend.name)
-				command.Env = search_index_recovery_environment(command.Env, "NAMU_DB", filepath.Join(root, "source_database"))
-				command.Env = search_index_recovery_environment(command.Env, "NAMU_DB_TYPE", backend.name)
+				command.Env = Search_index_recovery_environment(os.Environ(), search_index_consistency_restart_child_env, "1")
+				command.Env = Search_index_recovery_environment(command.Env, search_index_consistency_restart_phase_env, phase)
+				command.Env = Search_index_recovery_environment(command.Env, search_index_consistency_restart_backend_env, backend.name)
+				command.Env = Search_index_recovery_environment(command.Env, "NAMU_DB", filepath.Join(root, "source_database"))
+				command.Env = Search_index_recovery_environment(command.Env, "NAMU_DB_TYPE", backend.name)
 				if backend.mysql_config != "" {
-					command.Env = search_index_recovery_environment(command.Env, search_index_recovery_mysql_config_env, backend.mysql_config)
+					command.Env = Search_index_recovery_environment(command.Env, search_index_recovery_mysql_config_env, backend.mysql_config)
 				}
 				output, command_err := command.CombinedOutput()
 				cancel()
@@ -89,7 +89,7 @@ func Test_Search_index_consistency_paginates_bounded_batches(t *testing.T) {
 		{name: "turso"},
 	}
 	if os.Getenv("MYSQL_AUDIT_DSN") != "" {
-		mysql_config, _ := search_index_recovery_mysql_setup(t)
+		mysql_config, _ := Search_index_recovery_mysql_setup(t)
 		backends = append(backends, struct {
 			name         string
 			mysql_config string
@@ -119,12 +119,12 @@ func Test_Search_index_consistency_paginates_bounded_batches(t *testing.T) {
 			defer cancel()
 			command := exec.CommandContext(command_context, os.Args[0], "-test.run=^Test_Search_index_consistency_pagination_child$")
 			command.Dir = root
-			command.Env = search_index_recovery_environment(os.Environ(), search_index_consistency_pagination_child_env, "1")
-			command.Env = search_index_recovery_environment(command.Env, search_index_consistency_pagination_backend_env, backend.name)
-			command.Env = search_index_recovery_environment(command.Env, "NAMU_DB", filepath.Join(root, "source_database"))
-			command.Env = search_index_recovery_environment(command.Env, "NAMU_DB_TYPE", backend.name)
+			command.Env = Search_index_recovery_environment(os.Environ(), search_index_consistency_pagination_child_env, "1")
+			command.Env = Search_index_recovery_environment(command.Env, search_index_consistency_pagination_backend_env, backend.name)
+			command.Env = Search_index_recovery_environment(command.Env, "NAMU_DB", filepath.Join(root, "source_database"))
+			command.Env = Search_index_recovery_environment(command.Env, "NAMU_DB_TYPE", backend.name)
 			if backend.mysql_config != "" {
-				command.Env = search_index_recovery_environment(command.Env, search_index_recovery_mysql_config_env, backend.mysql_config)
+				command.Env = Search_index_recovery_environment(command.Env, search_index_recovery_mysql_config_env, backend.mysql_config)
 			}
 			output, err := command.CombinedOutput()
 			if command_context.Err() != nil {
@@ -153,7 +153,7 @@ func Test_Search_index_consistency_pagination_child(t *testing.T) {
 	tool.DB_init()
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-	search_index_recovery_seed_database(t, db)
+	Search_index_recovery_seed_database(t, db)
 	for document_number := 0; document_number < 105; document_number++ {
 		title := fmt.Sprintf("bounded-%03d", document_number)
 		if _, err := db.Exec(tool.DB_change("insert into data (title, data, type) values (?, ?, 'd')"), title, "bounded pagination content"); err != nil {
@@ -162,7 +162,7 @@ func Test_Search_index_consistency_pagination_child(t *testing.T) {
 	}
 	tool.Search_index_start()
 	tool.Search_bbs_index_start()
-	search_index_recovery_wait_for_indexes(t, 15*time.Second)
+	Search_index_recovery_wait_for_indexes(t, 15*time.Second)
 
 	state_dir := filepath.Join("data", "pagination_audit")
 	phases := []string{"sql", "index", "index", "complete"}
@@ -197,7 +197,7 @@ func Test_Search_index_consistency_escalates_widespread_divergence(t *testing.T)
 		{name: "turso"},
 	}
 	if os.Getenv("MYSQL_AUDIT_DSN") != "" {
-		mysql_config, _ := search_index_recovery_mysql_setup(t)
+		mysql_config, _ := Search_index_recovery_mysql_setup(t)
 		backends = append(backends, struct {
 			name         string
 			mysql_config string
@@ -227,12 +227,12 @@ func Test_Search_index_consistency_escalates_widespread_divergence(t *testing.T)
 			defer cancel()
 			command := exec.CommandContext(command_context, os.Args[0], "-test.run=^Test_Search_index_consistency_escalation_child$")
 			command.Dir = root
-			command.Env = search_index_recovery_environment(os.Environ(), search_index_consistency_escalation_child_env, "1")
-			command.Env = search_index_recovery_environment(command.Env, search_index_consistency_escalation_backend_env, backend.name)
-			command.Env = search_index_recovery_environment(command.Env, "NAMU_DB", filepath.Join(root, "source_database"))
-			command.Env = search_index_recovery_environment(command.Env, "NAMU_DB_TYPE", backend.name)
+			command.Env = Search_index_recovery_environment(os.Environ(), search_index_consistency_escalation_child_env, "1")
+			command.Env = Search_index_recovery_environment(command.Env, search_index_consistency_escalation_backend_env, backend.name)
+			command.Env = Search_index_recovery_environment(command.Env, "NAMU_DB", filepath.Join(root, "source_database"))
+			command.Env = Search_index_recovery_environment(command.Env, "NAMU_DB_TYPE", backend.name)
 			if backend.mysql_config != "" {
-				command.Env = search_index_recovery_environment(command.Env, search_index_recovery_mysql_config_env, backend.mysql_config)
+				command.Env = Search_index_recovery_environment(command.Env, search_index_recovery_mysql_config_env, backend.mysql_config)
 			}
 			output, err := command.CombinedOutput()
 			if command_context.Err() != nil {
@@ -261,7 +261,7 @@ func Test_Search_index_consistency_escalation_child(t *testing.T) {
 	tool.DB_init()
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-	search_index_recovery_seed_database(t, db)
+	Search_index_recovery_seed_database(t, db)
 	for document_number := 0; document_number < 8; document_number++ {
 		title := fmt.Sprintf("escalation-%03d", document_number)
 		if _, err := db.Exec(tool.DB_change("insert into data (title, data, type) values (?, ?, 'd')"), title, "authoritativetoken document source"); err != nil {
@@ -371,7 +371,7 @@ func Test_Search_index_consistency_escalation_child(t *testing.T) {
 		document_results, document_ready := tool.Search_index_search("authoritativetoken", "body", 0, 30)
 		post_results, post_ready := tool.Search_bbs_index_search_data("authoritativeposttoken", "94", 0, 20)
 		comment_results, comment_ready := tool.Search_bbs_index_search_comment("authoritativecommenttoken", "94", 0, 20)
-		if document_ready && post_ready && comment_ready && search_index_recovery_contains(document_results, "escalation-000") && search_index_recovery_contains(post_results, tool.Search_bbs_index_key("94", "1")) && search_index_recovery_contains(comment_results, tool.Search_bbs_index_comment_key("94", "1", "1")) {
+		if document_ready && post_ready && comment_ready && Search_index_recovery_contains(document_results, "escalation-000") && Search_index_recovery_contains(post_results, tool.Search_bbs_index_key("94", "1")) && Search_index_recovery_contains(comment_results, tool.Search_bbs_index_comment_key("94", "1", "1")) {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -398,7 +398,7 @@ func Test_Search_index_consistency_restart_child(t *testing.T) {
 	defer tool.DB_close(db)
 	phase := os.Getenv(search_index_consistency_restart_phase_env)
 	if phase == "first" {
-		search_index_recovery_seed_database(t, db)
+		Search_index_recovery_seed_database(t, db)
 		Search_index_recovery_create_divergent_indexes(t, filepath.Join("data", "bleve"), filepath.Join("data", "bleve_bbs"))
 		if err := os.WriteFile(filepath.Join("data", "bleve.version"), []byte("3"), 0o600); err != nil {
 			t.Fatalf("write current document index marker: %v", err)
@@ -481,15 +481,15 @@ func Test_Search_index_consistency_restart_child(t *testing.T) {
 	}
 
 	document_results, document_ready := tool.Search_index_search("orchidtoken", "body", 0, 20)
-	if !document_ready || !search_index_recovery_contains(document_results, "recovery-doc") {
+	if !document_ready || !Search_index_recovery_contains(document_results, "recovery-doc") {
 		t.Fatalf("resumed audit did not repair the document index: results=%v ready=%v", document_results, document_ready)
 	}
 	comment_results, comment_ready := tool.Search_bbs_index_search_comment("nestedtoken", "91", 0, 20)
-	if !comment_ready || !search_index_recovery_contains(comment_results, tool.Search_bbs_index_comment_key("91", "1", "1")) {
+	if !comment_ready || !Search_index_recovery_contains(comment_results, tool.Search_bbs_index_comment_key("91", "1", "1")) {
 		t.Fatalf("resumed audit did not repair the nested-comment index: results=%v ready=%v", comment_results, comment_ready)
 	}
 	orphan_results, orphan_ready := tool.Search_bbs_index_search_comment("orphan", "93", 0, 20)
-	if !orphan_ready || search_index_recovery_contains(orphan_results, tool.Search_bbs_index_comment_key("93", "1", "1")) {
+	if !orphan_ready || Search_index_recovery_contains(orphan_results, tool.Search_bbs_index_comment_key("93", "1", "1")) {
 		t.Fatalf("resumed audit left an orphan nested comment: results=%v ready=%v", orphan_results, orphan_ready)
 	}
 

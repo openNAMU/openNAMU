@@ -12,7 +12,7 @@ import (
 	"opennamu/route/tool/markup/backlink"
 )
 
-func setup_backlink_db(t *testing.T) *sql.DB {
+func Setup_backlink_db(t *testing.T) *sql.DB {
 	t.Helper()
 
 	db_dir := filepath.Join(t.TempDir(), "db")
@@ -35,7 +35,7 @@ func setup_backlink_db(t *testing.T) *sql.DB {
 	return db
 }
 
-func collect_backlink_rows(t *testing.T, entries []backlink.Namumark_entry) []string {
+func Collect_backlink_rows(t *testing.T, entries []backlink.Namumark_entry) []string {
 	t.Helper()
 
 	rows := []string{}
@@ -46,10 +46,10 @@ func collect_backlink_rows(t *testing.T, entries []backlink.Namumark_entry) []st
 	return rows
 }
 
-func assert_backlink_rows(t *testing.T, entries []backlink.Namumark_entry, want_rows []string) {
+func Assert_backlink_rows(t *testing.T, entries []backlink.Namumark_entry, want_rows []string) {
 	t.Helper()
 
-	got := collect_backlink_rows(t, entries)
+	got := Collect_backlink_rows(t, entries)
 	want := append([]string{}, want_rows...)
 	sort.Strings(want)
 	if len(got) != len(want) {
@@ -63,7 +63,7 @@ func assert_backlink_rows(t *testing.T, entries []backlink.Namumark_entry, want_
 }
 
 func Test_Collect_namumark_internal_and_external_links(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	for _, test_case := range []struct {
@@ -126,7 +126,7 @@ func Test_Collect_namumark_internal_and_external_links(t *testing.T) {
 			if redirect {
 				t.Fatalf("unexpected redirect flag")
 			}
-			assert_backlink_rows(t, entries, test_case.want_rows)
+			Assert_backlink_rows(t, entries, test_case.want_rows)
 			if link_count != test_case.want_link {
 				t.Fatalf("link_count = %d, want %d", link_count, test_case.want_link)
 			}
@@ -135,7 +135,7 @@ func Test_Collect_namumark_internal_and_external_links(t *testing.T) {
 }
 
 func Test_Collect_namumark_category_and_file_links(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	for _, test_case := range []struct {
@@ -189,7 +189,7 @@ func Test_Collect_namumark_category_and_file_links(t *testing.T) {
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			entries, link_count, _ := backlink.Collect_namumark(db, "Doc", test_case.input)
-			assert_backlink_rows(t, entries, test_case.want_rows)
+			Assert_backlink_rows(t, entries, test_case.want_rows)
 			if link_count != test_case.want_link {
 				t.Fatalf("link_count = %d, want %d", link_count, test_case.want_link)
 			}
@@ -198,7 +198,7 @@ func Test_Collect_namumark_category_and_file_links(t *testing.T) {
 }
 
 func Test_Collect_namumark_redirect_and_include(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	for _, test_case := range []struct {
@@ -247,13 +247,13 @@ func Test_Collect_namumark_redirect_and_include(t *testing.T) {
 			if redirect != test_case.want_redirect {
 				t.Fatalf("redirect = %v, want %v", redirect, test_case.want_redirect)
 			}
-			assert_backlink_rows(t, entries, test_case.want_rows)
+			Assert_backlink_rows(t, entries, test_case.want_rows)
 		})
 	}
 }
 
 func Test_Collect_namumark_skips_comments_and_code(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	for _, test_case := range []struct {
@@ -289,13 +289,13 @@ func Test_Collect_namumark_skips_comments_and_code(t *testing.T) {
 		t.Run(test_case.name, func(t *testing.T) {
 			entries, _, _ := backlink.Collect_namumark(db, "Doc", "[[Existing]] "+test_case.input)
 			want := append([]string{"Existing||"}, test_case.want_rows...)
-			assert_backlink_rows(t, entries, want)
+			Assert_backlink_rows(t, entries, want)
 		})
 	}
 }
 
 func Test_Collect_namumark_deduplicates_repeated_targets(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	entries, link_count, _ := backlink.Collect_namumark(db, "Doc", "[[A]][[A]][[A]]")
@@ -305,7 +305,7 @@ func Test_Collect_namumark_deduplicates_repeated_targets(t *testing.T) {
 }
 
 func Test_namumark_backlink_collection_persists_and_is_idempotent(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	doc := "[[Existing]] [[Missing]] [[https://Example.COM/x|e]] [[분류:Cat|label]] [[파일:pic.png]] [[file:gone.png]] [include(Included)]"
@@ -353,7 +353,7 @@ func Test_namumark_backlink_collection_persists_and_is_idempotent(t *testing.T) 
 }
 
 func Test_namumark_backlink_collection_records_doc_type(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	markup.Get_render_direct(db, "file:pic.png", "[[Existing]]", "namumark", "n", "backlink")
@@ -367,7 +367,7 @@ func Test_namumark_backlink_collection_records_doc_type(t *testing.T) {
 }
 
 func Test_Collect_namumark_case_insensitive_setting_resolves_stored_title(t *testing.T) {
-	db := setup_backlink_db(t)
+	db := Setup_backlink_db(t)
 	defer tool.DB_close(db)
 
 	if _, err := db.Exec("insert into other (name, data) values ('link_case_insensitive', '1')"); err != nil {
@@ -375,7 +375,7 @@ func Test_Collect_namumark_case_insensitive_setting_resolves_stored_title(t *tes
 	}
 
 	entries, link_count, _ := backlink.Collect_namumark(db, "Doc", "[[existing]]")
-	assert_backlink_rows(t, entries, []string{"Existing||"})
+	Assert_backlink_rows(t, entries, []string{"Existing||"})
 	if link_count != 1 {
 		t.Fatalf("link_count = %d, want 1", link_count)
 	}

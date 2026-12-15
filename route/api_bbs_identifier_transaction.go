@@ -63,7 +63,7 @@ func Bbs_board_write_transaction(db *sql.DB, board_id string, post_code string, 
 	err := Bbs_identifier_transaction(db, board_id, post_code, true, func(tx *sql.Tx) error {
 		if !Bbs_is_special_board(board_id) {
 			var board_name string
-			if !tool.QueryRow_DB(
+			if !tool.Query_row_DB(
 				tx,
 				"select set_data from bbs_set where set_id = ? and set_name = 'bbs_name'",
 				[]any{&board_name},

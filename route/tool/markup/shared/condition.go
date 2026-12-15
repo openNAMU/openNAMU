@@ -16,7 +16,7 @@ type namu_expr_token struct {
 	str    string
 }
 
-func namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
+func Namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
 	tokens := []namu_expr_token{}
 	index := 0
 	operators := []string{
@@ -48,7 +48,7 @@ func namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
 		if char == '0' && index+2 < len(source) && (source[index+1] == 'x' || source[index+1] == 'X') {
 			index += 2
 			start := index
-			for index < len(source) && is_namu_hex_digit(source[index]) {
+			for index < len(source) && Is_namu_hex_digit(source[index]) {
 				index++
 			}
 			if start == index {
@@ -104,7 +104,7 @@ func namu_ast_tokenize(source string) ([]namu_expr_token, bool) {
 	return tokens, true
 }
 
-func is_namu_hex_digit(char byte) bool {
+func Is_namu_hex_digit(char byte) bool {
 	return char >= '0' && char <= '9' || char >= 'a' && char <= 'f' || char >= 'A' && char <= 'F'
 }
 
@@ -115,11 +115,11 @@ type namu_expr_parser struct {
 	param  map[string]any
 }
 
-func (parser *namu_expr_parser) peek() namu_expr_token {
+func (parser *namu_expr_parser) Peek() namu_expr_token {
 	return parser.tokens[parser.index]
 }
 
-func (parser *namu_expr_parser) accept(text string) bool {
+func (parser *namu_expr_parser) Accept(text string) bool {
 	if parser.index < len(parser.tokens) && parser.tokens[parser.index].kind == "op" && parser.tokens[parser.index].text == text {
 		parser.index++
 		return true
@@ -127,36 +127,36 @@ func (parser *namu_expr_parser) accept(text string) bool {
 	return false
 }
 
-func (parser *namu_expr_parser) expect(text string) bool {
-	return parser.accept(text)
+func (parser *namu_expr_parser) Expect(text string) bool {
+	return parser.Accept(text)
 }
 
 func Namumark_eval_expression(source string, scope map[string]any, parameter map[string]any) (any, bool) {
-	tokens, ok := namu_ast_tokenize(source)
+	tokens, ok := Namu_ast_tokenize(source)
 	if !ok || len(tokens) == 1 {
 		return nil, false
 	}
 	parser := &namu_expr_parser{tokens: tokens, scope: scope, param: parameter}
-	value, ok := parser.parse_statements()
-	if !ok || parser.peek().kind != "eof" {
+	value, ok := parser.Parse_statements()
+	if !ok || parser.Peek().kind != "eof" {
 		return nil, false
 	}
 	return value, true
 }
 
-func (parser *namu_expr_parser) parse_statements() (any, bool) {
+func (parser *namu_expr_parser) Parse_statements() (any, bool) {
 	var value any = false
 	seen := false
 	for {
-		if parser.peek().kind == "eof" {
+		if parser.Peek().kind == "eof" {
 			break
 		}
-		next, ok := parser.parse_assignment()
+		next, ok := parser.Parse_assignment()
 		if !ok {
 			return nil, false
 		}
 		value, seen = next, true
-		if !parser.accept(",") && parser.peek().kind == "eof" {
+		if !parser.Accept(",") && parser.Peek().kind == "eof" {
 			break
 		}
 	}
@@ -166,15 +166,15 @@ func (parser *namu_expr_parser) parse_statements() (any, bool) {
 	return value, true
 }
 
-func (parser *namu_expr_parser) parse_assignment() (any, bool) {
-	left, ok := parser.parse_ternary()
+func (parser *namu_expr_parser) Parse_assignment() (any, bool) {
+	left, ok := parser.Parse_ternary()
 	if !ok {
 		return nil, false
 	}
-	if parser.peek().kind == "op" && is_namu_assignment(parser.peek().text) {
-		operator := parser.peek().text
+	if parser.Peek().kind == "op" && Is_namu_assignment(parser.Peek().text) {
+		operator := parser.Peek().text
 		parser.index++
-		right, ok := parser.parse_assignment()
+		right, ok := parser.Parse_assignment()
 		if !ok {
 			return nil, false
 		}
@@ -189,8 +189,8 @@ func (parser *namu_expr_parser) parse_assignment() (any, bool) {
 		}
 		result := right
 		if operator != "=" {
-			current, _ := parser.lookup(name)
-			result, ok = namu_ast_binary(operator[:len(operator)-1], current, right)
+			current, _ := parser.Lookup(name)
+			result, ok = Namu_ast_binary(operator[:len(operator)-1], current, right)
 			if !ok {
 				return nil, false
 			}
@@ -203,7 +203,7 @@ func (parser *namu_expr_parser) parse_assignment() (any, bool) {
 	return left, true
 }
 
-func is_namu_assignment(text string) bool {
+func Is_namu_assignment(text string) bool {
 	switch text {
 	case "=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=":
 		return true
@@ -211,19 +211,19 @@ func is_namu_assignment(text string) bool {
 	return false
 }
 
-func (parser *namu_expr_parser) parse_ternary() (any, bool) {
-	condition, ok := parser.parse_binary(0)
+func (parser *namu_expr_parser) Parse_ternary() (any, bool) {
+	condition, ok := parser.Parse_binary(0)
 	if !ok {
 		return nil, false
 	}
-	if !parser.accept("?") {
+	if !parser.Accept("?") {
 		return condition, true
 	}
-	on_true, ok := parser.parse_assignment()
-	if !ok || !parser.expect(":") {
+	on_true, ok := parser.Parse_assignment()
+	if !ok || !parser.Expect(":") {
 		return nil, false
 	}
-	on_false, ok := parser.parse_assignment()
+	on_false, ok := parser.Parse_assignment()
 	if !ok {
 		return nil, false
 	}
@@ -246,25 +246,25 @@ var namu_ast_precedence = [][]string{
 	{"*", "/", "%"},
 }
 
-func (parser *namu_expr_parser) parse_binary(level int) (any, bool) {
+func (parser *namu_expr_parser) Parse_binary(level int) (any, bool) {
 	if level >= len(namu_ast_precedence) {
-		return parser.parse_unary()
+		return parser.Parse_unary()
 	}
-	left, ok := parser.parse_binary(level + 1)
+	left, ok := parser.Parse_binary(level + 1)
 	if !ok {
 		return nil, false
 	}
 	for {
-		if parser.peek().kind != "op" || !namu_ast_includes(namu_ast_precedence[level], parser.peek().text) {
+		if parser.Peek().kind != "op" || !Namu_ast_includes(namu_ast_precedence[level], parser.Peek().text) {
 			return left, true
 		}
-		operator := parser.peek().text
+		operator := parser.Peek().text
 		parser.index++
 
 		if operator == "&&" && !Namumark_truthy(left) {
 			left = false
-			for parser.peek().kind == "op" && namu_ast_includes(namu_ast_precedence[level], parser.peek().text) {
-				if _, ok := parser.parse_binary(level + 1); !ok {
+			for parser.Peek().kind == "op" && Namu_ast_includes(namu_ast_precedence[level], parser.Peek().text) {
+				if _, ok := parser.Parse_binary(level + 1); !ok {
 					return nil, false
 				}
 			}
@@ -272,18 +272,18 @@ func (parser *namu_expr_parser) parse_binary(level int) (any, bool) {
 		}
 		if operator == "||" && Namumark_truthy(left) {
 			left = true
-			for parser.peek().kind == "op" && namu_ast_includes(namu_ast_precedence[level], parser.peek().text) {
-				if _, ok := parser.parse_binary(level + 1); !ok {
+			for parser.Peek().kind == "op" && Namu_ast_includes(namu_ast_precedence[level], parser.Peek().text) {
+				if _, ok := parser.Parse_binary(level + 1); !ok {
 					return nil, false
 				}
 			}
 			continue
 		}
-		right, ok := parser.parse_binary(level + 1)
+		right, ok := parser.Parse_binary(level + 1)
 		if !ok {
 			return nil, false
 		}
-		result, ok := namu_ast_binary(operator, left, right)
+		result, ok := Namu_ast_binary(operator, left, right)
 		if !ok {
 			return nil, false
 		}
@@ -291,7 +291,7 @@ func (parser *namu_expr_parser) parse_binary(level int) (any, bool) {
 	}
 }
 
-func namu_ast_includes(operators []string, text string) bool {
+func Namu_ast_includes(operators []string, text string) bool {
 	for _, operator := range operators {
 		if operator == text {
 			return true
@@ -300,37 +300,37 @@ func namu_ast_includes(operators []string, text string) bool {
 	return false
 }
 
-func (parser *namu_expr_parser) parse_unary() (any, bool) {
-	if parser.peek().kind == "op" {
-		switch parser.peek().text {
+func (parser *namu_expr_parser) Parse_unary() (any, bool) {
+	if parser.Peek().kind == "op" {
+		switch parser.Peek().text {
 		case "!", "~", "-", "+", "++", "--":
-			operator := parser.peek().text
+			operator := parser.Peek().text
 			parser.index++
-			operand, ok := parser.parse_unary()
+			operand, ok := parser.Parse_unary()
 			if !ok {
 				return nil, false
 			}
-			return namu_ast_unary(operator, operand, parser)
+			return Namu_ast_unary(operator, operand, parser)
 		}
 	}
-	return parser.parse_postfix()
+	return parser.Parse_postfix()
 }
 
-func (parser *namu_expr_parser) parse_postfix() (any, bool) {
-	value, ok := parser.parse_primary()
+func (parser *namu_expr_parser) Parse_postfix() (any, bool) {
+	value, ok := parser.Parse_primary()
 	if !ok {
 		return nil, false
 	}
 	for {
-		if parser.peek().kind == "op" && (parser.peek().text == "++" || parser.peek().text == "--") {
-			operator := parser.peek().text
+		if parser.Peek().kind == "op" && (parser.Peek().text == "++" || parser.Peek().text == "--") {
+			operator := parser.Peek().text
 			parser.index++
 			name, ok := value.(string)
 			if !ok {
 				return nil, false
 			}
-			current, _ := parser.lookup(name)
-			number, ok := namu_ast_to_number(current)
+			current, _ := parser.Lookup(name)
+			number, ok := Namu_ast_to_number(current)
 			if !ok {
 				return nil, false
 			}
@@ -345,25 +345,25 @@ func (parser *namu_expr_parser) parse_postfix() (any, bool) {
 			value = number
 			continue
 		}
-		if parser.accept(".") {
-			if parser.peek().kind != "ident" {
+		if parser.Accept(".") {
+			if parser.Peek().kind != "ident" {
 				return nil, false
 			}
-			name := parser.peek().text
+			name := parser.Peek().text
 			parser.index++
-			member, ok := namu_ast_member(value, name)
+			member, ok := Namu_ast_member(value, name)
 			if !ok {
 				return nil, false
 			}
 			value = member
 			continue
 		}
-		if parser.accept("[") {
-			index_value, ok := parser.parse_assignment()
-			if !ok || !parser.expect("]") {
+		if parser.Accept("[") {
+			index_value, ok := parser.Parse_assignment()
+			if !ok || !parser.Expect("]") {
 				return nil, false
 			}
-			member, ok := namu_ast_index(value, index_value)
+			member, ok := Namu_ast_index(value, index_value)
 			if !ok {
 				return nil, false
 			}
@@ -374,8 +374,8 @@ func (parser *namu_expr_parser) parse_postfix() (any, bool) {
 	}
 }
 
-func (parser *namu_expr_parser) parse_primary() (any, bool) {
-	token := parser.peek()
+func (parser *namu_expr_parser) Parse_primary() (any, bool) {
+	token := parser.Peek()
 	switch token.kind {
 	case "num":
 		parser.index++
@@ -398,13 +398,13 @@ func (parser *namu_expr_parser) parse_primary() (any, bool) {
 			return math.Inf(1), true
 		}
 
-		value, _ := parser.lookup(token.text)
+		value, _ := parser.Lookup(token.text)
 		return &namu_expr_name{name: token.text, value: value}, true
 	case "op":
 		if token.text == "(" {
 			parser.index++
-			inner, ok := parser.parse_assignment()
-			if !ok || !parser.expect(")") {
+			inner, ok := parser.Parse_assignment()
+			if !ok || !parser.Expect(")") {
 				return nil, false
 			}
 			return inner, true
@@ -418,7 +418,7 @@ type namu_expr_name struct {
 	value any
 }
 
-func (parser *namu_expr_parser) lookup(name string) (any, bool) {
+func (parser *namu_expr_parser) Lookup(name string) (any, bool) {
 	if parser.scope != nil {
 		if value, ok := parser.scope[name]; ok {
 			return value, true
@@ -450,7 +450,7 @@ func Namumark_truthy(value any) bool {
 	return true
 }
 
-func namu_ast_to_number(value any) (float64, bool) {
+func Namu_ast_to_number(value any) (float64, bool) {
 	switch typed := value.(type) {
 	case float64:
 		return typed, true
@@ -470,30 +470,30 @@ func namu_ast_to_number(value any) (float64, bool) {
 	case nil:
 		return 0, true
 	case *namu_expr_name:
-		return namu_ast_to_number(typed.value)
+		return Namu_ast_to_number(typed.value)
 	}
 	return 0, false
 }
 
-func namu_ast_unary(operator string, operand any, parser *namu_expr_parser) (any, bool) {
+func Namu_ast_unary(operator string, operand any, parser *namu_expr_parser) (any, bool) {
 	name, is_name := operand.(*namu_expr_name)
 	switch operator {
 	case "!":
 		return !Namumark_truthy(operand), true
 	case "~":
-		number, ok := namu_ast_to_number(operand)
+		number, ok := Namu_ast_to_number(operand)
 		if !ok {
 			return nil, false
 		}
 		return float64(^int32(number)), true
 	case "-":
-		number, ok := namu_ast_to_number(operand)
+		number, ok := Namu_ast_to_number(operand)
 		if !ok {
 			return nil, false
 		}
 		return -number, true
 	case "+":
-		number, ok := namu_ast_to_number(operand)
+		number, ok := Namu_ast_to_number(operand)
 		if !ok {
 			return nil, false
 		}
@@ -502,7 +502,7 @@ func namu_ast_unary(operator string, operand any, parser *namu_expr_parser) (any
 		if !is_name {
 			return nil, false
 		}
-		number, ok := namu_ast_to_number(name.value)
+		number, ok := Namu_ast_to_number(name.value)
 		if !ok {
 			return nil, false
 		}
@@ -519,7 +519,7 @@ func namu_ast_unary(operator string, operand any, parser *namu_expr_parser) (any
 	return nil, false
 }
 
-func namu_ast_binary(operator string, left any, right any) (any, bool) {
+func Namu_ast_binary(operator string, left any, right any) (any, bool) {
 
 	if name, ok := left.(*namu_expr_name); ok && operator != "+" {
 		left = name.value
@@ -530,17 +530,17 @@ func namu_ast_binary(operator string, left any, right any) (any, bool) {
 	switch operator {
 	case "+":
 		if left_string, ok := left.(string); ok {
-			return left_string + namu_ast_to_string(right), true
+			return left_string + Namu_ast_to_string(right), true
 		}
 		if right_string, ok := right.(string); ok {
-			return namu_ast_to_string(left) + right_string, true
+			return Namu_ast_to_string(left) + right_string, true
 		}
 	case "*", "/", "%", "-", "<", ">", "<=", ">=", "<<", ">>", ">>>", "&", "|", "^":
-		left_number, ok := namu_ast_to_number(left)
+		left_number, ok := Namu_ast_to_number(left)
 		if !ok {
 			return nil, false
 		}
-		right_number, ok := namu_ast_to_number(right)
+		right_number, ok := Namu_ast_to_number(right)
 		if !ok {
 			return nil, false
 		}
@@ -583,9 +583,9 @@ func namu_ast_binary(operator string, left any, right any) (any, bool) {
 	}
 	switch operator {
 	case "==", "===":
-		return namu_ast_loose_equals(left, right), true
+		return Namu_ast_loose_equals(left, right), true
 	case "!=", "!==":
-		return !namu_ast_loose_equals(left, right), true
+		return !Namu_ast_loose_equals(left, right), true
 	case "&&":
 		if Namumark_truthy(left) {
 			return right, true
@@ -600,26 +600,26 @@ func namu_ast_binary(operator string, left any, right any) (any, bool) {
 	return nil, false
 }
 
-func namu_ast_loose_equals(left any, right any) bool {
-	left_number, left_is_number := namu_ast_to_number(left)
-	right_number, right_is_number := namu_ast_to_number(right)
+func Namu_ast_loose_equals(left any, right any) bool {
+	left_number, left_is_number := Namu_ast_to_number(left)
+	right_number, right_is_number := Namu_ast_to_number(right)
 	if left_is_number && right_is_number {
 		return left_number == right_number
 	}
 	if left == nil || right == nil {
-		return (left == nil || is_namu_undefined(left)) && (right == nil || is_namu_undefined(right))
+		return (left == nil || Is_namu_undefined(left)) && (right == nil || Is_namu_undefined(right))
 	}
-	return namu_ast_to_string(left) == namu_ast_to_string(right)
+	return Namu_ast_to_string(left) == Namu_ast_to_string(right)
 }
 
-func is_namu_undefined(value any) bool {
+func Is_namu_undefined(value any) bool {
 	if name, ok := value.(*namu_expr_name); ok {
 		return name.value == nil
 	}
 	return false
 }
 
-func namu_ast_to_string(value any) string {
+func Namu_ast_to_string(value any) string {
 	switch typed := value.(type) {
 	case nil:
 		return "null"
@@ -636,15 +636,15 @@ func namu_ast_to_string(value any) string {
 	case string:
 		return typed
 	case *namu_expr_name:
-		return namu_ast_to_string(typed.value)
+		return Namu_ast_to_string(typed.value)
 	}
 	return ""
 }
 
-func namu_ast_member(value any, name string) (any, bool) {
+func Namu_ast_member(value any, name string) (any, bool) {
 	switch typed := value.(type) {
 	case *namu_expr_name:
-		return namu_ast_member(typed.value, name)
+		return Namu_ast_member(typed.value, name)
 	case string:
 		if name == "length" {
 
@@ -660,12 +660,12 @@ func namu_ast_member(value any, name string) (any, bool) {
 	return nil, false
 }
 
-func namu_ast_index(value any, index any) (any, bool) {
+func Namu_ast_index(value any, index any) (any, bool) {
 	switch typed := value.(type) {
 	case *namu_expr_name:
-		return namu_ast_index(typed.value, index)
+		return Namu_ast_index(typed.value, index)
 	case string:
-		position, ok := namu_ast_to_number(index)
+		position, ok := Namu_ast_to_number(index)
 		if !ok {
 			return nil, false
 		}

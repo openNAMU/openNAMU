@@ -9,7 +9,7 @@ import (
 
 func Get_main_encode(db *sql.DB) string {
 	encode := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "encode"`,
 		[]any{&encode},
@@ -40,7 +40,7 @@ func Password_encode(db *sql.DB, password string, encode string) string {
 	}
 
 	salt_key := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from other where name = "salt_key"`,
 		[]any{&salt_key},
@@ -59,7 +59,7 @@ func Password_encode(db *sql.DB, password string, encode string) string {
 
 func Get_user_encode(db *sql.DB, id string) string {
 	encode := ""
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from user_set where id = ? and name = "encode"`,
 		[]any{&encode},
@@ -76,7 +76,7 @@ func Get_user_encode(db *sql.DB, id string) string {
 func Password_check(db *sql.DB, id string, password string) bool {
 	db_password := ""
 
-	QueryRow_DB(
+	Query_row_DB(
 		db,
 		`select data from user_set where id = ? and name = 'pw'`,
 		[]any{&db_password},

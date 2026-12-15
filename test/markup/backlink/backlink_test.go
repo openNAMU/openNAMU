@@ -241,7 +241,7 @@ func Test_Get_backlink_markdown(t *testing.T) {
 			continue
 		}
 		if len(got) != len(c.want) {
-			t.Errorf("%s: got %d keys, want %d keys (got keys %v, want keys %v)", c.name, len(got), len(c.want), keys(got), keys(c.want))
+			t.Errorf("%s: got %d keys, want %d keys (got keys %v, want keys %v)", c.name, len(got), len(c.want), Keys(got), Keys(c.want))
 			continue
 		}
 		for k, wantTypes := range c.want {
@@ -392,7 +392,7 @@ func Test_Get_backlink_macromark(t *testing.T) {
 			continue
 		}
 		if len(got) != len(c.want) {
-			t.Errorf("%s: got %d keys, want %d keys (got keys %v, want keys %v)", c.name, len(got), len(c.want), keys(got), keys(c.want))
+			t.Errorf("%s: got %d keys, want %d keys (got keys %v, want keys %v)", c.name, len(got), len(c.want), Keys(got), Keys(c.want))
 			continue
 		}
 		for k, wantTypes := range c.want {
@@ -452,7 +452,7 @@ func Test_Normalize_markdown_link(t *testing.T) {
 	}
 }
 
-func keys(m map[string][]string) []string {
+func Keys(m map[string][]string) []string {
 	var out []string
 	for k := range m {
 		out = append(out, k)

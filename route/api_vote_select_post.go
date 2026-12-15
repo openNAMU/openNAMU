@@ -13,7 +13,7 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) *tool
 	defer tool.DB_close(db)
 
 	name, subject, data, type_data := "", "", "", ""
-	if !tool.QueryRow_DB(
+	if !tool.Query_row_DB(
 		db,
 		"select name, subject, data, type from vote where id = ? and user = ''",
 		[]any{&name, &subject, &data, &type_data},
@@ -30,7 +30,7 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) *tool
 	}
 
 	end_date := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select data from vote where id = ? and name = 'end_date' and type = 'option'",
 		[]any{&end_date},
@@ -51,7 +51,7 @@ func Api_vote_select_post(config tool.Config, id string, vote_data string) *tool
 	already_voted := false
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		voted := ""
-		if tool.QueryRow_DB(tx, "select user from vote where id = ? and user = ?", []any{&voted}, id, identity_key) {
+		if tool.Query_row_DB(tx, "select user from vote where id = ? and user = ?", []any{&voted}, id, identity_key) {
 			already_voted = true
 			return nil
 		}

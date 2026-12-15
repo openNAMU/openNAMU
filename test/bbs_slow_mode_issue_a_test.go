@@ -9,26 +9,26 @@ import (
 )
 
 func Test_Bbs_slow_issue_a_thread_comment_does_not_reset_author(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	seedBbsNonExempt(db, t, "userA")
-	seedBbsNonExempt(db, t, "userB")
-	setSlowBoard(db, t, "-1", 60)
+	Seed_bbs_non_exempt(db, t, "userA")
+	Seed_bbs_non_exempt(db, t, "userB")
+	Set_slow_board(db, t, "-1", 60)
 
-	seedPostWrite(db, "userA", "-1", "1", walltimeAt(time.Now().Add(-2*time.Hour)))
-	seedCommentWrite(db, "userA", "-1", "1", "1", walltimeAt(time.Now().Add(-2*time.Hour)))
+	Seed_post_write(db, "userA", "-1", "1", Walltime_at(time.Now().Add(-2*time.Hour)))
+	Seed_comment_write(db, "userA", "-1", "1", "1", Walltime_at(time.Now().Add(-2*time.Hour)))
 
-	if rem, err := enforceOnce(db, "userA", "-1", "", 60, 0); rem != 0 {
+	if rem, err := Enforce_once(db, "userA", "-1", "", 60, 0); rem != 0 {
 		t.Fatalf("baseline: author cooldown should be expired before anyone comments; rem=%d err=%v", rem, err)
 	}
 
-	seedCommentWrite(db, "userB", "-1", "1", "2", nowWall())
+	Seed_comment_write(db, "userB", "-1", "1", "2", Now_wall())
 	if _, err := db.Exec(`update bbs_data set set_data = ? where set_name = 'date' and set_id = ? and set_code = ?`,
-		nowWall(), "-1", "1"); err != nil {
+		Now_wall(), "-1", "1"); err != nil {
 		t.Fatalf("update topic date: %v", err)
 	}
 
-	rem, err := enforceOnce(db, "userA", "-1", "", 60, 0)
+	rem, err := Enforce_once(db, "userA", "-1", "", 60, 0)
 	if err != nil {
 		t.Fatalf("enforceOnce error: %v", err)
 	}
@@ -38,23 +38,23 @@ func Test_Bbs_slow_issue_a_thread_comment_does_not_reset_author(t *testing.T) {
 }
 
 func Test_Bbs_slow_issue_a_author_post_edit_does_not_refresh_creation_time(t *testing.T) {
-	db := new_slow_db(t)
+	db := New_slow_db(t)
 	defer tool.DB_close(db)
-	seedBbsNonExempt(db, t, "userA")
-	setSlowBoard(db, t, "board", 60)
+	Seed_bbs_non_exempt(db, t, "userA")
+	Set_slow_board(db, t, "board", 60)
 
-	created_at := walltimeAt(time.Now().Add(-2 * time.Hour))
-	seedPostWrite(db, "userA", "board", "1", created_at)
+	created_at := Walltime_at(time.Now().Add(-2 * time.Hour))
+	Seed_post_write(db, "userA", "board", "1", created_at)
 	if _, err := db.Exec(`insert into bbs_data (set_name, set_code, set_id, set_data) values (?, ?, ?, ?)`, tool.Bbs_post_creation_time_name, "1", "board", created_at); err != nil {
 		t.Fatalf("insert creation timestamp: %v", err)
 	}
 
 	if _, err := db.Exec(`update bbs_data set set_data = ? where set_name = 'date' and set_id = ? and set_code = ?`,
-		nowWall(), "board", "1"); err != nil {
+		Now_wall(), "board", "1"); err != nil {
 		t.Fatalf("update post date: %v", err)
 	}
 
-	rem, err := enforceOnce(db, "userA", "board", "", 60, 0)
+	rem, err := Enforce_once(db, "userA", "board", "", 60, 0)
 	if err != nil {
 		t.Fatalf("enforceOnce error: %v", err)
 	}
@@ -64,14 +64,14 @@ func Test_Bbs_slow_issue_a_author_post_edit_does_not_refresh_creation_time(t *te
 }
 
 func Test_Bbs_slow_issue_a_moderator_post_edit_does_not_refresh_owner(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
 	const board, post, author = "21", "1", "userA"
-	bbs_comment_seed_board(db, t, board, post, "old title", author)
-	seedBbsNonExempt(db, t, author)
-	bbsSlowBoardSeed(db, t, board, 60)
+	Bbs_comment_seed_board(db, t, board, post, "old title", author)
+	Seed_bbs_non_exempt(db, t, author)
+	Bbs_slow_board_seed(db, t, board, 60)
 
-	created_at := walltimeAt(time.Now().Add(-2 * time.Hour))
+	created_at := Walltime_at(time.Now().Add(-2 * time.Hour))
 	for _, value := range []struct {
 		name string
 		data string
@@ -126,11 +126,11 @@ func Test_Bbs_slow_issue_a_moderator_post_edit_does_not_refresh_owner(t *testing
 }
 
 func Test_Bbs_slow_issue_a_thread_comment_api_does_not_reset_author(t *testing.T) {
-	db := apiSlowDB(t)
+	db := Api_slow_db(t)
 	defer tool.DB_close(db)
-	seedBbsNonExempt(db, t, "userA")
-	seedBbsNonExempt(db, t, "userB")
-	bbsSlowBoardSeed(db, t, "-1", 60)
+	Seed_bbs_non_exempt(db, t, "userA")
+	Seed_bbs_non_exempt(db, t, "userB")
+	Bbs_slow_board_seed(db, t, "-1", 60)
 	cfg := func(user string) tool.Config {
 		return tool.Config{IP: user, Session: &emptySession{}}
 	}
@@ -143,7 +143,7 @@ func Test_Bbs_slow_issue_a_thread_comment_api_does_not_reset_author(t *testing.T
 	if topic_num == "" {
 		t.Fatalf("topic_num = %v, want non-empty string", created.Topic_num)
 	}
-	old_wall := walltimeAt(time.Now().Add(-2 * time.Hour))
+	old_wall := Walltime_at(time.Now().Add(-2 * time.Hour))
 	if _, err := db.Exec(`update bbs_data set set_data = ? where set_name = 'date' and set_id = '-1' and set_code = ?`, old_wall, topic_num); err != nil {
 		t.Fatalf("age topic date: %v", err)
 	}

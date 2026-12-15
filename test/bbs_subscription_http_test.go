@@ -17,7 +17,7 @@ import (
 )
 
 func Test_bbs_subscription_registered_http_routes(t *testing.T) {
-	db := new_record_db(t, "sqlite")
+	db := New_record_db(t, "sqlite")
 	defer tool.DB_close(db)
 	Seed_bbs_subscription_board(db, t, "88", "normal")
 	for _, user_id := range []string{"http_watcher_one", "http_watcher_two"} {

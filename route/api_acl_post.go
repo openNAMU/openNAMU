@@ -55,7 +55,7 @@ func Save_acl(db tool.DB_runner, config tool.Config, doc_name string, values url
 func Change_acl_group(db tool.DB_runner, doc_name string, field string, group string, action string) {
 	if action == "add" {
 		exist := ""
-		if !tool.QueryRow_DB(db, "select data from acl where title = ? and type = ? and data = ? limit 1", []any{&exist}, doc_name, field, group) {
+		if !tool.Query_row_DB(db, "select data from acl where title = ? and type = ? and data = ? limit 1", []any{&exist}, doc_name, field, group) {
 			tool.Exec_DB(db, "insert into acl (title, data, type) values (?, ?, ?)", doc_name, group, field)
 		}
 		tool.Exec_DB(db, "delete from acl where title = ? and type = ? and data = ''", doc_name, field)
@@ -83,7 +83,7 @@ func Acl_history(db tool.DB_runner, config tool.Config, doc_name string, values 
 
 func Acl_document_set_value(db tool.DB_runner, doc_name string, set_name string) string {
 	data := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from data_set where doc_name = ? and set_name = ? limit 1",
 		[]any{&data},
@@ -219,7 +219,7 @@ func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url
 	}
 	if old_markup != new_markup {
 		data := ""
-		if tool.QueryRow_DB(db, "select data from data where title = ?", []any{&data}, doc_name) {
+		if tool.Query_row_DB(db, "select data from data where title = ?", []any{&data}, doc_name) {
 			markup.Get_render(db, doc_name, data, "backlink")
 		}
 	}

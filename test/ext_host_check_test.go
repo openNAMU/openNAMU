@@ -33,7 +33,7 @@ func (round_trip *ext_host_check_round_trip) RoundTrip(request *http.Request) (*
 	return round_trip.transport.RoundTrip(clone)
 }
 
-func ext_host_check_test_client(t *testing.T, server *httptest.Server) *http.Client {
+func Ext_host_check_test_client(t *testing.T, server *httptest.Server) *http.Client {
 	t.Helper()
 	target, err := url.Parse(server.URL)
 	if err != nil {
@@ -48,7 +48,7 @@ func ext_host_check_test_client(t *testing.T, server *httptest.Server) *http.Cli
 	}
 }
 
-func ext_host_check_seed_host(t *testing.T, db *sql.DB, host string, doc_name string) {
+func Ext_host_check_seed_host(t *testing.T, db *sql.DB, host string, doc_name string) {
 	t.Helper()
 	if _, err := db.Exec("insert into data (title, data, type) values (?, 'content', '')", doc_name); err != nil {
 		t.Fatalf("seed document: %v", err)
@@ -66,7 +66,7 @@ func Test_Ext_host_check_probe_treats_http_response_as_alive(t *testing.T) {
 			}))
 			defer server.Close()
 
-			result := tool.Ext_host_check_probe(context.Background(), ext_host_check_test_client(t, server), "https://example.test/")
+			result := tool.Ext_host_check_probe(context.Background(), Ext_host_check_test_client(t, server), "https://example.test/")
 			if !result.Alive {
 				t.Fatalf("probe result = %+v, want alive", result)
 			}
@@ -87,7 +87,7 @@ func Test_Ext_host_check_probe_falls_back_to_get_on_head_405(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result := tool.Ext_host_check_probe(context.Background(), ext_host_check_test_client(t, server), "https://example.test/")
+	result := tool.Ext_host_check_probe(context.Background(), Ext_host_check_test_client(t, server), "https://example.test/")
 	if !result.Alive || result.Code != "200" {
 		t.Fatalf("probe result = %+v, want alive 200 after GET fallback", result)
 	}
@@ -105,7 +105,7 @@ func Test_Ext_host_check_probe_does_not_follow_redirect(t *testing.T) {
 	}))
 	defer server.Close()
 
-	result := tool.Ext_host_check_probe(context.Background(), ext_host_check_test_client(t, server), "https://example.test/")
+	result := tool.Ext_host_check_probe(context.Background(), Ext_host_check_test_client(t, server), "https://example.test/")
 	if !result.Alive || result.Code != "302" {
 		t.Fatalf("probe result = %+v, want alive 302", result)
 	}
@@ -121,7 +121,7 @@ func Test_Ext_host_check_probe_reports_timeout(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := ext_host_check_test_client(t, server)
+	client := Ext_host_check_test_client(t, server)
 	client.Timeout = 50 * time.Millisecond
 
 	result := tool.Ext_host_check_probe(context.Background(), client, "https://example.test/")
@@ -275,17 +275,17 @@ func Test_Ext_host_check_next_status(t *testing.T) {
 }
 
 func Test_Ext_host_check_batch_saves_alive_and_dead(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
-	ext_host_check_seed_host(t, db, "example.test", "AliveDoc")
+	Ext_host_check_seed_host(t, db, "example.test", "AliveDoc")
 
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
 
-	checked, err := tool.Ext_host_check_batch(db, ext_host_check_test_client(t, server))
+	checked, err := tool.Ext_host_check_batch(db, Ext_host_check_test_client(t, server))
 	if err != nil {
 		t.Fatalf("batch: %v", err)
 	}
@@ -295,14 +295,14 @@ func Test_Ext_host_check_batch_saves_alive_and_dead(t *testing.T) {
 
 	status := ""
 	last_checked := ""
-	if !tool.QueryRow_DB(db, "select status, last_checked from external_host_check where host = ?", []any{&status, &last_checked}, "example.test") {
+	if !tool.Query_row_DB(db, "select status, last_checked from external_host_check where host = ?", []any{&status, &last_checked}, "example.test") {
 		t.Fatal("check row was not saved")
 	}
 	if status != "alive" || last_checked == "" {
 		t.Fatalf("row = (%q, %q), want alive with last_checked", status, last_checked)
 	}
 
-	ext_host_check_seed_host(t, db, "dead.test", "DeadDoc")
+	Ext_host_check_seed_host(t, db, "dead.test", "DeadDoc")
 	fail_since := time.Now().AddDate(0, 0, -8).Format("2006-01-02 15:04:05")
 	if _, err := db.Exec(
 		"insert into external_host_check (host, status, fail_since, last_checked, last_code) values (?, 'fail', ?, '2000-01-01 00:00:00', 'connect')",
@@ -325,7 +325,7 @@ func Test_Ext_host_check_batch_saves_alive_and_dead(t *testing.T) {
 	if checked != 1 {
 		t.Fatalf("checked = %d, want 1", checked)
 	}
-	if !tool.QueryRow_DB(db, "select status from external_host_check where host = ?", []any{&status}, "dead.test") {
+	if !tool.Query_row_DB(db, "select status from external_host_check where host = ?", []any{&status}, "dead.test") {
 		t.Fatal("failing host row missing")
 	}
 	if status != "dead" {
@@ -340,10 +340,10 @@ func (function round_trip_func) RoundTrip(request *http.Request) (*http.Response
 }
 
 func Test_Ext_host_check_cleanup_removes_stale_hosts(t *testing.T) {
-	db := audit_setup(t, "sqlite")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "sqlite")
+	Audit_seed_auth(db, t)
 
-	ext_host_check_seed_host(t, db, "alive.test", "Doc")
+	Ext_host_check_seed_host(t, db, "alive.test", "Doc")
 	for _, host := range []string{"alive.test", "gone.test"} {
 		if _, err := db.Exec(
 			"insert into external_host_check (host, status, fail_since, last_checked, last_code) values (?, 'alive', '', '', '200')",

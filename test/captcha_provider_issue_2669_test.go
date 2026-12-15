@@ -33,10 +33,10 @@ func Captcha_issue_2669_test_backends() []string {
 func Captcha_issue_2669_test_setup(t *testing.T, backend string) *sql.DB {
 	t.Helper()
 	if backend == "mysql" {
-		db, _ := mysql_audit_setup(t)
+		db, _ := Mysql_audit_setup(t)
 		return db
 	}
-	return audit_setup(t, backend)
+	return Audit_setup(t, backend)
 }
 
 func Captcha_issue_2669_test_set_settings(t *testing.T, db *sql.DB, values map[string]string) {
@@ -297,7 +297,7 @@ func Test_Captcha_issue_2669_external_settings_validate_before_saving(t *testing
 	for _, backend := range Captcha_issue_2669_test_backends() {
 		t.Run(backend, func(t *testing.T) {
 			db := Captcha_issue_2669_test_setup(t, backend)
-			audit_seed_auth(db, t)
+			Audit_seed_auth(db, t)
 			Captcha_issue_2669_test_set_settings(t, db, map[string]string{
 				"recaptcha":     "stored-test-public",
 				"sec_re":        "stored-test-google-secret",
@@ -409,7 +409,7 @@ func Test_Captcha_issue_2669_external_settings_redact_secrets_and_flag_invalid_p
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
 			db := Captcha_issue_2669_test_setup(t, backend)
-			audit_seed_auth(db, t)
+			Audit_seed_auth(db, t)
 			Captcha_issue_2669_test_set_settings(t, db, map[string]string{
 				"recaptcha":     "visible-test-public-key",
 				"sec_re":        "hidden-test-google-secret",
@@ -461,13 +461,13 @@ func (transport *captcha_issue_2669_transport) RoundTrip(request *http.Request) 
 	return transport.base.RoundTrip(request_copy)
 }
 
-func (transport *captcha_issue_2669_transport) reset() {
+func (transport *captcha_issue_2669_transport) Reset() {
 	transport.mu.Lock()
 	transport.hosts = nil
 	transport.mu.Unlock()
 }
 
-func (transport *captcha_issue_2669_transport) snapshot() []string {
+func (transport *captcha_issue_2669_transport) Snapshot() []string {
 	transport.mu.Lock()
 	defer transport.mu.Unlock()
 	return append([]string(nil), transport.hosts...)
@@ -499,7 +499,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 	for _, backend := range []string{"sqlite", "turso"} {
 		t.Run(backend, func(t *testing.T) {
 			db := Captcha_issue_2669_test_setup(t, backend)
-			audit_seed_auth(db, t)
+			Audit_seed_auth(db, t)
 			for _, group := range []string{"ip", "user"} {
 				if _, err := db.Exec(`insert into alist (name, acl) values (?, 'login_available')`, group); err != nil {
 					t.Fatalf("allow test login for %s: %v", group, err)
@@ -588,7 +588,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 						t.Fatalf("%s login form omitted provider asset %q", provider_case.provider, provider_case.asset)
 					}
 
-					verification_transport.reset()
+					verification_transport.Reset()
 					form := url.Values{
 						"id":                {"captcha_test_user"},
 						"password":          {"captcha-test-password"},
@@ -598,7 +598,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 					if !strings.Contains(login_result, `<!--opennamu_redirect:"/user"-->`) {
 						t.Fatalf("%s CAPTCHA-verified login did not reach the normal login redirect", provider_case.provider)
 					}
-					if hosts := verification_transport.snapshot(); len(hosts) != 1 || hosts[0] != provider_case.host {
+					if hosts := verification_transport.Snapshot(); len(hosts) != 1 || hosts[0] != provider_case.host {
 						t.Fatalf("%s verifier hosts = %v, want only %q", provider_case.provider, hosts, provider_case.host)
 					}
 
@@ -620,7 +620,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 					"sec_re":        "captcha-test-secret",
 					"recaptcha_ver": "unknown-test-provider",
 				})
-				verification_transport.reset()
+				verification_transport.Reset()
 				form := url.Values{
 					"id":                   {"captcha_test_user"},
 					"password":             {"captcha-test-password"},
@@ -630,14 +630,14 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 				if !strings.Contains(login_result, tool.Get_language(db, "captcha_config_error", true)) {
 					t.Fatal("unknown provider did not show configuration recovery guidance")
 				}
-				if hosts := verification_transport.snapshot(); len(hosts) != 0 {
+				if hosts := verification_transport.Snapshot(); len(hosts) != 0 {
 					t.Fatalf("unknown provider triggered a verifier request: %v", hosts)
 				}
 			})
 
 			t.Run("active_provider_missing_keys_fails_closed", func(t *testing.T) {
 				Captcha_issue_2669_test_set_settings(t, db, map[string]string{"recaptcha_ver": "v2"})
-				verification_transport.reset()
+				verification_transport.Reset()
 				form := url.Values{
 					"id":                   {"captcha_test_user"},
 					"password":             {"captcha-test-password"},
@@ -647,7 +647,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 				if !strings.Contains(login_result, tool.Get_language(db, "captcha_config_error", true)) {
 					t.Fatal("incomplete provider did not show configuration recovery guidance")
 				}
-				if hosts := verification_transport.snapshot(); len(hosts) != 0 {
+				if hosts := verification_transport.Snapshot(); len(hosts) != 0 {
 					t.Fatalf("incomplete provider triggered a verifier request: %v", hosts)
 				}
 			})
@@ -683,7 +683,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 				if err != nil {
 					t.Fatalf("encode ALTCHA test solution: %v", err)
 				}
-				verification_transport.reset()
+				verification_transport.Reset()
 				login_result := Captcha_issue_2669_test_post_login(t, router_client, router_server.URL, url.Values{
 					"id":       {"captcha_test_user"},
 					"password": {"captcha-test-password"},
@@ -692,7 +692,7 @@ func Test_Captcha_issue_2669_login_http_flow_uses_the_selected_provider(t *testi
 				if !strings.Contains(login_result, `<!--opennamu_redirect:"/user"-->`) {
 					t.Fatal("valid local ALTCHA solution did not reach the normal login redirect")
 				}
-				if hosts := verification_transport.snapshot(); len(hosts) != 0 {
+				if hosts := verification_transport.Snapshot(); len(hosts) != 0 {
 					t.Fatalf("ALTCHA unexpectedly contacted an external verifier: %v", hosts)
 				}
 				if got := Captcha_issue_2669_test_setting(t, db, "sec_re"); got != "legacy-google-secret" {

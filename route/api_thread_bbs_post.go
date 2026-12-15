@@ -46,7 +46,7 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 	name := doc_name
 	sub := title
 	if topic_num != "0" {
-		if !tool.QueryRow_DB(
+		if !tool.Query_row_DB(
 			db,
 			"select set_data from bbs_data where set_name = 'document' and set_id = ? and set_code = ?",
 			[]any{&name},
@@ -58,7 +58,7 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 			return return_data
 		}
 		if sub == "" {
-			tool.QueryRow_DB(
+			tool.Query_row_DB(
 				db,
 				"select set_data from bbs_data where set_name = 'title' and set_id = ? and set_code = ?",
 				[]any{&sub},
@@ -121,7 +121,7 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 				return tool.BbsSlowModeError
 			}
 			last_code := ""
-			tool.QueryRow_DB(
+			tool.Query_row_DB(
 				tx,
 				"select set_code from bbs_data where set_name = 'title' and set_id = ? order by set_code + 0 desc limit 1",
 				[]any{&last_code},
@@ -218,7 +218,7 @@ func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, 
 
 func Thread_bbs_post_user(db *sql.DB, topic_num string) string {
 	user_id := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_data from bbs_data where set_name = 'user_id' and set_id = ? and set_code = ?",
 		[]any{&user_id},
@@ -230,7 +230,7 @@ func Thread_bbs_post_user(db *sql.DB, topic_num string) string {
 
 func Thread_bbs_next_comment(db tool.DB_runner, topic_num string) string {
 	last_code := ""
-	tool.QueryRow_DB(
+	tool.Query_row_DB(
 		db,
 		"select set_code from bbs_data where set_name = 'comment' and set_id = ? order by set_code + 0 desc limit 1",
 		[]any{&last_code},

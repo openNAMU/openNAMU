@@ -400,8 +400,8 @@ func Test_api_w_blame_turso(t *testing.T) {
 		t.Skip("turso is not supported on this platform")
 	}
 
-	db := audit_setup(t, "turso")
-	audit_seed_auth(db, t)
+	db := Audit_setup(t, "turso")
+	Audit_seed_auth(db, t)
 
 	doc_name := "BlameTursoDoc"
 	Seed_blame_history(t, db, doc_name, "")
@@ -420,7 +420,7 @@ func Test_api_w_blame_turso(t *testing.T) {
 }
 
 func Test_api_w_blame_mysql(t *testing.T) {
-	db, _ := mysql_audit_setup(t)
+	db, _ := Mysql_audit_setup(t)
 
 	doc_name := "BlameMysqlDoc"
 	Seed_blame_history(t, db, doc_name, "")
