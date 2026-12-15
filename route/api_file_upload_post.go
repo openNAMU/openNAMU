@@ -264,3 +264,25 @@ func Api_file_upload_post_reader(config tool.Config, file_name string, file_read
 	return_value.Doc_name = doc_name
 	return return_value, nil
 }
+
+// Api_file_upload_post decodes a base64 upload and stores it. It keeps the old
+// direct-input convention (no captcha) for server-side callers.
+func Api_file_upload_post(config tool.Config, file_name string, file_data string, file_ext string) (Api_file_upload_result, *tool.Api_error) {
+	decoded, err := tool.Get_base64_decode(strings.TrimSpace(file_data))
+	if err != nil || len(decoded) == 0 {
+		return Api_file_upload_result{}, tool.Api_error_general("invalid data")
+	}
+
+	return Api_file_upload_post_reader(config, file_name, strings.NewReader(decoded), file_ext, "direct_input", "", "", false, false, false)
+}
+
+// Api_file_upload_post_secure is the base64 upload variant for untrusted
+// callers: it enforces the captcha and licenses the file like the web form.
+func Api_file_upload_post_secure(config tool.Config, file_name string, file_data string, file_ext string, license string, license_text string, captcha string) (Api_file_upload_result, *tool.Api_error) {
+	decoded, err := tool.Get_base64_decode(strings.TrimSpace(file_data))
+	if err != nil || len(decoded) == 0 {
+		return Api_file_upload_result{}, tool.Api_error_general("invalid data")
+	}
+
+	return Api_file_upload_post_reader(config, file_name, strings.NewReader(decoded), file_ext, license, license_text, captcha, true, false, false)
+}

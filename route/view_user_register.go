@@ -58,48 +58,19 @@ func User_register_invite(db *sql.DB, config tool.Config, invite string) (string
 func User_register_post(config tool.Config, id string, password string, password_check string, captcha string, invite string) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
-	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
-		return tool.Get_error_page(db, config, "recaptcha")
-	}
-	error_name := User_register_validate(db, config, id, password, password_check)
-	if error_name != "" {
-		return tool.Get_error_page(db, config, error_name)
-	}
-	owner_auth := tool.Check_permission(db, "user_manage", config.IP)
-	error_name, invite_hash := User_register_invite(db, config, invite)
-	if error_name != "" {
-		return tool.Get_error_page(db, config, error_name)
+
+	result, api_err := Api_register_post(config, id, password, password_check, captcha, invite)
+	if api_err != nil {
+		return tool.Get_error_page(db, config, api_err.Code)
 	}
 
-	email_required := !owner_auth && User_other(db, "email_have") != ""
-	approval_required := !owner_auth && User_other(db, "requires_approval") != ""
-	if email_required {
-		config.Session.Set("reg_id", id)
-		config.Session.Set("reg_pw", password)
-		config.Session.Set("reg_invite", invite_hash)
-		_ = config.Session.Save()
+	switch result.Next {
+	case "email":
 		return tool.Get_redirect("/register/email")
-	}
-	if approval_required {
-		config.Session.Set("submit_id", id)
-		config.Session.Set("submit_pw", password)
-		config.Session.Set("submit_invite", invite_hash)
-		config.Session.Delete("submit_email")
-		_ = config.Session.Save()
+	case "submit":
 		return tool.Get_redirect("/register/submit")
 	}
-	var api_err *tool.Api_error
-	if owner_auth {
-		api_err = Api_add_user(config, id, password, "", "")
-	} else {
-		api_err = Api_add_user_invite(config, id, password, "", "", invite_hash)
-	}
-	if api_err != nil {
-		if api_err.Code == "invite error" {
-			return tool.Get_error_page(db, config, "invite error")
-		}
-		return tool.Get_error_page(db, config, "register error")
-	}
+
 	return tool.Get_redirect("/login")
 }
 

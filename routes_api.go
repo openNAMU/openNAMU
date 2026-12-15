@@ -11,6 +11,84 @@ import (
 )
 
 func Register_api_routes(r *gin.Engine) {
+	r.GET("/api/v2/acl/:tool_name/*name", func(c *gin.Context) {
+		result, api_err := route.Api_acl_check(Make_route_config(c), strings.TrimPrefix(c.Param("name"), "/"), c.Param("tool_name"), c.Query("topic_number"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
+	r.GET("/api/v2/document/setting/:set_name/*doc_name", func(c *gin.Context) {
+		result, api_err := route.Api_document_setting_get(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), c.Param("set_name"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
+	r.POST("/api/v2/file/upload", func(c *gin.Context) {
+		config := Make_route_config(c)
+		if !route.Api_document_api_edit_allowed(config) {
+			c.JSON(http.StatusOK, route.Api_document_api_edit_denied_error().To_response())
+			return
+		}
+		_ = c.Request.ParseForm()
+		result, api_err := route.Api_file_upload_post_secure(
+			config,
+			c.PostForm("name"),
+			c.PostForm("data"),
+			c.PostForm("ext"),
+			c.PostForm("license"),
+			c.PostForm("license_text"),
+			c.PostForm("captcha"),
+		)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
+	r.POST("/api/v2/login", func(c *gin.Context) {
+		password := c.PostForm("password")
+		if password == "" {
+			password = c.PostForm("pw")
+		}
+		result, api_err := route.Api_login_post(Make_route_config(c), c.PostForm("id"), password, c.PostForm("captcha"))
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
+	r.POST("/api/v2/register", func(c *gin.Context) {
+		password := c.PostForm("password")
+		if password == "" {
+			password = c.PostForm("pw")
+		}
+		password_check := c.PostForm("password_check")
+		if password_check == "" {
+			password_check = c.PostForm("pw2")
+		}
+		result, api_err := route.Api_register_post(
+			Make_route_config(c),
+			c.PostForm("id"),
+			password,
+			password_check,
+			c.PostForm("captcha"),
+			c.PostForm("invite"),
+		)
+		if api_err != nil {
+			c.JSON(http.StatusOK, api_err.To_response())
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
 	r.GET("/api/version", func(c *gin.Context) {
 		route_data := route.Api_version(Make_route_config(c))
 		c.JSON(http.StatusOK, route_data)
