@@ -315,53 +315,6 @@ func Ollama_category_json_request(ollama_url string, model string, prompt string
 	return response_data.Response, nil
 }
 
-func Api_ollama(model string, prompt string) (string, error) {
-	model = strings.TrimSpace(model)
-	if model == "" {
-		model = "gemma4:e4b"
-	}
-
-	request_data, err := stdjson.Marshal(ollama_request_data{
-		Model:  model,
-		Prompt: prompt,
-		Stream: false,
-	})
-	if err != nil {
-		return "", err
-	}
-
-	request, err := http.NewRequest(
-		http.MethodPost,
-		ollama_default_url+"/api/generate",
-		bytes.NewReader(request_data),
-	)
-	if err != nil {
-		return "", err
-	}
-	request.Header.Set("Content-Type", "application/json")
-
-	client := http.Client{Timeout: ollama_timeout}
-	response, err := client.Do(request)
-	if err != nil {
-		return "", err
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("ollama status: %s", response.Status)
-	}
-
-	var response_data ollama_response_data
-	if err := stdjson.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&response_data); err != nil {
-		return "", err
-	}
-	if response_data.Error != "" {
-		return "", fmt.Errorf("ollama: %s", response_data.Error)
-	}
-
-	return response_data.Response, nil
-}
-
 type ollama_stream_data struct {
 	response ollama_response_data
 	err      error

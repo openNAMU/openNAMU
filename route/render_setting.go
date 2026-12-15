@@ -5,8 +5,9 @@ import (
 	"regexp"
 	"strings"
 
-	"golang.org/x/net/html"
 	"opennamu/route/tool"
+
+	"golang.org/x/net/html"
 )
 
 var render_external_link_regex = regexp.MustCompile(`(?is)<a\b([^>]*\bclass="[^"]*\bopennamu_link_out\b[^"]*"[^>]*)>`)

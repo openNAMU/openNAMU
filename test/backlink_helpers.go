@@ -18,25 +18,3 @@ func hasBacklink(db *sql.DB, link, title string, t *testing.T) bool {
 	}
 	return c > 0
 }
-
-// backlink_titles returns the titles of backlink rows for the given link.
-func backlink_titles(db *sql.DB, link string, t *testing.T) []string {
-	rows, err := db.Query("select title from back where link = ?", link)
-	if err != nil {
-		t.Fatalf("backlink_titles: %v", err)
-	}
-	defer rows.Close()
-
-	var titles []string
-	for rows.Next() {
-		var title string
-		if err := rows.Scan(&title); err != nil {
-			t.Fatalf("backlink_titles scan: %v", err)
-		}
-		titles = append(titles, title)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("backlink_titles: %v", err)
-	}
-	return titles
-}

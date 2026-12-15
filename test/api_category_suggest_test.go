@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/blevesearch/bleve/v2"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	"github.com/blevesearch/bleve/v2"
 )
 
 const category_suggest_child_env = "OPENNAMU_CATEGORY_SUGGEST_CHILD"

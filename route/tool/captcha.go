@@ -23,19 +23,6 @@ var altcha_used_challenges = struct {
 	data map[string]time.Time
 }{data: make(map[string]time.Time)}
 
-func Captcha_setting_value(db *sql.DB, name string) string {
-	for _, value := range Get_setting(db, name, "") {
-		if len(value) > 1 && value[1] == "" {
-			return value[0]
-		}
-	}
-	return ""
-}
-
-func Captcha_setting(db *sql.DB) (string, string, string, string) {
-	return Captcha_setting_value(db, "recaptcha"), Captcha_setting_value(db, "sec_re"), Captcha_setting_value(db, "altcha_sec_re"), Captcha_setting_value(db, "recaptcha_ver")
-}
-
 type Captcha_config struct {
 	Provider          string
 	public_key        string

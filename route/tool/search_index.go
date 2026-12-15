@@ -92,11 +92,6 @@ func Search_index_ready() bool {
 	return search_index_ready
 }
 
-func Search_index_version_valid() bool {
-	valid, err := search_index_version_matches(search_index_version_file, search_index_version)
-	return err == nil && valid
-}
-
 func Search_index_apply_change(index bleve.Index, doc_name string, change search_index_change) error {
 	if change.Deleted {
 		return index.Delete(doc_name)
@@ -202,10 +197,6 @@ func Search_index_open_attempt() error {
 	}
 
 	return Search_index_rebuild_from_database()
-}
-
-func Search_index_rebuild() {
-	Search_index_request_rebuild("explicit rebuild requested", errors.New("full document index rebuild requested"))
 }
 
 func Search_index_request_rebuild(reason string, cause error) {

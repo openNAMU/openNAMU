@@ -8,8 +8,9 @@ import (
 	"regexp"
 	"strings"
 
-	"golang.org/x/net/html"
 	"opennamu/route/tool"
+
+	"golang.org/x/net/html"
 )
 
 // HTML escaping, URL/style validation and the HTML sanitiser shared by the

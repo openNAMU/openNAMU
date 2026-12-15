@@ -32,7 +32,6 @@ type measureConfig struct {
 	journal       bool // true=per-conn _pragma=journal_mode(WAL); false=C2 (busy_timeout only)
 	serviceWriter bool // true=model service write APIs: panic(err) on DB_transaction error
 	growWAL       bool // write a batch of rows before the loop to grow the WAL
-	stress        bool
 }
 
 // ---- event record (one line of JSONL per failure) ----

@@ -14,9 +14,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"opennamu/route/tool"
+
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
-	"opennamu/route/tool"
 )
 
 type wsgi_identity_case struct {

@@ -36,10 +36,6 @@ func Test_vote_list_ordering_regression(t *testing.T) {
 
 	// seed ids 1..60 in a scrambled insertion order to make engine ordering
 	// irrelevant: insert 2, 10, 1, 11, 3, 60, 4, ... mixing types
-	type seed_item struct {
-		id  int
-		typ string
-	}
 	order := []int{2, 10, 1, 11, 3, 60, 50, 51, 49, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15}
 	for i := 16; i <= 60; i++ {
 		if i != 49 && i != 50 && i != 51 && i != 60 {

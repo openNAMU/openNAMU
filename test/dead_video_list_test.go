@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	"github.com/gin-gonic/gin"
 )
 
 // Test_dead_video_notice_lives_in_dead_link_list locks the UI placement:

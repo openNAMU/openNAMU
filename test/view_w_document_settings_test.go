@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	"github.com/gin-gonic/gin"
 )
 
 func Test_View_w_uses_existing_document_settings_and_markup(t *testing.T) {

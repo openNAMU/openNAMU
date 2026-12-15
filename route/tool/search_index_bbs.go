@@ -118,11 +118,6 @@ func Search_bbs_index_request_rebuild(reason string, cause error) error {
 	return marker_err
 }
 
-func Search_bbs_index_version_valid() bool {
-	valid, err := search_index_version_matches(bbs_search_index_version_file, bbs_search_index_version)
-	return err == nil && valid
-}
-
 func Search_bbs_index_key(set_id string, set_code string) string {
 	return set_id + "\x00" + set_code
 }
@@ -286,12 +281,6 @@ func Search_bbs_index_open_attempt() error {
 	}
 
 	return Search_bbs_index_rebuild_from_database()
-}
-
-func Search_bbs_index_rebuild() {
-	if err := Search_bbs_index_mark_rebuild(); err != nil {
-		log.Printf("[SEARCH] request BBS index rebuild failed: %v", err)
-	}
 }
 
 func Search_bbs_index_rebuild_from_database() (return_err error) {
@@ -733,14 +722,6 @@ func search_bbs_index_comment_document(db *sql.DB, set_id string, set_code strin
 	return document, document.Comment_data != "", nil
 }
 
-func Search_bbs_index_comment_document(db *sql.DB, set_id string, set_code string, comment_code string) (Bbs_search_document, bool) {
-	document, exists, err := search_bbs_index_comment_document(db, set_id, set_code, comment_code)
-	if err != nil {
-		panic(err)
-	}
-	return document, exists
-}
-
 func Search_bbs_index_update_comment(db *sql.DB, set_id string, set_code string, comment_code string) {
 	if db == nil || set_id == "" || set_code == "" || comment_code == "" {
 		return
@@ -776,30 +757,6 @@ func Search_bbs_index_delete_comment(set_id string, set_code string, comment_cod
 	}
 }
 
-func Search_bbs_index_delete_comments(db *sql.DB, set_id string, set_code string) {
-	comment_set_id := set_id + "-" + set_code
-	rows := Query_DB(
-		db,
-		"select distinct set_id, set_code from bbs_data where set_name = 'comment' and (set_id = ? or set_id like ?)",
-		comment_set_id,
-		comment_set_id+"-%",
-	)
-	defer rows.Close()
-
-	for rows.Next() {
-		storage_set_id := ""
-		storage_set_code := ""
-		if rows.Scan(&storage_set_id, &storage_set_code) != nil {
-			continue
-		}
-		comment_set_id, comment_set_code, comment_code, valid := Search_bbs_index_comment_location(storage_set_id, storage_set_code)
-		if !valid {
-			continue
-		}
-		Search_bbs_index_delete_comment(comment_set_id, comment_set_code, comment_code)
-	}
-}
-
 func search_bbs_index_document(db *sql.DB, set_id string, set_code string) (Bbs_search_document, bool, error) {
 	document := Bbs_search_document{Set_id: strings.ToLower(set_id)}
 	rows, err := db.Query(DB_change("select set_name, set_data from bbs_data where set_id = ? and set_code = ? and set_name in ('title', 'prefix', 'tag', 'data', 'date')"), set_id, set_code)
@@ -832,14 +789,6 @@ func search_bbs_index_document(db *sql.DB, set_id string, set_code string) (Bbs_
 		return Bbs_search_document{}, false, err
 	}
 	return document, document.Title != "", nil
-}
-
-func Search_bbs_index_document(db *sql.DB, set_id string, set_code string) (Bbs_search_document, bool) {
-	document, exists, err := search_bbs_index_document(db, set_id, set_code)
-	if err != nil {
-		panic(err)
-	}
-	return document, exists
 }
 
 func Search_bbs_index_update(db *sql.DB, set_id string, set_code string) {

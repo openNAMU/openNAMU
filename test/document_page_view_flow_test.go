@@ -7,9 +7,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	"github.com/gin-gonic/gin"
 )
 
 func Test_api_w_page_view_standalone_contract(t *testing.T) {

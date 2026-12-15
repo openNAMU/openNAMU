@@ -142,5 +142,3 @@ func Test_keeper_sqlite_sanity(t *testing.T) {
 	}
 	tool.DB_close(db)
 }
-
-func database_sql_pkg_marker() error { return nil }

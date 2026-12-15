@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/blevesearch/bleve/v2"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	"github.com/blevesearch/bleve/v2"
 )
 
 const search_related_child_env = "OPENNAMU_SEARCH_RELATED_CHILD"

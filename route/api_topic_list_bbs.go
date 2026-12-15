@@ -1,8 +1,6 @@
 package route
 
 import (
-	"database/sql"
-
 	"opennamu/route/tool"
 )
 
@@ -72,16 +70,4 @@ func Api_topic_list_bbs(config tool.Config, num string, doc_name string, do_type
 	}
 
 	return Api_topic_list_result{Response: tool.Api_status_ok, Data: data_list}, nil
-}
-
-func Thread_bbs_document_exists(db *sql.DB, doc_name string) bool {
-	value := ""
-	return tool.QueryRow_DB(
-		db,
-		"select set_code from bbs_data where set_id = ? and set_name = 'document' and set_data = ? limit 1",
-		[]any{&value},
-		thread_bbs_id,
-		doc_name,
-	)
-
 }

@@ -58,13 +58,6 @@ func ext_host_check_seed_host(t *testing.T, db *sql.DB, host string, doc_name st
 	}
 }
 
-func ext_host_check_force_due(t *testing.T, db *sql.DB, host string) {
-	t.Helper()
-	if _, err := db.Exec("update external_host_check set last_checked = '2000-01-01 00:00:00' where host = ?", host); err != nil {
-		t.Fatalf("force host due: %v", err)
-	}
-}
-
 func Test_Ext_host_check_probe_treats_http_response_as_alive(t *testing.T) {
 	for _, status := range []int{200, 404, 500} {
 		t.Run(http.StatusText(status), func(t *testing.T) {

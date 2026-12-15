@@ -47,10 +47,6 @@
     background: #2f2f2f;
 }
 
-.opennamu_main #main_table_top_tr {
-    background: #2e5f4e;
-}
-
 .opennamu_main code,
 .opennamu_main pre {
     background: #313236;
@@ -74,10 +70,6 @@
 .opennamu_main .opennamu_popup_footnote {
     background-color: #313236;
     color: white;
-}
-
-.opennamu_main .opennamu_history_blind {
-    background: #333;
 }
 
 /* 이 부분은 레거시 */

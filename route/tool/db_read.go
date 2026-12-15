@@ -339,17 +339,6 @@ func Get_vote_value(db *sql.DB, id string, name string) string {
 	return data
 }
 
-func Get_vote_user_exists(db *sql.DB, id string, user string) bool {
-	value := ""
-	return QueryRow_DB(
-		db,
-		"select user from vote where id = ? and user = ?",
-		[]any{&value},
-		id,
-		user,
-	)
-}
-
 func Get_user_set_data_match(db *sql.DB, id string, name string, data string) bool {
 	value := ""
 	return QueryRow_DB(
@@ -410,19 +399,6 @@ func Get_data_title_like(db *sql.DB, title string) bool {
 		[]any{&value},
 		title,
 	)
-}
-
-func Get_back_data(db *sql.DB, title string, link string, link_type string) (string, bool) {
-	data := ""
-	exists := QueryRow_DB(
-		db,
-		"select data from back where title = ? and link = ? and type = ? limit 1",
-		[]any{&data},
-		title,
-		link,
-		link_type,
-	)
-	return data, exists
 }
 
 func Get_history_date(db *sql.DB, title string) string {
@@ -491,10 +467,6 @@ func Get_user_notice_rows(db *sql.DB, name string, offset int) *sql.Rows {
 		name,
 		offset,
 	)
-}
-
-func Get_re_admin_rows(db *sql.DB, limit int) *sql.Rows {
-	return Query_DB(db, "select who, what from re_admin order by time desc limit ?", limit)
 }
 
 func Get_re_admin_page_rows(db *sql.DB, search string, offset int) *sql.Rows {
@@ -618,10 +590,6 @@ func Get_user_date_rows(db *sql.DB, offset int, limit bool) *sql.Rows {
 		return Query_DB(db, "select id, data from user_set where name = 'date' order by data desc limit ?, 50", offset)
 	}
 	return Query_DB(db, "select id, data from user_set where name = 'date' order by data desc")
-}
-
-func Get_no_link_rows(db *sql.DB) *sql.Rows {
-	return Query_DB(db, "select doc_name, set_data from data_set where set_name = 'link_count' and set_data = '0' order by doc_name")
 }
 
 func Get_no_link_page_rows(db *sql.DB, offset int) *sql.Rows {

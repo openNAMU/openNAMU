@@ -17,8 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blevesearch/bleve/v2"
 	"opennamu/route/tool"
+
+	"github.com/blevesearch/bleve/v2"
 )
 
 const search_index_recovery_child_env = "OPENNAMU_SEARCH_INDEX_RECOVERY_CHILD"

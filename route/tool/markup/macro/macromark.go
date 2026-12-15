@@ -420,18 +420,6 @@ var simple_html = func(class *macromark, macro_name string, macro_data string, m
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }
 
-func Macromark_split_macro_data(class *macromark, macro_data string, count int) []string {
-	data := class.Func_temp_restore(macro_data, false)
-	data = strings.ReplaceAll(data, ",,", "<temp>")
-
-	parts := strings.SplitN(data, ",", count)
-	for index := range parts {
-		parts[index] = strings.ReplaceAll(parts[index], "<temp>", ",")
-	}
-
-	return parts
-}
-
 func Macromark_safe_url(data string) string {
 	data = strings.TrimSpace(data)
 	if data == "" || strings.IndexFunc(data, unicode.IsControl) >= 0 {
@@ -537,10 +525,6 @@ func Macromark_html_title_attribute(title string) string {
 		return ""
 	}
 	return " title=\"" + tool.HTML_escape(tool.HTML_unescape(title)) + "\""
-}
-
-func Macromark_render_direct_link(class *macromark, target string, label string, m_string string) {
-	Macromark_render_direct_link_with_title(class, target, label, "", m_string)
 }
 
 func Macromark_render_direct_link_with_title(class *macromark, target string, label string, title string, m_string string) {

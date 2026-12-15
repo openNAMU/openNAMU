@@ -95,16 +95,6 @@ func seedNonExempt(db *sql.DB, t *testing.T, user string) {
 	}
 }
 
-// grantExempt grants slow_edit_pass to a user.
-func grantExempt(db *sql.DB, t *testing.T, user, group string) {
-	if _, err := db.Exec(`insert into alist (name, acl) values (?, ?)`, group, "slow_edit_pass"); err != nil {
-		t.Fatalf("grant exempt group %s: %v", group, err)
-	}
-	if _, err := db.Exec(`insert into user_set (name, id, data) values ('acl', ?, ?)`, user, group); err != nil {
-		t.Fatalf("grant exempt user %s: %v", user, err)
-	}
-}
-
 // cfg returns a Config with the given IP and an empty session.
 func cfg(ip string) tool.Config {
 	return tool.Config{IP: ip, Session: &emptySession{}}
@@ -923,25 +913,6 @@ func Test_MariadbBbsSlowMode_API_ThreadContract(t *testing.T) {
 		t.Fatalf("second thread retry invalid: %v", r2.Retry_after_seconds)
 	}
 	t.Log("MariaDB API thread contract OK")
-}
-
-// getDatabaseName returns the current database name for information_schema queries.
-func getDatabaseName(db *sql.DB) string {
-	var s string
-	if err := db.QueryRow(`select database()`).Scan(&s); err != nil {
-		return ""
-	}
-	return s
-}
-
-// contains is a small string helper (avoid strings.Contains import churn).
-func contains(s, substr string) bool {
-	for i := 0; i+len(substr) <= len(s); i++ {
-		if s[i:i+len(substr)] == substr {
-			return true
-		}
-	}
-	return false
 }
 
 // commentUserCount counts comment_user_id rows for the post scope

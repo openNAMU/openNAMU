@@ -30,11 +30,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"opennamu/route"
+	"opennamu/route/tool"
+
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	_ "modernc.org/sqlite"
-	"opennamu/route"
-	"opennamu/route/tool"
 )
 
 // ---------- gin / session helpers ----------
@@ -180,18 +181,6 @@ func resolveIP(t *testing.T, db *sql.DB, mode, trusted string, remote string, he
 	tool.Get_ip_select(db)
 	tool.Get_trusted_proxies(db)
 	return tool.Get_IP(ipContext(remote, headers, authID))
-}
-
-// authDB seeds groups + settings and returns (db, resolvedIdentity).
-func authDB(t *testing.T, mode, trusted string, remote string, headers map[string]string, groups ...string) (*sql.DB, string) {
-	t.Helper()
-	db := new_ip_db(t)
-	seedGroups(t, db, groups...)
-	loadSetting(t, db, "load_ip_select", mode)
-	loadSetting(t, db, "trusted_proxies", trusted)
-	tool.Get_ip_select(db)
-	tool.Get_trusted_proxies(db)
-	return db, tool.Get_IP(ipContext(remote, headers, ""))
 }
 
 // ---------- 1-11: basic header trust ----------

@@ -2,31 +2,11 @@ package route
 
 import (
 	"database/sql"
-	"net/url"
 	"opennamu/route/tool"
 	"regexp"
 	"strconv"
 	"strings"
 )
-
-func User_field_values(values url.Values, field string) url.Values {
-	if values == nil {
-		return nil
-	}
-	copy_values := url.Values{}
-	for key, list := range values {
-		copy_values[key] = append([]string{}, list...)
-	}
-	if copy_values.Get("data") == "" {
-		if value := copy_values.Get(field); value != "" {
-			copy_values.Set("data", value)
-		}
-	}
-	if field == "user_name" && copy_values.Get("data") == "" {
-		copy_values.Set("data", copy_values.Get("new_user_name"))
-	}
-	return copy_values
-}
 
 func User_skin_choice(set_list map[string][][]string, field string, value string) bool {
 	for _, choice := range set_list[field] {

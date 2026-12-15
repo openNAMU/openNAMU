@@ -4,8 +4,9 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/dlclark/regexp2"
 	"opennamu/route/tool"
+
+	"github.com/dlclark/regexp2"
 )
 
 // Namumark_entry is one collected backlink row for a NamuMark document.

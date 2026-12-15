@@ -229,12 +229,6 @@
     text-overflow: unset;
 }
 
-.opennamu_main .opennamu_category_button {
-    float: right;
-    z-index: 100;
-    position: relative;
-}
-
 .opennamu_main .opennamu_category_blur {
     filter: blur(5px);
 }
@@ -385,20 +379,8 @@
     width: 33.3%;
 }
 
-.opennamu_main #main_table_width_half {
-    width: 50%;
-}
-
 .opennamu_main #main_table_width_quarter {
     width: 25%;
-}
-
-.opennamu_main #main_table_top_tr {
-    background: gainsboro;
-}
-
-.opennamu_main .opennamu_history_blind {
-    background: gainsboro;
 }
 
 /* 기타 */

@@ -622,15 +622,6 @@ type Config struct {
 	Session   sessions.Session
 }
 
-func Deep_copy_config(src Config) Config {
-	return Config{
-		IP:        strings.Clone(src.IP),
-		Cookies:   strings.Clone(src.Cookies),
-		UserAgent: src.UserAgent,
-		Session:   src.Session,
-	}
-}
-
 func Choose(v string, def string) string {
 	if strings.TrimSpace(v) == "" {
 		return def

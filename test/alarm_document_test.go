@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	"github.com/gin-gonic/gin"
 )
 
 const alarm_document_admin_ip = "admin_ip"

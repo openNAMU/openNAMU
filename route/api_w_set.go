@@ -18,12 +18,6 @@ func Document_set_list() map[string]string {
 	return set_list
 }
 
-func Document_set_read_list() map[string]string {
-	set_list := Document_set_list()
-	set_list["last_edit"] = ""
-	return set_list
-}
-
 func Api_w_set_put(config tool.Config, doc_name string, set_name string, data string) *tool.Api_error {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
@@ -71,27 +65,4 @@ func Api_w_set_put(config tool.Config, doc_name string, set_name string, data st
 	}
 
 	return nil
-}
-
-// Api_w_set_result는 문서 설정 값 결과다.
-type Api_w_set_result struct {
-	Response tool.Api_status `json:"response"`
-	Data     string          `json:"data"`
-}
-
-func Api_w_set(config tool.Config, doc_name string, set_name string, doc_rev string) Api_w_set_result {
-	db := tool.DB_connect()
-	defer tool.DB_close(db)
-
-	set_list := Document_set_read_list()
-	return_data := Api_w_set_result{}
-
-	if _, ok := set_list[set_name]; ok {
-		return_data.Data = tool.Get_document_setting_value(db, doc_name, set_name, doc_rev)
-		return_data.Response = tool.Api_status_ok
-	} else {
-		return_data.Response = tool.Api_status_not_exist
-	}
-
-	return return_data
 }

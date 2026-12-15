@@ -12,9 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	"github.com/gin-gonic/gin"
 )
 
 // newEditServer returns a gin test server exposing the two production write

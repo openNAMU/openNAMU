@@ -18,7 +18,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -181,16 +180,6 @@ func audit_seed_docs(db *sql.DB, t *testing.T, n int) {
 			fmt.Sprintf("audit_%03d", i),
 			fmt.Sprintf("audit content %d", i),
 		)
-	}
-}
-
-// audit_env_map describes the run environment for JSONL records.
-func audit_env_map() map[string]any {
-	return map[string]any{
-		"go":        runtime.Version(),
-		"gomaxproc": runtime.GOMAXPROCS(0),
-		"os":        runtime.GOOS + "/" + runtime.GOARCH,
-		"stress":    os.Getenv("DB_CONCURRENCY_STRESS") == "1",
 	}
 }
 

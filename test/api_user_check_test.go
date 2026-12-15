@@ -6,9 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	_ "modernc.org/sqlite"
 )
 
 // Create_user_check_db builds a minimal SQLite schema for testing user-check

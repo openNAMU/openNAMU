@@ -27,9 +27,10 @@ import (
 	"testing"
 	"time"
 
-	_ "modernc.org/sqlite"
 	"opennamu/route"
 	"opennamu/route/tool"
+
+	_ "modernc.org/sqlite"
 )
 
 // ---------------------------------------------------------------------------

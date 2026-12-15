@@ -9,8 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/blevesearch/bleve/v2"
 	"opennamu/route/tool"
+
+	"github.com/blevesearch/bleve/v2"
 )
 
 const search_index_child_env = "OPENNAMU_PHASE6_SEARCH_INDEX_CHILD"

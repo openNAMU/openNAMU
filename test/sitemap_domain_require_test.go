@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"opennamu/route/tool"
+
+	_ "modernc.org/sqlite"
 )
 
 // Create_sitemap_db builds a minimal SQLite schema containing only the tables

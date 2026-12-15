@@ -5,8 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "modernc.org/sqlite"
 	"opennamu/route"
+
+	_ "modernc.org/sqlite"
 )
 
 func Create_test_report_db(t *testing.T) *sql.DB {

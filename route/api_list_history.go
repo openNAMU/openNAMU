@@ -40,10 +40,6 @@ func Api_history_auth_from_info(auth_info map[string]bool) map[string]bool {
 	}
 }
 
-func Api_history_auth(db *sql.DB, ip string) map[string]bool {
-	return Api_history_auth_from_info(tool.Get_auth_info(db, ip))
-}
-
 // Api_list_history_result는 문서 역사 목록 결과다.
 type Api_list_history_result struct {
 	Response tool.Api_status   `json:"response"`

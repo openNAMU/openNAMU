@@ -68,10 +68,6 @@ func Get_skin_route(skin_name string, route string) string {
 	return filepath.ToSlash(filepath.Join(skin_name, route))
 }
 
-func Get_use_skin_name(db *sql.DB, ip string) string {
-	return Get_use_skin_name_session(db, ip, nil)
-}
-
 func Get_template_set(skin_name string) map[string]string {
 	data, err := Read_view_file(Get_skin_route(skin_name, "set.json"))
 	if err == nil {
@@ -301,17 +297,6 @@ const redirect_marker = "<!--opennamu_redirect:"
 
 func Get_redirect(target string) string {
 	return redirect_marker + strconv.Quote(target) + "-->"
-}
-
-func Api_post_redirect(db *sql.DB, config Config, api_data map[string]any, redirect string) string {
-	response, _ := api_data["response"].(string)
-	if response == "require auth" {
-		return Get_error_page(db, config, "auth")
-	}
-	if response != "ok" {
-		return Get_error_page(db, config, "error")
-	}
-	return Get_redirect(redirect)
 }
 
 // Api_post_redirect_error는 타입이 있는 API 결과를 사용하는 View용 변환기다.

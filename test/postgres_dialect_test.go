@@ -5,8 +5,9 @@ import (
 	"os"
 	"testing"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"opennamu/route/tool"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 // Test_postgres_dialect_queries runs the dialect rewrites against a real
