@@ -25,6 +25,9 @@ func View_bbs_in_w(c *gin.Context, config tool.Config, set_id string, set_code s
 
 	post_data := Get_render_setting_css(db, config) + Get_bbs_render(db, set_id, data_api_in["data"], "bbs", config)
 	post_data = Render_topic_reference(post_data, set_code, set_id, set_code, "bbs")
+	if related_result, related_err := Api_bbs_related(config, set_id, set_code); related_err == nil && len(related_result.Data) > 0 {
+		post_data += View_related_documents_html(db, config, "", related_result.Data)
+	}
 	post_title := tool.HTML_escape(data_api_in["title"])
 	if data_api_in["prefix"] != "" {
 		post_title = "[" + tool.HTML_escape(data_api_in["prefix"]) + "] " + post_title

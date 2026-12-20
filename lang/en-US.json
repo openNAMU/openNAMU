@@ -142,7 +142,7 @@
     "discussion": "Discussion",
     "backlink": "Backlink",
     "related_document": "Related Document(s)",
-    "related_document_setting_description": "Automatically display related documents at the bottom of wiki pages.",
+    "related_document_setting_description": "Automatically display related documents at the bottom of wiki pages and board posts.",
     "link": "Link",
     "closed": "Closed",
     "reload": "Reload",
