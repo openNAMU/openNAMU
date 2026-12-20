@@ -118,6 +118,9 @@ func Test_Bbs_related_child(t *testing.T) {
 	exec(`insert into acl (title, data, type) values ('RestrictedRelated', 'owner', 'view')`)
 	exec(`insert into back (title, link, type, data) values ('RelatedDoc', 'RedirectRelated', 'redirect', '')`)
 
+	if err := os.MkdirAll(filepath.Join("..", "tmp"), 0o755); err != nil {
+		t.Fatalf("create project tmp directory: %v", err)
+	}
 	index_directory, err := os.MkdirTemp(filepath.Join("..", "tmp"), "bbs_related_")
 	if err != nil {
 		t.Fatalf("create temporary index directory: %v", err)
