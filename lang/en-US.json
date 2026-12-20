@@ -1300,5 +1300,19 @@
     "user_revert_default_send": "Administrator bulk revert",
     "ai_search_prompt": "You are an AI that helps search wiki documents. Answer only based on the reference documents below, and say you do not know if there is no basis. Reference documents:",
     "ai_search_question": "Question:",
-    "ai_search_document_prefix": "[Document: "
+    "ai_search_document_prefix": "[Document: ",
+    "oauth_github": "GitHub OAuth",
+    "oauth_github_help": "Add the configured redirect URI to the Authorization callback URL of your GitHub OAuth App.",
+    "oauth_client_secret": "OAuth client secret",
+    "oauth_redirect_uri": "OAuth redirect URI",
+    "oauth_github_login": "Sign in with GitHub",
+    "oauth_github_link": "Link GitHub account",
+    "oauth_github_unlink": "Unlink GitHub",
+    "oauth_github_linked": "Linked GitHub account",
+    "oauth_github_not_linked": "No GitHub account is linked.",
+    "oauth_not_configured": "GitHub OAuth is not configured.",
+    "oauth_state_error": "The OAuth request is invalid or has expired.",
+    "oauth_github_error": "GitHub authentication failed.",
+    "oauth_github_already_linked": "This GitHub account is already linked to another user.",
+    "oauth_github_link_conflict": "A different GitHub account is already linked to your account. Unlink it first."
 }

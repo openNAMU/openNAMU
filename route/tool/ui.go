@@ -516,6 +516,20 @@ func Get_error_page(db *sql.DB, config Config, error_name string) string {
 		data = Get_language(db, "copyright_disagreed", true)
 	case "sitemap domain require":
 		data = Get_language(db, "sitemap_domain_require_error", true) + ` <a href="/setting/external">(` + Get_language(db, "ext_api_req_set", true) + `)</a>`
+	case "oauth not configured":
+		data = Get_language(db, "oauth_not_configured", true)
+	case "oauth state error":
+		data = Get_language(db, "oauth_state_error", true)
+	case "oauth github error":
+		data = Get_language(db, "oauth_github_error", true)
+	case "oauth github already linked":
+		data = Get_language(db, "oauth_github_already_linked", true)
+	case "oauth github link conflict":
+		data = Get_language(db, "oauth_github_link_conflict", true)
+	case "oauth github not linked":
+		data = Get_language(db, "oauth_github_not_linked", true)
+	case "session save error":
+		data = Get_language(db, "error", true)
 	case "overflow max length":
 		data = Get_language(db, "document_content_max_length_error", true)
 	case "bbs overflow max length":

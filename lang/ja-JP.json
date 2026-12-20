@@ -1216,5 +1216,19 @@
     "user_revert_default_send": "管理者一括取り消し",
     "ai_search_prompt": "あなたはウィキ文書検索を支援するAIです。下の参考文書の内容だけを根拠に回答し、根拠がなければ分からないと答えてください。参考文書:",
     "ai_search_question": "質問:",
-    "ai_search_document_prefix": "[文書: "
+    "ai_search_document_prefix": "[文書: ",
+    "oauth_github": "GitHub OAuth",
+    "oauth_github_help": "GitHub OAuth App の Authorization callback URL に、設定したリダイレクトURIを登録してください。",
+    "oauth_client_secret": "OAuthクライアントシークレット",
+    "oauth_redirect_uri": "OAuthリダイレクトURI",
+    "oauth_github_login": "GitHubでログイン",
+    "oauth_github_link": "GitHubアカウントを連携",
+    "oauth_github_unlink": "GitHub連携を解除",
+    "oauth_github_linked": "連携中のGitHubアカウント",
+    "oauth_github_not_linked": "連携されたGitHubアカウントはありません。",
+    "oauth_not_configured": "GitHub OAuthが設定されていません。",
+    "oauth_state_error": "OAuthリクエストが無効か期限切れです。",
+    "oauth_github_error": "GitHub認証に失敗しました。",
+    "oauth_github_already_linked": "このGitHubアカウントは既に別のユーザーに連携されています。",
+    "oauth_github_link_conflict": "現在のアカウントには別のGitHubアカウントが連携されています。先に連携を解除してください。"
 }

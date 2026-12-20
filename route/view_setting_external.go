@@ -30,6 +30,8 @@ func Setting_external_fields() []setting_field {
 		{name: "smtp_pass"},
 		{name: "recaptcha_ver"},
 		{name: "oauth_client_id"},
+		{name: "oauth_client_secret"},
+		{name: "oauth_redirect_uri"},
 		{name: "ai_enable"},
 		{name: "ai_provider", default_value: "ollama"},
 		{name: "ai_model"},
@@ -119,10 +121,15 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	data.WriteString(`<label for="smtp_pass">` + lang("smtp_password") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("smtp_pass", values["smtp_pass"], "password") + Main_hr())
 
-	data.WriteString(`<h2>` + lang("oauth") + ` (` + lang("not_working") + `)</h2>`)
-	data.WriteString(`<a href="https://developers.google.com/identity/protocols/oauth2">(Google)</a>` + Main_hr())
+	data.WriteString(`<h2>` + lang("oauth_github") + `</h2>`)
+	data.WriteString(`<a href="https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps">(GitHub)</a>` + Main_hr())
+	data.WriteString(`<p>` + lang("oauth_github_help") + `</p>` + Main_hr())
 	data.WriteString(`<label for="oauth_client_id">` + lang("oauth_client_id") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("oauth_client_id", values["oauth_client_id"], "text") + Main_hr())
+	data.WriteString(`<label for="oauth_client_secret">` + lang("oauth_client_secret") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("oauth_client_secret", "", "password") + Main_hr())
+	data.WriteString(`<label for="oauth_redirect_uri">` + lang("oauth_redirect_uri") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("oauth_redirect_uri", values["oauth_redirect_uri"], "text") + Main_hr())
 	data.WriteString(`<button id="opennamu_save_button" type="submit">` + lang("save") + `</button></form>`)
 
 	return Setting_page(db, config, lang("ext_api_req_set"), data.String(), "setting")
