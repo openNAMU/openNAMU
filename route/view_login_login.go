@@ -25,8 +25,10 @@ func View_login_login(config tool.Config) string {
             <button class="__ON_BUTTON__" type="submit">` + tool.Get_language(db, "login", true) + `</button>
             ` + tool.Get_http_warning(db) + `
         </form>`
-	if Github_oauth_configured(db) {
-		body += `<hr class="main_hr"><a href="/login/github">` + tool.Get_language(db, "oauth_github_login", true) + `</a>`
+	for _, provider := range Oauth_provider_ids() {
+		if Oauth_provider_configured(db, provider) {
+			body += `<hr class="main_hr"><a href="/login/` + provider + `">` + tool.Get_language(db, "oauth_"+provider+"_login", true) + `</a>`
+		}
 	}
 	return tool.Get_template(
 		db,

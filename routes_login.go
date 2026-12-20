@@ -9,18 +9,21 @@ import (
 )
 
 func Register_login_routes(r *gin.Engine) {
-	r.GET("/login/github", func(c *gin.Context) {
-		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_github(Make_route_config(c), "login")))
-	})
-	r.GET("/login/github/link", func(c *gin.Context) {
-		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_github(Make_route_config(c), "link")))
-	})
-	r.GET("/login/github/callback", func(c *gin.Context) {
-		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_github_callback(Make_route_config(c), c.Query("code"), c.Query("state"), c.Query("error"))))
-	})
-	r.POST("/login/github/unlink", func(c *gin.Context) {
-		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_github_unlink(Make_route_config(c))))
-	})
+	for _, provider := range route.Oauth_provider_ids() {
+		provider := provider
+		r.GET("/login/"+provider, func(c *gin.Context) {
+			Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_oauth(Make_route_config(c), provider, "login")))
+		})
+		r.GET("/login/"+provider+"/link", func(c *gin.Context) {
+			Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_oauth(Make_route_config(c), provider, "link")))
+		})
+		r.GET("/login/"+provider+"/callback", func(c *gin.Context) {
+			Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_oauth_callback(Make_route_config(c), provider, c.Query("code"), c.Query("state"), c.Query("error"))))
+		})
+		r.POST("/login/"+provider+"/unlink", func(c *gin.Context) {
+			Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_oauth_unlink(Make_route_config(c), provider)))
+		})
+	}
 	r.GET("/login/2fa", func(c *gin.Context) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_login_2fa(Make_route_config(c), nil)))
 	})

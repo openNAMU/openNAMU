@@ -43,17 +43,24 @@ func Api_setting_external_post(config tool.Config, form map[string]string) *tool
 	if form["ai_provider"] != "openai" && form["ai_provider"] != "google" {
 		form["ai_provider"] = "ollama"
 	}
-	for _, name := range []string{"openai_api_key", "google_api_key", "oauth_client_secret"} {
+	for _, name := range []string{"openai_api_key", "google_api_key"} {
 		if strings.TrimSpace(form[name]) == "" {
 			form[name] = tool.Get_setting_value(db, name, "", "")
 		}
 	}
-	form["oauth_client_id"] = strings.TrimSpace(form["oauth_client_id"])
-	form["oauth_redirect_uri"] = strings.TrimSpace(form["oauth_redirect_uri"])
-	if form["oauth_redirect_uri"] != "" {
-		redirect_url, parse_err := url.Parse(form["oauth_redirect_uri"])
-		if parse_err != nil || (redirect_url.Scheme != "http" && redirect_url.Scheme != "https") || redirect_url.Host == "" {
-			return tool.Api_error_general("invalid data")
+	for _, provider := range Oauth_provider_ids() {
+		prefix := "oauth_" + provider + "_"
+		secret_name := prefix + "client_secret"
+		if strings.TrimSpace(form[secret_name]) == "" {
+			form[secret_name] = tool.Get_setting_value(db, secret_name, "", "")
+		}
+		form[prefix+"client_id"] = strings.TrimSpace(form[prefix+"client_id"])
+		form[prefix+"redirect_uri"] = strings.TrimSpace(form[prefix+"redirect_uri"])
+		if form[prefix+"redirect_uri"] != "" {
+			redirect_url, parse_err := url.Parse(form[prefix+"redirect_uri"])
+			if parse_err != nil || (redirect_url.Scheme != "http" && redirect_url.Scheme != "https") || redirect_url.Host == "" {
+				return tool.Api_error_general("invalid data")
+			}
 		}
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {

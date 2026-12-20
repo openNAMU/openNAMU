@@ -19,7 +19,7 @@ func View_setting_external(config tool.Config) string {
 }
 
 func Setting_external_fields() []setting_field {
-	return []setting_field{
+	fields := []setting_field{
 		{name: "recaptcha"},
 		{name: "sec_re"},
 		{name: "altcha_sec_re"},
@@ -29,9 +29,6 @@ func Setting_external_fields() []setting_field {
 		{name: "smtp_email"},
 		{name: "smtp_pass"},
 		{name: "recaptcha_ver"},
-		{name: "oauth_client_id"},
-		{name: "oauth_client_secret"},
-		{name: "oauth_redirect_uri"},
 		{name: "ai_enable"},
 		{name: "ai_provider", default_value: "ollama"},
 		{name: "ai_model"},
@@ -40,6 +37,15 @@ func Setting_external_fields() []setting_field {
 		{name: "google_api_key"},
 		{name: "email_have"},
 	}
+	for _, provider := range Oauth_provider_ids() {
+		prefix := "oauth_" + provider + "_"
+		fields = append(fields,
+			setting_field{name: prefix + "client_id"},
+			setting_field{name: prefix + "client_secret"},
+			setting_field{name: prefix + "redirect_uri"},
+		)
+	}
+	return fields
 }
 
 func View_setting_external_data(db *sql.DB, config tool.Config, values map[string]string) string {
@@ -121,15 +127,26 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	data.WriteString(`<label for="smtp_pass">` + lang("smtp_password") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("smtp_pass", values["smtp_pass"], "password") + Main_hr())
 
-	data.WriteString(`<h2>` + lang("oauth_github") + `</h2>`)
-	data.WriteString(`<a href="https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps">(GitHub)</a>` + Main_hr())
-	data.WriteString(`<p>` + lang("oauth_github_help") + `</p>` + Main_hr())
-	data.WriteString(`<label for="oauth_client_id">` + lang("oauth_client_id") + `</label>` + Main_hr())
-	data.WriteString(Setting_input("oauth_client_id", values["oauth_client_id"], "text") + Main_hr())
-	data.WriteString(`<label for="oauth_client_secret">` + lang("oauth_client_secret") + `</label>` + Main_hr())
-	data.WriteString(Setting_input("oauth_client_secret", "", "password") + Main_hr())
-	data.WriteString(`<label for="oauth_redirect_uri">` + lang("oauth_redirect_uri") + `</label>` + Main_hr())
-	data.WriteString(Setting_input("oauth_redirect_uri", values["oauth_redirect_uri"], "text") + Main_hr())
+	oauth_docs := map[string]string{
+		"github":  "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+		"gitlab":  "https://docs.gitlab.com/ee/api/oauth2.html",
+		"discord": "https://discord.com/developers/docs/topics/oauth2",
+		"kakao":   "https://developers.kakao.com/docs/latest/en/kakaologin/common",
+		"naver":   "https://developers.naver.com/docs/login/api/api.md",
+	}
+	for _, provider := range Oauth_provider_ids() {
+		prefix := "oauth_" + provider + "_"
+		provider_name := lang("oauth_provider_" + provider)
+		data.WriteString(`<h2>` + provider_name + ` ` + lang("oauth") + `</h2>`)
+		data.WriteString(`<a href="` + oauth_docs[provider] + `">(` + provider_name + `)</a>` + Main_hr())
+		data.WriteString(`<p>` + lang("oauth_help") + ` (/login/` + provider + `/callback)</p>` + Main_hr())
+		data.WriteString(`<label for="` + prefix + `client_id">` + lang("oauth_client_id") + `</label>` + Main_hr())
+		data.WriteString(Setting_input(prefix+"client_id", values[prefix+"client_id"], "text") + Main_hr())
+		data.WriteString(`<label for="` + prefix + `client_secret">` + lang("oauth_client_secret") + `</label>` + Main_hr())
+		data.WriteString(Setting_input(prefix+"client_secret", "", "password") + Main_hr())
+		data.WriteString(`<label for="` + prefix + `redirect_uri">` + lang("oauth_redirect_uri") + `</label>` + Main_hr())
+		data.WriteString(Setting_input(prefix+"redirect_uri", values[prefix+"redirect_uri"], "text") + Main_hr())
+	}
 	data.WriteString(`<button id="opennamu_save_button" type="submit">` + lang("save") + `</button></form>`)
 
 	return Setting_page(db, config, lang("ext_api_req_set"), data.String(), "setting")

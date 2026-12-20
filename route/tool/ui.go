@@ -520,14 +520,14 @@ func Get_error_page(db *sql.DB, config Config, error_name string) string {
 		data = Get_language(db, "oauth_not_configured", true)
 	case "oauth state error":
 		data = Get_language(db, "oauth_state_error", true)
-	case "oauth github error":
-		data = Get_language(db, "oauth_github_error", true)
-	case "oauth github already linked":
-		data = Get_language(db, "oauth_github_already_linked", true)
-	case "oauth github link conflict":
-		data = Get_language(db, "oauth_github_link_conflict", true)
-	case "oauth github not linked":
-		data = Get_language(db, "oauth_github_not_linked", true)
+	case "oauth error":
+		data = Get_language(db, "oauth_error", true)
+	case "oauth already linked":
+		data = Get_language(db, "oauth_already_linked", true)
+	case "oauth link conflict":
+		data = Get_language(db, "oauth_link_conflict", true)
+	case "oauth not linked":
+		data = Get_language(db, "oauth_not_linked", true)
 	case "session save error":
 		data = Get_language(db, "error", true)
 	case "overflow max length":

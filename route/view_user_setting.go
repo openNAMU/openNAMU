@@ -124,15 +124,23 @@ func View_user_setting(config tool.Config, values url.Values) string {
 	body += `<h2><label for="profile_image">` + tool.Get_language(db, "profile_image", true) + `</label></h2><div><input id="profile_image" name="profile_image" value="` + tool.HTML_escape(profile_image) + `" placeholder="file_name.png"></div><div>` + tool.Get_language(db, "profile_image_help", true) + `</div><hr class="main_hr">`
 	body += `<label for="online_status">` + tool.Get_language(db, "online_status", true) + `</label><hr class="main_hr"><div><select id="online_status" name="online_status">` + online_status_options + `</select></div><hr class="main_hr">`
 	body += `<div>` + tool.Get_language(db, "user_name", true) + ` : ` + tool.HTML_escape(user_name) + `</div><hr class="main_hr"><h2><label for="sub_user_name">` + tool.Get_language(db, "sub_user_name", true) + `</label></h2><div><input id="sub_user_name" name="sub_user_name" value="` + tool.HTML_escape(User_value(db, config.IP, "sub_user_name")) + `"></div><hr class="main_hr"><div><button type="submit">` + tool.Get_language(db, "save", true) + `</button></div>` + tool.Get_http_warning(db) + `</form>`
-	github_login := User_value(db, config.IP, "oauth_github_login")
-	if Github_oauth_configured(db) || github_login != "" {
-		body += `<h2>` + tool.Get_language(db, "oauth_github", true) + `</h2>`
-		if github_login != "" {
-			body += `<div>` + tool.Get_language(db, "oauth_github_linked", true) + ` : ` + tool.HTML_escape(github_login) + `</div><hr class="main_hr">`
-			body += `<form method="post" action="/login/github/unlink"><button type="submit">` + tool.Get_language(db, "oauth_github_unlink", true) + `</button></form>`
-		} else {
-			body += `<div>` + tool.Get_language(db, "oauth_github_not_linked", true) + `</div><hr class="main_hr"><a href="/login/github/link">` + tool.Get_language(db, "oauth_github_link", true) + `</a>`
+	oauth_html := ""
+	for _, provider := range Oauth_provider_ids() {
+		linked_login := User_value(db, config.IP, "oauth_"+provider+"_login")
+		if !Oauth_provider_configured(db, provider) && linked_login == "" {
+			continue
 		}
+		provider_name := tool.Get_language(db, "oauth_provider_"+provider, true)
+		oauth_html += `<h3>` + provider_name + `</h3>`
+		if linked_login != "" {
+			oauth_html += `<div>` + tool.Get_language(db, "oauth_linked", true) + ` : ` + tool.HTML_escape(linked_login) + `</div><hr class="main_hr">`
+			oauth_html += `<form method="post" action="/login/` + provider + `/unlink"><button type="submit">` + provider_name + ` ` + tool.Get_language(db, "oauth_unlink", true) + `</button></form>`
+		} else {
+			oauth_html += `<div>` + tool.Get_language(db, "oauth_status_not_linked", true) + `</div><hr class="main_hr"><a href="/login/` + provider + `/link">` + provider_name + ` ` + tool.Get_language(db, "oauth_link", true) + `</a>`
+		}
+	}
+	if oauth_html != "" {
+		body += `<h2>` + tool.Get_language(db, "oauth", true) + `</h2>` + oauth_html
 	}
 	return User_form_page(db, config, tool.Get_language(db, "user_setting", true), body)
 }
