@@ -21,6 +21,12 @@ header#main a, header#main a:hover {
     color: white;
 }
 
+header#main .top_cel > summary,
+header#main .top_cel > summary:hover {
+    background-color: #26373f;
+    color: white;
+}
+
 .top_cel_in {
     background: #3e3741;
 }

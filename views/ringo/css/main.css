@@ -94,6 +94,23 @@ header a#logo:hover {
     background-color: #95c3df;
 }
 
+.top_cel > summary {
+    display: inline-block;
+    height: 52px;
+    padding-left: 10px;
+    padding-right: 10px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.top_cel > summary:hover {
+    background-color: #95c3df;
+}
+
+.top_cel > summary::-webkit-details-marker {
+    display: none;
+}
+
 .top_cel_in {
     position: absolute;
     
