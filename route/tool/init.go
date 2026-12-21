@@ -324,6 +324,7 @@ func Check_update_version() {
 
 func Update_version_source_supported(version string) bool {
 	for _, supported := range []string{
+		"20250501",
 		"20250527",
 		"20250529",
 		"20251201",

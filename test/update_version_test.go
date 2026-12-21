@@ -9,6 +9,7 @@ import (
 func Test_update_version_source_supported(t *testing.T) {
 
 	for _, version := range []string{
+		"20250501",
 		"20250527",
 		"20250529",
 		"20251201",
