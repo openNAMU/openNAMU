@@ -100,6 +100,7 @@ func main() {
 	}
 
 	Wait_startup_delay()
+	route.Cleanup_server_update_helpers()
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 
 	host := "0.0.0.0"

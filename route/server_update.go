@@ -1,7 +1,7 @@
 package route
 
 import (
-	stdjson "encoding/json"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"log"
@@ -9,8 +9,10 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"opennamu/route/tool"
@@ -18,6 +20,7 @@ import (
 
 const server_update_mode = "--opennamu-update"
 const server_update_check_interval = 24 * time.Hour
+const server_update_retry_interval = time.Hour
 const server_update_check_delay = time.Minute
 
 func Get_server_update_binary_name() (string, error) {
@@ -46,42 +49,9 @@ func Get_server_update_binary_name() (string, error) {
 }
 
 func Get_server_update_url(branch string) (string, error) {
-	if branch != "stable" && branch != "beta" {
-		return "", fmt.Errorf("unsupported update branch: %s", branch)
-	}
-
-	version_url := "https://raw.githubusercontent.com/openNAMU/openNAMU/refs/heads/" + branch + "/version.json"
-	request, err := http.NewRequest(http.MethodGet, version_url, nil)
+	release_tag, err := Get_update_release_tag(branch)
 	if err != nil {
 		return "", err
-	}
-	request.Header.Set("User-Agent", "openNAMU")
-
-	client := http.Client{Timeout: 10 * time.Second}
-	response, err := client.Do(request)
-	if err != nil {
-		return "", err
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("version.json request failed: %s", response.Status)
-	}
-
-	version_data := map[string]any{}
-	decoder := stdjson.NewDecoder(io.LimitReader(response.Body, 1<<20))
-	if err := decoder.Decode(&version_data); err != nil {
-		return "", err
-	}
-
-	release_tag, _ := version_data["r_ver"].(string)
-	if branch == "beta" && release_tag == "" {
-		if beta_data, ok := version_data["beta"].(map[string]any); ok {
-			release_tag, _ = beta_data["r_ver"].(string)
-		}
-	}
-	if release_tag == "" {
-		return "", fmt.Errorf("r_ver is missing")
 	}
 
 	binary_name, err := Get_server_update_binary_name()
@@ -92,7 +62,82 @@ func Get_server_update_url(branch string) (string, error) {
 	return "https://github.com/openNAMU/openNAMU/releases/download/" + url.PathEscape(release_tag) + "/" + binary_name, nil
 }
 
+func Get_server_update_checksum_url(binary_url string) (string, error) {
+	parsed, err := url.Parse(binary_url)
+	if err != nil {
+		return "", err
+	}
+	slash := strings.LastIndex(parsed.Path, "/")
+	if slash < 0 {
+		return "", fmt.Errorf("invalid binary url: %s", binary_url)
+	}
+	parsed.Path = parsed.Path[:slash+1] + "SHA256SUMS"
+	parsed.RawPath = ""
+	return parsed.String(), nil
+}
+
+func Get_server_update_sha256(binary_url string) (string, error) {
+	checksum_url, err := Get_server_update_checksum_url(binary_url)
+	if err != nil {
+		return "", err
+	}
+
+	request, err := http.NewRequest(http.MethodGet, checksum_url, nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("User-Agent", "openNAMU")
+
+	client := http.Client{Timeout: time.Minute}
+	response, err := client.Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("checksum download failed: %s", response.Status)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		return "", err
+	}
+
+	parsed, err := url.Parse(binary_url)
+	if err != nil {
+		return "", err
+	}
+	binary_name := path.Base(parsed.Path)
+	for _, line := range strings.Split(string(body), "\n") {
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) < 2 {
+			continue
+		}
+		if strings.TrimPrefix(fields[1], "*") != binary_name {
+			continue
+		}
+		checksum := strings.ToLower(fields[0])
+		if len(checksum) != 64 {
+			return "", fmt.Errorf("invalid checksum for %s", binary_name)
+		}
+		for _, character := range checksum {
+			if (character < '0' || character > '9') && (character < 'a' || character > 'f') {
+				return "", fmt.Errorf("invalid checksum for %s", binary_name)
+			}
+		}
+		return checksum, nil
+	}
+
+	return "", fmt.Errorf("checksum not found for %s", binary_name)
+}
+
 func Download_server_update(binary_url string, temporary_path string) error {
+	expected_sha256, err := Get_server_update_sha256(binary_url)
+	if err != nil {
+		return err
+	}
+
 	request, err := http.NewRequest(http.MethodGet, binary_url, nil)
 	if err != nil {
 		return err
@@ -110,18 +155,22 @@ func Download_server_update(binary_url string, temporary_path string) error {
 		return fmt.Errorf("binary download failed: %s", response.Status)
 	}
 
-	file_data, err := os.OpenFile(temporary_path, os.O_WRONLY|os.O_TRUNC, 0755)
+	file_data, err := os.OpenFile(temporary_path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0755)
 	if err != nil {
 		return err
 	}
 	defer file_data.Close()
 
-	size, err := io.Copy(file_data, response.Body)
+	hasher := sha256.New()
+	size, err := io.Copy(io.MultiWriter(file_data, hasher), response.Body)
 	if err != nil {
 		return err
 	}
 	if size == 0 {
 		return fmt.Errorf("downloaded binary is empty")
+	}
+	if fmt.Sprintf("%x", hasher.Sum(nil)) != expected_sha256 {
+		return fmt.Errorf("downloaded binary checksum mismatch")
 	}
 
 	if err := file_data.Chmod(0755); err != nil {
@@ -162,8 +211,14 @@ func Start_server_update(branch string) error {
 		return err
 	}
 
+	updater, err := Prepare_server_update_updater(executable)
+	if err != nil {
+		os.Remove(temporary_path)
+		return err
+	}
+
 	arguments := append([]string{server_update_mode, executable, temporary_path}, os.Args[1:]...)
-	command := exec.Command(executable, arguments...)
+	command := exec.Command(updater, arguments...)
 	command.Dir = working_dir
 	command.Env = Server_process_environment()
 	Detach_server_process(command)
@@ -171,50 +226,116 @@ func Start_server_update(branch string) error {
 	command.Stderr = os.Stderr
 	if err := command.Start(); err != nil {
 		os.Remove(temporary_path)
+		if updater != executable {
+			os.Remove(updater)
+		}
 		return fmt.Errorf("start update process: %w", err)
 	}
 	return nil
 }
 
+func Prepare_server_update_updater(executable string) (string, error) {
+	if runtime.GOOS != "windows" {
+		return executable, nil
+	}
+
+	source, err := os.Open(executable)
+	if err != nil {
+		return "", err
+	}
+	defer source.Close()
+
+	temporary, err := os.CreateTemp(filepath.Dir(executable), ".opennamu-updater-*.exe")
+	if err != nil {
+		return "", err
+	}
+	temporary_path := temporary.Name()
+	if _, err := io.Copy(temporary, source); err != nil {
+		temporary.Close()
+		os.Remove(temporary_path)
+		return "", err
+	}
+	if err := temporary.Sync(); err != nil {
+		temporary.Close()
+		os.Remove(temporary_path)
+		return "", err
+	}
+	if err := temporary.Close(); err != nil {
+		os.Remove(temporary_path)
+		return "", err
+	}
+	if err := os.Chmod(temporary_path, 0755); err != nil {
+		os.Remove(temporary_path)
+		return "", err
+	}
+	return temporary_path, nil
+}
+
+func Cleanup_server_update_helpers() {
+	executable, err := Current_server_executable()
+	if err != nil {
+		return
+	}
+	directory := filepath.Dir(executable)
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasPrefix(entry.Name(), ".opennamu-updater-") {
+			_ = os.Remove(filepath.Join(directory, entry.Name()))
+		}
+	}
+}
+
 func Check_auto_server_update() {
+	Check_auto_server_update_with_retry()
+}
+
+func Check_auto_server_update_with_retry() bool {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 
 	if tool.Get_setting_value(db, "auto_update", "", "") == "" {
-		return
+		return false
 	}
 
 	current_version := tool.Get_last_version()["r_ver"]
 	branch := Get_version_branch(db)
-	latest_version := Get_remote_version(branch)
+	latest_version, err := Get_update_release_tag(branch)
+	if err != nil {
+		log.Printf("[UPDATE] automatic update check failed: %v", err)
+		return true
+	}
 	if latest_version == "" || latest_version == current_version {
-		return
+		return false
 	}
 
 	if !Begin_server_action() {
 		log.Printf("[UPDATE] automatic update skipped: another server action is running")
-		return
+		return false
 	}
 
 	if err := Start_server_update(branch); err != nil {
 		Cancel_server_action()
 		log.Printf("[UPDATE] automatic update failed: %v", err)
-		return
+		return true
 	}
 
 	log.Printf("[UPDATE] automatic update: %s -> %s", current_version, latest_version)
 	Schedule_server_exit()
+	return false
 }
 
 func Start_auto_server_update() {
 	go func() {
 		time.Sleep(server_update_check_delay)
-		Check_auto_server_update()
-
-		ticker := time.NewTicker(server_update_check_interval)
-		defer ticker.Stop()
-		for range ticker.C {
-			Check_auto_server_update()
+		for {
+			if Check_auto_server_update_with_retry() {
+				time.Sleep(server_update_retry_interval)
+			} else {
+				time.Sleep(server_update_check_interval)
+			}
 		}
 	}()
 }

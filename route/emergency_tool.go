@@ -312,12 +312,20 @@ func Emergency_update_binary(branch string) error {
 	}
 
 	if runtime.GOOS == "windows" {
-		command := exec.Command(executable, server_update_mode, executable, temporary_path)
+		updater, err := Prepare_server_update_updater(executable)
+		if err != nil {
+			os.Remove(temporary_path)
+			return err
+		}
+		command := exec.Command(updater, server_update_mode, executable, temporary_path)
 		Detach_server_process(command)
 		command.Stdout = os.Stdout
 		command.Stderr = os.Stderr
 		if err := command.Start(); err != nil {
 			os.Remove(temporary_path)
+			if updater != executable {
+				os.Remove(updater)
+			}
 			return err
 		}
 		fmt.Println("Update is scheduled. Close this process to replace the binary.")
