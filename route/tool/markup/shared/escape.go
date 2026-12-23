@@ -123,7 +123,7 @@ func Namumark_html_safe_style(value string) string {
 		}
 		property_value := strings.TrimSpace(parts[1])
 		lower_value := strings.ToLower(property_value)
-		if property_value == "" || strings.ContainsAny(property_value, "\r\n") {
+		if property_value == "" || strings.ContainsAny(property_value, "\r\n\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f") {
 			continue
 		}
 		if Namumark_style_value_unsafe(lower_value, true) {
@@ -277,6 +277,9 @@ func Namumark_escape_value(data string) string {
 }
 
 func Namumark_style_value_unsafe(lower_value string, strict bool) bool {
+	if strings.Contains(lower_value, "\\") {
+		return true
+	}
 	blocked := []string{
 		"expression", "javascript", "vbscript", "binding", "behavior", "@import",
 		"image-set", "cross-fade", "element(", "paint(", "src(",

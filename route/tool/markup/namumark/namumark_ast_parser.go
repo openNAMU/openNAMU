@@ -12,7 +12,9 @@ import (
 )
 
 type namu_inline_parser struct {
-	darkmode string
+	darkmode         string
+	link_scan_budget int
+	link_scan_active bool
 }
 
 var namu_ast_heading_regex = regexp.MustCompile(`^(={1,6})\s*(.*?)\s*(={1,6})\s*$`)
@@ -76,6 +78,15 @@ func (class *namu_ast) Parse_inlines(data string) []namu_inline {
 }
 
 func (parser *namu_inline_parser) Parse(data string) []namu_inline {
+	budget_owner := !parser.link_scan_active
+	if budget_owner {
+		parser.link_scan_active = true
+		parser.link_scan_budget = len(data)*32 + 64*1024
+		defer func() {
+			parser.link_scan_budget = 0
+			parser.link_scan_active = false
+		}()
+	}
 	result := []namu_inline{}
 	text := strings.Builder{}
 	flush := func() {
@@ -250,7 +261,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 				}
 			}
 		}
-		if strings.HasPrefix(rest, "[[") {
+		if parser.link_scan_budget > 0 && strings.HasPrefix(rest, "[[") {
 			if node, length := parser.Parse_link(rest); node != nil {
 				flush()
 				result = append(result, node)
@@ -260,7 +271,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "[*") {
 
-			if end := Namu_footnote_end(rest); end >= 2 && (end == 2 || strings.TrimSpace(rest[2:end]) != "") {
+			if end := Namu_footnote_end_with_budget(rest, &parser.link_scan_budget); end >= 2 && (end == 2 || strings.TrimSpace(rest[2:end]) != "") {
 				flush()
 
 				raw_body := rest[2:end]
@@ -282,7 +293,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "'''") {
 
-			if end := Namu_ast_closing_quote_run(rest[3:], 3); end > 0 {
+			if end := Namu_ast_closing_quote_run_with_budget(rest[3:], 3, &parser.link_scan_budget); end > 0 {
 				flush()
 				inner := rest[3 : 3+end]
 				result = append(result, &namu_emphasis{kind: "bold", inlines: parser.Parse(inner)})
@@ -291,7 +302,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "''") {
-			if end := Namu_ast_closing_italic(rest[2:]); end > 0 {
+			if end := Namu_ast_closing_italic_with_budget(rest[2:], &parser.link_scan_budget); end > 0 {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "italic", inlines: parser.Parse(inner)})
@@ -301,7 +312,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 		}
 		if strings.HasPrefix(rest, "--") {
 
-			if end := Namu_ast_closing_marker(rest[2:], "--"); end > 0 {
+			if end := Namu_ast_closing_marker_with_budget(rest[2:], "--", &parser.link_scan_budget); end > 0 {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.Parse(inner)})
@@ -310,7 +321,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "~~") {
-			if end := Namu_ast_closing_marker(rest[2:], "~~"); end >= 0 {
+			if end := Namu_ast_closing_marker_with_budget(rest[2:], "~~", &parser.link_scan_budget); end >= 0 {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "strike", inlines: parser.Parse(inner)})
@@ -319,7 +330,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "__") {
-			if end := Namu_ast_closing_marker(rest[2:], "__"); end >= 0 {
+			if end := Namu_ast_closing_marker_with_budget(rest[2:], "__", &parser.link_scan_budget); end >= 0 {
 				flush()
 				inner := rest[2 : 2+end]
 				result = append(result, &namu_emphasis{kind: "underline", inlines: parser.Parse(inner)})
@@ -328,7 +339,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 			}
 		}
 		if strings.HasPrefix(rest, "^^^") {
-			if end := Namu_ast_closing_marker(rest[3:], "^^^"); end >= 0 && !strings.HasPrefix(rest[3:], "^") {
+			if end := Namu_ast_closing_marker_with_budget(rest[3:], "^^^", &parser.link_scan_budget); end >= 0 && !strings.HasPrefix(rest[3:], "^") {
 				flush()
 				inner := rest[3 : 3+end]
 				result = append(result, &namu_emphasis{kind: "sup", inlines: parser.Parse(inner)})
@@ -372,7 +383,7 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 				continue
 			}
 		}
-		if data[index] == '[' {
+		if parser.link_scan_budget > 0 && data[index] == '[' {
 			if end := parser.Find_macro_end(rest); end > 0 && Namu_ast_is_macro(rest[:end]) {
 				flush()
 				result = append(result, &namu_inline_macro{source: rest[:end]})
@@ -388,8 +399,18 @@ func (parser *namu_inline_parser) Parse(data string) []namu_inline {
 }
 
 func Namu_middle_end(data string) int {
+	return Namu_middle_end_with_budget(data, nil)
+}
+
+func Namu_middle_end_with_budget(data string, budget *int) int {
 	depth := 0
 	for index := 0; index+2 < len(data)+2; index++ {
+		if budget != nil {
+			if *budget <= 0 {
+				return -1
+			}
+			*budget--
+		}
 		if index+3 <= len(data) && strings.HasPrefix(data[index:], "{{{") {
 			depth++
 			index += 2
@@ -451,10 +472,26 @@ func Namu_literal_line_split(line string, depth int) (string, string, int, bool)
 }
 
 func Namu_footnote_end(data string) int {
-	for index := 2; index < len(data); index++ {
+	return Namu_footnote_end_with_budget(data, nil)
+}
 
+func Namu_footnote_end_with_budget(data string, budget *int) int {
+	spend := func() bool {
+		if budget == nil {
+			return true
+		}
+		if *budget <= 0 {
+			return false
+		}
+		*budget--
+		return true
+	}
+	for index := 2; index < len(data); index++ {
+		if !spend() {
+			return -1
+		}
 		if strings.HasPrefix(data[index:], "[[") {
-			if end := Namu_ast_link_end(data[index:]); end >= 0 {
+			if end := Namu_ast_link_end_with_budget(data[index:], budget); end >= 0 {
 				index += end + 1
 				continue
 			}
@@ -465,6 +502,9 @@ func Namu_footnote_end(data string) int {
 		if data[index] == '[' {
 			depth := 0
 			for ; index < len(data); index++ {
+				if !spend() {
+					return -1
+				}
 				if data[index] == '[' {
 					depth++
 				}
@@ -519,6 +559,10 @@ func (parser *namu_inline_parser) Find_macro_end(data string) int {
 	}
 	depth := 0
 	for index := 0; index < len(data); index++ {
+		if parser.link_scan_budget <= 0 {
+			return 0
+		}
+		parser.link_scan_budget--
 		switch data[index] {
 		case '[':
 			depth++
@@ -533,7 +577,7 @@ func (parser *namu_inline_parser) Find_macro_end(data string) int {
 }
 
 func (parser *namu_inline_parser) Parse_link(data string) (namu_inline, int) {
-	end := Namu_ast_link_end(data)
+	end := Namu_ast_link_end_with_budget(data, &parser.link_scan_budget)
 	if end < 0 {
 		return nil, 0
 	}
@@ -1263,15 +1307,25 @@ func Namu_ast_split_anchor_escaped(target string) (string, string) {
 }
 
 func Namu_ast_closing_italic(data string) int {
+	return Namu_ast_closing_italic_with_budget(data, nil)
+}
+
+func Namu_ast_closing_italic_with_budget(data string, budget *int) int {
 
 	bold_depth := 0
 	for offset := 0; offset+1 < len(data); offset++ {
+		if budget != nil {
+			if *budget <= 0 {
+				return -1
+			}
+			*budget--
+		}
 		if data[offset] == '\\' {
 
 			offset++
 			continue
 		}
-		if skipped, ok := Namu_ast_skip_inline_atom(data, offset); ok {
+		if skipped, ok := Namu_ast_skip_inline_atom_with_budget(data, offset, budget); ok {
 			offset += skipped - 1
 			continue
 		}
@@ -1307,9 +1361,25 @@ func Namu_ast_closing_italic(data string) int {
 }
 
 func Namu_ast_link_end(data string) int {
+	return Namu_ast_link_end_with_budget(data, nil)
+}
+
+func Namu_ast_link_end_with_budget(data string, budget *int) int {
+	spend := func() bool {
+		if budget == nil {
+			return true
+		}
+		if *budget <= 0 {
+			return false
+		}
+		*budget--
+		return true
+	}
 	pipe := -1
 	for index := 2; index+1 < len(data); index++ {
-
+		if !spend() {
+			return -1
+		}
 		if data[index] == '\\' {
 			index++
 			continue
@@ -1328,6 +1398,9 @@ func Namu_ast_link_end(data string) int {
 
 	depth := 1
 	for index := pipe + 1; index+1 < len(data); index++ {
+		if !spend() {
+			return -1
+		}
 		if data[index] == '\\' {
 			index++
 			continue
@@ -1349,6 +1422,9 @@ func Namu_ast_link_end(data string) int {
 
 			nested := 0
 			for ; index < len(data); index++ {
+				if !spend() {
+					return -1
+				}
 				if data[index] == '[' {
 					nested++
 				}
@@ -1743,13 +1819,23 @@ func Namu_inline_multiline_shebang(header string) bool {
 }
 
 func Namu_ast_closing_quote_run(data string, size int) int {
+	return Namu_ast_closing_quote_run_with_budget(data, size, nil)
+}
+
+func Namu_ast_closing_quote_run_with_budget(data string, size int, budget *int) int {
 	closing := strings.Repeat("'", size)
 	for offset := 0; offset+size <= len(data); offset++ {
+		if budget != nil {
+			if *budget <= 0 {
+				return -1
+			}
+			*budget--
+		}
 		if data[offset] == '\\' {
 			offset++
 			continue
 		}
-		if skipped, ok := Namu_ast_skip_inline_atom(data, offset); ok {
+		if skipped, ok := Namu_ast_skip_inline_atom_with_budget(data, offset, budget); ok {
 
 			offset += skipped - 1
 			continue
@@ -1762,18 +1848,25 @@ func Namu_ast_closing_quote_run(data string, size int) int {
 }
 
 func Namu_ast_skip_inline_atom(data string, offset int) (int, bool) {
+	return Namu_ast_skip_inline_atom_with_budget(data, offset, nil)
+}
+
+func Namu_ast_skip_inline_atom_with_budget(data string, offset int, budget *int) (int, bool) {
+	if offset < 0 || offset >= len(data) {
+		return 0, false
+	}
 	rest := data[offset:]
 	switch {
 	case strings.HasPrefix(rest, "[["):
-		if end := Namu_ast_link_end(rest); end >= 0 {
+		if end := Namu_ast_link_end_with_budget(rest, budget); end >= 0 {
 			return end + 1, true
 		}
 	case strings.HasPrefix(rest, "[*"):
-		if end := Namu_footnote_end(rest); end > 2 {
+		if end := Namu_footnote_end_with_budget(rest, budget); end > 2 {
 			return end + 1, true
 		}
 	case strings.HasPrefix(rest, "{{{"):
-		if end := Namu_middle_end(rest[3:]); end >= 0 {
+		if end := Namu_middle_end_with_budget(rest[3:], budget); end >= 0 {
 			return 3 + end + 3, true
 		}
 	}
@@ -1813,7 +1906,17 @@ func Namu_middle_style_header(data string) bool {
 }
 
 func Namu_ast_closing_marker(data string, marker string) int {
+	return Namu_ast_closing_marker_with_budget(data, marker, nil)
+}
+
+func Namu_ast_closing_marker_with_budget(data string, marker string, budget *int) int {
 	for offset := 0; offset+len(marker) <= len(data); offset++ {
+		if budget != nil {
+			if *budget <= 0 {
+				return -1
+			}
+			*budget--
+		}
 		if data[offset] == '\\' {
 			offset++
 			continue
@@ -1821,7 +1924,7 @@ func Namu_ast_closing_marker(data string, marker string) int {
 		if data[offset] == '\n' {
 			return -1
 		}
-		if skipped, ok := Namu_ast_skip_inline_atom(data, offset); ok {
+		if skipped, ok := Namu_ast_skip_inline_atom_with_budget(data, offset, budget); ok {
 			offset += skipped - 1
 			continue
 		}

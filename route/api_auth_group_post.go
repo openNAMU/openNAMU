@@ -17,6 +17,12 @@ func Api_auth_group_post(config tool.Config, name string, values url.Values) *to
 	if name == "" {
 		return tool.Api_error_general("")
 	}
+	if !tool.Check_permission(db, "owner", config.IP) {
+		existing_owner := ""
+		if values.Get("owner") != "" || tool.Query_row_DB(db, "select acl from alist where name = ? and acl = 'owner' limit 1", []any{&existing_owner}, name) {
+			return tool.Api_error_require_auth("")
+		}
+	}
 
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(tool.DB_change("delete from alist where name = ?"), name); err != nil {

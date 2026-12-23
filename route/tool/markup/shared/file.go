@@ -76,7 +76,7 @@ func Namumark_file_options(raw string, default_alt string) (string, string, stri
 			}
 		}
 	}
-	return alt, style, theme
+	return alt, Namumark_html_safe_style(style), theme
 }
 
 type Namumark_file_render_options struct {
@@ -248,5 +248,5 @@ func Namumark_file_options_parse(raw string, default_alt string) (string, string
 			}
 		}
 	}
-	return alt, style, theme
+	return alt, Namumark_html_safe_style(style), theme
 }

@@ -10,6 +10,10 @@ import (
 
 var namumark_parameter_regex = regexp.MustCompile(`@([ㄱ-ㅣ가-힣a-zA-Z0-9_]+)(?:=([^@\n]+))?@`)
 
+const namumark_parameter_expansion_floor = 256 * 1024
+const namumark_parameter_expansion_ratio = 4
+const namumark_parameter_expansion_ceiling = 16 * 1024 * 1024
+
 func Namumark_render_parameter_value(value any) string {
 	if value == nil {
 		return ""
@@ -32,13 +36,26 @@ func Namumark_render_parameter_data(data string, parameter map[string]any) strin
 	if len(real_parameters) == 0 {
 		return data
 	}
+	max_added := len(data)*namumark_parameter_expansion_ratio + namumark_parameter_expansion_floor
+	if max_added > namumark_parameter_expansion_ceiling {
+		max_added = namumark_parameter_expansion_ceiling
+	}
+	remaining_added := max_added
 	return namumark_parameter_regex.ReplaceAllStringFunc(data, func(value string) string {
 		match := namumark_parameter_regex.FindStringSubmatch(value)
 		parameter_value, ok := real_parameters[match[1]]
 		if !ok {
 			return match[2]
 		}
-		return Namumark_render_parameter_value(parameter_value)
+		replacement := Namumark_render_parameter_value(parameter_value)
+		if len(replacement) > len(value) {
+			added := len(replacement) - len(value)
+			if added > remaining_added {
+				return value
+			}
+			remaining_added -= added
+		}
+		return replacement
 	})
 }
 
