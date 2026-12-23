@@ -45,7 +45,23 @@ func Namu_ast_category_heading_tail(blocks []namu_node) bool {
 
 const namu_ast_page_name_key = "__opennamu_page_name"
 
+var namu_ast_internal_marker_remover = strings.NewReplacer(
+	"\x00", "",
+	"\x01", "",
+	"\x02", "",
+	"\x03", "",
+	"\x04", "",
+	"\x06", "",
+	"\x07", "",
+)
+
+func Namu_ast_remove_internal_markers(data string) string {
+	return namu_ast_internal_marker_remover.Replace(data)
+}
+
 func Namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_type string, parameter map[string]any, requester string, depth int, counts map[string]int, seed string) string {
+	data = Namu_ast_remove_internal_markers(data)
+	seed = Namu_ast_remove_internal_markers(seed)
 	limited_render := render_type == "thread" || render_type == "bbs"
 	category_trailing := false
 	category_trailing_newline := false
@@ -368,7 +384,7 @@ func Namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 			if item == "" {
 				continue
 			}
-			item = tool.HTML_unescape(item)
+			item = Namu_ast_remove_internal_markers(tool.HTML_unescape(item))
 			parts := strings.SplitN(item, "=", 2)
 			if len(parts) == 1 {
 				include_name = item
@@ -437,6 +453,7 @@ func Namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 
 		if child_markup := tool.Normalize_document_markup(tool.Get_document_markup(db, actual, "document")); child_markup != "namumark" && child_markup != "namumark_beta" && Namumark_include_render_hook != nil {
 			if html, ok := Namumark_include_render_hook(db, doc_name, requester, actual, child_parameter, depth+1, counts); ok {
+				html = Namu_ast_remove_internal_markers(html)
 				region := strings.ReplaceAll(html, "\n", "\x04")
 				return "\x02" + region + "\x03"
 			}
