@@ -233,6 +233,37 @@ IP 주소/CIDR 네트워크이며, 직접 연결 대시(접속 원)가 여기 �
 
 설정을 변경한 뒤 오픈나무를 재시작하십시오.
 
+## 하위 경로 배포
+
+기본값은 루트(`/`) 배포이며 기존 동작과 호환됩니다. `/wiki` 같은 하위 경로에 배포하려면 서버 시작 시 환경변수 `NAMU_BASE_PATH`를 설정합니다.
+
+```bash
+NAMU_BASE_PATH=/wiki ./main.amd64.bin
+```
+
+- 값은 `/`로 시작하는 ASCII 경로여야 합니다. 허용 문자는 영문 대소문자, 숫자, `/`, `-`, `_`, `.`, `~`이며 `%`, 공백, 비ASCII 문자, `//`, `.` 또는 `..` 경로 조각은 거부됩니다. 끝의 `/`는 정규화 과정에서 제거됩니다.
+- 잘못된 값이면 서버가 시작되지 않습니다. 값을 변경한 뒤에는 서버를 재시작하세요.
+- `NAMU_BASE_PATH`가 설정되지 않았거나 비어 있으면 기존 루트 URL과 동작이 그대로 유지됩니다.
+- 모든 요청은 `NAMU_BASE_PATH` prefix를 포함해야 합니다. 예를 들어 `/wiki`는 `/wiki/`로 영구 리다이렉트됩니다.
+- Docker에서는 `docker run`에 `-e NAMU_BASE_PATH=/wiki`를 전달합니다.
+- 역방향 프록시는 prefix를 제거하지 말고 그대로 전달해야 합니다. 예를 들어 nginx에서는 `location /wiki/ { proxy_pass http://127.0.0.1:3000; ... }`를 사용하며, `proxy_pass` 끝에 `/`를 붙이면 prefix가 제거되므로 주의하세요.
+- OAuth를 사용하는 경우 각 provider의 리다이렉트 URI에 하위 경로를 포함해 등록하세요. 예: `https://example.com/wiki/login/github/callback`
+- RSS, sitemap, robots.txt, IndexNow의 절대 URL에는 base path가 자동으로 포함됩니다. 도메인 설정에는 스킴과 호스트까지만 입력하세요.
+
+### 커스텀 스킨
+
+기본 제공 스킨(Ringo, main_css)은 하위 경로를 지원합니다. 커스텀 스킨에서는 다음을 사용할 수 있습니다.
+
+- `{{ base_path }}`: 템플릿 변수 (예: `/wiki`)
+- `{{ "/w/Document"|url_for }}`: 루트 기준 경로에 base path를 붙이는 Pongo2 filter
+- `window.OpenNAMUBasePath`, `window.opennamu_url("/api/...")`: base path가 설정된 경우 HTML `<head>`에 자동 주입되는 JS 전역/헬퍼
+- 정적 HTML의 `href`, `src`, `action`, `formaction`, `srcset`, `<object data>` 등 루트 기준 속성은 `Get_template`에서 자동으로 prefix됩니다.
+
+주의할 점:
+- 커스텀 CSS 파일의 `url(/...)`, 인라인 `<style>` 또는 `style` 속성의 `url(/...)`는 자동 변환되지 않으므로 `../` 같은 상대 경로를 사용하세요.
+- 커스텀 JavaScript의 `fetch("/...")`, `location.href="/..."`, `location.pathname` 비교 등은 자동 변환되지 않으므로 `window.opennamu_url()` 또는 `window.OpenNAMUBasePath`를 사용하세요.
+- 외부 URL, `//host`, `#anchor`, 이미 base path가 붙은 URL은 변환하지 않습니다.
+
 ## 기여
 
 오픈나무에는 확인되지 않은 버그가 존재할 수 있습니다. 이를 보고해주시면 오픈나무의 발전을 도울 수 있습니다. [여기](https://github.com/openNAMU/openNAMU/issues/new)를 눌러 버그를 보고해주세요.

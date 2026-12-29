@@ -152,7 +152,7 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 		provider_name := lang("oauth_provider_" + provider)
 		data.WriteString(`<h2>` + provider_name + ` ` + lang("oauth") + `</h2>`)
 		data.WriteString(`<a href="` + oauth_docs[provider] + `">(` + provider_name + `)</a>` + Main_hr())
-		data.WriteString(`<p>` + lang("oauth_help") + ` (/login/` + provider + `/callback)</p>` + Main_hr())
+		data.WriteString(`<p>` + lang("oauth_help") + ` (` + tool.Url_with_base_path(`/login/`+provider+`/callback`) + `)</p>` + Main_hr())
 		data.WriteString(`<label for="` + prefix + `client_id">` + lang("oauth_client_id") + `</label>` + Main_hr())
 		data.WriteString(Setting_input(prefix+"client_id", values[prefix+"client_id"], "text") + Main_hr())
 		data.WriteString(`<label for="` + prefix + `client_secret">` + lang("oauth_client_secret") + `</label>` + Main_hr())

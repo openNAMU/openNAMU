@@ -48,6 +48,16 @@ func (handler *base_path_handler) ServeHTTP(writer http.ResponseWriter, request 
 	if stripped_path == "" {
 		stripped_path = "/"
 	}
+	if strings.Contains(stripped_path, "\\") || strings.Contains(stripped_path, "//") {
+		http.NotFound(writer, request)
+		return
+	}
+	for _, segment := range strings.Split(stripped_path, "/") {
+		if segment == ".." {
+			http.NotFound(writer, request)
+			return
+		}
+	}
 
 	next_request := new(http.Request)
 	*next_request = *request

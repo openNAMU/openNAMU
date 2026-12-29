@@ -235,6 +235,37 @@ always used. The catch-all `0.0.0.0/0` / `::/0` is rejected.
 
 Restart openNAMU after changing the setting.
 
+## Subpath deployment
+
+The default is root deployment (`/`), which remains compatible with existing behavior. To deploy under a subpath such as `/wiki`, set the `NAMU_BASE_PATH` environment variable when starting the server.
+
+```bash
+NAMU_BASE_PATH=/wiki ./main.amd64.bin
+```
+
+- The value must start with `/` and contain only ASCII letters, digits, `/`, `-`, `_`, `.`, and `~`. `%`, spaces, non-ASCII characters, `//`, and `.` or `..` path segments are rejected. A trailing `/` is removed during normalization.
+- An invalid value prevents the server from starting. Restart the server after changing the value.
+- When `NAMU_BASE_PATH` is unset or empty, existing root URLs and behavior are unchanged.
+- Every request must include the `NAMU_BASE_PATH` prefix. For example, `/wiki` redirects permanently to `/wiki/`.
+- For Docker, pass `-e NAMU_BASE_PATH=/wiki` to `docker run`.
+- The reverse proxy must forward the prefix unchanged. For example, with nginx use `location /wiki/ { proxy_pass http://127.0.0.1:3000; ... }`; do not add a trailing `/` to `proxy_pass` because that strips the prefix.
+- When using OAuth, register each provider's redirect URI with the subpath, for example `https://example.com/wiki/login/github/callback`.
+- Absolute URLs in RSS, sitemap, robots.txt, and IndexNow include the base path automatically. Set the domain setting to the scheme and host only.
+
+### Custom skins
+
+The built-in Ringo and main_css skins support subpath deployment. Custom skins can use:
+
+- `{{ base_path }}`: template variable (for example, `/wiki`)
+- `{{ "/w/Document"|url_for }}`: Pongo2 filter that prefixes a root-relative path with the base path
+- `window.OpenNAMUBasePath` and `window.opennamu_url("/api/...")`: JS globals/helper injected into HTML `<head>` when a base path is configured
+- Root-relative static HTML attributes such as `href`, `src`, `action`, `formaction`, `srcset`, and `<object data>` are prefixed automatically by `Get_template`.
+
+Notes:
+- `url(/...)` inside custom CSS files, inline `<style>`, or `style` attributes is not rewritten automatically; use relative URLs such as `../...`.
+- Root-relative URLs in custom JavaScript (`fetch("/...")`, `location.href="/..."`, `location.pathname` comparisons) are not rewritten automatically; use `window.opennamu_url()` or `window.OpenNAMUBasePath`.
+- External URLs, `//host`, `#anchor`, and URLs that already include the base path are left unchanged.
+
 ## Contribute
 
 openNAMU may contain untested bugs. Reporting them helps improve the project. [Create an Issue](https://github.com/openNAMU/openNAMU/issues/new).
