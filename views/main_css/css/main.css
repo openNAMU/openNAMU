@@ -474,7 +474,7 @@
 }
 
 .opennamu_main .opennamu_svg_tool {
-    background-image: url(/views/main_css/file/icon/tool.svg);
+    background-image: url(../file/icon/tool.svg);
 }
 
 .opennamu_main .opennamu_bbs_w_post_tab {

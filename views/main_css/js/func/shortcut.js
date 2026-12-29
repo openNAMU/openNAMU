@@ -2,6 +2,31 @@
 
 let shortcut_key_list = {};
 
+function shortcut_url(data) {
+    if(typeof window.opennamu_url === 'function') {
+        return window.opennamu_url(data);
+    }
+
+    return data;
+}
+
+function shortcut_get_pathname() {
+    let pathname = window.location.pathname;
+    let base_path = '';
+    if(typeof window.OpenNAMUBasePath === 'string' && window.OpenNAMUBasePath !== '' && window.OpenNAMUBasePath !== '/') {
+        base_path = window.OpenNAMUBasePath;
+    }
+
+    if(base_path !== '' && (pathname === base_path || pathname.indexOf(base_path + '/') === 0)) {
+        pathname = pathname.substring(base_path.length);
+        if(pathname === '') {
+            pathname = '/';
+        }
+    }
+
+    return pathname;
+}
+
 window.addEventListener("keyup", e => {
     delete shortcut_key_list[e.code];
 });
@@ -31,24 +56,25 @@ window.addEventListener("keydown", e => {
         let doc_shortcut = /^\/(w|w_from|history|edit|acl|xref)\//i;
 
         if(shortcut_key_list['KeyF'] === 1) {
-            window.location.href = '/';
+            window.location.href = shortcut_url('/');
         } else if(shortcut_key_list['KeyC'] === 1) {
-            window.location.href = '/recent_change';
+            window.location.href = shortcut_url('/recent_change');
         } else if(shortcut_key_list['KeyD'] === 1) {
-            window.location.href = '/bbs/in/-1';
+            window.location.href = shortcut_url('/bbs/in/-1');
         } else if(shortcut_key_list['KeyA'] === 1) {
-            window.location.href = '/random';
+            window.location.href = shortcut_url('/random');
         }
 
-        if(window.location.pathname.match(doc_shortcut)) {
-            let doc_href = window.location.pathname.replace(doc_shortcut, '');
+        let current_pathname = shortcut_get_pathname();
+        if(current_pathname.match(doc_shortcut)) {
+            let doc_href = current_pathname.replace(doc_shortcut, '');
             
             if(shortcut_key_list['KeyW'] === 1) {
-                window.location.pathname = '/w/' + doc_href;
+                window.location.pathname = shortcut_url('/w/' + doc_href);
             } else if(shortcut_key_list['KeyE'] === 1) {
-                window.location.pathname = '/edit/' + doc_href;
+                window.location.pathname = shortcut_url('/edit/' + doc_href);
             } else if(shortcut_key_list['KeyH'] === 1) {
-                window.location.pathname = '/history/' + doc_href;
+                window.location.pathname = shortcut_url('/history/' + doc_href);
             }
         }
     }

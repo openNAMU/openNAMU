@@ -1,6 +1,14 @@
 
 "use strict";
 
+function editor_url(data) {
+    if(typeof window.opennamu_url === 'function') {
+        return window.opennamu_url(data);
+    }
+
+    return data;
+}
+
 const opennamu_monaco_worker_base = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.56.0/esm/vs';
 const opennamu_monaco_codicon_font = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.56.0/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf';
 
@@ -114,7 +122,7 @@ function pasteListener(e) {
         let lang_data = new FormData();
         lang_data.append('data', 'file_name empty save error');
 
-        fetch('/api/v2/lang', {
+        fetch(editor_url('/api/v2/lang'), {
             method : 'POST',
             body : lang_data,
         }).then(function(res) {
@@ -133,7 +141,7 @@ function pasteListener(e) {
             const customFile = new File([file], file_name, { type: file.type });
             formData.append("f_data[]", customFile);
 
-            fetch("/upload", {
+            fetch(editor_url("/upload"), {
                 method : "POST",
                 body : formData,
             }).then((res) => {
@@ -384,7 +392,7 @@ function opennamu_do_editor_preview() {
         option: '',
     });
 
-    fetch('/api/render', {
+    fetch(editor_url('/api/render'), {
         method: 'POST',
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -436,7 +444,7 @@ function opennamu_do_user_editor_insert() {
         let form_data = new FormData();
         form_data.append('data', data);
 
-        fetch('/api/v2/user/setting/editor', {
+        fetch(editor_url('/api/v2/user/setting/editor'), {
             method : 'POST',
             body : form_data,
         }).then(function() {
@@ -451,7 +459,7 @@ function opennamu_do_user_editor_delete() {
         let form_data = new FormData();
         form_data.append('data', data);
 
-        fetch('/api/v2/user/setting/editor', {
+        fetch(editor_url('/api/v2/user/setting/editor'), {
             method : 'DELETE',
             body : form_data,
         }).then(function() {
@@ -461,7 +469,7 @@ function opennamu_do_user_editor_delete() {
 }
 
 function opennnamu_do_user_editor() {
-    fetch('/api/v2/user/setting/editor').then(function(res) {
+    fetch(editor_url('/api/v2/user/setting/editor')).then(function(res) {
         return res.json();
     }).then(function(data) {
         if(data["response"] === "ok") {
