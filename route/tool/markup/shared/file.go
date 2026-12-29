@@ -168,7 +168,7 @@ func Namumark_file_html(options Namumark_file_render_options) string {
 		file_target = actual
 	}
 	if !exists {
-		return `<a class="opennamu_not_exist_link" title="` + Namumark_html_escape(alt) + `" href="/upload/` + Namumark_url_parser(base_name) + `">(` + Namumark_html_escape(alt) + `)</a>`
+		return `<a class="opennamu_not_exist_link" title="` + Namumark_html_escape(alt) + `" href="` + Namumark_html_escape(tool.Url_with_base_path("/upload/"+Namumark_url_parser(base_name))) + `">(` + Namumark_html_escape(alt) + `)</a>`
 	}
 	if !Namumark_file_theme_visible(theme, options.Darkmode) {
 		return ""
@@ -177,8 +177,8 @@ func Namumark_file_html(options Namumark_file_render_options) string {
 	storage_name := tool.File_name_to_dir(base_name, extension)
 	rev := "1"
 	tool.Query_row_DB(options.Db, "select id from history where title = ? order by date desc limit 1", []any{&rev}, file_target)
-	image_url := "/image/" + Namumark_url_parser(storage_name) + ".cache_v" + Namumark_url_parser(rev)
-	file_url := "/w/file:" + Namumark_url_parser(file_name)
+	image_url := tool.Url_with_base_path("/image/" + Namumark_url_parser(storage_name) + ".cache_v" + Namumark_url_parser(rev))
+	file_url := tool.Url_with_base_path("/w/file:" + Namumark_url_parser(file_name))
 	if tool.Is_audio_extension(extension) {
 		return `<audio controls title="` + Namumark_html_escape(alt) + `" style="` + Namumark_html_escape(style) + `" src="` + Namumark_html_escape(image_url) + `"></audio>`
 	}

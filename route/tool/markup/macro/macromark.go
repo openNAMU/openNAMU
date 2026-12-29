@@ -319,7 +319,7 @@ func (class *macromark) Resolve_pending_headings() {
 		heading_id_text = strings.ReplaceAll(heading_id_text, "\\", shared.Macromark_literal_backslash)
 		heading_edit := ""
 		if class.Is_view() {
-			heading_edit = `<a href="/edit/` + tool.Url_parser(class.data["doc_name"]) + `">✎</a>`
+			heading_edit = `<a href="` + tool.Url_with_base_path("/edit/"+tool.Url_parser(class.data["doc_name"])) + `">✎</a>`
 		}
 		macro_name := "h" + strconv.Itoa(level)
 		previous_close := ""
@@ -484,7 +484,7 @@ var markdown_image_html = func(class *macromark, macro_name string, macro_data s
 		return
 	}
 
-	source = Macromark_safe_url(tool.HTML_unescape(source))
+	source = tool.Url_with_base_path(Macromark_safe_url(tool.HTML_unescape(source)))
 	title_attr := Macromark_html_title_attribute(title)
 
 	temp_name := class.Func_temp_save(
@@ -503,7 +503,7 @@ func Macromark_html_title_attribute(title string) string {
 
 func Macromark_render_direct_link_with_title(class *macromark, target string, label string, title string, m_string string) {
 	temp_name := class.Func_temp_save(
-		"<a href=\""+tool.HTML_escape(target)+"\""+Macromark_html_title_attribute(title)+">"+label+"</a>",
+		"<a href=\""+tool.HTML_escape(tool.Url_with_base_path(target))+"\""+Macromark_html_title_attribute(title)+">"+label+"</a>",
 		m_string,
 	)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
@@ -1882,7 +1882,7 @@ func Macromark_render_a(class *macromark, macro_data string, m_string string) {
 	if title_attribute := arguments.attributes["title"]; title_attribute != "" {
 		link_title = tool.HTML_unescape(title_attribute)
 	}
-	link_html := `<a class="` + exist_class + " " + same_class + `" title="` + shared.Namumark_html_escape(link_title) + `" href="/w/` + shared.Namumark_html_escape(shared.Namumark_url_parser(normalized_target)+hash) + `">` + Macromark_link_label_html(label) + `</a>`
+	link_html := `<a class="` + exist_class + " " + same_class + `" title="` + shared.Namumark_html_escape(link_title) + `" href="` + shared.Namumark_html_escape(tool.Url_with_base_path("/w/"+shared.Namumark_url_parser(normalized_target)+hash)) + `">` + Macromark_link_label_html(label) + `</a>`
 	temp_name := class.Func_temp_save(link_html, m_string)
 	class.render_data = strings.Replace(class.render_data, m_string, temp_name, 1)
 }

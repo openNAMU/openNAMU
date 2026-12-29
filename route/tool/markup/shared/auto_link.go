@@ -371,7 +371,7 @@ func (state *Auto_link_state) Segment(data string) string {
 		}
 
 		builder.WriteString(string(runes[index:match.start]))
-		builder.WriteString(`<a class="opennamu_auto_link" href="/w/` + Namumark_url_parser(title) + `" title="` + Namumark_html_escape(title) + `">` + string(runes[match.start:match.end]) + `</a>`)
+		builder.WriteString(`<a class="opennamu_auto_link" href="` + tool.Url_with_base_path("/w/"+Namumark_url_parser(title)) + `" title="` + Namumark_html_escape(title) + `">` + string(runes[match.start:match.end]) + `</a>`)
 
 		state.seen[title] = true
 		state.count++

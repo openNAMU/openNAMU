@@ -223,7 +223,7 @@ func Namu_ast_translate_inner(db *sql.DB, doc_name string, data string, render_t
 			}
 			label := shared.Namumark_html_escape(category.name)
 			category_url := "category:" + shared.Namumark_url_parser(category.name)
-			source += `<a` + class_name + ` title="` + label + `" href="/w/` + shared.Namumark_html_escape(category_url) + `">` + label + `</a>`
+			source += `<a` + class_name + ` title="` + label + `" href="` + shared.Namumark_html_escape(tool.Url_with_base_path("/w/"+category_url)) + `">` + label + `</a>`
 		}
 		source += "</div>" + shared.Macromark_late_block_end
 

@@ -74,7 +74,7 @@ func Namumark_outer_link_data(db *sql.DB, target string, label string) (string, 
 	if strings.Contains(label, `"`+icon+`"`) {
 		return "", "opennamu_link_inter", true
 	}
-	return `<img src="` + Namumark_html_escape(icon) + `">`, "opennamu_link_inter", true
+	return `<img src="` + Namumark_html_escape(tool.Url_with_base_path(icon)) + `">`, "opennamu_link_inter", true
 }
 
 func Namumark_interwiki_link(db *sql.DB, name string, page string, anchor string) (string, bool) {
@@ -93,7 +93,7 @@ func Namumark_interwiki_link(db *sql.DB, name string, page string, anchor string
 	if inter_sub_mode == "under_bar" {
 		link = strings.ReplaceAll(link, "%20", "_")
 	}
-	return link, true
+	return tool.Url_with_base_path(link), true
 }
 
 func Macromark_simple_link_html(href string, label string, class_name string) string {
@@ -101,11 +101,11 @@ func Macromark_simple_link_html(href string, label string, class_name string) st
 	if class_name != "" {
 		class_attribute = ` class="` + Namumark_html_escape(class_name) + `"`
 	}
-	return `<a` + class_attribute + ` href="` + Namumark_html_escape(href) + `">` + Namumark_escape_value(label) + `</a>`
+	return `<a` + class_attribute + ` href="` + Namumark_html_escape(tool.Url_with_base_path(href)) + `">` + Namumark_escape_value(label) + `</a>`
 }
 
 func Macromark_icon_image_html(icon string) string {
-	return `<img src="` + Namumark_html_escape(icon) + `">`
+	return `<img src="` + Namumark_html_escape(tool.Url_with_base_path(icon)) + `">`
 }
 
 func Macromark_footnote_reference_html(mode string, title string, label string, ref_id string, footnote_id string) string {

@@ -614,7 +614,7 @@ func (node *namu_link) Namu_inline_source(class *namu_ast) string {
 	if target == page_name {
 		same_class = "opennamu_same_link"
 	}
-	href := "/w/" + shared.Namumark_url_parser(target) + node.anchor
+	href := tool.Url_with_base_path("/w/" + shared.Namumark_url_parser(target) + node.anchor)
 	return `<a class="` + exist_class + " " + same_class + `" title="` + shared.Namumark_html_escape(target+node.anchor) + `" href="` + shared.Namumark_html_escape(href) + `">` + label + `</a>`
 }
 
