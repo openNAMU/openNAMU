@@ -1107,6 +1107,15 @@ func Init_altcha_secret_key(db *sql.DB) {
 	log.Printf("[CAPTCHA] ALTCHA secret key was empty; generated a new key")
 }
 
+func Init_update_branch(db *sql.DB) {
+	branch := ""
+	if Query_row_DB(db, `select data from other where name = 'update' limit 1`, []any{&branch}) {
+		Exec_DB(db, `update other set data = 'beta' where name = 'update'`)
+		return
+	}
+	Exec_DB(db, `insert into other (name, data, coverage) values ('update', 'beta', '')`)
+}
+
 func Always_init(db *sql.DB, version string) {
 
 	if err := DB_transaction(db, func(tx *sql.Tx) error {
@@ -1216,6 +1225,7 @@ func Always_init(db *sql.DB, version string) {
 		}
 	}
 	Init_rankup_conditions(db)
+	Init_update_branch(db)
 	Init_bbs_comment_count(db)
 	Init_dedupe_duplicate_rows(db)
 	Init_bbs_last_activity(db)

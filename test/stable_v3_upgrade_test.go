@@ -160,6 +160,11 @@ func Test_stable_v3_db_direct_upgrade(t *testing.T) {
 		t.Fatalf("updated DB version = %q, want %q", current_version, tool.Get_last_version()["c_ver"])
 	}
 
+	update_branch := ""
+	if err := db.QueryRow("select data from other where name = 'update'").Scan(&update_branch); err != nil || update_branch != "beta" {
+		t.Fatalf("migrated update branch = %q err %v, want beta", update_branch, err)
+	}
+
 	if got := tool.Get_file_storage_type(db); got != "local" {
 		t.Fatalf("existing legacy install file storage = %q, want local", got)
 	}

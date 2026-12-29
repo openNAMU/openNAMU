@@ -94,8 +94,7 @@ apk add --no-cache gcompat libgcc
 
 아래 명령을 터미널(명령 프롬프트)에 입력하여 본 리포지토리를 클론할 수 있습니다.
 
-- 일반: `git clone -b stable https://github.com/openNAMU/openNAMU.git`
-- 베타: `git clone -b beta https://github.com/openNAMU/openNAMU.git`
+- 정규: `git clone -b beta https://github.com/openNAMU/openNAMU.git`
 
 ### 빌드 및 테스트
 
@@ -195,7 +194,7 @@ Turso 엔진(로컬 파일)을 사용하려면 `db_type`을 `turso`로 지정합
 
 ## 현재 상태
 
-오픈나무는 현재 beta 단계입니다.
+오픈나무는 `beta` 채널을 정규 릴리스 채널로 사용합니다. 기존 `stable` 채널은 `beta` 채널로 통합되었습니다.
 
 - Go 단일 서버로 실행합니다.
 - SQLite, MySQL, Turso(임베디드)를 지원합니다.

@@ -28,7 +28,7 @@ Download the binary for your operating system and architecture from the [Release
 
 ### Docker Hub
 
-The image publishes `linux/amd64` and `linux/arm64` builds. The `latest` tag follows stable releases; use a version tag to pin a release.
+The image publishes `linux/amd64` and `linux/arm64` builds. The `latest` tag follows regular releases; use a version tag to pin a release.
 
 ```sh
 docker run -d --name opennamu --restart unless-stopped \
@@ -104,8 +104,7 @@ Use this section when modifying the source code or building the project yourself
 
 You can clone this repository by entering the following command at the terminal or command prompt:
 
-- Stable: `git clone -b stable https://github.com/openNAMU/openNAMU.git`
-- Beta: `git clone -b beta https://github.com/openNAMU/openNAMU.git`
+- Regular: `git clone -b beta https://github.com/openNAMU/openNAMU.git`
 
 ### Build and test
 
@@ -193,7 +192,7 @@ Uploaded files can be stored in the `database` or on `local disk`, selected in t
 
 ## Current status
 
-openNAMU is currently in beta.
+openNAMU uses the `beta` channel as its regular release channel. The previous `stable` channel has been merged into `beta`.
 
 - Runs as a single Go server.
 - Supports SQLite, MySQL, and Turso (embedded).

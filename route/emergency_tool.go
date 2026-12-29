@@ -40,7 +40,7 @@ func Emergency_print_menu() {
 	fmt.Println("23. Delete body bottom")
 	fmt.Println("24. SQLite to MySQL")
 	fmt.Println("25. Recalc exist data_set")
-	fmt.Println("26. Change update branch")
+	fmt.Println("26. Reset update branch to beta")
 	fmt.Println("27. Change golang port")
 	fmt.Println("28. Initialize default auth groups")
 	fmt.Println("29. Migrate topics to BBS")
@@ -282,7 +282,8 @@ func Emergency_init_auth_groups(db *sql.DB) error {
 }
 
 func Emergency_update_binary(branch string) error {
-	if branch != "stable" && branch != "beta" {
+	normalized_branch, ok := Server_update_branch_normalize(branch)
+	if !ok {
 		return fmt.Errorf("unsupported update branch: %s", branch)
 	}
 
@@ -291,7 +292,7 @@ func Emergency_update_binary(branch string) error {
 		return err
 	}
 
-	binary_url, err := Get_server_update_url(branch)
+	binary_url, err := Get_server_update_url(normalized_branch)
 	if err != nil {
 		return err
 	}
@@ -389,9 +390,9 @@ func Run_emergency_tool(arguments []string) int {
 		return 0
 	}
 	if choice == "19" {
-		branch := Emergency_input(reader, "Branch (stable/beta) : ")
+		branch := Emergency_input(reader, "Branch (beta) : ")
 		if branch == "" {
-			branch = "stable"
+			branch = "beta"
 		}
 		if err := Emergency_update_binary(branch); err != nil {
 			fmt.Fprintln(os.Stderr, "Emergency tool failed:", err)
@@ -536,11 +537,12 @@ func Run_emergency_tool(arguments []string) int {
 	case "25":
 		err = Emergency_recalc_data_set(db)
 	case "26":
-		branch := Emergency_input(reader, "Insert branch name (beta) [stable, beta] : ")
-		if branch != "stable" && branch != "beta" {
-			branch = "beta"
+		branch := Emergency_input(reader, "Insert branch name (beta) : ")
+		normalized_branch, ok := Server_update_branch_normalize(branch)
+		if !ok {
+			normalized_branch = "beta"
 		}
-		err = Emergency_set_other(db, "update", branch)
+		err = Emergency_set_other(db, "update", normalized_branch)
 	case "27":
 		port := Emergency_input(reader, "Port : ")
 		port_num, port_err := strconv.Atoi(port)

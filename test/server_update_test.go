@@ -56,63 +56,67 @@ func Test_server_update_branch_resolution(t *testing.T) {
 	const raw_prefix = "https://raw.githubusercontent.com/openNAMU/openNAMU/refs/heads/"
 	const download_prefix = "https://github.com/openNAMU/openNAMU/releases/download/"
 
+	stable_requested := false
 	restore := Server_update_test_mock(map[string]func(*http.Request) (*http.Response, error){
 		raw_prefix + "stable/version.json": func(request *http.Request) (*http.Response, error) {
-			return Server_update_test_response(request, http.StatusOK, `{"r_ver":"v3.6.0-v20","c_ver":"20250501","bin_link":"https://github.com/openNAMU/GopenNAMU/releases/download/v2025-04-28-v1/"}`), nil
+			stable_requested = true
+			return Server_update_test_response(request, http.StatusOK, `{"r_ver":"v3.6.0-v20","bin_link":"https://legacy.invalid/"}`), nil
 		},
 		raw_prefix + "beta/version.json": func(request *http.Request) (*http.Response, error) {
-			return Server_update_test_response(request, http.StatusOK, `{"r_ver":"v4.24.1.0","c_ver":"20261221"}`), nil
+			return Server_update_test_response(request, http.StatusOK, `{"r_ver":"v4.25.0.0","c_ver":"20261221","bin_link":"https://legacy.invalid/","beta":{"r_ver":"v4.27.0.0"}}`), nil
 		},
 	})
 	defer restore()
 
-	if got := route.Get_remote_version("stable"); got != "v4.24.1.0" {
-		t.Fatalf("legacy stable fallback version = %q, want beta version", got)
+	for _, branch := range []string{"beta", "stable"} {
+		if got := route.Get_remote_version(branch); got != "v4.25.0.0" {
+			t.Fatalf("%s remote version = %q, want v4.25.0.0", branch, got)
+		}
+		update_url, err := route.Get_server_update_url(branch)
+		if err != nil {
+			t.Fatalf("%s update url: %v", branch, err)
+		}
+		want_url := download_prefix + "v4.25.0.0/" + binary_name
+		if update_url != want_url {
+			t.Fatalf("%s update url = %q, want %q", branch, update_url, want_url)
+		}
 	}
-	stable_url, err := route.Get_server_update_url("stable")
-	if err != nil {
-		t.Fatalf("legacy stable fallback url: %v", err)
+	if stable_requested {
+		t.Fatal("stable branch version.json must not be requested")
 	}
-	want_url := download_prefix + "v4.24.1.0/" + binary_name
-	if stable_url != want_url {
-		t.Fatalf("legacy stable fallback url = %q, want %q", stable_url, want_url)
+	if got := route.Get_remote_version("dev"); got != "" {
+		t.Fatalf("unsupported branch remote version = %q, want empty", got)
+	}
+	if _, err := route.Get_update_release_tag("dev"); err == nil {
+		t.Fatal("unsupported branch must fail")
+	}
+}
+
+func Test_server_update_version_branch_is_beta(t *testing.T) {
+	db := Setup_raw_test_db(t)
+	defer tool.DB_close(db)
+
+	for _, value := range []string{"", "stable", "beta", "unexpected"} {
+		if _, err := db.Exec("delete from other where name = 'update'"); err != nil {
+			t.Fatalf("clear update setting: %v", err)
+		}
+		if value != "" {
+			if _, err := db.Exec("insert into other (name, data, coverage) values ('update', ?, '')", value); err != nil {
+				t.Fatalf("seed update setting %q: %v", value, err)
+			}
+		}
+		if got := route.Get_version_branch(db); got != "beta" {
+			t.Fatalf("update setting %q resolved branch = %q, want beta", value, got)
+		}
 	}
 
-	restore_modern := Server_update_test_mock(map[string]func(*http.Request) (*http.Response, error){
-		raw_prefix + "stable/version.json": func(request *http.Request) (*http.Response, error) {
-			return Server_update_test_response(request, http.StatusOK, `{"r_ver":"v4.25.0.0","c_ver":"20261221"}`), nil
-		},
-		raw_prefix + "beta/version.json": func(request *http.Request) (*http.Response, error) {
-			return Server_update_test_response(request, http.StatusOK, `{"r_ver":"v4.24.1.0","c_ver":"20261221"}`), nil
-		},
-	})
-	if got := route.Get_remote_version("stable"); got != "v4.25.0.0" {
-		t.Fatalf("modern stable version = %q, want stable version", got)
+	if _, err := db.Exec("delete from other where name = 'update'"); err != nil {
+		t.Fatalf("clear update setting before migration: %v", err)
 	}
-	stable_url, err = route.Get_server_update_url("stable")
-	if err != nil {
-		t.Fatalf("modern stable url: %v", err)
-	}
-	if stable_url != download_prefix+"v4.25.0.0/"+binary_name {
-		t.Fatalf("modern stable url = %q", stable_url)
-	}
-	restore_modern()
-
-	restore_beta := Server_update_test_mock(map[string]func(*http.Request) (*http.Response, error){
-		raw_prefix + "beta/version.json": func(request *http.Request) (*http.Response, error) {
-			return Server_update_test_response(request, http.StatusOK, `{"r_ver":"v4.26.0.0","beta":{"r_ver":"v4.27.0.0"}}`), nil
-		},
-	})
-	defer restore_beta()
-	if got := route.Get_remote_version("beta"); got != "v4.27.0.0" {
-		t.Fatalf("beta nested version = %q, want nested beta version", got)
-	}
-	beta_url, err := route.Get_server_update_url("beta")
-	if err != nil {
-		t.Fatalf("beta url: %v", err)
-	}
-	if beta_url != download_prefix+"v4.27.0.0/"+binary_name {
-		t.Fatalf("beta url = %q, want nested beta release URL", beta_url)
+	tool.Init_update_branch(db)
+	migrated := ""
+	if err := db.QueryRow("select data from other where name = 'update'").Scan(&migrated); err != nil || migrated != "beta" {
+		t.Fatalf("inserted update branch = %q err %v, want beta", migrated, err)
 	}
 }
 

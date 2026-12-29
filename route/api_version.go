@@ -12,25 +12,36 @@ import (
 	"opennamu/route/tool"
 )
 
+const server_update_branch = "beta"
+
+func Server_update_branch_normalize(branch string) (string, bool) {
+	branch = strings.TrimSpace(branch)
+	if branch == server_update_branch || branch == "stable" {
+		return server_update_branch, true
+	}
+	return "", false
+}
+
 func Get_version_branch(db *sql.DB) string {
 	branch := ""
 	tool.Query_row_DB(db, `select data from other where name = "update"`, []any{&branch})
-	if branch != "stable" && branch != "beta" {
-		branch = "stable"
+	normalized_branch, ok := Server_update_branch_normalize(branch)
+	if !ok {
+		return server_update_branch
 	}
-	return branch
+	return normalized_branch
 }
 
 type server_update_version_data struct {
-	R_ver    string `json:"r_ver"`
-	Bin_link string `json:"bin_link"`
-	Beta     struct {
-		R_ver string `json:"r_ver"`
-	} `json:"beta"`
+	R_ver string `json:"r_ver"`
 }
 
 func Server_update_version_fetch(branch string) (server_update_version_data, error) {
-	version_url := "https://raw.githubusercontent.com/openNAMU/openNAMU/refs/heads/" + branch + "/version.json"
+	normalized_branch, ok := Server_update_branch_normalize(branch)
+	if !ok {
+		return server_update_version_data{}, fmt.Errorf("unsupported update branch: %s", branch)
+	}
+	version_url := "https://raw.githubusercontent.com/openNAMU/openNAMU/refs/heads/" + normalized_branch + "/version.json"
 	request, err := http.NewRequest(http.MethodGet, version_url, nil)
 	if err != nil {
 		return server_update_version_data{}, err
@@ -57,27 +68,17 @@ func Server_update_version_fetch(branch string) (server_update_version_data, err
 }
 
 func Get_update_release_tag(branch string) (string, error) {
-	if branch != "stable" && branch != "beta" {
+	normalized_branch, ok := Server_update_branch_normalize(branch)
+	if !ok {
 		return "", fmt.Errorf("unsupported update branch: %s", branch)
 	}
 
-	effective_branch := branch
-	version_data, err := Server_update_version_fetch(branch)
+	version_data, err := Server_update_version_fetch(normalized_branch)
 	if err != nil {
 		return "", err
 	}
-	if branch == "stable" && strings.TrimSpace(version_data.Bin_link) != "" {
-		effective_branch = "beta"
-		version_data, err = Server_update_version_fetch("beta")
-		if err != nil {
-			return "", err
-		}
-	}
 
 	release_tag := strings.TrimSpace(version_data.R_ver)
-	if effective_branch == "beta" && strings.TrimSpace(version_data.Beta.R_ver) != "" {
-		release_tag = strings.TrimSpace(version_data.Beta.R_ver)
-	}
 	if release_tag == "" {
 		return "", fmt.Errorf("r_ver is missing")
 	}
@@ -100,7 +101,7 @@ type Api_version_result struct {
 }
 
 func Api_version(config tool.Config) Api_version_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	version_list := tool.Get_last_version()

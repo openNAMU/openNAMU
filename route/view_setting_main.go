@@ -141,7 +141,6 @@ func Setting_main_fields() []setting_field {
 		{name: "back_up", default_value: ""},
 		{name: "port", default_value: "3000"},
 		{name: "key", default_value: tool.Get_random_key(128)},
-		{name: "update", default_value: "stable"},
 		{name: "auto_update", default_value: ""},
 		{name: "encode", default_value: "sha3"},
 		{name: "host", default_value: "0.0.0.0"},
@@ -319,8 +318,6 @@ func View_setting_main_data(db *sql.DB, config tool.Config, values map[string]st
 	data.WriteString(Setting_input("ua_expiration_date", values["ua_expiration_date"], "text") + Main_hr())
 
 	data.WriteString(`<h2>` + lang("server_set") + `</h2>`)
-	data.WriteString(`<label for="update">` + lang("update_branch") + `</label>` + Main_hr())
-	data.WriteString(`<select id="update" name="update">` + Setting_options(values["update"], []string{"stable", "beta"}, nil) + `</select>` + Main_hr())
 	data.WriteString(`<label><input type="checkbox" name="auto_update" ` + Setting_checked(values["auto_update"]) + `> ` + lang("auto_update") + `</label>` + Main_hr())
 	data.WriteString(`<span` + sqlite_only + `>`)
 	data.WriteString(`<h3>` + lang("backup") + ` (` + lang("local_file_db_only") + `)</h3>`)
