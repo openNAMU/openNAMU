@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"opennamu/route"
+	"opennamu/route/tool"
 
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +36,7 @@ func Register_manager_routes(r *gin.Engine) {
 func Manager_redirect(c *gin.Context, name string, post bool) {
 	num, err := strconv.Atoi(c.Param("num"))
 	if err != nil {
-		c.Redirect(http.StatusFound, "/manager")
+		c.Redirect(http.StatusFound, tool.Url_with_base_path("/manager"))
 		return
 	}
 

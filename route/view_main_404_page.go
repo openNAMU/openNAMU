@@ -35,7 +35,7 @@ func View_main_404_page(config tool.Config, url string) string {
 		} else {
 			data_in := tool.Get_language(db, "func_404_error", true)
 			data_in += "<hr class=\"main_hr\">"
-			data_in += "Path : " + tool.HTML_escape(url)
+			data_in += "Path : " + tool.HTML_escape(tool.Url_with_base_path(url))
 
 			data_html = tool.Get_template(
 				db,
@@ -58,9 +58,9 @@ func Get_frontpage_url() string {
 
 	frontpage_type := tool.Get_setting_value(db, "frontpage_type", "", "document")
 	if frontpage_type == "bbs" {
-		return "/bbs/main"
+		return tool.Url_with_base_path("/bbs/main")
 	}
 	frontpage := tool.Get_setting_value(db, "frontpage", "", "FrontPage")
 
-	return "/w/" + tool.Url_parser(frontpage)
+	return tool.Url_with_base_path("/w/" + tool.Url_parser(frontpage))
 }

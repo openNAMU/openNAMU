@@ -98,6 +98,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "em" {
 		os.Exit(route.Run_emergency_tool(os.Args[2:]))
 	}
+	if err := tool.Set_base_path(os.Getenv("NAMU_BASE_PATH")); err != nil {
+		log.Fatalf("invalid NAMU_BASE_PATH: %v", err)
+	}
 
 	Wait_startup_delay()
 	route.Cleanup_server_update_helpers()
@@ -144,7 +147,11 @@ func main() {
 	Register_routes(r)
 	route.Start_auto_server_update()
 
-	if err := Start_servers(r, host, os.Args[1:]); err != nil {
+	base_path_handler, err := route.Base_path_handler(r, tool.Get_base_path())
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := Start_servers(base_path_handler, host, os.Args[1:]); err != nil {
 		log.Fatal(err)
 	}
 }

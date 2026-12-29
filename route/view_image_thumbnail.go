@@ -244,5 +244,5 @@ func Write_thumbnail_file(c *gin.Context, file_path string, immutable bool) {
 }
 
 func Redirect_image_original(c *gin.Context, file_name string) {
-	c.Redirect(http.StatusFound, "/image/"+tool.Url_parser(file_name))
+	c.Redirect(http.StatusFound, tool.Url_with_base_path("/image/"+tool.Url_parser(file_name)))
 }

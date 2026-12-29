@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"opennamu/route"
+	"opennamu/route/tool"
 
 	"github.com/gin-gonic/gin"
 )
@@ -57,7 +58,7 @@ func Register_user_compat_routes(r *gin.Engine) {
 		if value != "0" && value != "1" && value != "default" {
 			value = "default"
 		}
-		http.SetCookie(c.Writer, &http.Cookie{Name: "main_css_darkmode", Value: value, Path: "/"})
+		http.SetCookie(c.Writer, &http.Cookie{Name: "main_css_darkmode", Value: value, Path: tool.Base_cookie_path()})
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_user_skin_main(Make_route_config(c), User_compat_values(c))))
 	})
 	r.GET("/skin_set", func(c *gin.Context) {

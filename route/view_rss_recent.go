@@ -109,7 +109,7 @@ func View_rss_recent(config tool.Config, host string) string {
 
 			items = append(items, rss_item{
 				Title: doc_name,
-				Link:  base_url + "/w/" + tool.Url_parser(doc_name),
+				Link:  base_url + tool.Url_with_base_path("/w/"+tool.Url_parser(doc_name)),
 				Guid: rss_guid{
 					IsPermaLink: false,
 					Value:       doc_name + "|" + revision,
@@ -124,7 +124,7 @@ func View_rss_recent(config tool.Config, host string) string {
 		Version: "2.0",
 		Channel: rss_channel{
 			Title:         wiki_name,
-			Link:          base_url + "/recent_change",
+			Link:          base_url + tool.Url_with_base_path("/recent_change"),
 			Description:   tool.Get_language(db, "recent_change", true),
 			Language:      language,
 			LastBuildDate: time.Now().Format("Mon, 02 Jan 2006 15:04:05 -0700"),

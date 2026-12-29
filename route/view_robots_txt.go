@@ -21,16 +21,23 @@ func View_robots_txt(config tool.Config, request_host string) string {
 		domain = "http://" + request_host
 	}
 
+	base_path := tool.Get_base_path()
+	rule_prefix := base_path + "/"
+	disallow_path := "/"
+	if base_path != "" {
+		disallow_path = base_path + "/"
+	}
+
 	data := strings.Builder{}
 	data.WriteString("User-agent: *\n")
-	data.WriteString("Disallow: /\n")
-	data.WriteString("Allow: /$\n")
-	data.WriteString("Allow: /w/\n")
-	data.WriteString("Allow: /bbs/w/\n")
-	data.WriteString("Allow: /sitemap.xml$\n")
-	data.WriteString("Allow: /sitemap_*.xml$")
+	data.WriteString("Disallow: " + disallow_path + "\n")
+	data.WriteString("Allow: " + rule_prefix + "$\n")
+	data.WriteString("Allow: " + rule_prefix + "w/\n")
+	data.WriteString("Allow: " + rule_prefix + "bbs/w/\n")
+	data.WriteString("Allow: " + rule_prefix + "sitemap.xml$\n")
+	data.WriteString("Allow: " + rule_prefix + "sitemap_*.xml$")
 	if _, err := os.Stat("sitemap.xml"); err == nil {
-		data.WriteString("\nSitemap: " + domain + "/sitemap.xml")
+		data.WriteString("\nSitemap: " + domain + tool.Url_with_base_path("/sitemap.xml"))
 	}
 
 	return data.String()

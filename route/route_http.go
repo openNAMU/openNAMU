@@ -20,7 +20,7 @@ func Make_route_config(c *gin.Context) tool.Config {
 func Write_data(c *gin.Context, status int, content_type string, data []byte) {
 	target, ok := tool.Get_redirect_target(string(data))
 	if ok {
-		c.Redirect(http.StatusFound, target)
+		c.Redirect(http.StatusFound, tool.Url_with_base_path(target))
 		return
 	}
 

@@ -219,7 +219,7 @@ func Get_template(db *sql.DB, config Config, name string, data string, other []a
 	}
 
 	if main_head, ok := imp_3[3].(string); ok {
-		imp_3[3] = main_head + `<link rel="alternate" type="application/rss+xml" title="Recent changes" href="/rss/recent">`
+		imp_3[3] = main_head + `<link rel="alternate" type="application/rss+xml" title="Recent changes" href="` + Url_with_base_path("/rss/recent") + `">`
 	}
 
 	context := pongo2.Context{
@@ -287,7 +287,7 @@ func Get_template(db *sql.DB, config Config, name string, data string, other []a
 const redirect_marker = "<!--opennamu_redirect:"
 
 func Get_redirect(target string) string {
-	return redirect_marker + strconv.Quote(target) + "-->"
+	return redirect_marker + strconv.Quote(Url_with_base_path(target)) + "-->"
 }
 
 func Api_post_redirect_error(db *sql.DB, config Config, api_err *Api_error, redirect string) string {

@@ -80,7 +80,7 @@ func Make_sitemap(db *sql.DB) (int, int, error) {
 
 	for i := 0; i < count; i++ {
 		data.WriteString("<sitemap><loc>")
-		data.WriteString(Sitemap_xml_escape(domain + "/sitemap_" + fmt.Sprint(i) + ".xml"))
+		data.WriteString(Sitemap_xml_escape(domain + Url_with_base_path("/sitemap_"+fmt.Sprint(i)+".xml")))
 		data.WriteString("</loc></sitemap>\n")
 	}
 
@@ -107,7 +107,7 @@ func Make_sitemap(db *sql.DB) (int, int, error) {
 
 		for _, title := range titles[start:end] {
 			data.WriteString("<url><loc>")
-			data.WriteString(Sitemap_xml_escape(domain + "/w/" + Url_parser(title)))
+			data.WriteString(Sitemap_xml_escape(domain + Url_with_base_path("/w/"+Url_parser(title))))
 			data.WriteString("</loc></url>\n")
 		}
 

@@ -72,6 +72,7 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 		render_data = render_data_api.Data
 		og_image = View_w_get_first_image(render_data)
 		if strings.HasPrefix(og_image, "/") {
+			og_image = tool.Url_with_base_path(og_image)
 			domain := tool.Get_domain(db, true)
 			if domain == "http://" || domain == "https://" {
 				protocol := "http"
@@ -247,7 +248,7 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 		[]any{"", last_edit, watch_list, description, view_count},
 		menu,
 		map[string]string{
-			"path":       c.Request.URL.Path,
+			"path":       tool.Url_with_base_path(c.Request.URL.Path),
 			"length_doc": length_doc,
 			"og_image":   og_image,
 		},

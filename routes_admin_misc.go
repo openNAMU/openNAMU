@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"opennamu/route"
+	"opennamu/route/tool"
 
 	"github.com/gin-gonic/gin"
 )
@@ -49,7 +50,7 @@ func Admin_user_check_delete(c *gin.Context, form_values url.Values) {
 	path := strings.TrimPrefix(c.Param("data"), "/")
 	parts := strings.Split(path, "/")
 	if len(parts) < 4 {
-		c.Redirect(http.StatusFound, "/manager")
+		c.Redirect(http.StatusFound, tool.Url_with_base_path("/manager"))
 		return
 	}
 	values := []string{}

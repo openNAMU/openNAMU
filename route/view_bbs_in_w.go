@@ -116,7 +116,7 @@ func View_bbs_in_w(c *gin.Context, config tool.Config, set_id string, set_code s
 		[]any{"(" + tool.Get_language(db, "bbs", true) + ")", data_api_in["date"], 0, 0, view_count_api_data},
 		menu,
 		map[string]string{
-			"path": c.Request.URL.Path,
+			"path": tool.Url_with_base_path(c.Request.URL.Path),
 		},
 	)
 

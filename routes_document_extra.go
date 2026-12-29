@@ -18,7 +18,7 @@ func Register_document_extra_routes(r *gin.Engine) {
 	r.GET("/edit_from_load/:load/*doc_name", func(c *gin.Context) {
 		load_data, err := tool.Get_base64_decode(c.Param("load"))
 		if err != nil {
-			c.Redirect(http.StatusFound, "/manager")
+			c.Redirect(http.StatusFound, tool.Url_with_base_path("/manager"))
 			return
 		}
 		data := route.View_edit(Make_route_config(c), strings.TrimPrefix(c.Param("doc_name"), "/"), load_data)

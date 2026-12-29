@@ -24,8 +24,8 @@ func Set_skin_language_cookie(c *gin.Context) {
 		user_language = language
 	}
 
-	http.SetCookie(c.Writer, &http.Cookie{Name: "language", Value: language, Path: "/"})
-	http.SetCookie(c.Writer, &http.Cookie{Name: "user_language", Value: user_language, Path: "/"})
+	http.SetCookie(c.Writer, &http.Cookie{Name: "language", Value: language, Path: tool.Base_cookie_path()})
+	http.SetCookie(c.Writer, &http.Cookie{Name: "user_language", Value: user_language, Path: tool.Base_cookie_path()})
 }
 
 func Register_user_routes(r *gin.Engine) {

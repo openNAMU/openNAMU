@@ -42,7 +42,7 @@ func Get_session(c *gin.Context) sessions.Session {
 
 func Session_options(secure bool) sessions.Options {
 	return sessions.Options{
-		Path:     "/",
+		Path:     Base_cookie_path(),
 		MaxAge:   0,
 		Secure:   secure,
 		HttpOnly: true,
