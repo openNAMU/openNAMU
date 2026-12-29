@@ -3,6 +3,7 @@ import os
 import signal
 import atexit
 import logging
+import hashlib
 
 from route.tool.func import *
 from route import *
@@ -241,6 +242,91 @@ with get_db_connect(init_mode = True) as conn:
         
 for for_a in server_set:
     global_some_set_do('setup_' + for_a, server_set[for_a])
+
+def Beta_binary_name():
+    system = platform.system()
+    machine = platform.machine()
+
+    if system == 'Linux':
+        if machine in ['AMD64', 'x86_64']:
+            return 'main.amd64.bin'
+        if machine in ['arm64', 'aarch64']:
+            return 'main.arm64.bin'
+    elif system == 'Windows':
+        if machine in ['AMD64', 'x86_64']:
+            return 'main.amd64.exe'
+        if machine in ['arm64', 'ARM64']:
+            return 'main.arm64.exe'
+    elif system == 'Darwin':
+        if machine == 'arm64':
+            return 'main.mac.arm64.bin'
+
+    return ''
+
+def Beta_migrate(server_set_value):
+    binary_name = Beta_binary_name()
+    if binary_name == '':
+        return
+
+    binary_path = os.path.abspath(binary_name)
+    if not os.path.exists(binary_path):
+        try:
+            version_response = requests.get('https://raw.githubusercontent.com/openNAMU/openNAMU/refs/heads/beta/version.json', timeout = 10)
+            version_response.raise_for_status()
+            version_tag = str(json_loads(version_response.text).get('r_ver', '')).strip()
+            if version_tag == '':
+                return
+
+            release_base = 'https://github.com/openNAMU/openNAMU/releases/download/' + requests.utils.quote(version_tag, safe = '') + '/'
+            checksum_response = requests.get(release_base + 'SHA256SUMS', timeout = 30)
+            checksum_response.raise_for_status()
+
+            expected_hash = ''
+            for line in checksum_response.text.splitlines():
+                fields = line.split()
+                if len(fields) >= 2 and fields[1].lstrip('*') == binary_name:
+                    expected_hash = fields[0].lower()
+                    break
+
+            if len(expected_hash) != 64:
+                return
+
+            temp_path = binary_path + '.tmp'
+            hasher = hashlib.sha256()
+            with requests.get(release_base + binary_name, stream = True, timeout = 30) as binary_response:
+                binary_response.raise_for_status()
+                with open(temp_path, 'wb') as binary_file:
+                    for chunk in binary_response.iter_content(chunk_size = 8192):
+                        if not chunk:
+                            continue
+                        binary_file.write(chunk)
+                        hasher.update(chunk)
+
+            if hasher.hexdigest() != expected_hash:
+                os.remove(temp_path)
+                return
+
+            os.replace(temp_path, binary_path)
+            if platform.system() != 'Windows':
+                os.chmod(binary_path, 0o755)
+        except Exception as error:
+            print('Beta migration download failed : ' + str(error))
+            return
+
+    binary_args = [binary_path]
+    if server_set_value.get('port', ''):
+        binary_args.append(str(server_set_value['port']))
+    if server_set_value.get('host', '') in ['127.0.0.1', 'localhost', '::1']:
+        binary_args.append('--localhost')
+    if run_mode == 'dev':
+        binary_args.append('dev')
+
+    try:
+        os.execv(binary_path, binary_args)
+    except Exception as error:
+        print('Beta migration exec failed : ' + str(error))
+
+Beta_migrate(server_set)
 
 ###
 
