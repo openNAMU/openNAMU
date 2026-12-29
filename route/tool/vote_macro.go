@@ -11,7 +11,7 @@ func Vote_macro_html(db *sql.DB, id string) string {
 		return ""
 	}
 
-	href := "/vote/" + Url_parser(id)
+	href := Url_with_base_path("/vote/" + Url_parser(id))
 	label := Get_language(db, "vote", true)
 	title := id
 	subject := ""

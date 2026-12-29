@@ -18,12 +18,27 @@ func Api_wiki_set(config tool.Config) Api_wiki_set_result {
 		"license":        wiki_set[1],
 		"logo":           wiki_set[4],
 		"head":           wiki_set[5],
-		"top_menu":       wiki_set[6],
+		"top_menu":       Wiki_set_top_menu_with_base_path(wiki_set[6]),
 		"template_var_1": wiki_set[7],
 		"template_var_2": wiki_set[8],
 		"template_var_3": wiki_set[9],
 	}
 	return Api_wiki_set_result{Response: tool.Api_status_ok, Data: data}
+}
+
+func Wiki_set_top_menu_with_base_path(value any) any {
+	menu, ok := value.([][]string)
+	if !ok {
+		return value
+	}
+	converted := make([][]string, len(menu))
+	for index, item := range menu {
+		converted[index] = append([]string{}, item...)
+		if len(converted[index]) >= 2 {
+			converted[index][1] = tool.Url_with_base_path(converted[index][1])
+		}
+	}
+	return converted
 }
 
 type Api_wiki_custom_result struct {

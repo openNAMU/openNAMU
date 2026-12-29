@@ -377,6 +377,15 @@ func IP_menu(db *sql.DB, ip string, my_ip string, option string) map[string][][]
 		{"/count/" + Url_parser(ip), Get_language(db, "count", false)},
 	}
 
+	for category, items := range menu {
+		for index := range items {
+			if len(items[index]) > 0 {
+				items[index][0] = Url_with_base_path(items[index][0])
+			}
+		}
+		menu[category] = items
+	}
+
 	return menu
 }
 
@@ -405,7 +414,7 @@ func IP_parser(db *sql.DB, ip string, my_ip string) string {
 				ip += "<sup>" + level_data[0] + "</sup>"
 			}
 
-			ip = "<a href=\"/w/" + Url_parser("user:"+raw_ip) + "\">" + ip + "</a>"
+			ip = "<a href=\"" + Url_with_base_path("/w/"+Url_parser("user:"+raw_ip)) + "\">" + ip + "</a>"
 			user_title := Get_user_title(db, raw_ip)
 
 			if Check_permission(db, "user_name_bold", raw_ip) {
@@ -420,7 +429,7 @@ func IP_parser(db *sql.DB, ip string, my_ip string) string {
 			ip = "<sup>" + HTML_escape(auth_name) + "</sup><s>" + ip + "</s>"
 		}
 
-		ip += "<a href=\"/user_tool/" + Url_parser(raw_ip) + "\" aria-label=\"" + HTML_escape(Get_language(db, "user_tool", true)) + "\"><span class=\"opennamu_svg opennamu_svg_tool\">&nbsp;</span></a>"
+		ip += "<a href=\"" + Url_with_base_path("/user_tool/"+Url_parser(raw_ip)) + "\" aria-label=\"" + HTML_escape(Get_language(db, "user_tool", true)) + "\"><span class=\"opennamu_svg opennamu_svg_tool\">&nbsp;</span></a>"
 
 		return ip
 	}

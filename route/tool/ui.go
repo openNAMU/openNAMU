@@ -255,6 +255,7 @@ func Get_template(db *sql.DB, config Config, name string, data string, other []a
 		"user_discuss":     imp_2[11],
 		"user_path":        path,
 		"user_level":       imp_2[13],
+		"base_path":        Get_base_path(),
 
 		"sub_title":       imp_3[0],
 		"last_edit":       imp_3[1],
@@ -281,7 +282,7 @@ func Get_template(db *sql.DB, config Config, name string, data string, other []a
 		panic(err)
 	}
 
-	return out
+	return Rewrite_html_base_path(out)
 }
 
 const redirect_marker = "<!--opennamu_redirect:"
