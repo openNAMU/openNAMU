@@ -21,8 +21,11 @@ func View_document_backup(config tool.Config, result *Document_backup_view_resul
 	}
 
 	data := `<p>` + tool.Get_language(db, "document_backup_help", true) + `</p>
-<a href="/backup/export">` + tool.Get_language(db, "document_backup_export", true) + `</a><hr class="main_hr">
-<form method="post" enctype="multipart/form-data">
+<a href="/backup/export">` + tool.Get_language(db, "document_backup_export", true) + `</a><hr class="main_hr">`
+	if len(Wiki_template_sections_available(db, config.IP)) > 0 {
+		data += `<p><a href="/backup/template">` + tool.Get_language(db, "wiki_template", true) + `</a></p><hr class="main_hr">`
+	}
+	data += `<form method="post" enctype="multipart/form-data">
 <input type="file" name="backup" accept=".json,application/json"><hr class="main_hr">
 <button type="submit">` + tool.Get_language(db, "document_backup_import", true) + `</button>
 </form>`

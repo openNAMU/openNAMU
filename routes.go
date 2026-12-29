@@ -49,6 +49,7 @@ func Register_routes(r *gin.Engine) {
 	Register_search_routes(r)
 	Register_ollama_routes(r)
 	Register_document_backup_routes(r)
+	Register_wiki_template_routes(r)
 	Register_manager_routes(r)
 	Register_filter_routes(r)
 	Register_admin_routes(r)
