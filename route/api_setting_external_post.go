@@ -63,6 +63,19 @@ func Api_setting_external_post(config tool.Config, form map[string]string) *tool
 			}
 		}
 	}
+	smtp_auth_value, smtp_auth_ok := tool.Smtp_auth_normalize(form["smtp_auth"])
+	if !smtp_auth_ok {
+		return tool.Api_error_general("smtp configuration")
+	}
+	form["smtp_auth"] = smtp_auth_value
+	form["smtp_server"] = strings.TrimSpace(form["smtp_server"])
+	form["smtp_from"] = strings.TrimSpace(form["smtp_from"])
+	if err := tool.Smtp_setting_validate(form["smtp_server"], form["smtp_auth"], form["smtp_from"]); err != nil {
+		return tool.Api_error_general("smtp configuration")
+	}
+	if strings.TrimSpace(form["smtp_pass"]) == "" {
+		form["smtp_pass"] = tool.Get_setting_value(db, "smtp_pass", "", "")
+	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {
 		Setting_save_fields(tx, Setting_external_fields(), form)
 		tool.Do_insert_auth_history(tx, config.IP, "edit_set (external)")

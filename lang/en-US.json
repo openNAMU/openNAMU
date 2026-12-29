@@ -839,6 +839,13 @@
     "smtp_port": "SMTP Server port",
     "smtp_username": "SMTP Username",
     "smtp_password": "SMTP Password",
+    "smtp_auth": "SMTP authentication mode",
+    "smtp_auth_auth": "Use authentication",
+    "smtp_auth_none": "No authentication (local/private relay only)",
+    "smtp_auth_help": "Use no authentication only for a local/private mail server relay (Postfix, etc.) on 127.0.0.1 or a private network.",
+    "smtp_from": "Sender address",
+    "smtp_from_help": "Leave blank to use the existing wiki name with noreply@domain. Example: Wiki <noreply@example.com>",
+    "smtp_config_error": "Invalid SMTP settings. No authentication is allowed only for local/private servers; check the sender address format.",
     
     "_comment_": "OAuth",
     "oauth": "OAuth",

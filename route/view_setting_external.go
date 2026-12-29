@@ -26,8 +26,10 @@ func Setting_external_fields() []setting_field {
 		{name: "smtp_server"},
 		{name: "smtp_port"},
 		{name: "smtp_security"},
+		{name: "smtp_auth", default_value: "auth"},
 		{name: "smtp_email"},
 		{name: "smtp_pass"},
+		{name: "smtp_from"},
 		{name: "recaptcha_ver"},
 		{name: "ai_enable"},
 		{name: "ai_provider", default_value: "ollama"},
@@ -113,6 +115,11 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	data.WriteString(`<h2>` + lang("email_setting") + `</h2>`)
 	data.WriteString(`<a href="/setting/phrase#s-6">(` + lang("text_setting") + `)</a>` + Main_hr())
 	data.WriteString(`<label><input type="checkbox" name="email_have" ` + Setting_checked(values["email_have"]) + `> ` + lang("email_required") + `</label>` + Main_hr())
+	smtp_auth_value, smtp_auth_ok := tool.Smtp_auth_normalize(values["smtp_auth"])
+	if !smtp_auth_ok {
+		smtp_auth_value = "auth"
+	}
+
 	data.WriteString(`<h3>` + lang("smtp_setting") + `</h3>`)
 	data.WriteString(`<a href="https://support.google.com/mail/answer/7126229">(Google)</a>` + Main_hr())
 	data.WriteString(`<a href="/setting/email_test">(` + lang("test") + `)</a>` + Main_hr())
@@ -122,10 +129,16 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	data.WriteString(Setting_input("smtp_port", values["smtp_port"], "text") + Main_hr())
 	data.WriteString(`<label for="smtp_security">` + lang("smtp_security") + `</label>` + Main_hr())
 	data.WriteString(`<select id="smtp_security" name="smtp_security">` + Setting_options(values["smtp_security"], []string{"tls", "starttls", "plain"}, nil) + `</select>` + Main_hr())
+	data.WriteString(`<label for="smtp_auth">` + lang("smtp_auth") + `</label>` + Main_hr())
+	data.WriteString(`<select id="smtp_auth" name="smtp_auth">` + Setting_options(smtp_auth_value, []string{"auth", "none"}, map[string]string{"auth": lang("smtp_auth_auth"), "none": lang("smtp_auth_none")}) + `</select>` + Main_hr())
+	data.WriteString(`<p>` + lang("smtp_auth_help") + `</p>` + Main_hr())
 	data.WriteString(`<label for="smtp_email">` + lang("smtp_username") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("smtp_email", values["smtp_email"], "text") + Main_hr())
 	data.WriteString(`<label for="smtp_pass">` + lang("smtp_password") + `</label>` + Main_hr())
-	data.WriteString(Setting_input("smtp_pass", values["smtp_pass"], "password") + Main_hr())
+	data.WriteString(Setting_input("smtp_pass", "", "password") + Main_hr())
+	data.WriteString(`<label for="smtp_from">` + lang("smtp_from") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("smtp_from", values["smtp_from"], "text") + Main_hr())
+	data.WriteString(`<p>` + lang("smtp_from_help") + `</p>` + Main_hr())
 
 	oauth_docs := map[string]string{
 		"github":  "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
