@@ -12,12 +12,28 @@ function ringo_get_cookie(data) {
     return '';
 }
 
+function ringo_cookie_path() {
+    if(typeof window.OpenNAMUBasePath === 'string' && window.OpenNAMUBasePath !== '' && window.OpenNAMUBasePath !== '/') {
+        return window.OpenNAMUBasePath;
+    }
+
+    return '/';
+}
+
+function ringo_skin_set_path() {
+    if(typeof window.opennamu_url === 'function') {
+        return window.opennamu_url('/change/skin_set');
+    }
+
+    return '/change/skin_set';
+}
+
 function ringo_get_post() {
     const check = document.getElementById('invert');
     if(check.checked === true) {
-        document.cookie = 'main_css_darkmode=1; path=/';
+        document.cookie = 'main_css_darkmode=1; path=' + ringo_cookie_path();
     } else {
-        document.cookie = 'main_css_darkmode=0; path=/';
+        document.cookie = 'main_css_darkmode=0; path=' + ringo_cookie_path();
     }
 
     const check_2 = document.getElementById('use_sys_darkmode');
@@ -54,7 +70,7 @@ function ringo_get_post() {
 function ringo_load_skin_set() {
     let cookies = document.cookie;
     
-    if(window.location.pathname === '/change/skin_set') {
+    if(window.location.pathname === ringo_skin_set_path()) {
         let set_language = {
             "en-US" : {
                 "save" : "Save",

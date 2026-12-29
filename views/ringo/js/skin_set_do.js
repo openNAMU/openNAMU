@@ -4,20 +4,28 @@ function ringo_do_regex_data(data) {
     return new RegExp('(?:^|; )' + data + '=([^;]*)');
 }
 
+function ringo_do_cookie_path() {
+    if(typeof window.OpenNAMUBasePath === 'string' && window.OpenNAMUBasePath !== '' && window.OpenNAMUBasePath !== '/') {
+        return window.OpenNAMUBasePath;
+    }
+
+    return '/';
+}
+
 function ringo_do_skin_set() {
     let cookies = document.cookie;
 
     if(!window.localStorage.getItem('main_css_use_sys_darkmode') || window.localStorage.getItem('main_css_use_sys_darkmode') === '1') {
         if(cookies.match(ringo_do_regex_data('main_css_darkmode')) && cookies.match(ringo_do_regex_data('main_css_darkmode'))[1] === '1') {
             if(!window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                document.cookie = 'main_css_darkmode=0; path=/';
+                document.cookie = 'main_css_darkmode=0; path=' + ringo_do_cookie_path();
                 history.go(0);
             }
         }
         
         if(!cookies.match(ringo_do_regex_data('main_css_darkmode')) || cookies.match(ringo_do_regex_data('main_css_darkmode'))[1] === '0') {
             if(window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                document.cookie = 'main_css_darkmode=1; path=/';
+                document.cookie = 'main_css_darkmode=1; path=' + ringo_do_cookie_path();
                 history.go(0);
             }
         }

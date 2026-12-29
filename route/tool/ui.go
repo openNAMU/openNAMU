@@ -282,7 +282,8 @@ func Get_template(db *sql.DB, config Config, name string, data string, other []a
 		panic(err)
 	}
 
-	return Rewrite_html_base_path(out)
+	out = Rewrite_html_base_path(out)
+	return Inject_html_base_path_helper(out)
 }
 
 const redirect_marker = "<!--opennamu_redirect:"

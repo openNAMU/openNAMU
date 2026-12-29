@@ -2,6 +2,7 @@ package tool
 
 import (
 	"io"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -181,4 +182,37 @@ func Rewrite_html_base_path_srcset(value string) string {
 
 func is_html_space(value byte) bool {
 	return value == ' ' || value == '\t' || value == '\n' || value == '\r' || value == '\f'
+}
+
+func Base_path_helper_script() string {
+	base_path := Get_base_path()
+	if base_path == "" {
+		return ""
+	}
+
+	base_path_js := strconv.Quote(base_path)
+	return `<script>window.OpenNAMUBasePath=` + base_path_js + `;window.opennamu_url=function(path){if(typeof path!=="string"||path===""||path.charAt(0)!=="/"||path.charAt(1)==="/"){return path;}var base=window.OpenNAMUBasePath;if(base===""||base==="/"||path===base||path.indexOf(base+"/")===0||path.indexOf(base+"?")===0||path.indexOf(base+"#")===0){return path;}if(path==="/"){return base+"/";}return base+path;};</script>`
+}
+
+func Inject_html_base_path_helper(data string) string {
+	helper_script := Base_path_helper_script()
+	if helper_script == "" || data == "" {
+		return data
+	}
+
+	tokenizer := html.NewTokenizer(strings.NewReader(data))
+	offset := 0
+	for {
+		token_type := tokenizer.Next()
+		raw := tokenizer.Raw()
+		if token_type == html.ErrorToken {
+			return helper_script + data
+		}
+		tag_name, _ := tokenizer.TagName()
+		if token_type == html.StartTagToken && string(tag_name) == "head" {
+			insert_at := offset + len(raw)
+			return data[:insert_at] + helper_script + data[insert_at:]
+		}
+		offset += len(raw)
+	}
 }

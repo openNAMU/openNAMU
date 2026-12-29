@@ -72,6 +72,10 @@ func Pongo_init() {
 
 		return pongo2.AsValue(data), nil
 	})
+
+	pongo2.RegisterFilter("url_for", func(in *pongo2.Value, param *pongo2.Value) (*pongo2.Value, *pongo2.Error) {
+		return pongo2.AsValue(tool.Url_with_base_path(in.String())), nil
+	})
 }
 
 func Wait_startup_delay() {
