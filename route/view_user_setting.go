@@ -151,20 +151,23 @@ type user_choice struct {
 }
 
 func User_title_list(db *sql.DB, user_name string) []user_choice {
-	choice_list := []user_choice{{"", tool.Get_language(db, "default", true)}, {"🌳", "🌳 newbie"}}
+	choice_list := []user_choice{
+		{tool.User_title_value_default, tool.Get_language(db, "default", true)},
+		{tool.User_title_value_newbie, tool.User_title_value_newbie + " newbie"},
+	}
 	challenge_list := []struct {
 		name  string
 		value string
 		label string
 	}{
-		{"challenge_first_contribute", "🔰", "🔰 first_contribute"},
-		{"challenge_tenth_contribute", "📝", "📝 tenth_contribute"},
-		{"challenge_hundredth_contribute", "🖊️", "🖊️ hundredth_contribute"},
-		{"challenge_thousandth_contribute", "🏅", "🏅 thousandth_contribute"},
-		{"challenge_first_discussion", "💬", "💬 first_discussion"},
-		{"challenge_tenth_discussion", "💡", "💡 tenth_discussion"},
-		{"challenge_hundredth_discussion", "📢", "📢 hundredth_discussion"},
-		{"challenge_thousandth_discussion", "📜", "📜 thousandth_discussion"},
+		{"challenge_first_contribute", tool.User_title_value_first_contribute, tool.User_title_value_first_contribute + " first_contribute"},
+		{"challenge_tenth_contribute", tool.User_title_value_tenth_contribute, tool.User_title_value_tenth_contribute + " tenth_contribute"},
+		{"challenge_hundredth_contribute", tool.User_title_value_hundredth_contribute, tool.User_title_value_hundredth_contribute + " hundredth_contribute"},
+		{"challenge_thousandth_contribute", tool.User_title_value_thousandth_contribute, tool.User_title_value_thousandth_contribute + " thousandth_contribute"},
+		{"challenge_first_discussion", tool.User_title_value_first_discussion, tool.User_title_value_first_discussion + " first_discussion"},
+		{"challenge_tenth_discussion", tool.User_title_value_tenth_discussion, tool.User_title_value_tenth_discussion + " tenth_discussion"},
+		{"challenge_hundredth_discussion", tool.User_title_value_hundredth_discussion, tool.User_title_value_hundredth_discussion + " hundredth_discussion"},
+		{"challenge_thousandth_discussion", tool.User_title_value_thousandth_discussion, tool.User_title_value_thousandth_discussion + " thousandth_discussion"},
 	}
 	for _, challenge := range challenge_list {
 		if User_value(db, user_name, challenge.name) != "" {
@@ -172,13 +175,16 @@ func User_title_list(db *sql.DB, user_name string) []user_choice {
 		}
 	}
 	if User_value(db, user_name, "challenge_admin") != "" {
-		choice_list = append(choice_list, user_choice{"☑️", "☑️ before_admin"})
+		choice_list = append(choice_list, user_choice{tool.User_title_value_before_admin, tool.User_title_value_before_admin + " before_admin"})
 	}
 	if tool.Check_permission(db, "treat_as_admin", user_name) {
-		choice_list = append(choice_list, user_choice{"✅", "✅ admin"})
+		choice_list = append(choice_list, user_choice{tool.User_title_value_admin, tool.User_title_value_admin + " admin"})
 	}
 	if tool.Get_user_set_exists(db, user_name, "get_🥚") {
-		choice_list = append(choice_list, user_choice{"🥚", "🥚 easter_egg"})
+		choice_list = append(choice_list, user_choice{tool.User_title_value_easter_egg, tool.User_title_value_easter_egg + " easter_egg"})
+	}
+	for _, custom_title := range tool.Custom_title_eligible_list(db, user_name) {
+		choice_list = append(choice_list, user_choice{custom_title.Label, custom_title.Label})
 	}
 	return choice_list
 }

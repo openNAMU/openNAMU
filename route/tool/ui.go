@@ -470,6 +470,10 @@ func Get_error_page(db *sql.DB, config Config, error_name string) string {
 		data = Get_language(db, "captcha_config_error", true)
 	case "smtp configuration":
 		data = Get_language(db, "smtp_config_error", true)
+	case "custom title configuration":
+		data = Get_language(db, "custom_title_config_error", true)
+	case "custom title grant":
+		data = Get_language(db, "custom_title_grant_error", true)
 	case "not found":
 		data = Get_language(db, "not_found_error", true)
 	case "resource not found":

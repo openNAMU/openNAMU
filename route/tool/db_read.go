@@ -805,6 +805,20 @@ func Get_bbs_comment_count(db *sql.DB, user_name string) string {
 	return count
 }
 
+func Get_bbs_post_count(db *sql.DB, user_name string) string {
+	if user_name == "" {
+		return "0"
+	}
+	count := "0"
+	Query_row_DB(
+		db,
+		"select count(*) from bbs_data where set_name = 'user_id' and set_data = ? and (set_id + 0 > 0 or set_id = '-1')",
+		[]any{&count},
+		user_name,
+	)
+	return count
+}
+
 func Get_month_bbs_contributor_rows(db *sql.DB, start string, end string, bbs_ids []string) *sql.Rows {
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(bbs_ids)), ",")
 	comment_where := make([]string, len(bbs_ids))

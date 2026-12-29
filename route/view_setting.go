@@ -13,6 +13,7 @@ func View_setting(config tool.Config) string {
 	set_list := [][]string{
 		{"main", tool.Get_language(db, "main_setting", true)},
 		{"rankup", tool.Get_language(db, "rankup_setting", true)},
+		{"custom_title", tool.Get_language(db, "custom_title_setting", true)},
 		{"phrase", tool.Get_language(db, "text_setting", true)},
 		{"robot", "robots.txt"},
 		{"external", tool.Get_language(db, "ext_api_req_set", true)},
