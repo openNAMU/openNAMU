@@ -22,11 +22,13 @@ func View_login_find_email(config tool.Config, values url.Values) string {
 		key := tool.Get_random_key(32)
 		config.Session.Set("email_reset_key", key)
 		config.Session.Set("email_reset_id", user_id)
+		tool.Session_pending_key_stamp(config.Session, "email_reset_time")
 		_ = config.Session.Save()
 		body := tool.Get_language(db, "id", true) + " : " + user_id + "\n\n" + tool.Get_language(db, "key", true) + " : " + key
 		if err := tool.Send_email(db, config.IP, email, "password reset", body); err != nil {
 			config.Session.Delete("email_reset_key")
 			config.Session.Delete("email_reset_id")
+			config.Session.Delete("email_reset_time")
 			_ = config.Session.Save()
 			return tool.Get_error_page(db, config, "email error")
 		}

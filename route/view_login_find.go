@@ -2,6 +2,7 @@ package route
 
 import (
 	"net/url"
+
 	"opennamu/route/tool"
 )
 
@@ -18,6 +19,7 @@ func View_login_find(config tool.Config, values url.Values) string {
 			user_id, user_exists := tool.Get_user_set_id(db, "random_key", key)
 			if user_exists {
 				config.Session.Set("reset_id", user_id)
+				tool.Session_pending_key_stamp(config.Session, "reset_time")
 				_ = config.Session.Save()
 				return tool.Get_redirect("/login/find/key")
 			}

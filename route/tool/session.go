@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/memstore"
 	"github.com/gin-gonic/gin"
+	gorilla_sessions "github.com/gorilla/sessions"
 )
 
 const session_cookie_name = "opennamu_session"
@@ -48,6 +50,63 @@ func Session_options(secure bool) sessions.Options {
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}
+}
+
+type Session_accessor interface {
+	Session() *gorilla_sessions.Session
+}
+
+const Session_pending_key_ttl_seconds int64 = 10 * 60
+
+func Session_pending_key_stamp(session sessions.Session, name string) {
+	session.Set(name, time.Now().Unix())
+}
+
+func Session_pending_key_expired(session sessions.Session, name string) bool {
+	stamp, _ := session.Get(name).(int64)
+	return stamp <= 0 || time.Now().Unix()-stamp > Session_pending_key_ttl_seconds
+}
+
+func Session_options_from_cookie(options *gorilla_sessions.Options) sessions.Options {
+	return sessions.Options{
+		Path:     options.Path,
+		Domain:   options.Domain,
+		MaxAge:   options.MaxAge,
+		Secure:   options.Secure,
+		HttpOnly: options.HttpOnly,
+		SameSite: options.SameSite,
+	}
+}
+
+func Destroy_session(session sessions.Session) error {
+	accessor, ok := session.(Session_accessor)
+	if !ok {
+		session.Clear()
+		return session.Save()
+	}
+	options := Session_options_from_cookie(accessor.Session().Options)
+	options.MaxAge = -1
+	session.Options(options)
+	return session.Save()
+}
+
+func Rotate_session(session sessions.Session) error {
+	accessor, ok := session.(Session_accessor)
+	if !ok {
+		session.Clear()
+		return session.Save()
+	}
+	inner := accessor.Session()
+	original_options := Session_options_from_cookie(inner.Options)
+	expired_options := original_options
+	expired_options.MaxAge = -1
+	session.Options(expired_options)
+	if err := session.Save(); err != nil {
+		return err
+	}
+	session.Options(original_options)
+	inner.ID = ""
+	return nil
 }
 
 func Is_https(c *gin.Context) bool {

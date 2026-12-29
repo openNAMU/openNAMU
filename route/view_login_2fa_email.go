@@ -12,13 +12,6 @@ func View_login_2fa_email(config tool.Config, values url.Values) string {
 
 	login_id, _ := config.Session.Get("login_id").(string)
 	if login_id == "" {
-		if email_id, ok := config.Session.Get("b_id").(string); ok && email_id != "" {
-			login_id = email_id
-			config.Session.Set("login_id", login_id)
-			_ = config.Session.Save()
-		}
-	}
-	if login_id == "" {
 		return tool.Get_redirect("/login")
 	}
 	if User_value(db, login_id, "2fa") != "email" {
@@ -30,6 +23,12 @@ func View_login_2fa_email(config tool.Config, values url.Values) string {
 	}
 
 	key, _ := config.Session.Get("login_2fa_key").(string)
+	if key != "" && tool.Session_pending_key_expired(config.Session, "login_2fa_time") {
+		config.Session.Delete("login_2fa_key")
+		config.Session.Delete("login_2fa_time")
+		key = ""
+		_ = config.Session.Save()
+	}
 	if values != nil {
 		captcha := tool.Captcha_response(values.Get("g-recaptcha"), values.Get("g-recaptcha-response"), values.Get("h-captcha-response"), values.Get("cf-turnstile-response"), values.Get("altcha"))
 		if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
@@ -38,15 +37,17 @@ func View_login_2fa_email(config tool.Config, values url.Values) string {
 		if !tool.Get_auth_info(db, config.IP)["login_available"] || !tool.Get_auth_info(db, login_id)["login_available"] {
 			return tool.Get_error_page(db, config, "ban")
 		}
-		if key == "" || values.Get("key") != key {
+		if key == "" || !tool.Secure_compare(values.Get("key"), key) {
 			return tool.Get_error_page(db, config, "key error")
 		}
-		config.Session.Delete("login_id")
-		config.Session.Delete("b_id")
-		config.Session.Delete("login_2fa_key")
+		if err := tool.Rotate_session(config.Session); err != nil {
+			return tool.Get_error_page(db, config, "error")
+		}
 		Api_record_user_agent_post(config, login_id)
 		config.Session.Set("id", login_id)
-		_ = config.Session.Save()
+		if err := config.Session.Save(); err != nil {
+			return tool.Get_error_page(db, config, "error")
+		}
 		return tool.Get_redirect("/user")
 	}
 
@@ -55,12 +56,15 @@ func View_login_2fa_email(config tool.Config, values url.Values) string {
 		body := tool.Get_language(db, "key", true) + " : " + key
 		if err := tool.Send_email(db, config.IP, email, tool.Get_language(db, "2fa", true), body); err != nil {
 			config.Session.Delete("login_2fa_key")
+			config.Session.Delete("login_2fa_time")
 			_ = config.Session.Save()
 			return tool.Get_error_page(db, config, "email error")
 		}
 		config.Session.Set("login_2fa_key", key)
+		tool.Session_pending_key_stamp(config.Session, "login_2fa_time")
 		if err := config.Session.Save(); err != nil {
 			config.Session.Delete("login_2fa_key")
+			config.Session.Delete("login_2fa_time")
 			_ = config.Session.Save()
 			return tool.Get_error_page(db, config, "error")
 		}

@@ -3,6 +3,7 @@ package tool
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -24,6 +25,10 @@ import (
 )
 
 var load_ip_select = "default"
+
+func Secure_compare(left string, right string) bool {
+	return subtle.ConstantTimeCompare([]byte(left), []byte(right)) == 1
+}
 
 func Sha224(data string) string {
 	hasher := sha256.New224()

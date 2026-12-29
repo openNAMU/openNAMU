@@ -31,12 +31,14 @@ func View_login_2fa(config tool.Config, values url.Values) string {
 		if stored == "" || stored != tool.Password_encode(db, values.Get("pw"), encode) {
 			return tool.Get_error_page(db, config, "password error")
 		}
-		config.Session.Delete("login_id")
-		config.Session.Delete("b_id")
-		config.Session.Delete("login_2fa_key")
+		if err := tool.Rotate_session(config.Session); err != nil {
+			return tool.Get_error_page(db, config, "error")
+		}
 		Api_record_user_agent_post(config, login_id)
 		config.Session.Set("id", login_id)
-		_ = config.Session.Save()
+		if err := config.Session.Save(); err != nil {
+			return tool.Get_error_page(db, config, "error")
+		}
 		return tool.Get_redirect("/user")
 	}
 	body := `<form method="post"><div><label for="two_factor_password">` + tool.Get_language(db, "2fa_password", true) + `</label> <input id="two_factor_password" type="password" name="pw"></div><hr class="main_hr">` + tool.Get_captcha_ui(db, config) + `<div><button type="submit">` + tool.Get_language(db, "login", true) + `</button></div>` + tool.Get_http_warning(db) + `</form>`

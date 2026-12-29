@@ -28,7 +28,9 @@ func Api_login_post(config tool.Config, id string, password string, captcha stri
 
 	twofa := User_value(db, id, "2fa")
 	if twofa != "" || User_value(db, id, "2fa_pw") != "" {
-		config.Session.Delete("login_2fa_key")
+		if err := tool.Rotate_session(config.Session); err != nil {
+			return return_data, tool.Api_error_general("session save error")
+		}
 		config.Session.Set("login_id", id)
 		if err := config.Session.Save(); err != nil {
 			return return_data, tool.Api_error_general("session save error")
@@ -42,6 +44,9 @@ func Api_login_post(config tool.Config, id string, password string, captcha stri
 		return return_data, nil
 	}
 
+	if err := tool.Rotate_session(config.Session); err != nil {
+		return return_data, tool.Api_error_general("session save error")
+	}
 	config.Session.Set("id", id)
 	if err := config.Session.Save(); err != nil {
 		return return_data, tool.Api_error_general("session save error")

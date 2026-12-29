@@ -42,6 +42,7 @@ func View_register_email(config tool.Config, values url.Values) string {
 		}
 		config.Session.Set("reg_email", email)
 		config.Session.Set("reg_key", key)
+		tool.Session_pending_key_stamp(config.Session, "reg_key_time")
 		_ = config.Session.Save()
 		return tool.Get_redirect("/register/email/check")
 	}

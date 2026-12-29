@@ -16,6 +16,13 @@ func View_user_email_check(config tool.Config, values url.Values) string {
 	if key == "" || email == "" {
 		return tool.Get_redirect("/change/email")
 	}
+	if tool.Session_pending_key_expired(config.Session, "c_key_time") {
+		config.Session.Delete("c_key")
+		config.Session.Delete("c_email")
+		config.Session.Delete("c_key_time")
+		_ = config.Session.Save()
+		return tool.Get_redirect("/change/email")
+	}
 	if values != nil {
 		api_data := Api_user_email_check_post(config, key, email, values.Get("key"))
 		if api_data != nil && api_data.Status == tool.Api_status_require_auth {
@@ -26,6 +33,7 @@ func View_user_email_check(config tool.Config, values url.Values) string {
 		}
 		config.Session.Delete("c_key")
 		config.Session.Delete("c_email")
+		config.Session.Delete("c_key_time")
 		_ = config.Session.Save()
 		return tool.Get_redirect("/change")
 	}

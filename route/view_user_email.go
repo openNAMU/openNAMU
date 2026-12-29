@@ -40,6 +40,7 @@ func View_user_email(config tool.Config, values url.Values) string {
 		}
 		config.Session.Set("c_key", key)
 		config.Session.Set("c_email", email)
+		tool.Session_pending_key_stamp(config.Session, "c_key_time")
 		_ = config.Session.Save()
 		return tool.Get_redirect("/change/email/check")
 	}

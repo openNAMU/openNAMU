@@ -16,7 +16,14 @@ func View_register_email_check(config tool.Config, values url.Values) string {
 	if id == "" || pw == "" || email == "" || key == "" {
 		return tool.Get_redirect("/register")
 	}
-	if values == nil || values.Get("key") != key {
+	if tool.Session_pending_key_expired(config.Session, "reg_key_time") {
+		for _, name := range []string{"reg_id", "reg_pw", "reg_email", "reg_key", "reg_key_time", "reg_invite"} {
+			config.Session.Delete(name)
+		}
+		_ = config.Session.Save()
+		return tool.Get_redirect("/register")
+	}
+	if values == nil || !tool.Secure_compare(values.Get("key"), key) {
 		if values != nil {
 			return tool.Get_error_page(db, config, "key error")
 		}
@@ -34,7 +41,7 @@ func View_register_email_check(config tool.Config, values url.Values) string {
 		config.Session.Set("submit_pw", pw)
 		config.Session.Set("submit_email", email)
 		config.Session.Set("submit_invite", invite_hash)
-		for _, name := range []string{"reg_id", "reg_pw", "reg_email", "reg_key", "reg_invite"} {
+		for _, name := range []string{"reg_id", "reg_pw", "reg_email", "reg_key", "reg_key_time", "reg_invite"} {
 			config.Session.Delete(name)
 		}
 		_ = config.Session.Save()
@@ -47,7 +54,7 @@ func View_register_email_check(config tool.Config, values url.Values) string {
 		}
 		return tool.Get_error_page(db, config, "register error")
 	}
-	for _, name := range []string{"reg_id", "reg_pw", "reg_email", "reg_key", "reg_invite"} {
+	for _, name := range []string{"reg_id", "reg_pw", "reg_email", "reg_key", "reg_key_time", "reg_invite"} {
 		config.Session.Delete(name)
 	}
 	_ = config.Session.Save()

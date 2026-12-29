@@ -13,7 +13,7 @@ func Api_user_email_check_post(config tool.Config, key string, email string, inp
 	if tool.IP_or_user(config.IP) {
 		return tool.Api_error_require_auth("")
 	}
-	if key == "" || email == "" || key != input_key {
+	if key == "" || email == "" || !tool.Secure_compare(key, input_key) {
 		return tool.Api_error_general("key error")
 	}
 	if err := tool.DB_transaction(db, func(tx *sql.Tx) error {

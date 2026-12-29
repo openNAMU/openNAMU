@@ -2,6 +2,7 @@ package route
 
 import (
 	"net/url"
+
 	"opennamu/route/tool"
 )
 
@@ -9,7 +10,10 @@ func View_login_find_key(config tool.Config, values url.Values) string {
 	db := tool.DB_connect()
 	defer tool.DB_close(db)
 	user_id, _ := config.Session.Get("reset_id").(string)
-	if user_id == "" {
+	if user_id == "" || tool.Session_pending_key_expired(config.Session, "reset_time") {
+		config.Session.Delete("reset_id")
+		config.Session.Delete("reset_time")
+		_ = config.Session.Save()
 		return tool.Get_redirect("/login/find")
 	}
 	if values != nil {
@@ -25,6 +29,7 @@ func View_login_find_key(config tool.Config, values url.Values) string {
 			return tool.Get_error_page(db, config, "error")
 		}
 		config.Session.Delete("reset_id")
+		config.Session.Delete("reset_time")
 		_ = config.Session.Save()
 		return tool.Get_redirect("/login")
 	}

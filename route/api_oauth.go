@@ -491,7 +491,9 @@ func Api_oauth_callback(config tool.Config, provider string, code string, state 
 
 	twofa := User_value(db, local_id, "2fa")
 	if twofa != "" || User_value(db, local_id, "2fa_pw") != "" {
-		config.Session.Delete("login_2fa_key")
+		if err := tool.Rotate_session(config.Session); err != nil {
+			return return_data, tool.Api_error_general("session save error")
+		}
 		config.Session.Set("login_id", local_id)
 		if err := config.Session.Save(); err != nil {
 			return return_data, tool.Api_error_general("session save error")
@@ -505,6 +507,9 @@ func Api_oauth_callback(config tool.Config, provider string, code string, state 
 		return return_data, nil
 	}
 
+	if err := tool.Rotate_session(config.Session); err != nil {
+		return return_data, tool.Api_error_general("session save error")
+	}
 	config.Session.Set("id", local_id)
 	if err := config.Session.Save(); err != nil {
 		return return_data, tool.Api_error_general("session save error")

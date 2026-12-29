@@ -2,6 +2,7 @@ package route
 
 import (
 	"net/url"
+
 	"opennamu/route/tool"
 )
 
@@ -15,11 +16,20 @@ func View_login_find_email_check(config tool.Config, values url.Values) string {
 			return tool.Get_error_page(db, config, "recaptcha")
 		}
 	}
-	if values != nil && key != "" && values.Get("key") == key {
-		reset_id, _ := config.Session.Get("email_reset_id").(string)
-		config.Session.Set("reset_id", reset_id)
+	if key != "" && tool.Session_pending_key_expired(config.Session, "email_reset_time") {
 		config.Session.Delete("email_reset_key")
 		config.Session.Delete("email_reset_id")
+		config.Session.Delete("email_reset_time")
+		key = ""
+		_ = config.Session.Save()
+	}
+	if values != nil && key != "" && tool.Secure_compare(values.Get("key"), key) {
+		reset_id, _ := config.Session.Get("email_reset_id").(string)
+		config.Session.Set("reset_id", reset_id)
+		tool.Session_pending_key_stamp(config.Session, "reset_time")
+		config.Session.Delete("email_reset_key")
+		config.Session.Delete("email_reset_id")
+		config.Session.Delete("email_reset_time")
 		_ = config.Session.Save()
 		return tool.Get_redirect("/login/find/key")
 	}
