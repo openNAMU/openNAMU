@@ -14,7 +14,7 @@ type Api_user_rankup_patch_result struct {
 }
 
 func Api_user_rankup_patch(config tool.Config, values url.Values) Api_user_rankup_patch_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_user_rankup_patch_result{Response: tool.Api_status_ok}

@@ -13,7 +13,7 @@ import (
 )
 
 func Api_skin_info_all(config tool.Config) ([]byte, bool) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	current := tool.Get_use_skin_name_session(db, config.IP, config.Session)
 	skin_list := tool.Get_skin_list(current, true)
 	tool.DB_close(db)

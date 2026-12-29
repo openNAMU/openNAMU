@@ -293,7 +293,7 @@ func Check_auto_server_update() {
 }
 
 func Check_auto_server_update_with_retry() bool {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.Get_setting_value(db, "auto_update", "", "") == "" {
@@ -328,7 +328,7 @@ func Check_auto_server_update_with_retry() bool {
 }
 
 func Start_auto_server_update() {
-	go func() {
+	go tool.Run_safe_goroutine("auto_server_update", func() {
 		time.Sleep(server_update_check_delay)
 		for {
 			if Check_auto_server_update_with_retry() {
@@ -337,7 +337,7 @@ func Start_auto_server_update() {
 				time.Sleep(server_update_check_interval)
 			}
 		}
-	}()
+	})
 }
 
 func Run_server_update(arguments []string) int {

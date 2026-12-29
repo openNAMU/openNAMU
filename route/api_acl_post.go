@@ -10,6 +10,8 @@ import (
 	"opennamu/route/tool/markup"
 )
 
+var acl_date_regex = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+
 func Save_acl(db tool.DB_runner, config tool.Config, doc_name string, values url.Values) {
 	for _, field := range document_acl_group_fields {
 		if _, ok := values[field]; !ok {
@@ -25,7 +27,7 @@ func Save_acl(db tool.DB_runner, config tool.Config, doc_name string, values url
 	for _, field := range document_acl_fields {
 		tool.Exec_DB(db, "delete from data_set where doc_name = ? and doc_rev = ? and set_name = 'acl_date'", doc_name, field)
 		date_value := values.Get(field + "_date")
-		if regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`).MatchString(date_value) {
+		if acl_date_regex.MatchString(date_value) {
 			tool.Exec_DB(db, "insert into data_set (doc_name, doc_rev, set_name, set_data) values (?, ?, 'acl_date', ?)", doc_name, field, date_value)
 		}
 	}
@@ -94,7 +96,7 @@ func Acl_document_set_value(db tool.DB_runner, doc_name string, set_name string)
 }
 
 func Api_acl_post(config tool.Config, doc_name string, multiple bool, values url.Values) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	allowed := tool.Check_permission(db, "document_acl_manage", config.IP)

@@ -12,7 +12,7 @@ type Api_w_down_result struct {
 }
 
 func Api_w_down(config tool.Config, doc_name string) Api_w_down_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {

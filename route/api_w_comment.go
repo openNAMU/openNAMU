@@ -13,7 +13,7 @@ type Api_w_comment_result struct {
 }
 
 func Api_w_comment(config tool.Config, doc_name string) (Api_w_comment_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	db_code := tool.Get_document_setting(db, doc_name, "document_comment_code", "")

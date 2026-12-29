@@ -8,7 +8,7 @@ import (
 )
 
 func Api_setting_rankup_post(config tool.Config, form map[string]string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "rankup_manage", config.IP) {

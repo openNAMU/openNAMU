@@ -19,7 +19,7 @@ type Upload_file_data struct {
 }
 
 func View_edit_file_upload_post(config tool.Config, upload_files []Upload_file_data) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	captcha := ""

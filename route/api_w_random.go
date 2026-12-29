@@ -10,7 +10,7 @@ type Api_w_random_result struct {
 }
 
 func Api_w_random(config tool.Config) Api_w_random_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	title := ""
@@ -30,7 +30,7 @@ func Api_w_random(config tool.Config) Api_w_random_result {
 }
 
 func Api_w_random_category(config tool.Config, category_name string) Api_w_random_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	title := ""

@@ -18,7 +18,7 @@ func Category_manual_name(value string) string {
 }
 
 func Api_category_manual_post(config tool.Config, action string, category_name string, doc_name string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	category_name = Category_manual_name(category_name)

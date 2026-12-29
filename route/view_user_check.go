@@ -6,7 +6,7 @@ import (
 )
 
 func View_user_check(config tool.Config, name string, check_type string, page string, plus_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if name == "" {

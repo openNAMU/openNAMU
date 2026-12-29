@@ -10,7 +10,7 @@ type Api_register_post_result struct {
 func Api_register_post(config tool.Config, id string, password string, password_check string, captcha string, invite string) (Api_register_post_result, *tool.Api_error) {
 	return_data := Api_register_post_result{}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
@@ -70,7 +70,7 @@ type Api_register_access_result struct {
 }
 
 func Api_register_access(config tool.Config) Api_register_access_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return Api_register_access_result{Response: tool.Api_status_ok, Data: User_register_access(db, config)}

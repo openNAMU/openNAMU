@@ -277,7 +277,7 @@ func Migrate_topic_to_bbs(previous_version string) error {
 		return nil
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if previous_version < "20260901" {

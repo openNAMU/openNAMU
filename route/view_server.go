@@ -83,7 +83,7 @@ func Server_action_error(db *sql.DB, config tool.Config, action string, err erro
 }
 
 func View_server_action(config tool.Config, action string, post bool) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !post && !tool.Check_permission(db, "server_action", config.IP) {

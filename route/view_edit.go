@@ -7,19 +7,21 @@ import (
 )
 
 func View_edit(config tool.Config, doc_name string, load_doc_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
+	auth_info := tool.Get_auth_info(db, config.IP)
+	config.Auth_info = auth_info
 
 	if tool.Edit_request_pending_exists(db, doc_name) {
 		return tool.Get_redirect("/edit_request_from/" + tool.Url_parser(doc_name))
 	}
 
 	current_rev := tool.Get_document_revision(db, doc_name)
-	can_edit := tool.Check_acl(db, doc_name, "", "document_edit", config.IP)
-	can_make := current_rev == "0" && tool.Check_acl(db, doc_name, "", "document_make_acl", config.IP)
+	can_edit := tool.Check_acl_with_auth(db, doc_name, "", "document_edit", config.IP, auth_info)
+	can_make := current_rev == "0" && tool.Check_acl_with_auth(db, doc_name, "", "document_make_acl", config.IP, auth_info)
 	request_mode := !can_edit && !can_make
 
-	if request_mode && (!tool.Check_acl(db, doc_name, "", "render", config.IP) || !tool.Check_permission(db, "edit_request", config.IP)) {
+	if request_mode && (!tool.Check_acl_with_auth(db, doc_name, "", "render", config.IP, auth_info) || !tool.Check_permission_with_auth("edit_request", auth_info)) {
 		return tool.Get_error_page(db, config, "auth")
 	}
 	if !request_mode && !can_edit && !can_make {

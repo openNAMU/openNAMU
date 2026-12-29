@@ -7,7 +7,7 @@ import (
 )
 
 func Api_user_check_delete_post(config tool.Config, user_name string, user_ip string, today string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "user_manage", config.IP) {

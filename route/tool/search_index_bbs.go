@@ -311,7 +311,7 @@ func Search_bbs_index_rebuild_from_database() (return_err error) {
 		}
 	}()
 
-	db := DB_connect()
+	db := DB_shared_connect()
 	defer DB_close(db)
 	rows, err := db.Query(DB_change("select set_id, set_code, set_name, set_data from bbs_data where set_name in ('title', 'prefix', 'tag', 'data', 'date') order by set_id, set_code"))
 	if err != nil {

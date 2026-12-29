@@ -138,7 +138,7 @@ func Get_ui_history(db *sql.DB, data_all [][]string) (string, string) {
 }
 
 func View_list_recent_change(config tool.Config, set_type string, limit string, num string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	sub := ""

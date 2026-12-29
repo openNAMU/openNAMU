@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_in_w_tabom_post(config tool.Config, set_id string, set_code string, vote_type string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	_, api_err := Api_bbs_w_tabom_post(config, set_id, set_code, vote_type)

@@ -7,7 +7,7 @@ import (
 )
 
 func Api_skin_info(config tool.Config, name string) ([]byte, bool) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	if name == "" {
 		name = tool.Get_use_skin_name_session(db, config.IP, config.Session)
 	}

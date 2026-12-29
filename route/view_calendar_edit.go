@@ -7,7 +7,7 @@ import (
 )
 
 func View_calendar_edit(config tool.Config, id string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if values == nil {

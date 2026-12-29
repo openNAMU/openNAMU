@@ -13,7 +13,7 @@ type include_payload struct {
 }
 
 func View_include(config tool.Config, payload_data string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	decoded_data, err := tool.Get_base64_decode(payload_data)

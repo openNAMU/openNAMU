@@ -48,7 +48,7 @@ type Api_list_history_result struct {
 }
 
 func Api_list_history(config tool.Config, doc_name string, set_type string, num string) Api_list_history_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	auth_info := tool.Get_auth_info(db, config.IP)

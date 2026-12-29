@@ -238,7 +238,7 @@ type Api_bbs_w_comment_best_result struct {
 }
 
 func Api_bbs_w_comment_best(config tool.Config, set_id string, set_code string) Api_bbs_w_comment_best_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_bbs_w_comment_best_result{Response: tool.Api_status_ok, Data: []map[string]string{}}

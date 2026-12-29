@@ -9,7 +9,7 @@ func View_main_404_page(config tool.Config, url string) string {
 		return tool.Get_redirect(Get_frontpage_url())
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page_404_set := tool.Get_setting_value(db, "manage_404_page", "", "")
@@ -53,7 +53,7 @@ func View_main_404_page(config tool.Config, url string) string {
 }
 
 func Get_frontpage_url() string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	frontpage_type := tool.Get_setting_value(db, "frontpage_type", "", "document")

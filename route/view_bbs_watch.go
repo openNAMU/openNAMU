@@ -7,7 +7,7 @@ import (
 )
 
 func View_bbs_watch(config tool.Config, set_id string, set_code string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	watch_data := Api_bbs_watch_view(config, set_id, set_code)

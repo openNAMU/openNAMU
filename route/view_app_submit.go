@@ -8,7 +8,7 @@ import (
 )
 
 func View_app_submit(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if values == nil && !tool.Check_permission(db, "application_manage", config.IP) {

@@ -7,7 +7,7 @@ import (
 )
 
 func Api_setting_put(config tool.Config, set_name string, data string, coverage string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	auth_info := tool.Check_permission(db, "setting_manage", config.IP)

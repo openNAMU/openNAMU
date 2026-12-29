@@ -109,6 +109,7 @@ func Monimark(data string) string {
 }
 
 var (
+	monimark_field_macro_regex = regexp.MustCompile(`^\s*\{[^{}]*\}\s*`)
 	monimark_caption_regex     = regexp.MustCompile(`^\s*\|([^|]*)\|\s*$`)
 	monimark_column_list_regex = regexp.MustCompile(`^(?:\*[ \t]|[0-9]+\.[ \t]|[A-Za-z]+\.[ \t])`)
 	monimark_list_regex        = regexp.MustCompile(`^([ \t]*)(?:\*|([1-9][0-9]*|[A-Za-z]+)\.)(?:#([0-9]+))?[ \t]+(.*)$`)
@@ -196,7 +197,7 @@ func Monimark_code_body(body string) string {
 		return "#!wiki " + Monimark_wiki_options(strings.TrimPrefix(trimmed, ":")) + rest
 	}
 
-	if match := regexp.MustCompile(`^\s*\{[^{}]*\}\s*`).FindStringIndex(body); match != nil && strings.Contains(body, "}") {
+	if match := monimark_field_macro_regex.FindStringIndex(body); match != nil && strings.Contains(body, "}") {
 		return body[match[1]:]
 	}
 

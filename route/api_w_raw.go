@@ -19,13 +19,17 @@ func (result Api_w_raw_result) Data_string() string {
 }
 
 func Api_w_raw(config tool.Config, doc_name string, exist_check string, rev string) Api_w_raw_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
+	auth_info := config.Auth_info
+	if auth_info == nil {
+		auth_info = tool.Get_auth_info(db, config.IP)
+	}
 
-	if rev != "" && !tool.Check_permission(db, "history_view", config.IP) {
+	if rev != "" && !tool.Check_permission_with_auth("history_view", auth_info) {
 		return Api_w_raw_result{Response: tool.Api_status_require_auth}
 	}
-	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
+	if !tool.Check_acl_with_auth(db, doc_name, "", "render", config.IP, auth_info) {
 		return Api_w_raw_result{Response: tool.Api_status_require_auth}
 	}
 
@@ -62,7 +66,7 @@ func Api_w_raw(config tool.Config, doc_name string, exist_check string, rev stri
 	if !exist {
 		return Api_w_raw_result{Response: tool.Api_status_not_exist}
 	}
-	if hide != "" && !tool.Check_permission(db, "hidel", config.IP) {
+	if hide != "" && !tool.Check_permission_with_auth("hidel", auth_info) {
 		return Api_w_raw_result{Response: tool.Api_status_require_auth}
 	}
 

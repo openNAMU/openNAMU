@@ -150,7 +150,7 @@ func Api_setting_backlink_reset_post_internal(config tool.Config, load string) (
 			panic(recovered)
 		}
 	}()
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data = Api_setting_backlink_reset_result{}

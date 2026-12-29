@@ -7,7 +7,7 @@ import (
 )
 
 func Api_edit_delete_multiple_post(config tool.Config, content string, send string, agree string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "document_bulk_delete", config.IP) {

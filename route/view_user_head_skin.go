@@ -6,7 +6,7 @@ import (
 )
 
 func View_user_head_skin(config tool.Config, skin_name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	storage_name := "custom_css"
 	session_name := "head"

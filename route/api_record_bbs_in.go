@@ -7,7 +7,7 @@ func Api_record_bbs_in(config tool.Config, user_name string, set_id string, page
 		return Api_record_list_flat_result{Data: []string{}}, tool.Api_error_require_auth("")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if Bbs_is_special_board(set_id) && set_id != "0" && set_id != thread_bbs_id {
 		return Api_record_list_flat_result{Data: []string{}}, tool.Api_error_require_auth("")

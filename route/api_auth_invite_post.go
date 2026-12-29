@@ -13,7 +13,7 @@ type Api_auth_invite_result struct {
 }
 
 func Api_auth_invite_post(config tool.Config, action string, value string) Api_auth_invite_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_auth_invite_result{}

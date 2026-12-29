@@ -6,15 +6,27 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/acme/autocert"
 	"opennamu/route/tool"
 )
 
 const (
-	tls_auto_challenge = "80"
-	tls_auto_https     = "443"
+	tls_auto_challenge         = "80"
+	tls_auto_https             = "443"
+	server_read_header_timeout = 10 * time.Second
+	server_idle_timeout        = 120 * time.Second
 )
+
+func New_http_server(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: server_read_header_timeout,
+		IdleTimeout:       server_idle_timeout,
+	}
+}
 
 func Start_servers(handler http.Handler, host string, cliArgs []string) error {
 	mode := tool.TLS_mode()
@@ -64,7 +76,7 @@ func Run_file_tls(handler http.Handler, host string, cliArgs []string) error {
 	addr := tool.TLS_bind_addr("file", host, cliArgs)
 	log.Printf("Run in https://%s (manual PEM)", addr)
 
-	srv := &http.Server{Addr: addr, Handler: handler}
+	srv := New_http_server(addr, handler)
 	if err := Serve_tls(srv, certFile, keyFile); err != nil {
 		return fmt.Errorf("server failed: %w", err)
 	}
@@ -110,8 +122,14 @@ func Run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
 	err_ch := make(chan error, 2)
 
 	go func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				err_ch <- fmt.Errorf("https server panic: %v", recovered)
+			}
+		}()
 		var err error
-		srv := &http.Server{Addr: host + ":" + tls_auto_https, Handler: handler, TLSConfig: manager.TLSConfig()}
+		srv := New_http_server(host+":"+tls_auto_https, handler)
+		srv.TLSConfig = manager.TLSConfig()
 		if err = Serve_tls(srv, "", ""); !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("error: https server failed: %v", err)
 		}
@@ -120,6 +138,11 @@ func Run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
 	}()
 
 	go func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				err_ch <- fmt.Errorf("http server panic: %v", recovered)
+			}
+		}()
 		var err error
 		challengeAddr := host + ":" + tls_auto_challenge
 		if err = Serve_http_challenge(challengeAddr, manager); !errors.Is(err, http.ErrServerClosed) {
@@ -141,12 +164,12 @@ func Run_auto_tls(handler http.Handler, host string, cliArgs []string) error {
 }
 
 func Serve_off(addr string, handler http.Handler) error {
-	srv := &http.Server{Addr: addr, Handler: handler}
+	srv := New_http_server(addr, handler)
 	return srv.ListenAndServe()
 }
 
 func Serve_http_challenge(addr string, manager *autocert.Manager) error {
-	srv := &http.Server{Addr: addr, Handler: manager.HTTPHandler(nil)}
+	srv := New_http_server(addr, manager.HTTPHandler(nil))
 	return srv.ListenAndServe()
 }
 

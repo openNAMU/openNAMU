@@ -10,7 +10,7 @@ type Api_list_acl_result struct {
 }
 
 func Api_list_acl(config tool.Config, func_type string) Api_list_acl_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	data := tool.List_acl(func_type)
 	for _, group := range tool.List_auth(db) {

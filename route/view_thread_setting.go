@@ -11,7 +11,7 @@ func View_thread_setting(config tool.Config, topic_num string, values url.Values
 		return tool.Get_redirect("/bbs/tool/" + tool.Url_parser(thread_bbs_id) + "/" + tool.Url_parser(topic_num))
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_err := Api_thread_setting_post(config, topic_num, values.Get("stop"), values.Get("agree"), values.Get("why"))

@@ -25,7 +25,7 @@ func Document_set_read_list() map[string]string {
 }
 
 func Api_w_set_put(config tool.Config, doc_name string, set_name string, data string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	set_list := Document_set_list()

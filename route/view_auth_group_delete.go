@@ -6,7 +6,7 @@ import (
 )
 
 func View_auth_group_delete(config tool.Config, name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	default_groups := map[string]bool{"owner": true, "admin": true, "user": true, "ip": true, "ban": true, "ban_without_login": true, "ban_without_site": true, "email_verified": true, "up_to_level_10": true, "up_to_level_3": true, "trust_a": true, "trust_b": true, "trust_c": true, "trust_d": true}

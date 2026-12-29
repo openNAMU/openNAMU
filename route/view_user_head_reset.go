@@ -6,7 +6,7 @@ import (
 )
 
 func View_user_head_reset(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	skin_name := tool.Get_use_skin_name_session(db, config.IP, config.Session)
 	if values != nil {

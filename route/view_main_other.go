@@ -5,7 +5,7 @@ import (
 )
 
 func View_main_other(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ai_link := ""

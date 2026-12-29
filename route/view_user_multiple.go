@@ -8,7 +8,7 @@ import (
 )
 
 func View_user_multiple(config tool.Config, page string, sort string, search string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "check", config.IP) {

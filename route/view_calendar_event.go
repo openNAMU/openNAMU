@@ -7,7 +7,7 @@ import (
 )
 
 func View_calendar_event(config tool.Config, id string, code string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data, api_err := Api_calendar_event(config, id, code)

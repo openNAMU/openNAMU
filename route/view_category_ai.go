@@ -15,7 +15,7 @@ func Category_ai_suggest_form(db *sql.DB, doc_name string) string {
 }
 
 func View_category_ai_suggest(config tool.Config, doc_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	doc_name = strings.TrimSpace(doc_name)

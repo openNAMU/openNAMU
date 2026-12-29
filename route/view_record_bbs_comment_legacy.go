@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_record_bbs_comment_legacy(config tool.Config, user_name string, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page_int := tool.Str_to_int(page)

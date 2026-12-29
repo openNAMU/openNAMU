@@ -7,7 +7,7 @@ import (
 )
 
 func View_alarm_send(config tool.Config, user_name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if values != nil {

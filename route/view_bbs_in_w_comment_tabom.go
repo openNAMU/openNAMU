@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_in_w_comment_tabom(config tool.Config, set_id string, set_code string, comment_code string, vote_type string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, set_id, "", "bbs_comment", config.IP) {
@@ -31,7 +31,7 @@ func View_bbs_in_w_comment_tabom(config tool.Config, set_id string, set_code str
 }
 
 func View_bbs_in_w_comment_tabom_post(config tool.Config, set_id string, set_code string, comment_code string, vote_type string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data, api_err := Api_bbs_w_comment_tabom_post(config, set_id, set_code, comment_code, vote_type)

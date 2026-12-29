@@ -9,7 +9,7 @@ import (
 )
 
 func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send string, agree string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Do_edit_slow_check(db, config, "edit") {
@@ -20,7 +20,7 @@ func Api_edit_revert_post(config tool.Config, doc_name string, rev string, send 
 }
 
 func Edit_revert_apply(config tool.Config, doc_name string, rev string, send string, agree string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return Edit_revert_apply_with_db(db, config, doc_name, rev, send, agree)

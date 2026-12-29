@@ -15,11 +15,17 @@ type Api_w_render_result struct {
 }
 
 func Api_w_render(config tool.Config, doc_name string, raw_data string, render_type string, option string) (Api_w_render_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
-	if render_type == "backlink" && !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
-		return Api_w_render_result{}, tool.Api_error_require_auth("")
+	if render_type == "backlink" {
+		auth_info := config.Auth_info
+		if auth_info == nil {
+			auth_info = tool.Get_auth_info(db, config.IP)
+		}
+		if !tool.Check_acl_with_auth(db, doc_name, "", "document_edit", config.IP, auth_info) {
+			return Api_w_render_result{}, tool.Api_error_require_auth("")
+		}
 	}
 
 	parameter_data := map[string]any{}

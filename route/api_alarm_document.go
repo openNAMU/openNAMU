@@ -220,14 +220,14 @@ func Alarm_document_prepare(db *sql.DB, config tool.Config, doc_name string, dat
 }
 
 func Api_alarm_document_preview(config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return Alarm_document_prepare(db, config, doc_name, data, scope, recent_days)
 }
 
 func Api_alarm_document_send(config tool.Config, doc_name string, data string, scope string, recent_days int) Alarm_document_prepare_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	prepared := Alarm_document_prepare(db, config, doc_name, data, scope, recent_days)

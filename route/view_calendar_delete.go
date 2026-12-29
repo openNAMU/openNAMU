@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_calendar_delete(config tool.Config, id string, do_delete bool) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !do_delete {

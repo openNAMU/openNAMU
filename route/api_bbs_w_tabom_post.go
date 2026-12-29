@@ -63,7 +63,7 @@ func Bbs_post_vote_target_check(tx *sql.Tx, db *sql.DB, set_id string, set_code 
 }
 
 func Api_bbs_w_tabom_post(config tool.Config, set_id string, set_code string, vote_type string) (Api_bbs_tabom_post_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if Bbs_is_special_board(set_id) && set_id != "0" && set_id != thread_bbs_id {

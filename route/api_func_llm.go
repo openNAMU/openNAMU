@@ -11,7 +11,7 @@ type Api_func_llm_result struct {
 }
 
 func Api_func_llm(config tool.Config, prompt string) Api_func_llm_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

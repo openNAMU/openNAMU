@@ -5,7 +5,7 @@ import (
 )
 
 func View_external_host_check_dead(config tool.Config, page_str string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "setting_backlink", config.IP) {

@@ -42,7 +42,7 @@ func Api_category_suggest(config tool.Config, doc_name string) (return_data Api_
 		return return_data, tool.Api_error_general("invalid document")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !Category_suggestion_enabled(db) {

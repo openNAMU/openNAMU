@@ -6,7 +6,7 @@ import (
 )
 
 func View_user_password(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if values == nil && !User_auth(db, config) {
 		return tool.Get_redirect("/user")

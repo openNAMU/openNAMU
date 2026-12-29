@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_login_logout(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

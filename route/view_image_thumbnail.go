@@ -25,7 +25,7 @@ const thumbnail_max_size = 1024
 const thumbnail_max_pixels = int64(25_000_000)
 
 func View_image_thumbnail(c *gin.Context) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	config := tool.Config{

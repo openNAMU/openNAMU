@@ -11,7 +11,7 @@ type Api_func_skin_name_result struct {
 }
 
 func Api_func_skin_name(config tool.Config, set_n string) Api_func_skin_name_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	skin_name := tool.Get_use_skin_name_session(db, config.IP, config.Session)

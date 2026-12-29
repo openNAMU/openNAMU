@@ -10,7 +10,7 @@ type Api_list_old_page_result struct {
 }
 
 func Api_list_old_page(config tool.Config, num string, set_type string, filter string) Api_list_old_page_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if filter != "" && filter != "normal" {

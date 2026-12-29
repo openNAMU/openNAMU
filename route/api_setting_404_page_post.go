@@ -7,7 +7,7 @@ import (
 )
 
 func Api_setting_404_page_post(config tool.Config, page string, content string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "setting_404", config.IP) {

@@ -8,7 +8,7 @@ import (
 )
 
 func View_ollama(config tool.Config, question string, model string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "ai_use", config.IP) {

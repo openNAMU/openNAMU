@@ -30,20 +30,25 @@ func Start_alarm_document_worker() {
 	alarm_document_worker_once.Do(func() {
 		go func() {
 			for job := range alarm_document_queue {
-				db := DB_connect()
-				sent, err := Send_alarm_document_job(db, job)
-				DB_close(db)
+				job := job
+				Run_safe_goroutine("alarm_document_worker", func() {
+					defer func() {
+						alarm_document_pending_lock.Lock()
+						delete(alarm_document_pending, job.Sender+"\x00"+job.Doc_name)
+						alarm_document_pending_lock.Unlock()
+					}()
 
-				if err != nil {
-					log.Printf("[ALARM] document notification failed: doc=%q recipients=%d sent=%d: %v",
-						job.Doc_name, len(job.Recipients), sent, err)
-				} else {
-					log.Printf("[ALARM] document notification sent: doc=%q recipients=%d", job.Doc_name, sent)
-				}
+					db := DB_shared_connect()
+					sent, err := Send_alarm_document_job(db, job)
+					DB_close(db)
 
-				alarm_document_pending_lock.Lock()
-				delete(alarm_document_pending, job.Sender+"\x00"+job.Doc_name)
-				alarm_document_pending_lock.Unlock()
+					if err != nil {
+						log.Printf("[ALARM] document notification failed: doc=%q recipients=%d sent=%d: %v",
+							job.Doc_name, len(job.Recipients), sent, err)
+					} else {
+						log.Printf("[ALARM] document notification sent: doc=%q recipients=%d", job.Doc_name, sent)
+					}
+				})
 			}
 		}()
 	})

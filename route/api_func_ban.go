@@ -9,7 +9,7 @@ type Api_func_ban_result struct {
 }
 
 func Api_func_ban(config tool.Config, ip string, ban_type string) Api_func_ban_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if ip == "" {

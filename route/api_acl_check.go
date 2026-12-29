@@ -14,7 +14,7 @@ func Api_acl_check(config tool.Config, name string, tool_name string, topic_numb
 		return return_data, tool.Api_error_general("invalid data")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if target == "" {

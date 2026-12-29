@@ -18,7 +18,7 @@ type diff_line struct {
 }
 
 func View_w_diff(config tool.Config, doc_name string, before_rev string, after_rev string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_view", config.IP) {

@@ -12,7 +12,7 @@ func Api_func_search_related(config tool.Config, doc_name string) (Api_w_related
 		return Empty_related_result(), nil
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	enabled := Related_document_enabled(db)
 	tool.DB_close(db)
 	if !enabled {

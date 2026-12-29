@@ -10,7 +10,7 @@ type Api_bbs_w_result struct {
 }
 
 func Api_bbs_w(config tool.Config, set_id string, set_code string) Api_bbs_w_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	rows := tool.Query_DB(

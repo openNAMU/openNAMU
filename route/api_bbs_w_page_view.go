@@ -8,7 +8,7 @@ type Api_bbs_w_page_view_result struct {
 }
 
 func Api_bbs_w_page_view(config tool.Config, set_id string, set_code string) Api_bbs_w_page_view_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_bbs_w_page_view_result{Response: tool.Api_status_ok}

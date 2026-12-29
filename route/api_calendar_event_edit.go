@@ -13,7 +13,7 @@ type Api_calendar_event_month_result struct {
 }
 
 func Api_calendar_event_edit(config tool.Config, id string, code string, date string, title string, memo string) (Api_calendar_event_month_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_calendar_event_month_result{}

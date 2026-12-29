@@ -29,7 +29,7 @@ func Write_data(c *gin.Context, status int, content_type string, data []byte) {
 
 func Site_view_middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		db := tool.DB_connect()
+		db := tool.DB_shared_connect()
 		defer tool.DB_close(db)
 
 		user_id := tool.Get_IP(c)

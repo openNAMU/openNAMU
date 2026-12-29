@@ -32,7 +32,7 @@ func Manager_redirect_list(db *sql.DB) map[int][]string {
 }
 
 func View_manager_redirect(config tool.Config, num int, add_2 string, name string, post bool) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if num == 1 {

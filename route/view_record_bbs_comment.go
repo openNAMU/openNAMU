@@ -6,7 +6,7 @@ import (
 )
 
 func View_record_bbs_comment(config tool.Config, user_name string, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data, api_err := Api_record_bbs_comment(config, user_name, page)

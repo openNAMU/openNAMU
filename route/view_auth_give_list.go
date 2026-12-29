@@ -68,7 +68,7 @@ func Get_ui_auth_give_list(db *sql.DB, config tool.Config, data_all [][]string) 
 }
 
 func View_auth_give_list(config tool.Config, num string, include_default bool) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "give_range", config.IP) {

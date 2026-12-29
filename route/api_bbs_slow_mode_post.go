@@ -15,7 +15,7 @@ type Api_bbs_w_post_slow_mode_result struct {
 }
 
 func Api_bbs_w_post_slow_mode(config tool.Config, set_id string, set_code string) Api_bbs_w_post_slow_mode_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_post_manage", config.IP) {
@@ -26,7 +26,7 @@ func Api_bbs_w_post_slow_mode(config tool.Config, set_id string, set_code string
 }
 
 func Api_bbs_w_post_slow_mode_put(config tool.Config, set_id string, set_code string, data string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_post_manage", config.IP) {

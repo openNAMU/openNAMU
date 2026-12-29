@@ -7,7 +7,7 @@ import (
 )
 
 func View_list_document_acl(config tool.Config, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "document_acl_manage", config.IP) {

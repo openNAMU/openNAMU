@@ -7,7 +7,7 @@ import (
 )
 
 func View_main_search(config tool.Config, keyword string, num string, search_type string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if keyword == "" {

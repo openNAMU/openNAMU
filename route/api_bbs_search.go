@@ -161,7 +161,7 @@ func Api_bbs_search_data(config tool.Config, keyword string, set_id string, page
 }
 
 func Api_bbs_search_internal(config tool.Config, keyword string, set_id string, page string, search_type string) Api_bbs_rows_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if set_id == "" && !tool.Check_permission(db, "bbs_main_view", config.IP) {

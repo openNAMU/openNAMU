@@ -125,7 +125,7 @@ type Api_file_upload_result struct {
 }
 
 func Api_file_upload_post_reader(config tool.Config, file_name string, file_reader io.Reader, file_ext string, license string, license_text string, captcha string, check_captcha bool, many_upload bool, replace bool) (Api_file_upload_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	file_name = strings.TrimSpace(file_name)

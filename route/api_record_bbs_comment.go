@@ -7,7 +7,7 @@ func Api_record_bbs_comment(config tool.Config, user_name string, page string) (
 		return Api_record_list_result{Data: [][]string{}}, tool.Api_error_require_auth("")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page_int := tool.Str_to_int(page)

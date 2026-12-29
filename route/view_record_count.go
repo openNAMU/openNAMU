@@ -9,7 +9,7 @@ import (
 )
 
 func View_record_count(config tool.Config, user_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if user_name != "" && user_name != config.IP && !tool.Check_permission(db, "hidel", config.IP) {
 		return tool.Get_error_page(db, config, "auth")

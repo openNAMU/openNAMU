@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_auth_list(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	can_edit := tool.Check_permission(db, "auth_group_manage", config.IP)

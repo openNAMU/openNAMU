@@ -16,7 +16,7 @@ type Api_list_recent_change_result struct {
 }
 
 func Api_list_recent_change(config tool.Config, set_type string, limit string, num string) Api_list_recent_change_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	watch_filter := set_type == "watch"

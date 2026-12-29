@@ -5,7 +5,7 @@ import (
 )
 
 func View_record_page(config tool.Config, user_name string, record_type string, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if user_name == "" {

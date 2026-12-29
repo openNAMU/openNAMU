@@ -166,7 +166,7 @@ func Wiki_template_export_groups(db *sql.DB) map[string][]string {
 
 func Api_wiki_template_export(config tool.Config, sections []string) (Api_wiki_template_export_result, *tool.Api_error) {
 	return_data := Api_wiki_template_export_result{}
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if len(sections) == 0 {
@@ -311,7 +311,7 @@ func Wiki_template_save_group(tx *sql.Tx, name string, permissions []string) err
 
 func Api_wiki_template_import(config tool.Config, raw_data []byte, sections []string) (Api_wiki_template_import_result, *tool.Api_error) {
 	return_data := Api_wiki_template_import_result{}
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if len(raw_data) == 0 || len(raw_data) > wiki_template_max_size {

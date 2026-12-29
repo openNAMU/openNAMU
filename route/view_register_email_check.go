@@ -6,7 +6,7 @@ import (
 )
 
 func View_register_email_check(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	id, _ := config.Session.Get("reg_id").(string)
 	pw, _ := config.Session.Get("reg_pw").(string)

@@ -7,10 +7,12 @@ import (
 )
 
 func View_bbs_in_w(c *gin.Context, config tool.Config, set_id string, set_code string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
+	auth_info := tool.Get_auth_info(db, config.IP)
+	config.Auth_info = auth_info
 
-	if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {
+	if !tool.Check_acl_with_auth(db, set_id, "", "bbs_view", config.IP, auth_info) {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
@@ -86,7 +88,7 @@ func View_bbs_in_w(c *gin.Context, config tool.Config, set_id string, set_code s
 	if set_id != thread_bbs_id && set_id != report_bbs_id {
 		menu = append(menu, []any{"bbs/edit/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code), tool.Get_language(db, "edit", true)})
 	}
-	if set_id != report_bbs_id && tool.Check_permission(db, "bbs_comment", config.IP) {
+	if set_id != report_bbs_id && tool.Check_permission_with_auth("bbs_comment", auth_info) {
 		menu = append(menu, []any{"bbs/report/" + tool.Url_parser(set_id) + "/" + tool.Url_parser(set_code), tool.Get_language(db, "report", true)})
 	}
 	if !tool.IP_or_user(config.IP) {

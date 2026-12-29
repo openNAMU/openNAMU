@@ -15,7 +15,7 @@ func View_bbs_search_data(config tool.Config, set_id string, keyword string, pag
 }
 
 func View_bbs_search_internal(config tool.Config, set_id string, keyword string, page string, search_type string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if set_id == "" && !tool.Check_permission(db, "bbs_main_view", config.IP) {

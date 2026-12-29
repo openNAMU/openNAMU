@@ -19,7 +19,7 @@ const session_cookie_name = "opennamu_session"
 func Session_middleware() gin.HandlerFunc {
 	secret := os.Getenv("NAMU_SESSION_KEY")
 	if secret == "" {
-		db := DB_connect()
+		db := DB_shared_connect()
 		Query_row_DB(db, `select data from other where name = "session_key"`, []any{&secret})
 		DB_close(db)
 	}

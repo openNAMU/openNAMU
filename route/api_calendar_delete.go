@@ -8,7 +8,7 @@ import (
 )
 
 func Api_calendar_delete(config tool.Config, id string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !Calendar_view_allowed(db, config.IP) {

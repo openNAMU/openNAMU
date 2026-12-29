@@ -21,7 +21,7 @@ func Bbs_watch_key(set_id string, set_code string) string {
 }
 
 func Api_bbs_watch_post(config tool.Config, set_id string, set_code string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	title := ""

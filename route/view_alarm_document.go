@@ -9,7 +9,7 @@ import (
 )
 
 func View_alarm_document(config tool.Config, doc_name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "alarm_send", config.IP) {

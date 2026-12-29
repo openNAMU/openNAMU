@@ -102,7 +102,7 @@ func Edit_text_is_redirect(data string) bool {
 }
 
 func Api_edit_post(config tool.Config, doc_name string, data string, send string, agree string, expected_revision string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.Edit_request_pending_exists(db, doc_name) {
@@ -148,7 +148,7 @@ func Api_edit_post(config tool.Config, doc_name string, data string, send string
 func Api_edit_post_with_merge(config tool.Config, doc_name string, data string, send string, agree string, expected_revision string, merge_note string) (Api_edit_post_result, *tool.Api_error) {
 	result := Api_edit_post_result{}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.Edit_request_pending_exists(db, doc_name) {

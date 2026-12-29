@@ -10,7 +10,7 @@ type Api_topic_list_result struct {
 }
 
 func Api_topic_list_bbs(config tool.Config, num string, doc_name string, do_type string) (Api_topic_list_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) || !tool.Check_acl(db, thread_bbs_id, "", "bbs_view", config.IP) {

@@ -10,7 +10,7 @@ type Api_w_watch_list_result struct {
 }
 
 func Api_w_watch_list(config tool.Config, name string, num_str string, do_type string) Api_w_watch_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page := tool.Str_to_int(num_str)

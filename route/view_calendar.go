@@ -85,7 +85,7 @@ func Calendar_grid_html(db *sql.DB, id string, month string, events [][]string) 
 }
 
 func View_calendar(config tool.Config, id string, month string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data, api_err := Api_calendar_view(config, id, month)

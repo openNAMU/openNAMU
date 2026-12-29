@@ -8,7 +8,7 @@ import (
 )
 
 func View_list_contributor_page(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	now := time.Now()

@@ -14,7 +14,7 @@ func Api_w_video_check(config tool.Config, doc_name string) (Api_w_video_check_r
 		return Api_w_video_check_result{}, tool.Api_error_general("invalid document")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {

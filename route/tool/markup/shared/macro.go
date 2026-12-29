@@ -9,6 +9,8 @@ import (
 )
 
 var namumark_parameter_regex = regexp.MustCompile(`@([ㄱ-ㅣ가-힣a-zA-Z0-9_]+)(?:=([^@\n]+))?@`)
+var namumark_color_regex = regexp.MustCompile(`^(?:#?[0-9a-fA-F]{3,8}|[\p{L}][\p{L}\p{N}_-]*)$`)
+var namumark_hex_color_regex = regexp.MustCompile(`^[0-9a-fA-F]{3,8}$`)
 
 const namumark_parameter_expansion_floor = 256 * 1024
 const namumark_parameter_expansion_ratio = 4
@@ -105,13 +107,11 @@ func Namumark_middle_color_parts(name string, body string) ([]string, bool, stri
 	if len(color_parts) == 0 || color_parts[0] == "" {
 		return nil, background, body, false
 	}
-	color_regex := regexp.MustCompile(`^(?:#?[0-9a-fA-F]{3,8}|[\p{L}][\p{L}\p{N}_-]*)$`)
-	hex_color_regex := regexp.MustCompile(`^[0-9a-fA-F]{3,8}$`)
 	for index, color := range color_parts {
-		if !color_regex.MatchString(color) {
+		if !namumark_color_regex.MatchString(color) {
 			return nil, background, body, false
 		}
-		if hex_color_regex.MatchString(color) {
+		if namumark_hex_color_regex.MatchString(color) {
 			color_parts[index] = "#" + color
 		}
 	}

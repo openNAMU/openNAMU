@@ -43,7 +43,7 @@ func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url 
 		return return_data, tool.Api_error_general("invalid document")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {

@@ -10,7 +10,7 @@ type Api_func_ip_result struct {
 }
 
 func Api_func_ip(config tool.Config, raw_ip string) Api_func_ip_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ip_data := tool.IP_parser(db, raw_ip, config.IP)

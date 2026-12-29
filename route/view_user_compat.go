@@ -17,9 +17,10 @@ func User_skin_choice(set_list map[string][][]string, field string, value string
 	return false
 }
 
+var user_compat_heading_regex = regexp.MustCompile("(?s)<h([1-6])>([^<>]+)</h[1-6]>")
+
 func User_skin_main_render_simple_set(db *sql.DB, data string) string {
-	heading_regex := regexp.MustCompile("(?s)<h([1-6])>([^<>]+)</h[1-6]>")
-	matches := heading_regex.FindAllStringSubmatch(data, -1)
+	matches := user_compat_heading_regex.FindAllStringSubmatch(data, -1)
 	if len(matches) == 0 {
 		return data
 	}

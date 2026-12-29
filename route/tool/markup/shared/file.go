@@ -10,6 +10,8 @@ import (
 	backlink_parser "opennamu/route/tool/markup/backlink"
 )
 
+var namumark_file_px_number_regex = regexp.MustCompile(`^[0-9]+$`)
+
 func Namumark_file_option_value(value string) string {
 	value = tool.HTML_unescape(strings.TrimSpace(value))
 	value = strings.ReplaceAll(value, ";", "")
@@ -22,7 +24,7 @@ func Namumark_file_option_value(value string) string {
 
 func Namumark_file_px(value string) string {
 	value = Namumark_file_option_value(value)
-	if regexp.MustCompile(`^[0-9]+$`).MatchString(value) {
+	if namumark_file_px_number_regex.MatchString(value) {
 		return value + "px"
 	}
 	return value

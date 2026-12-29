@@ -13,7 +13,7 @@ type Document_backup_view_result struct {
 }
 
 func View_document_backup(config tool.Config, result *Document_backup_view_result) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "admin", config.IP) {

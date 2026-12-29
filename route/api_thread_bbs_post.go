@@ -18,7 +18,7 @@ type Api_thread_bbs_post_result struct {
 }
 
 func Api_thread_bbs_post(config tool.Config, topic_num string, doc_name string, content string, topic string, title string) Api_thread_bbs_post_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_thread_bbs_post_result{}

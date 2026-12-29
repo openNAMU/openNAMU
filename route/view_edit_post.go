@@ -5,7 +5,7 @@ import (
 )
 
 func View_edit_post(config tool.Config, doc_name string, data string, send string, agree string, captcha string, expected_revision string, merge_note string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
 		return tool.Get_error_page(db, config, "recaptcha")

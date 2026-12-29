@@ -15,7 +15,7 @@ type Api_bbs_w_comment_length_result struct {
 }
 
 func Api_bbs_w_comment(config tool.Config, do_type string, sub_code string) Api_bbs_w_comment_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if do_type == "" || do_type == "normal" {
@@ -34,7 +34,7 @@ func Api_bbs_w_comment(config tool.Config, do_type string, sub_code string) Api_
 }
 
 func Api_bbs_w_comment_length_check(config tool.Config, sub_code string) (Api_bbs_comment_list_result, bool) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if _, _, exists := Bbs_post_location(db, sub_code); !exists {
@@ -45,7 +45,7 @@ func Api_bbs_w_comment_length_check(config tool.Config, sub_code string) (Api_bb
 }
 
 func Api_bbs_w_comment_length(config tool.Config, sub_code string) Api_bbs_w_comment_length_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	set_id, set_code, exists := Bbs_post_location(db, sub_code)

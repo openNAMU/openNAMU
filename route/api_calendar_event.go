@@ -11,7 +11,7 @@ type Api_calendar_event_result struct {
 }
 
 func Api_calendar_event(config tool.Config, id string, code string) (Api_calendar_event_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_calendar_event_result{}

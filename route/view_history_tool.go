@@ -15,10 +15,12 @@ func History_tool_revision(value string) (string, int, bool) {
 }
 
 func View_history_tool(config tool.Config, doc_name string, rev string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
+	auth_info := tool.Get_auth_info(db, config.IP)
+	config.Auth_info = auth_info
 
-	if !tool.Check_permission(db, "history_view", config.IP) {
+	if !tool.Check_permission_with_auth("history_view", auth_info) {
 		return tool.Get_error_page(db, config, "auth")
 	}
 
@@ -27,7 +29,7 @@ func View_history_tool(config tool.Config, doc_name string, rev string) string {
 		return tool.Get_error_page(db, config, "error")
 	}
 
-	hidden_auth := tool.Check_permission(db, "hidel", config.IP)
+	hidden_auth := tool.Check_permission_with_auth("hidel", auth_info)
 	hide := tool.Get_history_hide(db, doc_name, revision)
 	if hide != "" && !hidden_auth {
 		return tool.Get_error_page(db, config, "auth")
@@ -48,7 +50,7 @@ func View_history_tool(config tool.Config, doc_name string, rev string) string {
 	}
 
 	data += `<li><a href="/history/` + doc_name_url + `">` + tool.Get_language(db, "history", true) + `</a></li>`
-	if tool.Check_permission(db, "bbs_comment", config.IP) {
+	if tool.Check_permission_with_auth("bbs_comment", auth_info) {
 		data += `<li><a href="/history_report/` + revision + `/` + doc_name_url + `">` + tool.Get_language(db, "report", true) + `</a></li>`
 	}
 	data += `</ul>`
@@ -62,7 +64,7 @@ func View_history_tool(config tool.Config, doc_name string, rev string) string {
 		data += `<h3>` + tool.Get_language(db, "admin", true) + `</h3><ul><li><a href="/history_hidden/` + revision + `/` + doc_name_url + `">` + tool.Get_language(db, hide_name, true) + `</a></li></ul>`
 	}
 
-	if tool.Check_permission(db, "history_manage", config.IP) {
+	if tool.Check_permission_with_auth("history_manage", auth_info) {
 		data += `<h3>` + tool.Get_language(db, "owner", true) + `</h3><ul>`
 		data += `<li><a href="/history_delete/` + revision + `/` + doc_name_url + `">` + tool.Get_language(db, "history_delete", true) + `</a></li>`
 		data += `<li><a href="/history_send/` + revision + `/` + doc_name_url + `">` + tool.Get_language(db, "send_edit", true) + `</a></li>`

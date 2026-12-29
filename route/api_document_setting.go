@@ -17,7 +17,7 @@ func Api_document_setting_get(config tool.Config, doc_name string, set_name stri
 		return return_data, tool.Api_error_not_exist("")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) && !tool.Check_permission(db, "document_acl_manage", config.IP) {

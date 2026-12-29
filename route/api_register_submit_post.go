@@ -8,7 +8,7 @@ import (
 )
 
 func Api_register_submit_post(config tool.Config, id string, pw string, email string, question string, answer string, invite_hash string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if id == "" || pw == "" || question == "" {

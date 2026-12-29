@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func Api_user_password_post(config tool.Config, current_password string, password string, password_repeat string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

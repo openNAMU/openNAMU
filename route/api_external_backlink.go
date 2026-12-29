@@ -99,7 +99,7 @@ type Api_external_count_result struct {
 }
 
 func Api_external_docs_for_host(config tool.Config, page_str string, host string) Api_external_docs_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_external_docs_result{Response: tool.Api_status_ok, Data: [][]string{}}
@@ -125,7 +125,7 @@ func Api_external_docs_for_host(config tool.Config, page_str string, host string
 }
 
 func Api_external_hosts_of_doc(config tool.Config, doc_name string) Api_external_hosts_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_external_hosts_result{Response: tool.Api_status_ok, Data: []string{}}
@@ -171,7 +171,7 @@ func Api_external_hosts_of_doc(config tool.Config, doc_name string) Api_external
 }
 
 func Api_external_count_for_host(config tool.Config, host string) Api_external_count_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_external_count_result{Response: tool.Api_status_ok}
@@ -188,7 +188,7 @@ func Api_external_count_for_host(config tool.Config, host string) Api_external_c
 }
 
 func Api_external_all_hosts(config tool.Config, page_str string) Api_external_docs_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_external_docs_result{Response: tool.Api_status_ok, Data: [][]string{}}

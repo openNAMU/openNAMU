@@ -11,7 +11,7 @@ func View_edit_file_delete(config tool.Config, doc_name string, values url.Value
 		_, api_err := Api_edit_file_delete_post(config, doc_name, values)
 		if api_err != nil {
 			if api_err.Status == tool.Api_status_require_auth {
-				db := tool.DB_connect()
+				db := tool.DB_shared_connect()
 				defer tool.DB_close(db)
 				if _, valid := File_storage_name(doc_name); !valid {
 					return tool.Get_error_page(db, config, "invalid file")
@@ -22,7 +22,7 @@ func View_edit_file_delete(config tool.Config, doc_name string, values url.Value
 			if error_name != "delete error" && error_name != "invalid file" {
 				error_name = "file delete error"
 			}
-			db := tool.DB_connect()
+			db := tool.DB_shared_connect()
 			defer tool.DB_close(db)
 			return tool.Get_error_page(db, config, error_name)
 		}
@@ -32,7 +32,7 @@ func View_edit_file_delete(config tool.Config, doc_name string, values url.Value
 		return tool.Get_redirect("/list/file")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "file_delete", config.IP) {

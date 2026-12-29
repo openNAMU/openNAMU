@@ -8,7 +8,7 @@ import (
 )
 
 func View_bbs_contributor(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_main_view", config.IP) {

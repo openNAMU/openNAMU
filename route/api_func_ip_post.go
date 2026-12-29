@@ -10,7 +10,7 @@ type Api_func_ip_post_result struct {
 }
 
 func Api_func_ip_post(config tool.Config, data_list []string) Api_func_ip_post_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ip_data := map[string]string{}

@@ -7,7 +7,7 @@ import (
 )
 
 func View_category_manual_post(config tool.Config, action string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	captcha := tool.Captcha_response(

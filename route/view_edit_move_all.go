@@ -62,7 +62,7 @@ func Move_all_rows(db *sql.DB, source string, target string, match_type string) 
 }
 
 func View_edit_move_all(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "document_move_manage", config.IP) {

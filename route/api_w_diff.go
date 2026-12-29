@@ -17,7 +17,7 @@ type Api_w_diff_result struct {
 }
 
 func Api_w_diff(config tool.Config, doc_name string, before_rev string, after_rev string) (Api_w_diff_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_view", config.IP) {

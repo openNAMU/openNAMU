@@ -5,7 +5,7 @@ import (
 )
 
 func View_w_xref(config tool.Config, doc_name string, do_type string, num string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_w_xref(config, num, doc_name, do_type)

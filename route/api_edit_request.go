@@ -50,7 +50,7 @@ func Edit_request_notify_requester(db *sql.DB, config tool.Config, doc_name stri
 }
 
 func Api_edit_request_create(config tool.Config, doc_name string, data string, send string, agree string, base_rev string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data = Edit_post_normalize(db, data)
@@ -134,7 +134,7 @@ func Edit_request_apply(db *sql.DB, config tool.Config, doc_name string, data st
 func Api_edit_request_manage(config tool.Config, doc_name string, approve bool, reason string) (Api_edit_request_manage_result, *tool.Api_error) {
 	result := Api_edit_request_manage_result{}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	request, exists := tool.Edit_request_get(db, doc_name)
@@ -188,7 +188,7 @@ func Api_edit_request_manage(config tool.Config, doc_name string, approve bool, 
 }
 
 func Api_edit_request_get(config tool.Config, doc_name string) (tool.Edit_request_data, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	request, exists := tool.Edit_request_get(db, doc_name)
@@ -206,7 +206,7 @@ func Api_edit_request_get(config tool.Config, doc_name string) (tool.Edit_reques
 }
 
 func Api_edit_request_list(config tool.Config) ([]tool.Edit_request_data, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "manager_view", config.IP) {

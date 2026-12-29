@@ -79,7 +79,7 @@ type Api_w_related_result struct {
 }
 
 func Api_w_related(config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if !Related_document_enabled(db) {
 		return Empty_related_result(), nil
@@ -88,7 +88,7 @@ func Api_w_related(config tool.Config, doc_name string, raw_data string) (return
 }
 
 func Api_w_related_core(config tool.Config, doc_name string, raw_data string) (return_data Api_w_related_result, api_err *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	return Api_w_related_core_with_db(db, config, doc_name, raw_data)
 }

@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func Api_alarm_delete_post(config tool.Config, user_name string, id string, all bool) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if user_name == "" {
@@ -21,7 +21,7 @@ func Api_alarm_delete_post(config tool.Config, user_name string, id string, all 
 }
 
 func Api_alarm_read_post(config tool.Config, user_name string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if user_name == "" {

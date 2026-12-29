@@ -89,7 +89,7 @@ func Acl_group_multiple_setting(db *sql.DB) string {
 }
 
 func View_acl(config tool.Config, doc_name string, multiple bool, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if values != nil && doc_name == "" && !multiple {

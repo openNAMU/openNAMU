@@ -70,7 +70,7 @@ func Bbs_comment_parent(db *sql.DB, set_id string, set_code string, comment_sele
 }
 
 func Api_bbs_w_comment_post(config tool.Config, set_id string, set_code string, comment_select string, data string) Api_bbs_post_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_bbs_post_result{Response: tool.Api_status_ok}

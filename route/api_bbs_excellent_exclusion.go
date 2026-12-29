@@ -16,7 +16,7 @@ type Api_bbs_excellent_exclusion_result struct {
 }
 
 func Api_bbs_excellent_exclusion_set(config tool.Config, set_id string, set_code string, excluded bool) (Api_bbs_excellent_exclusion_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_manage", config.IP) {

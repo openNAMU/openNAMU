@@ -8,7 +8,7 @@ import (
 )
 
 func Api_bbs_list_post(config tool.Config, bbs_name string, bbs_type string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_create", config.IP) {

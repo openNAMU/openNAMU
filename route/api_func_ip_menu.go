@@ -10,7 +10,7 @@ type Api_func_ip_menu_result struct {
 }
 
 func Api_func_ip_menu(config tool.Config, ip string, option string) Api_func_ip_menu_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ip_data := tool.IP_menu(db, ip, config.IP, option)

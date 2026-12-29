@@ -7,7 +7,7 @@ import (
 )
 
 func Api_history_add_post(config tool.Config, doc_name string, content string, get_ip string, send string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_manage", config.IP) {

@@ -142,7 +142,7 @@ func Bbs_subscription_toggle(db *sql.DB, user_id string, watch_type string, set_
 }
 
 func Api_bbs_bookmark_post(config tool.Config, set_id string, set_code string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
@@ -192,7 +192,7 @@ type Api_bbs_subscription_view_result struct {
 }
 
 func Api_bbs_bookmark_view(config tool.Config, set_id string, set_code string) Api_bbs_subscription_view_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
@@ -247,7 +247,7 @@ func Api_bbs_bookmark_view(config tool.Config, set_id string, set_code string) A
 }
 
 func Api_bbs_board_watch_post(config tool.Config, set_id string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
@@ -296,7 +296,7 @@ func Api_bbs_board_watch_post(config tool.Config, set_id string) *tool.Api_error
 }
 
 func Api_bbs_board_watch_view(config tool.Config, set_id string) Api_bbs_subscription_view_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
@@ -339,7 +339,7 @@ func Api_bbs_board_watch_view(config tool.Config, set_id string) Api_bbs_subscri
 }
 
 func Api_bbs_tag_watch_post(config tool.Config, set_id string, tag string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {
@@ -400,7 +400,7 @@ func Api_bbs_tag_watch_post(config tool.Config, set_id string, tag string) *tool
 }
 
 func Api_bbs_tag_watch_view(config tool.Config, set_id string, tag string) Api_bbs_subscription_view_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

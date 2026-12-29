@@ -7,7 +7,7 @@ import (
 )
 
 func Api_auth_group_delete_post(config tool.Config, name string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.Auth_group_name_default(name) {

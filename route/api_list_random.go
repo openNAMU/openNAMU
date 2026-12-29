@@ -10,7 +10,7 @@ type Api_list_random_result struct {
 }
 
 func Api_list_random(config tool.Config, list_count int) Api_list_random_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data_list := []string{}

@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_setting_404_page_post(config tool.Config, form map[string]string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page := Setting_form_value(form, "page", "404_page")

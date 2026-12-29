@@ -205,7 +205,7 @@ func Get_bbs_list_ui(db *sql.DB, config tool.Config, bbs_all_data []map[string]s
 }
 
 func View_bbs_main(config tool.Config, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_main_view", config.IP) {

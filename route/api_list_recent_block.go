@@ -11,7 +11,7 @@ type Api_list_recent_block_result struct {
 }
 
 func Api_list_recent_block(config tool.Config, num string, set_type string, why string, user_name string) Api_list_recent_block_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page_int := tool.Str_to_int(num)

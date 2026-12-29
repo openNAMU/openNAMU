@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_edit_revert_post(config tool.Config, doc_name string, rev string, send string, agree string, captcha string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
 		return tool.Get_error_page(db, config, "recaptcha")

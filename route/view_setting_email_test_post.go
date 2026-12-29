@@ -7,7 +7,7 @@ import (
 )
 
 func View_setting_email_test_post(config tool.Config, form map[string]string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_func_email_post(

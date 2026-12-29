@@ -159,6 +159,8 @@ func DB_create_index(db *sql.DB) {
 		"create index data_set_document_index on data_set (doc_name, set_name, doc_rev)",
 		"create index data_set_list_index on data_set (set_name, doc_rev)",
 		"create index data_title_index on data (title)",
+		"create index other_name_coverage_index on other (name, coverage)",
+		"create index alist_name_acl_index on alist (name, acl)",
 		"create index file_blob_doc_chunk_index on file_blob (doc_name, chunk_no)",
 		"create unique index file_blob_doc_chunk_unique on file_blob (doc_name, chunk_no)",
 		"create index back_title_type_index on back (title, type)",
@@ -187,6 +189,8 @@ func DB_create_index(db *sql.DB) {
 			"create index data_set_document_index on data_set (doc_name(191), set_name(191), doc_rev(191))",
 			"create index data_set_list_index on data_set (set_name(191), doc_rev(191))",
 			"create index data_title_index on data (title(191))",
+			"create index other_name_coverage_index on other (name(191), coverage(191))",
+			"create index alist_name_acl_index on alist (name(191), acl(191))",
 			"create index file_blob_doc_chunk_index on file_blob (doc_name(191), chunk_no(191))",
 			"create unique index file_blob_doc_chunk_unique on file_blob (doc_name(191), chunk_no(191))",
 			"create index back_title_type_index on back (title(191), type(191))",
@@ -291,7 +295,7 @@ func DB_init() {
 func Check_update_version() {
 	DB_boot()
 
-	db := DB_connect()
+	db := DB_shared_connect()
 	defer DB_close(db)
 
 	if !DB_column_exists(db, "other", "name") {
@@ -352,7 +356,7 @@ func Main_init() string {
 	}
 	DB_boot()
 
-	db := DB_connect()
+	db := DB_shared_connect()
 	defer DB_close(db)
 
 	now_version := ""

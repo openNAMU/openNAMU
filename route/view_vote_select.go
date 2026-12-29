@@ -8,7 +8,7 @@ import (
 )
 
 func View_vote_select(config tool.Config, id string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	api_data, api_err := Api_vote_view(config, id)
 	if api_err != nil {

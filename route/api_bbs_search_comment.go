@@ -247,7 +247,7 @@ func Bbs_search_comment_sql_data(db *sql.DB, config tool.Config, keyword string,
 }
 
 func Api_bbs_search_comment(config tool.Config, keyword string, set_id string, page string) Api_bbs_rows_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if set_id == "" && !tool.Check_permission(db, "bbs_main_view", config.IP) {

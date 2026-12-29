@@ -20,7 +20,7 @@ func Api_bbs_related(config tool.Config, set_id string, set_code string) (Api_bb
 		return return_data, tool.Api_error_general("invalid data")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !Related_document_enabled(db) {

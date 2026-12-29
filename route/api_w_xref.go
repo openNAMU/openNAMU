@@ -11,7 +11,7 @@ type Api_w_xref_result struct {
 }
 
 func Api_w_xref(config tool.Config, num_str string, doc_name string, do_type string) Api_w_xref_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_w_xref_result{Response: tool.Api_status_ok, Data: [][]string{}}

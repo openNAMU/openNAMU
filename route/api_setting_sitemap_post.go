@@ -13,7 +13,7 @@ type Api_setting_sitemap_result struct {
 }
 
 func Api_setting_sitemap_post(config tool.Config) (Api_setting_sitemap_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_setting_sitemap_result{}

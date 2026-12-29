@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_edit_post(config tool.Config, set_id string, set_code string, comment_code string, title string, data string, prefix string, tags string, captcha string, document_data string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {
 		return tool.Get_error_page(db, config, "recaptcha")

@@ -5,7 +5,7 @@ import (
 )
 
 func View_login_register(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if error_name := Api_register_access(config).Data; error_name != "" {
 		return tool.Get_error_page(db, config, error_name)

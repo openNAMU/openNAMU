@@ -10,7 +10,7 @@ import (
 )
 
 func View_user_revert(config tool.Config, values url.Values, prefill_user string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_manage", config.IP) {

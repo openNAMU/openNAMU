@@ -36,7 +36,7 @@ type Api_edit_move_all_result struct {
 }
 
 func Api_edit_move_all_post(config tool.Config, source string, target string, match_type string, send string) (Api_edit_move_all_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_edit_move_all_result{}

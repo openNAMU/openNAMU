@@ -44,7 +44,7 @@ func Auth_period_select(db *sql.DB) string {
 }
 
 func View_auth_give(config tool.Config, mode string, user_name string, target_type string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if target_type == "" {

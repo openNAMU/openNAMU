@@ -48,7 +48,7 @@ func View_bbs_in_filter_post(set_id string, comment_min string, commented string
 }
 
 func View_bbs_in_internal(config tool.Config, set_id string, page_num string, sort_type string, filter bbs_filter, filter_path string, show_filter bool) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, set_id, "", "bbs_view", config.IP) {

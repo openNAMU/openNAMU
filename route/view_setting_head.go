@@ -8,7 +8,7 @@ import (
 )
 
 func View_setting_head(config tool.Config, kind string, skin_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "setting_head", config.IP) {

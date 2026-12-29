@@ -6,7 +6,7 @@ import (
 )
 
 func Api_bbs_watch_view(config tool.Config, set_id string, set_code string) Api_bbs_subscription_view_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	bbs_name := ""

@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_edit_revert(config tool.Config, doc_name string, rev string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {

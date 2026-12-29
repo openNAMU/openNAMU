@@ -9,7 +9,7 @@ import (
 const thread_bbs_id = "-1"
 
 func Api_thread_bbs(config tool.Config, tool_name string, topic_num string, s_num string, e_num string) (Api_bbs_comment_list_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, thread_bbs_id, "", "bbs_view", config.IP) {
@@ -102,7 +102,7 @@ type Api_thread_bbs_length_blocked struct {
 }
 
 func Api_thread_bbs_length_check(config tool.Config, topic_num string) (Api_thread_bbs_length_blocked, bool) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	denied := func() (Api_thread_bbs_length_blocked, bool) {
@@ -130,7 +130,7 @@ func Api_thread_bbs_length_check(config tool.Config, topic_num string) (Api_thre
 }
 
 func Api_thread_bbs_length(config tool.Config, topic_num string) (Api_thread_bbs_length_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, thread_bbs_id, "", "bbs_view", config.IP) {

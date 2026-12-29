@@ -6,7 +6,7 @@ import (
 )
 
 func View_vote_end(config tool.Config, id string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	vote_data, vote_exists := tool.Get_vote_data(db, id)
 	if !vote_exists {

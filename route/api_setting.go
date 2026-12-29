@@ -33,7 +33,7 @@ type Api_setting_result struct {
 }
 
 func Api_setting(config tool.Config, set_name string, coverage string) (Api_setting_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	setting_acl := Setting_list()

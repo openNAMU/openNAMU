@@ -56,7 +56,7 @@ func User_register_invite(db *sql.DB, config tool.Config, invite string) (string
 }
 
 func View_user_register_post(config tool.Config, id string, password string, password_check string, captcha string, invite string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	result, api_err := Api_register_post(config, id, password, password_check, captcha, invite)

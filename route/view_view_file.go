@@ -15,6 +15,7 @@ import (
 )
 
 var view_file_cache_regex = regexp.MustCompile(`\.cache_v[0-9]+$`)
+var view_file_dots_regex = regexp.MustCompile(`\.{2,}`)
 
 func View_view_file(c *gin.Context) {
 	raw_path := strings.TrimPrefix(c.Param("name"), "/")
@@ -34,8 +35,7 @@ func View_view_file(c *gin.Context) {
 	has_cache_version := view_file_cache_regex.MatchString(file_name)
 	file_name = view_file_cache_regex.ReplaceAllString(file_name, "")
 
-	re_dots := regexp.MustCompile(`\.{2,}`)
-	dir_name = re_dots.ReplaceAllString(dir_name, "")
+	dir_name = view_file_dots_regex.ReplaceAllString(dir_name, "")
 	dir_name = filepath.ToSlash(filepath.Clean(dir_name))
 
 	if strings.HasPrefix(dir_name, "../") || strings.Contains(dir_name, "/../") {

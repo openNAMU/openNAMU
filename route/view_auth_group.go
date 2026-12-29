@@ -8,7 +8,7 @@ import (
 )
 
 func View_auth_group(config tool.Config, name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	new_group := name == ""

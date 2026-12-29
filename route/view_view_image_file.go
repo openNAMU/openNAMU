@@ -173,7 +173,7 @@ func View_image_file_mime_type(file_name string) string {
 }
 
 func View_view_image_file(c *gin.Context) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	c.Header("X-Content-Type-Options", "nosniff")

@@ -8,7 +8,7 @@ import (
 )
 
 func View_external_docs_for_host(config tool.Config, host string, page_str string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_external_docs_for_host(config, page_str, host)
@@ -54,7 +54,7 @@ func View_external_docs_for_host(config tool.Config, host string, page_str strin
 }
 
 func View_external_hosts_of_doc(config tool.Config, doc_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_external_hosts_of_doc(config, doc_name)
@@ -88,7 +88,7 @@ func View_external_hosts_of_doc(config tool.Config, doc_name string) string {
 }
 
 func View_external_count_for_host(config tool.Config, host string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_external_count_for_host(config, host)
@@ -118,7 +118,7 @@ func View_external_count_for_host(config tool.Config, host string) string {
 }
 
 func View_external_all_hosts(config tool.Config, page_str string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_external_all_hosts(config, page_str)

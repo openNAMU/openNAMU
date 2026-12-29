@@ -5,7 +5,7 @@ import (
 )
 
 func Api_setting_delete(config tool.Config, set_name string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	auth_info := tool.Check_permission(db, "setting_delete", config.IP)

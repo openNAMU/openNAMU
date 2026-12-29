@@ -9,7 +9,7 @@ import (
 )
 
 func View_statistics(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	get_language := func(name string) string {

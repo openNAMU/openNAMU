@@ -40,7 +40,7 @@ func Rankup_result_slot(result *Api_user_rankup_result, group string) **Api_user
 }
 
 func Api_user_rankup(config tool.Config, rankup_name string) Api_user_rankup_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ip := config.IP

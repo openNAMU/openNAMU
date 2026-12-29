@@ -12,7 +12,7 @@ type Api_thread_comment_notice_result struct {
 }
 
 func Api_thread_comment_notice_post(config tool.Config, topic_num string, comment_num string) Api_thread_comment_notice_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_comment_manage", config.IP) {

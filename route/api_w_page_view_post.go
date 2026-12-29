@@ -7,7 +7,7 @@ import (
 )
 
 func Api_w_page_view_post(config tool.Config, doc_name string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	Document_page_view_increment(db, doc_name)

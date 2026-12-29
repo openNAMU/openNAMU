@@ -16,7 +16,7 @@ type Api_func_language_legacy_result struct {
 }
 
 func Api_func_language(config tool.Config, data string, safe_string string) Api_func_language_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	temp_list := strings.Split(data, " ")
@@ -31,7 +31,7 @@ func Api_func_language(config tool.Config, data string, safe_string string) Api_
 }
 
 func Api_func_language_legacy(config tool.Config, data string, safe_string string) Api_func_language_legacy_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	temp_list := strings.Split(data, " ")

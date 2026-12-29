@@ -33,7 +33,7 @@ type Api_bbs_w_set_result struct {
 }
 
 func Api_bbs_w_set(config tool.Config, set_id string, set_name string) Api_bbs_w_set_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	setting_acl := BBS_w_set_list()

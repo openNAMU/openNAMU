@@ -14,7 +14,7 @@ type Api_bbs_post_result struct {
 }
 
 func Api_bbs_w_post(config tool.Config, set_id string, title string, data string) Api_bbs_post_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if set_id != "0" {
 		return Api_bbs_post_result{Response: tool.Api_status("not allowed")}

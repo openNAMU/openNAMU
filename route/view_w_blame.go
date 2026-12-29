@@ -8,7 +8,7 @@ import (
 )
 
 func View_w_blame(config tool.Config, doc_name string, rev string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_view", config.IP) {

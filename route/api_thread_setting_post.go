@@ -7,7 +7,7 @@ import (
 )
 
 func Api_thread_setting_post(config tool.Config, topic_num string, stop string, agree string, why string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_setting", config.IP) {

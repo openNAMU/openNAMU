@@ -20,7 +20,7 @@ type Api_bbs_bulk_post_result struct {
 func Api_bbs_bulk_post(config tool.Config, options Bbs_bulk_options) (Api_bbs_bulk_post_result, *tool.Api_error) {
 	return_data := Api_bbs_bulk_post_result{Action: options.Action, Changed: []string{}, Skipped: []Bbs_bulk_row{}, Deleted: []string{}}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if api_err := Bbs_bulk_permission_error(db, config, options.Action, options.Set_id); api_err != nil {

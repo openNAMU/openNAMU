@@ -385,10 +385,12 @@ func Ext_host_check_batch(db *sql.DB, client *http.Client) (int, error) {
 			defer wait.Done()
 			defer func() { <-sem }()
 
-			result := Ext_host_check_one(ctx, client, host)
-			outcomes_lock.Lock()
-			outcomes = append(outcomes, ext_host_check_outcome{host: host, result: result})
-			outcomes_lock.Unlock()
+			Run_safe_goroutine("ext_host_check_worker", func() {
+				result := Ext_host_check_one(ctx, client, host)
+				outcomes_lock.Lock()
+				outcomes = append(outcomes, ext_host_check_outcome{host: host, result: result})
+				outcomes_lock.Unlock()
+			})
 		}(host)
 	}
 	wait.Wait()
@@ -465,7 +467,7 @@ func Start_ext_host_check() {
 func Start_ext_host_check_loop(state_dir string) {
 	lock_path := filepath.Join(state_dir, ".opennamu_ext_host_check_lock")
 
-	go func() {
+	go Run_safe_goroutine("ext_host_check_loop", func() {
 		client := Ext_host_check_client()
 		for {
 			enabled := false
@@ -473,7 +475,7 @@ func Start_ext_host_check_loop(state_dir string) {
 			checked := 0
 
 			run_err := Run_auto_scheduled_task(func() error {
-				db := DB_connect()
+				db := DB_shared_connect()
 				defer DB_close(db)
 
 				enabled = Get_setting_value(db, "ext_link_check", "", "") != ""
@@ -520,5 +522,5 @@ func Start_ext_host_check_loop(state_dir string) {
 				time.Sleep(ext_host_check_idle_pause)
 			}
 		}
-	}()
+	})
 }

@@ -18,7 +18,7 @@ func User_auth(db *sql.DB, config tool.Config) bool {
 	return !tool.IP_or_user(config.IP)
 }
 func View_user_safe(config tool.Config, user_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	is_self := user_name == ""

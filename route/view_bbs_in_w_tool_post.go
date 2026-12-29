@@ -7,7 +7,7 @@ import (
 )
 
 func View_bbs_in_w_tool_post(config tool.Config, set_id string, set_code string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {

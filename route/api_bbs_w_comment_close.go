@@ -8,7 +8,7 @@ import (
 )
 
 func Api_bbs_w_comment_close(config tool.Config, set_id string, set_code string, closed bool) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	title := ""

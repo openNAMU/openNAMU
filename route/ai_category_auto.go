@@ -31,7 +31,9 @@ func Start_ai_category_auto() {
 		return
 	}
 
-	go Ai_category_auto_loop(state_dir)
+	go tool.Run_safe_goroutine("ai_category_auto", func() {
+		Ai_category_auto_loop(state_dir)
+	})
 }
 
 func Ai_category_auto_loop(state_dir string) {
@@ -44,7 +46,7 @@ func Ai_category_auto_loop(state_dir string) {
 		processed := 0
 
 		run_err := tool.Run_auto_scheduled_task(func() error {
-			db := tool.DB_connect()
+			db := tool.DB_shared_connect()
 			defer tool.DB_close(db)
 
 			enabled = Ai_enabled(db) && Ai_category_auto_enabled(db)

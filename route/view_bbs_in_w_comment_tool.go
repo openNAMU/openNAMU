@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_in_w_comment_tool(config tool.Config, set_id string, set_code string, comment_id string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {

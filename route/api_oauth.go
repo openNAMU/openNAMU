@@ -151,7 +151,7 @@ func Api_oauth_start(config tool.Config, provider string, mode string) (Api_oaut
 		return return_data, tool.Api_error_general("invalid data")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Get_auth_info(db, config.IP)["login_available"] {
@@ -412,7 +412,7 @@ func Api_oauth_callback(config tool.Config, provider string, code string, state 
 		return return_data, tool.Api_error_general("oauth error")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	settings := Oauth_provider_settings_load(db, provider_def.id)
@@ -525,7 +525,7 @@ func Api_oauth_unlink(config tool.Config, provider string) *tool.Api_error {
 		return tool.Api_error_general("invalid data")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) || !tool.Get_user_set_exists(db, config.IP, "pw") {

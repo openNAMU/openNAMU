@@ -10,7 +10,7 @@ type Api_login_post_result struct {
 func Api_login_post(config tool.Config, id string, password string, captcha string) (Api_login_post_result, *tool.Api_error) {
 	return_data := Api_login_post_result{}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Get_auth_info(db, config.IP)["login_available"] {

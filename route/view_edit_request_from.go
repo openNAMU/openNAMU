@@ -5,7 +5,7 @@ import (
 )
 
 func View_edit_request_from(config tool.Config, doc_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	lang := func(name string) string {

@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_in_w_post_secure(config tool.Config, set_id string, set_code string, comment_select string, data string, captcha string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Captcha_check(db, config.Session, config.IP, captcha) {

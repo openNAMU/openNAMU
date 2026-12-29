@@ -12,7 +12,7 @@ type Api_bot_key_admin_result struct {
 }
 
 func Api_bot_key_admin_post(config tool.Config, user_id string, prefix string) Api_bot_key_admin_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_bot_key_admin_result{}

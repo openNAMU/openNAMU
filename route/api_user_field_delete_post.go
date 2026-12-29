@@ -7,7 +7,7 @@ import (
 )
 
 func Api_user_field_delete_post(config tool.Config, field string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

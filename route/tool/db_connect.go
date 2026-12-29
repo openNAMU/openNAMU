@@ -29,9 +29,19 @@ var (
 	keeperKey   string
 )
 
+var (
+	shared_db_mutex sync.Mutex
+	shared_db_pool  *sql.DB
+	shared_db_key   string
+)
+
 const (
 	busyRetryDelay = 10 * time.Millisecond
 	busyRetryMax   = 10
+
+	db_pool_max_open_conns = 32
+	db_pool_max_idle_conns = 4
+	db_pool_conn_lifetime  = 30 * time.Minute
 )
 
 var busyRetryMaxWait = 30 * time.Second
@@ -53,6 +63,12 @@ func Busy_retryable(err error) bool {
 
 type DB_runner interface {
 	Prepare(string) (*sql.Stmt, error)
+}
+
+type db_direct_runner interface {
+	Exec(string, ...any) (sql.Result, error)
+	Query(string, ...any) (*sql.Rows, error)
+	QueryRow(string, ...any) *sql.Row
 }
 
 func DB_transaction(db *sql.DB, callback func(*sql.Tx) error) error {
@@ -275,7 +291,28 @@ func Get_DB_set_mysql(new_db_set map[string]string) map[string]string {
 }
 
 func Exec_DB_internal(db DB_runner, query string, values ...any) {
-	stmt, err := db.Prepare(DB_change(query))
+	changed_query := DB_change(query)
+	if direct, ok := db.(db_direct_runner); ok {
+		attempt := 0
+		start := time.Now()
+		for {
+			_, execErr := direct.Exec(changed_query, values...)
+			if execErr == nil {
+				return
+			}
+
+			if !Busy_retryable(execErr) ||
+				attempt >= busyRetryMax ||
+				time.Since(start) >= busyRetryMaxWait {
+				panic(execErr)
+			}
+
+			attempt++
+			time.Sleep(busyRetryDelay)
+		}
+	}
+
+	stmt, err := db.Prepare(changed_query)
 	if err != nil {
 		panic(err)
 	}
@@ -316,7 +353,28 @@ func Exec_DB(db DB_runner, query string, values ...any) {
 }
 
 func Query_DB(db DB_runner, query string, values ...any) *sql.Rows {
-	stmt, err := db.Prepare(DB_change(query))
+	changed_query := DB_change(query)
+	if direct, ok := db.(db_direct_runner); ok {
+		attempt := 0
+		start := time.Now()
+		for {
+			rows, queryErr := direct.Query(changed_query, values...)
+			if queryErr == nil {
+				return rows
+			}
+
+			if !Busy_retryable(queryErr) ||
+				attempt >= busyRetryMax ||
+				time.Since(start) >= busyRetryMaxWait {
+				panic(queryErr)
+			}
+
+			attempt++
+			time.Sleep(busyRetryDelay)
+		}
+	}
+
+	stmt, err := db.Prepare(changed_query)
 	if err != nil {
 		panic(err)
 	}
@@ -342,7 +400,31 @@ func Query_DB(db DB_runner, query string, values ...any) *sql.Rows {
 }
 
 func Query_row_DB(db DB_runner, query string, var_list []any, values ...any) bool {
-	stmt, err := db.Prepare(DB_change(query))
+	changed_query := DB_change(query)
+	if direct, ok := db.(db_direct_runner); ok {
+		attempt := 0
+		start := time.Now()
+		for {
+			scanErr := direct.QueryRow(changed_query, values...).Scan(var_list...)
+			switch scanErr {
+			case nil:
+				return true
+			case sql.ErrNoRows:
+				return false
+			}
+
+			if !Busy_retryable(scanErr) ||
+				attempt >= busyRetryMax ||
+				time.Since(start) >= busyRetryMaxWait {
+				panic(scanErr)
+			}
+
+			attempt++
+			time.Sleep(busyRetryDelay)
+		}
+	}
+
+	stmt, err := db.Prepare(changed_query)
 	if err != nil {
 		panic(err)
 	}
@@ -381,6 +463,16 @@ func DB_boot() map[string]string {
 	}
 
 	db_set = new_db_set
+	new_key := db_identity_key_for(new_db_set)
+
+	shared_db_mutex.Lock()
+	if shared_db_pool != nil && shared_db_key != new_key {
+		old := shared_db_pool
+		shared_db_pool = nil
+		shared_db_key = ""
+		_ = old.Close()
+	}
+	shared_db_mutex.Unlock()
 
 	return new_db_set
 }
@@ -439,11 +531,56 @@ func DB_connect_init() (*sql.DB, error) {
 	return db, nil
 }
 
-func DB_connect() *sql.DB {
+func db_identity_key_for(db_values map[string]string) string {
+	key := db_values["db_type"] + "|" + db_values["db_name"]
+	if db_values["db_type"] == "mysql" {
+		key += "|" + db_values["db_mysql_user"] + "|" + db_values["db_mysql_pw"] +
+			"|" + db_values["db_mysql_host"] + "|" + db_values["db_mysql_port"]
+	} else if db_values["db_type"] == "postgres" {
+		key += "|" + db_values["db_pg_user"] + "|" + db_values["db_pg_pw"] +
+			"|" + db_values["db_pg_host"] + "|" + db_values["db_pg_port"] +
+			"|" + db_values["db_pg_sslmode"]
+	}
+	return key
+}
 
+func Db_identity_key() string {
+	return db_identity_key_for(db_set)
+}
+
+func DB_connect() *sql.DB {
 	db, err := DB_open_set(db_set)
 	if err != nil {
 		panic(err)
+	}
+	return db
+}
+
+func DB_shared_connect() *sql.DB {
+	key := Db_identity_key()
+
+	shared_db_mutex.Lock()
+	if shared_db_pool != nil && shared_db_key == key {
+		db := shared_db_pool
+		shared_db_mutex.Unlock()
+		return db
+	}
+
+	db, err := DB_open_set(db_set)
+	if err != nil {
+		shared_db_mutex.Unlock()
+		panic(err)
+	}
+	db.SetMaxOpenConns(db_pool_max_open_conns)
+	db.SetMaxIdleConns(db_pool_max_idle_conns)
+	db.SetConnMaxLifetime(db_pool_conn_lifetime)
+
+	old := shared_db_pool
+	shared_db_pool = db
+	shared_db_key = key
+	shared_db_mutex.Unlock()
+	if old != nil {
+		_ = old.Close()
 	}
 
 	return db
@@ -454,8 +591,18 @@ func Turso_platform_supported() bool {
 }
 
 func DB_close(db *sql.DB) {
-	db.Close()
+	if db == nil {
+		return
+	}
 
+	shared_db_mutex.Lock()
+	is_shared := db == shared_db_pool
+	shared_db_mutex.Unlock()
+	if is_shared {
+		return
+	}
+
+	_ = db.Close()
 }
 
 func Start_keeper() error {

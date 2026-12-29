@@ -5,7 +5,7 @@ import (
 )
 
 func View_w_random(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_w_random(config)
@@ -21,7 +21,7 @@ func View_w_random(config tool.Config) string {
 }
 
 func View_w_random_category(config tool.Config, category_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_w_random_category(config, category_name)

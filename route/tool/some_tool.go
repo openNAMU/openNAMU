@@ -607,6 +607,7 @@ type Config struct {
 	Cookies   string
 	UserAgent string
 	Session   sessions.Session
+	Auth_info map[string]bool
 }
 
 func Choose(v string, def string) string {

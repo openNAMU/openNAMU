@@ -8,7 +8,7 @@ import (
 )
 
 func Api_bbs_w_page_view_post(config tool.Config, set_id string, set_code string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if _, allowed := Bbs_post_view_auth(db, set_id, set_code, config.IP); !allowed {

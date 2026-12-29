@@ -8,7 +8,7 @@ type Api_list_long_page_result struct {
 }
 
 func Api_list_long_page(config tool.Config, num string, set_type string) Api_list_long_page_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page_int := tool.Str_to_int(num)

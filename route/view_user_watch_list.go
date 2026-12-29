@@ -11,7 +11,7 @@ func View_user_watch_list(config tool.Config, num string, do_type string) string
 		return tool.Get_redirect("/bbs_watch_list")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

@@ -5,7 +5,7 @@ import (
 )
 
 func View_edit_merge_manual(config tool.Config, doc_name string, data string, send string, merge_note string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {

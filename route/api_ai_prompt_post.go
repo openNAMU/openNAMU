@@ -11,7 +11,7 @@ type Api_ai_prompt_post_result struct {
 }
 
 func Api_ai_prompt_post(config tool.Config, prompt string, model string) Api_ai_prompt_post_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "ai_use", config.IP) {

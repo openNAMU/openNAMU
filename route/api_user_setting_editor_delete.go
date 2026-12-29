@@ -10,7 +10,7 @@ type Api_user_setting_editor_delete_result struct {
 }
 
 func Api_user_setting_editor_delete(config tool.Config, data string) Api_user_setting_editor_delete_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ip := config.IP

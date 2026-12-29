@@ -19,7 +19,7 @@ type Api_external_status_result struct {
 }
 
 func Api_external_host_check_dead_list(config tool.Config, page_str string) Api_external_dead_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_external_dead_list_result{}
@@ -88,7 +88,7 @@ func Api_external_host_check_dead_list(config tool.Config, page_str string) Api_
 }
 
 func Api_external_host_check_status(config tool.Config) Api_external_status_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_external_status_result{}
@@ -125,7 +125,7 @@ func Api_external_host_check_status(config tool.Config) Api_external_status_resu
 }
 
 func Api_external_video_check_dead_list(config tool.Config) Api_external_dead_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_external_dead_list_result{}

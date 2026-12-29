@@ -9,7 +9,7 @@ import (
 )
 
 func Api_vote_select_post(config tool.Config, id string, vote_data string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	name, subject, data, type_data := "", "", "", ""

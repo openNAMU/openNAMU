@@ -360,7 +360,7 @@ func Api_ollama_stream(model string, prompt string) (string, error) {
 	}
 
 	chunk_channel := make(chan ollama_stream_data, 1)
-	go func() {
+	go tool.Run_safe_goroutine("ollama_stream_decoder", func() {
 		decoder := stdjson.NewDecoder(io.LimitReader(response.Body, 4<<20))
 		for {
 			response_data := ollama_response_data{}
@@ -373,7 +373,7 @@ func Api_ollama_stream(model string, prompt string) (string, error) {
 				return
 			}
 		}
-	}()
+	})
 
 	idle_timer := time.NewTimer(ollama_idle_timeout)
 	defer idle_timer.Stop()
@@ -418,7 +418,7 @@ type Api_ollama_stream_result struct {
 }
 
 func Api_ollama_stream_post(config tool.Config, question string, model string) Api_ollama_stream_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "ai_use", config.IP) {

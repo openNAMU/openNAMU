@@ -8,7 +8,7 @@ import (
 )
 
 func View_auth_invite(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "user_manage", config.IP) {

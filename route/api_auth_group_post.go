@@ -8,7 +8,7 @@ import (
 )
 
 func Api_auth_group_post(config tool.Config, name string, values url.Values) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "auth_group_manage", config.IP) {

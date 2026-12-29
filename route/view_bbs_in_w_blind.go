@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_in_w_blind(config tool.Config, set_id string, set_code string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_post_manage", config.IP) {
@@ -41,7 +41,7 @@ func View_bbs_in_w_blind(config tool.Config, set_id string, set_code string) str
 }
 
 func View_bbs_in_w_blind_post(config tool.Config, set_id string, set_code string, blind string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if blind != "1" && blind != "0" {

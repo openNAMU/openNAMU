@@ -14,7 +14,7 @@ type Api_history_report_result struct {
 }
 
 func Api_history_report_post(config tool.Config, doc_name string, rev string, reason string, captcha string) (Api_history_report_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	revision, api_err := History_report_target(db, config, doc_name, rev)
@@ -55,7 +55,7 @@ func Api_history_report_post(config tool.Config, doc_name string, rev string, re
 }
 
 func Api_history_report_target(config tool.Config, doc_name string, rev string) (Api_history_report_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	revision, api_err := History_report_target(db, config, doc_name, rev)

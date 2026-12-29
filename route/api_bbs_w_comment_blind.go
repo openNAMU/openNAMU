@@ -8,7 +8,7 @@ import (
 )
 
 func Api_bbs_w_comment_blind_post(config tool.Config, set_id string, set_code string, comment_code string, blind bool) Api_bbs_blind_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_bbs_blind_result{Response: tool.Api_status_ok}

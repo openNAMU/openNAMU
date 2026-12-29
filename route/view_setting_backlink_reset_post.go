@@ -7,7 +7,7 @@ import (
 )
 
 func View_setting_backlink_reset_post(config tool.Config, form map[string]string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	load := form["backlink_reset_load"]

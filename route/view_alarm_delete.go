@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_alarm_delete(config tool.Config, user_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if user_name == "" {
 		user_name = config.IP

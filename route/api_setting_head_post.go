@@ -7,7 +7,7 @@ import (
 )
 
 func Api_setting_head_post(config tool.Config, name string, coverage string, content string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "setting_head", config.IP) {

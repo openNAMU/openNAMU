@@ -5,7 +5,7 @@ import (
 )
 
 func View_w_watch_list(config tool.Config, doc_name string, num string, do_type string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_w_watch_list(config, doc_name, num, do_type)

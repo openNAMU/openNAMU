@@ -21,7 +21,7 @@ func Oauth_error_page(db *sql.DB, config tool.Config, api_err *tool.Api_error) s
 }
 
 func View_login_oauth(config tool.Config, provider string, mode string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if mode == "login" && !tool.IP_or_user(config.IP) {
@@ -37,7 +37,7 @@ func View_login_oauth(config tool.Config, provider string, mode string) string {
 }
 
 func View_login_oauth_callback(config tool.Config, provider string, code string, state string, oauth_error string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	result, api_err := Api_oauth_callback(config, provider, code, state, oauth_error)
@@ -58,7 +58,7 @@ func View_login_oauth_callback(config tool.Config, provider string, code string,
 }
 
 func View_login_oauth_unlink(config tool.Config, provider string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if api_err := Api_oauth_unlink(config, provider); api_err != nil {

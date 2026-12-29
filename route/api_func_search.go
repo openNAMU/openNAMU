@@ -24,7 +24,7 @@ func Api_func_search_ui(config tool.Config, title_list []string, keyword string,
 		return data_list
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data_map := map[string]string{}
@@ -80,7 +80,7 @@ func Api_func_search(config tool.Config, keyword string, num_str string, search_
 		num = page*search_result_page_size - search_result_page_size
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	title_list, has_next := Search_allowed_title_list(config, db, keyword, search_type, num, search_result_page_size+1)

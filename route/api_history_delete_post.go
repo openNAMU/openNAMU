@@ -7,7 +7,7 @@ import (
 )
 
 func Api_history_delete_post(config tool.Config, doc_name string, rev string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_manage", config.IP) {

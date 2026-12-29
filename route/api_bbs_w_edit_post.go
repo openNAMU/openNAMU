@@ -10,7 +10,7 @@ import (
 )
 
 func Api_bbs_w_edit_post(config tool.Config, set_id string, set_code string, comment_code string, title string, data string, prefix string, tags string, document string) Api_bbs_post_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_bbs_post_result{Response: tool.Api_status_ok}

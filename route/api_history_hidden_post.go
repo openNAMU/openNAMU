@@ -12,7 +12,7 @@ type Api_history_hidden_result struct {
 }
 
 func Api_history_hidden_post(config tool.Config, doc_name string, rev string) (Api_history_hidden_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_history_hidden_result{}

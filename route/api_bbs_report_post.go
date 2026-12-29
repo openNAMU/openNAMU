@@ -14,7 +14,7 @@ type Api_bbs_report_post_result struct {
 }
 
 func Api_bbs_report_post(config tool.Config, set_id string, set_code string, comment_code string, reason string, captcha string) (Api_bbs_report_post_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_comment", config.IP) {

@@ -9,7 +9,7 @@ import (
 )
 
 func View_main_manager(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "site_view", config.IP) {

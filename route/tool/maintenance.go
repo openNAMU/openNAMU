@@ -180,7 +180,7 @@ func Start_auto_backup_and_maintenance() {
 	maintenance_retry_after_path := filepath.Join(state_dir, ".opennamu_auto_maintenance_retry_after")
 	backup_enabled := (db_set["db_type"] == "sqlite" || db_set["db_type"] == "turso") && source_path != ""
 
-	go func() {
+	go Run_safe_goroutine("auto_maintenance_scheduler", func() {
 		for {
 			lock, lock_err := Acquire_auto_maintenance_lock(lock_path)
 			if lock_err != nil {
@@ -189,7 +189,7 @@ func Start_auto_backup_and_maintenance() {
 				continue
 			}
 
-			db := DB_connect()
+			db := DB_shared_connect()
 			now := time.Now()
 			Search_index_consistency_audit_scheduled(db, state_dir, now)
 			backup_due := false
@@ -247,7 +247,7 @@ func Start_auto_backup_and_maintenance() {
 			DB_close(db)
 			time.Sleep(auto_scheduler_check_interval)
 		}
-	}()
+	})
 }
 
 func Search_index_consistency_audit_scheduled(db *sql.DB, state_dir string, now time.Time) {

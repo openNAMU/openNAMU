@@ -5,7 +5,7 @@ import (
 )
 
 func View_list_random(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data_list := Api_list_random(config, 50)

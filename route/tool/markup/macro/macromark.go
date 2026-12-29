@@ -210,6 +210,19 @@ func (class macromark) Func_temp_restore(data string, to_raw bool) string {
 	return string_data
 }
 
+var (
+	macromark_html_tag_regex   = regexp.MustCompile(`<[^<>]*>`)
+	macromark_media_code_regex = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	macromark_number_regex     = regexp.MustCompile(`^[0-9]+$`)
+	macromark_trim_tail_regex  = regexp.MustCompile(`(\n| )+$`)
+	macromark_trim_head_regex  = regexp.MustCompile(`^(\n| )+`)
+	macromark_front_br_regex   = regexp.MustCompile(`\n?<front_br>`)
+	macromark_back_br_regex    = regexp.MustCompile(`<back_br>\n?`)
+	macromark_list_break_regex = regexp.MustCompile(`([^>\n])\n<ul>`)
+	macromark_toc_data_regex   = regexp.MustCompile(`<toc_data>`)
+	macromark_syntax_id_regex  = regexp.MustCompile(`opennamu_syntax_[0-9]+`)
+)
+
 func (class *macromark) Get_render_setting(name string) string {
 	if setting, ok := class.parameter["__opennamu_skin_set"].(map[string]string); ok {
 		if value := setting[name]; value != "" {
@@ -312,7 +325,7 @@ func (class *macromark) Resolve_pending_headings() {
 		class.toc_items = append(class.toc_items, macromark_toc_item{number: number, text: heading.text})
 
 		heading_plain := strings.ReplaceAll(heading.text, shared.Macromark_literal_backslash, "\\")
-		heading_id := regexp.MustCompile(`<[^<>]*>`).ReplaceAllString(heading_plain, "")
+		heading_id := macromark_html_tag_regex.ReplaceAllString(heading_plain, "")
 		heading_id = tool.HTML_unescape(heading_id)
 		body_text := strings.ReplaceAll(heading.text, "\\", shared.Macromark_literal_backslash)
 		heading_id_text := shared.Namumark_html_escape(heading_id)
@@ -631,7 +644,7 @@ func (class *macromark) Render_footnote_references() {
 		ref_id := class.footnote_prefix + "rfn_" + number_text
 		footnote_id := class.footnote_prefix + "fn_" + strconv.Itoa(first_number)
 
-		title_text := shared.Namumark_escape_value(regexp.MustCompile(`<[^<>]*>`).ReplaceAllString(footnote.text, ""))
+		title_text := shared.Namumark_escape_value(macromark_html_tag_regex.ReplaceAllString(footnote.text, ""))
 		reference_html := `<sup><a title="` + title_text + `" id="` + ref_id + `" href="#` + footnote_id + `">(` + shared.Namumark_escape_value(label_text) + `)</a></sup>`
 		switch class.Get_render_setting("main_css_footnote_set") {
 		case "spread", "popup":
@@ -1148,7 +1161,7 @@ func Macromark_render_media_macro(class *macromark, macro_name string, macro_dat
 		return
 	}
 
-	valid_code := regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	valid_code := macromark_media_code_regex
 	src := ""
 	title := ""
 	switch media_name {
@@ -1166,10 +1179,10 @@ func Macromark_render_media_macro(class *macromark, macro_name string, macro_dat
 		}
 		src = "https://www.youtube.com/embed/" + code
 		query := []string{}
-		if regexp.MustCompile(`^[0-9]+$`).MatchString(start) {
+		if macromark_number_regex.MatchString(start) {
 			query = append(query, "start="+start)
 		}
-		if regexp.MustCompile(`^[0-9]+$`).MatchString(end) {
+		if macromark_number_regex.MatchString(end) {
 			query = append(query, "end="+end)
 		}
 		if len(query) > 0 {
@@ -2166,21 +2179,21 @@ func (class *macromark) Render_last() {
 	string_data = class.Func_temp_restore(string_data, false)
 
 	if !class.translated_source {
-		trim_tail := regexp.MustCompile(`(\n| )+$`)
+		trim_tail := macromark_trim_tail_regex
 		string_data = trim_tail.ReplaceAllString(string_data, "")
-		trim_head := regexp.MustCompile(`^(\n| )+`)
+		trim_head := macromark_trim_head_regex
 		string_data = trim_head.ReplaceAllString(string_data, "")
 	}
 
-	r := regexp.MustCompile(`\n?<front_br>`)
+	r := macromark_front_br_regex
 	string_data = r.ReplaceAllString(string_data, "")
 
-	r = regexp.MustCompile(`<back_br>\n?`)
+	r = macromark_back_br_regex
 	string_data = r.ReplaceAllString(string_data, "")
 
 	string_data = strings.ReplaceAll(string_data, "\n<hr>", "<hr>")
 	string_data = strings.ReplaceAll(string_data, "\n<hr class=\"mini_hr\">", `<hr class="mini_hr">`)
-	list_break := regexp.MustCompile(`([^>\n])\n<ul>`)
+	list_break := macromark_list_break_regex
 	string_data = list_break.ReplaceAllString(string_data, "${1}<ul>")
 
 	toc_data := ""
@@ -2206,7 +2219,7 @@ func (class *macromark) Render_last() {
 	}
 
 	toc_explicit := strings.Contains(string_data, "<toc_data>")
-	r = regexp.MustCompile(`<toc_data>`)
+	r = macromark_toc_data_regex
 	string_data = r.ReplaceAllString(string_data, toc_data)
 
 	heading_marker := `<details class="opennamu_heading_folding"`
@@ -2289,7 +2302,7 @@ func (class *macromark) Render_last() {
 		string_data += Macromark_flatten_document_lists(footnotes)
 	}
 
-	syntax_id_regex := regexp.MustCompile(`opennamu_syntax_[0-9]+`)
+	syntax_id_regex := macromark_syntax_id_regex
 	syntax_id_order := map[string]string{}
 	string_data = syntax_id_regex.ReplaceAllStringFunc(string_data, func(syntax_id string) string {
 		if _, ok := syntax_id_order[syntax_id]; !ok {

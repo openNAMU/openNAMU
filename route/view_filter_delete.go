@@ -6,7 +6,7 @@ import (
 )
 
 func View_filter_delete(config tool.Config, kind string, name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	_, ok := Get_filter_spec(kind)

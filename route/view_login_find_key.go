@@ -7,7 +7,7 @@ import (
 )
 
 func View_login_find_key(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	user_id, _ := config.Session.Get("reset_id").(string)
 	if user_id == "" || tool.Session_pending_key_expired(config.Session, "reset_time") {

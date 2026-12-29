@@ -5,7 +5,7 @@ import (
 )
 
 func Api_user_info(config tool.Config, ip string) map[string]any {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data_result := map[string]any{}

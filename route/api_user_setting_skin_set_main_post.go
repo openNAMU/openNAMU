@@ -7,7 +7,7 @@ import (
 )
 
 func Api_user_setting_skin_set_main_post(config tool.Config, user_set_list map[string]string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

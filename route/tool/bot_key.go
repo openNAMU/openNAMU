@@ -350,7 +350,7 @@ func Bot_key_middleware() gin.HandlerFunc {
 			return
 		}
 
-		db := DB_connect()
+		db := DB_shared_connect()
 		user_id, read_only, valid := Bot_key_verify(db, key)
 		DB_close(db)
 

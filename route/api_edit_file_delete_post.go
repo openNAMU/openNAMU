@@ -12,7 +12,7 @@ type Api_file_delete_result struct {
 }
 
 func Api_edit_file_delete_post(config tool.Config, doc_name string, values url.Values) (Api_file_delete_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	var return_data Api_file_delete_result

@@ -7,7 +7,7 @@ import (
 )
 
 func View_bbs_bookmark(config tool.Config, set_id string, set_code string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	bookmark_data := Api_bbs_bookmark_view(config, set_id, set_code)
@@ -62,7 +62,7 @@ func View_bbs_bookmark(config tool.Config, set_id string, set_code string, value
 }
 
 func View_bbs_board_watch(config tool.Config, set_id string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	watch_data := Api_bbs_board_watch_view(config, set_id)
@@ -124,7 +124,7 @@ func View_bbs_tag_watch(config tool.Config, set_id string, tag_token string, val
 		return tool.Get_redirect("/bbs/in/" + tool.Url_parser(set_id))
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	watch_data := Api_bbs_tag_watch_view(config, set_id, tag)

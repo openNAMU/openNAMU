@@ -7,7 +7,7 @@ import (
 )
 
 func Api_user_email_check_post(config tool.Config, key string, email string, input_key string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

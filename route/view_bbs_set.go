@@ -86,7 +86,7 @@ func Acl_value_list(db *sql.DB, selected string) []string {
 }
 
 func View_bbs_set(config tool.Config, set_id string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if Bbs_is_special_board(set_id) && set_id != "0" && set_id != thread_bbs_id {
 		return tool.Get_redirect("/bbs/in/" + tool.Url_parser(set_id))

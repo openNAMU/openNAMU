@@ -76,7 +76,7 @@ func App_submit_action(db *sql.DB, config tool.Config, user_id string, approve b
 }
 
 func Api_app_submit_expire(config tool.Config) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "application_manage", config.IP) {
@@ -117,7 +117,7 @@ func Api_app_submit_expire(config tool.Config) {
 }
 
 func Api_app_submit_post(config tool.Config, values url.Values) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "application_manage", config.IP) {

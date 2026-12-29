@@ -5,7 +5,7 @@ import (
 )
 
 func View_main_search_post(config tool.Config, search_type string, goto_document bool, keyword string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if goto_document {

@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func Api_user_name_post(config tool.Config, target string, value string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if target == "" {

@@ -12,7 +12,7 @@ type Api_w_set_reset_result struct {
 }
 
 func Api_w_set_reset(config tool.Config, doc_name string) Api_w_set_reset_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ip := config.IP

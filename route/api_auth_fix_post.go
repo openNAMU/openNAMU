@@ -8,7 +8,7 @@ import (
 )
 
 func Api_auth_fix_post(config tool.Config, user_name string, values url.Values) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "auth_fix", config.IP) {

@@ -11,7 +11,7 @@ type Api_bbs_w_edit_view_result struct {
 }
 
 func Api_bbs_w_edit_view(config tool.Config, set_id string, set_code string, comment_code string) (Api_bbs_w_edit_view_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if Bbs_is_special_board(set_id) && set_id != thread_bbs_id {

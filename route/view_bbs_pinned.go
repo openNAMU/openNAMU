@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_pinned(config tool.Config, set_id string, set_code string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_bbs_w_pinned(config, set_id, set_code, false)

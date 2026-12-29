@@ -7,7 +7,7 @@ import (
 )
 
 func Api_captcha_challenge() (altcha.Challenge, error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return tool.Captcha_challenge(db)

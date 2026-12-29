@@ -8,7 +8,7 @@ type Api_list_auth_give_result struct {
 }
 
 func Api_list_auth_give(config tool.Config, num string, include_default bool) Api_list_auth_give_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_list_auth_give_result{Response: tool.Api_status_ok, Data: [][]string{}}

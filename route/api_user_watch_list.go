@@ -172,7 +172,7 @@ type Api_user_watch_list_result struct {
 }
 
 func Api_user_watch_list(config tool.Config, name string, num_str string, do_type string) Api_user_watch_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if do_type != "watchlist" && do_type != "star_doc" && do_type != "thread_watchlist" && do_type != "bbs_watchlist" && do_type != bbs_bookmark_list_type && do_type != bbs_board_watch_list_type && do_type != bbs_tag_watch_list_type {

@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_excellent(config tool.Config, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_bbs(config, "", page, "excellent")

@@ -8,7 +8,7 @@ type Api_list_recent_discuss_result struct {
 }
 
 func Api_list_recent_discuss_bbs(config tool.Config, limit string, num string, set_type string) Api_list_recent_discuss_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_acl(db, thread_bbs_id, "", "bbs_view", config.IP) {

@@ -12,8 +12,10 @@ import (
 	"github.com/dlclark/regexp2"
 )
 
+var filter_non_digit_regex = regexp.MustCompile(`[^0-9]`)
+
 func Api_filter_add_post(config tool.Config, kind string, name string, values url.Values) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	spec, ok := Get_filter_spec(kind)
@@ -146,7 +148,7 @@ func Api_filter_add_post(config tool.Config, kind string, name string, values ur
 				return tool.Api_error_general("")
 			}
 		case "extension_filter":
-			plus = regexp.MustCompile(`[^0-9]`).ReplaceAllString(values.Get("max_file_size"), "")
+			plus = filter_non_digit_regex.ReplaceAllString(values.Get("max_file_size"), "")
 		case "template":
 			plus = values.Get("exp")
 		case "edit_top":

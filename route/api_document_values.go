@@ -8,14 +8,14 @@ import (
 )
 
 func Api_document_captcha_check(config tool.Config, values url.Values) bool {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return tool.Captcha_check(db, config.Session, config.IP, Move_captcha_normal(values))
 }
 
 func Api_document_api_edit_allowed(config tool.Config) bool {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return tool.Check_permission(db, "api_edit", config.IP)

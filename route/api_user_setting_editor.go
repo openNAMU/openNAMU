@@ -11,7 +11,7 @@ type Api_user_setting_editor_result struct {
 }
 
 func Api_user_setting_editor(config tool.Config) Api_user_setting_editor_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	ip := config.IP

@@ -8,7 +8,7 @@ import (
 )
 
 func View_user_setting(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	language_list := User_language_list(db)
 	skin_options := func(current string) string {

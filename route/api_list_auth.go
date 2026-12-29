@@ -11,7 +11,7 @@ type Api_list_auth_result struct {
 }
 
 func Api_list_auth(config tool.Config) Api_list_auth_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data := tool.List_auth(db)

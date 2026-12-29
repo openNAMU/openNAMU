@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_history_report(config tool.Config, doc_name string, rev string, reason string, captcha string, submit bool) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	target_api, target_err := Api_history_report_target(config, doc_name, rev)

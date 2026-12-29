@@ -7,7 +7,7 @@ import (
 )
 
 func View_store(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_store_list(config)

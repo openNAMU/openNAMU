@@ -7,7 +7,7 @@ import (
 )
 
 func View_robots_txt(config tool.Config, request_host string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	robot_default := Setting_value(db, "robot_default", "", "")

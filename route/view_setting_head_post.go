@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_setting_head_post(config tool.Config, kind string, skin_name string, content string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	name, coverage, _, action, ok := Setting_head_info(kind, skin_name)

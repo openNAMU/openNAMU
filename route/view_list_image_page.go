@@ -10,7 +10,7 @@ import (
 )
 
 func View_list_image_page(config tool.Config, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	page_num := List_extra_page_number(page)
 	offset := (page_num - 1) * 50

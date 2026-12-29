@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_vote_list(config tool.Config, type_str string, num_str string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if type_str == "" {

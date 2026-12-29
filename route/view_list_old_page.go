@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_list_old_page(config tool.Config, num string, set_type string, filter string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_list_old_page(config, num, set_type, filter)

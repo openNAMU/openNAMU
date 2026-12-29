@@ -12,7 +12,7 @@ type Api_bot_key_list_result struct {
 }
 
 func Api_bot_key_list(config tool.Config) Api_bot_key_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_bot_key_list_result{}

@@ -13,7 +13,7 @@ type Api_store_list_result struct {
 }
 
 func Api_store_list(config tool.Config) Api_store_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return Api_store_list_result{

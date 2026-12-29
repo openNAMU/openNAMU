@@ -7,7 +7,7 @@ import (
 )
 
 func View_edit_file_upload(config tool.Config, file_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "upload", config.IP) {

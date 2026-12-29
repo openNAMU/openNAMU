@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_category_manual_delete(config tool.Config, category_value string, document_value string, return_value string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	category_name, category_err := tool.Get_base64_decode(category_value)

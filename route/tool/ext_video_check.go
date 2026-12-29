@@ -132,10 +132,12 @@ func Ext_video_check_batch(db *sql.DB, client *http.Client, now time.Time) (int,
 			defer wait.Done()
 			defer func() { <-sem }()
 
-			result := Ext_video_check_probe(ctx, client, video_id, ext_video_check_endpoint)
-			outcomes_lock.Lock()
-			outcomes = append(outcomes, ext_host_check_outcome{host: key, result: result})
-			outcomes_lock.Unlock()
+			Run_safe_goroutine("ext_video_check_worker", func() {
+				result := Ext_video_check_probe(ctx, client, video_id, ext_video_check_endpoint)
+				outcomes_lock.Lock()
+				outcomes = append(outcomes, ext_host_check_outcome{host: key, result: result})
+				outcomes_lock.Unlock()
+			})
 		}(key, video_id)
 	}
 	wait.Wait()

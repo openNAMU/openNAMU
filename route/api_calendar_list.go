@@ -10,7 +10,7 @@ type Api_calendar_list_result struct {
 }
 
 func Api_calendar_list(config tool.Config) (Api_calendar_list_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_calendar_list_result{Data: [][]string{}}

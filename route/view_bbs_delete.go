@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_bbs_delete(config tool.Config, set_id string, set_code string, comment_code string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	bbs_name_data := Api_bbs_num_to_name(db, set_id)

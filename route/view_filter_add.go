@@ -11,7 +11,7 @@ import (
 )
 
 func View_filter_add(config tool.Config, kind string, name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	spec, ok := Get_filter_spec(kind)

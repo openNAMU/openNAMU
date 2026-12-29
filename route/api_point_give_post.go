@@ -18,7 +18,7 @@ type Api_point_give_result struct {
 }
 
 func Api_point_give_post(config tool.Config, user_name string, amount string) (Api_point_give_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return_data := Api_point_give_result{}

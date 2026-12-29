@@ -9,7 +9,7 @@ import (
 )
 
 func View_bbs_bulk(config tool.Config, set_id string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if set_id == "" {

@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_login_login_post_full(config tool.Config, id string, password string, captcha string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	result, api_err := Api_login_post(config, id, password, captcha)

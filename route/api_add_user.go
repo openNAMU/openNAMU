@@ -52,7 +52,7 @@ func Add_user_hash_tx(tx *sql.Tx, id string, password_hash string, email string,
 }
 
 func Api_add_user(config tool.Config, id string, password string, email string, encode string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if encode == "" {
@@ -64,7 +64,7 @@ func Api_add_user(config tool.Config, id string, password string, email string, 
 }
 
 func Api_add_user_invite(config tool.Config, id string, password string, email string, encode string, invite_hash string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if encode == "" {
@@ -76,7 +76,7 @@ func Api_add_user_invite(config tool.Config, id string, password string, email s
 }
 
 func Api_add_user_hash_internal(config tool.Config, id string, password_hash string, email string, encode string, invite_hash string, require_invite bool) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	return Add_user_hash_with_db(db, id, password_hash, email, encode, invite_hash, require_invite)

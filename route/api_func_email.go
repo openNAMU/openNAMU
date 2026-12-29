@@ -10,7 +10,7 @@ type Api_func_email_post_result struct {
 }
 
 func Api_func_email_post(config tool.Config, who string, title string, data string) Api_func_email_post_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "setting_email_test", config.IP) {

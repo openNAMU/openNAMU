@@ -7,7 +7,7 @@ import (
 )
 
 func View_auth_fix(config tool.Config, user_name string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Get_user_set_exists(db, user_name, "pw") {

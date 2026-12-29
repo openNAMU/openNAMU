@@ -12,7 +12,7 @@ type Api_vote_list_result struct {
 }
 
 func Api_vote_list(config tool.Config, set_type string, num_str string) (Api_vote_list_result, *tool.Api_error) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page := tool.Str_to_int(num_str)

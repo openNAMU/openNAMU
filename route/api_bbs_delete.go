@@ -8,7 +8,7 @@ import (
 )
 
 func Api_bbs_delete(config tool.Config, set_id string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	bbs_name := ""

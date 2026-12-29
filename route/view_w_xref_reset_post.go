@@ -5,7 +5,7 @@ import (
 )
 
 func View_w_xref_reset_post(config tool.Config, doc_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_w_raw(config, doc_name, "", "")

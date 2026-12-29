@@ -31,7 +31,7 @@ func Wiki_template_section_checks(db *sql.DB, config tool.Config) string {
 }
 
 func View_wiki_template(config tool.Config, result *Wiki_template_view_result) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	available := Wiki_template_sections_available(db, config.IP)

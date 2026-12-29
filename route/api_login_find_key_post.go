@@ -7,7 +7,7 @@ import (
 )
 
 func Api_login_find_key_post(config tool.Config, user_id string, password string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if user_id == "" || password == "" {

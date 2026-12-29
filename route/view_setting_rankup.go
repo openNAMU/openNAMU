@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_setting_rankup(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "rankup_manage", config.IP) {

@@ -7,7 +7,7 @@ import (
 )
 
 func View_list_no_data_manual_category_page(config tool.Config, page string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	page_num := List_extra_page_number(page)

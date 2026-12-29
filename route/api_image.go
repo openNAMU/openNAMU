@@ -21,7 +21,7 @@ func Api_image_exist(name string) Api_image_exist_result {
 		return Api_image_exist_result{}
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.File_blob_available(db) {

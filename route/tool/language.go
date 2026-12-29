@@ -16,27 +16,13 @@ var lang_db_lock sync.RWMutex
 var lang_db_pool *sql.DB
 var lang_db_key string
 
-func Db_identity_key() string {
-	key := Get_DB_type() + "|" + db_set["db_name"]
-	if Get_DB_type() == "mysql" {
-		key += "|" + db_set["db_mysql_user"] + "|" + db_set["db_mysql_pw"] +
-			"|" + db_set["db_mysql_host"] + "|" + db_set["db_mysql_port"]
-	}
-	return key
-}
-
 func Ensure_lang_db_locked(identity string) *sql.DB {
 	if lang_db_pool != nil && lang_db_key == identity {
 		return lang_db_pool
 	}
 
-	old := lang_db_pool
-	lang_db_pool = DB_connect()
+	lang_db_pool = DB_shared_connect()
 	lang_db_key = identity
-	if old != nil {
-		_ = old.Close()
-	}
-
 	return lang_db_pool
 }
 

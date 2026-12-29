@@ -106,5 +106,7 @@ func Notify_indexnow(db *sql.DB, doc_name string) {
 
 	page_url := domain + tool.Url_with_base_path("/w/"+tool.Url_parser(doc_name))
 	key_location := domain + tool.Url_with_base_path("/"+key+".txt")
-	go Send_indexnow(parsed_domain.Host, key, key_location, page_url)
+	go tool.Run_safe_goroutine("indexnow", func() {
+		Send_indexnow(parsed_domain.Host, key, key_location, page_url)
+	})
 }

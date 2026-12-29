@@ -25,7 +25,7 @@ type Api_user_revert_preview_result struct {
 func Api_user_revert_preview(config tool.Config, options User_revert_options) (Api_user_revert_preview_result, *tool.Api_error) {
 	return_data := Api_user_revert_preview_result{Since: options.Since, Until: options.Until}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_manage", config.IP) {

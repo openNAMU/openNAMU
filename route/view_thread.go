@@ -26,7 +26,7 @@ func View_thread(config tool.Config, topic_num string, doc_name string, page str
 	}
 
 	error_page := func(error_name string) string {
-		db := tool.DB_connect()
+		db := tool.DB_shared_connect()
 		defer tool.DB_close(db)
 		return tool.Get_error_page(db, config, error_name)
 	}

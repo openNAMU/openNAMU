@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func Api_server_action_post(config tool.Config, action string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "server_action", config.IP) {

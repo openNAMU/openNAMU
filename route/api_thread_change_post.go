@@ -7,7 +7,7 @@ import (
 )
 
 func Api_thread_change_post(config tool.Config, topic_num string, new_title string, new_sub string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_post_manage", config.IP) {

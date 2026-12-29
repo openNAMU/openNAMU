@@ -239,7 +239,7 @@ func Search_index_rebuild_from_database() (return_err error) {
 		}
 	}()
 
-	db := DB_connect()
+	db := DB_shared_connect()
 	defer DB_close(db)
 	rows, err := db.Query(DB_change("select title, coalesce(data, '') from data"))
 	if err != nil {

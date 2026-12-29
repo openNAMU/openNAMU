@@ -40,7 +40,7 @@ func Bbs_comment_read_access(db *sql.DB, config tool.Config, sub_code string) st
 }
 
 func Api_bbs_w_comment_one(config tool.Config, already_auth_check bool, do_type string, sub_code string) Api_bbs_comment_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if !already_auth_check {
 		if response := Bbs_comment_read_access(db, config, sub_code); response != "" {

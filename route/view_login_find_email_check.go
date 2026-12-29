@@ -7,7 +7,7 @@ import (
 )
 
 func View_login_find_email_check(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	key, _ := config.Session.Get("email_reset_key").(string)
 	if values != nil {

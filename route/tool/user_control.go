@@ -13,13 +13,10 @@ import (
 var online_user_map = map[string]time.Time{}
 var online_user_mutex sync.RWMutex
 
+var user_ip_or_user_regex = regexp.MustCompile(`(\.|:)`)
+
 func IP_or_user(ip string) bool {
-	match, _ := regexp.MatchString("(\\.|:)", ip)
-	if match {
-		return true
-	} else {
-		return false
-	}
+	return user_ip_or_user_regex.MatchString(ip)
 }
 
 func User_document_ip_owner(name string, ip string) (is_ip_document bool, is_owner bool) {

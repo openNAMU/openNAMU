@@ -28,7 +28,7 @@ func Api_bbs_bulk_board(config tool.Config, set_id string) (Api_bbs_bulk_board_r
 		return return_data, tool.Api_error_general("invalid data")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !Bbs_bulk_any_permission(db, config, set_id) {
@@ -54,7 +54,7 @@ func Api_bbs_bulk_boards(config tool.Config, set_id string) (Api_bbs_bulk_boards
 		return return_data, tool.Api_error_general("invalid data")
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !Bbs_bulk_any_permission(db, config, set_id) {

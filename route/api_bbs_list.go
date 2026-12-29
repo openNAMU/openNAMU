@@ -44,7 +44,7 @@ type Api_bbs_list_result struct {
 }
 
 func Api_bbs_list(config tool.Config) Api_bbs_list_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "bbs_main_view", config.IP) {

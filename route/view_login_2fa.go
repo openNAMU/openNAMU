@@ -6,7 +6,7 @@ import (
 )
 
 func View_login_2fa(config tool.Config, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	login_id, _ := config.Session.Get("login_id").(string)

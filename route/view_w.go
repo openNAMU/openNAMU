@@ -24,8 +24,10 @@ func View_w_get_first_image(data string) string {
 }
 
 func View_w(c *gin.Context, config tool.Config, doc_name string, view_type string) (string, int) {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
+	auth_info := tool.Get_auth_info(db, config.IP)
+	config.Auth_info = auth_info
 
 	do_type := view_type
 
@@ -168,9 +170,9 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 	}
 	menu_acl := 0
 	edit_label := tool.Get_language(db, "edit", true)
-	if tool.Check_acl(db, doc_name, "", "document_edit", config.IP) {
+	if tool.Check_acl_with_auth(db, doc_name, "", "document_edit", config.IP, auth_info) {
 		menu_acl = 1
-	} else if status == http.StatusOK && tool.Check_acl(db, doc_name, "", "render", config.IP) && tool.Check_permission(db, "edit_request", config.IP) {
+	} else if status == http.StatusOK && tool.Check_acl_with_auth(db, doc_name, "", "render", config.IP, auth_info) && tool.Check_permission_with_auth("edit_request", auth_info) {
 		menu_acl = 1
 		edit_label = tool.Get_language(db, "edit_request", true)
 	}
@@ -183,7 +185,7 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 		{"xref/" + tool.Url_parser(doc_name), tool.Get_language(db, "backlink", true)},
 		{"acl/" + tool.Url_parser(doc_name), tool.Get_language(db, "setting", true), acl_color},
 	}
-	if status == http.StatusOK && tool.Check_permission(db, "alarm_send", config.IP) {
+	if status == http.StatusOK && tool.Check_permission_with_auth("alarm_send", auth_info) {
 		menu = append(menu, []any{"alarm_document/" + tool.Url_parser(doc_name), tool.Get_language(db, "alarm_send_contributors", true), 1})
 	}
 	if status == http.StatusNotFound {
@@ -197,7 +199,7 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 	}
 	if strings.HasPrefix(doc_name, "file:") {
 		menu = append(menu, []any{"delete_file/" + tool.Url_parser(doc_name), tool.Get_language(db, "file_delete", true)})
-		if tool.Check_acl(db, doc_name, "", "document_move", config.IP) {
+		if tool.Check_acl_with_auth(db, doc_name, "", "document_move", config.IP, auth_info) {
 			menu = append(menu, []any{"rename_file/" + tool.Url_parser(doc_name), tool.Get_language(db, "file_rename", true)})
 		}
 		file_name := strings.TrimPrefix(doc_name, "file:")
@@ -224,7 +226,7 @@ func View_w(c *gin.Context, config tool.Config, doc_name string, view_type strin
 		}
 		menu = append(menu, []any{"star_doc_from/" + tool.Url_parser(doc_name), star_text + " " + tool.Get_language(db, "star_doc", true), watch_list - 1})
 	}
-	if tool.Check_permission(db, "doc_watch_list_view", config.IP) {
+	if tool.Check_permission_with_auth("doc_watch_list_view", auth_info) {
 		menu = append(menu, []any{"doc_watch_list/1/" + tool.Url_parser(doc_name), tool.Get_language(db, "watch_user_list", true)})
 	}
 

@@ -12,7 +12,7 @@ import (
 )
 
 func Api_give_auth_patch(config tool.Config, auth string, change_auth string, user_name string, end_date string, end_period string, target_type string, reason string, release bool) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	end_date = strings.TrimSpace(end_date)

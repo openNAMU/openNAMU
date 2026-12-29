@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_w_down(config tool.Config, doc_name string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data_api := Api_w_down(config, doc_name)

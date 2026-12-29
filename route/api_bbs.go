@@ -632,7 +632,7 @@ func Api_bbs_filter(config tool.Config, bbs_num string, filter_data string) Api_
 }
 
 func Api_bbs_internal(config tool.Config, bbs_num string, page string, sort_type string, filter bbs_filter) Api_bbs_rows_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if bbs_num == "" && !tool.Check_permission(db, "bbs_main_view", config.IP) {

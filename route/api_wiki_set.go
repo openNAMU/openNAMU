@@ -8,7 +8,7 @@ type Api_wiki_set_result struct {
 }
 
 func Api_wiki_set(config tool.Config) Api_wiki_set_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	wiki_set := tool.Get_wiki_set(db, config.IP, config.Session, config.Cookies)
@@ -47,7 +47,7 @@ type Api_wiki_custom_result struct {
 }
 
 func Api_wiki_custom(config tool.Config) Api_wiki_custom_result {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	wiki_custom := tool.Get_wiki_custom(db, config.IP, config.Session, config.Cookies)

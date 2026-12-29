@@ -8,7 +8,7 @@ import (
 )
 
 func View_setting_phrase(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "setting_phrase", config.IP) {

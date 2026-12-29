@@ -11,7 +11,7 @@ func View_thread_comment_notice(config tool.Config, topic_num string, comment_nu
 		return tool.Get_redirect("/bbs/tool/" + tool.Url_parser(thread_bbs_id) + "/" + tool.Url_parser(topic_num) + "/" + tool.Url_parser(comment_num))
 	}
 
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	api_data := Api_thread_comment_notice_post(config, topic_num, comment_num)

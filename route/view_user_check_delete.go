@@ -6,7 +6,7 @@ import (
 )
 
 func View_user_check_delete(config tool.Config, user_name string, user_ip string, today string, return_type string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if values == nil && !tool.Check_permission(db, "user_manage", config.IP) {

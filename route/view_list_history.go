@@ -7,7 +7,7 @@ import (
 )
 
 func View_list_history(config tool.Config, doc_name string, set_type string, num string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "history_view", config.IP) {

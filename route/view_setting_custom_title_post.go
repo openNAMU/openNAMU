@@ -7,7 +7,7 @@ import (
 )
 
 func View_setting_custom_title_post(config tool.Config, form map[string]string) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	action := strings.TrimSpace(form["action"])

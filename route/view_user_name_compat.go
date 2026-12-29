@@ -7,7 +7,7 @@ import (
 )
 
 func View_user_name_for(config tool.Config, target string, values url.Values) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 	if target == "" {
 		if values == nil && !User_auth(db, config) {

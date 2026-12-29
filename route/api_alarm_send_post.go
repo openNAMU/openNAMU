@@ -8,7 +8,7 @@ import (
 )
 
 func Api_alarm_send_post(config tool.Config, target string, data string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if !tool.Check_permission(db, "alarm_send", config.IP) {

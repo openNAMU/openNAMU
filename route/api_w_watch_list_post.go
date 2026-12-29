@@ -8,7 +8,7 @@ import (
 )
 
 func Api_w_watch_list_post(config tool.Config, name string, do_type string) *tool.Api_error {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	if tool.IP_or_user(config.IP) {

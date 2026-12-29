@@ -3,7 +3,7 @@ package route
 import "opennamu/route/tool"
 
 func View_user_skin_set(config tool.Config) string {
-	db := tool.DB_connect()
+	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
 	data := `<div id="main_skin_set"><h2>` + tool.Get_language(db, "error", true) + `</h2><ul><li>` + tool.Get_language(db, "error_skin_set", true) + `<div>` + tool.Get_language(db, "error_skin_set_old", true) + ` <a href="/skin_set">(` + tool.Get_language(db, "go", true) + `)</a></div></li></ul></div>`
