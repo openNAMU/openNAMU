@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"opennamu/route/tool"
@@ -20,6 +22,13 @@ const openrouter_default_url = "https://openrouter.ai/api/v1"
 const ollama_timeout = 10 * time.Minute
 const ollama_idle_timeout = 90 * time.Second
 const ai_timeout = 10 * time.Minute
+const openrouter_default_max_tokens = 1024
+const openrouter_max_tokens_limit = 131072
+const openrouter_default_reasoning = "default"
+const openrouter_default_timeout_seconds = 120
+const openrouter_timeout_seconds_limit = 3600
+const openrouter_default_max_concurrency = 1
+const openrouter_max_concurrency_limit = 16
 
 func Normalize_http_base_url(value string) (string, bool) {
 	value = strings.TrimSpace(value)
@@ -82,6 +91,156 @@ func Openrouter_chat_url(base_url string) string {
 		return base_url
 	}
 	return base_url + "/chat/completions"
+}
+
+func Normalize_openrouter_max_tokens(value string) (int, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return openrouter_default_max_tokens, true
+	}
+	max_tokens, err := strconv.Atoi(value)
+	if err != nil || max_tokens < 1 || max_tokens > openrouter_max_tokens_limit {
+		return 0, false
+	}
+	return max_tokens, true
+}
+
+func Normalize_openrouter_reasoning(value string) (string, bool) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" {
+		return openrouter_default_reasoning, true
+	}
+	switch value {
+	case "default", "off", "low", "medium", "xhigh":
+		return value, true
+	}
+	return "", false
+}
+
+func Normalize_openrouter_timeout(value string) (int, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return openrouter_default_timeout_seconds, true
+	}
+	seconds, err := strconv.Atoi(value)
+	if err != nil || seconds < 1 || seconds > openrouter_timeout_seconds_limit {
+		return 0, false
+	}
+	return seconds, true
+}
+
+func Normalize_openrouter_max_concurrency(value string) (int, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return openrouter_default_max_concurrency, true
+	}
+	max_concurrency, err := strconv.Atoi(value)
+	if err != nil || max_concurrency < 1 || max_concurrency > openrouter_max_concurrency_limit {
+		return 0, false
+	}
+	return max_concurrency, true
+}
+
+func Get_openrouter_max_tokens(db *sql.DB) int {
+	if db == nil {
+		return openrouter_default_max_tokens
+	}
+	value, ok := Normalize_openrouter_max_tokens(tool.Get_setting_value(db, "openrouter_max_tokens", "", ""))
+	if !ok {
+		return openrouter_default_max_tokens
+	}
+	return value
+}
+
+func Get_openrouter_reasoning(db *sql.DB) string {
+	if db == nil {
+		return openrouter_default_reasoning
+	}
+	value, ok := Normalize_openrouter_reasoning(tool.Get_setting_value(db, "openrouter_reasoning", "", ""))
+	if !ok {
+		return openrouter_default_reasoning
+	}
+	return value
+}
+
+func Get_openrouter_timeout(db *sql.DB) time.Duration {
+	if db == nil {
+		return openrouter_default_timeout_seconds * time.Second
+	}
+	seconds, ok := Normalize_openrouter_timeout(tool.Get_setting_value(db, "openrouter_timeout", "", ""))
+	if !ok {
+		return openrouter_default_timeout_seconds * time.Second
+	}
+	return time.Duration(seconds) * time.Second
+}
+
+func Get_openrouter_max_concurrency(db *sql.DB) int {
+	if db == nil {
+		return openrouter_default_max_concurrency
+	}
+	value, ok := Normalize_openrouter_max_concurrency(tool.Get_setting_value(db, "openrouter_max_concurrency", "", ""))
+	if !ok {
+		return openrouter_default_max_concurrency
+	}
+	return value
+}
+
+type openrouter_gate struct {
+	mu     sync.Mutex
+	active int
+	wait   chan struct{}
+}
+
+var openrouter_gate_mutex sync.Mutex
+var openrouter_gates = map[string]*openrouter_gate{}
+
+func Get_openrouter_gate(endpoint string) *openrouter_gate {
+	openrouter_gate_mutex.Lock()
+	defer openrouter_gate_mutex.Unlock()
+	gate := openrouter_gates[endpoint]
+	if gate == nil {
+		gate = &openrouter_gate{}
+		openrouter_gates[endpoint] = gate
+	}
+	return gate
+}
+
+func Openrouter_gate_acquire(gate *openrouter_gate, ctx context.Context, capacity int) bool {
+	if capacity < 1 {
+		capacity = 1
+	}
+	for {
+		gate.mu.Lock()
+		if gate.active < capacity {
+			gate.active++
+			gate.mu.Unlock()
+			return true
+		}
+		wait := gate.wait
+		if wait == nil {
+			wait = make(chan struct{})
+			gate.wait = wait
+		}
+		gate.mu.Unlock()
+
+		select {
+		case <-ctx.Done():
+			return false
+		case <-wait:
+		}
+	}
+}
+
+func Openrouter_gate_release(gate *openrouter_gate) {
+	gate.mu.Lock()
+	if gate.active > 0 {
+		gate.active--
+	}
+	if gate.wait != nil {
+		close(gate.wait)
+		gate.wait = nil
+	}
+	gate.mu.Unlock()
 }
 
 type openai_request_data struct {
@@ -179,7 +338,16 @@ func Api_ai_stream(db *sql.DB, model string, prompt string) (string, error) {
 		return Api_google(model, prompt, api_key)
 	case "openrouter":
 		api_key := tool.Get_setting_value(db, "openrouter_api_key", "", "")
-		return Api_openrouter_at(Get_openrouter_url(db), model, prompt, api_key)
+		return Api_openrouter_request(
+			Get_openrouter_url(db),
+			model,
+			prompt,
+			api_key,
+			Get_openrouter_max_tokens(db),
+			Get_openrouter_reasoning(db),
+			Get_openrouter_timeout(db),
+			Get_openrouter_max_concurrency(db),
+		)
 	default:
 		return Api_ollama_stream_at(Get_ollama_url(db), model, prompt)
 	}
@@ -304,8 +472,11 @@ type openrouter_message struct {
 }
 
 type openrouter_request_data struct {
-	Model    string               `json:"model"`
-	Messages []openrouter_message `json:"messages"`
+	Model              string               `json:"model"`
+	Messages           []openrouter_message `json:"messages"`
+	MaxTokens          int                  `json:"max_tokens,omitempty"`
+	ReasoningEffort    string               `json:"reasoning_effort,omitempty"`
+	ChatTemplateKwargs map[string]any       `json:"chat_template_kwargs,omitempty"`
 }
 
 type openrouter_response_data struct {
@@ -322,10 +493,20 @@ func Api_openrouter(model string, prompt string, api_key string) (string, error)
 }
 
 func Api_openrouter_at(endpoint string, model string, prompt string, api_key string) (string, error) {
+	return Api_openrouter_request(
+		endpoint,
+		model,
+		prompt,
+		api_key,
+		openrouter_default_max_tokens,
+		openrouter_default_reasoning,
+		openrouter_default_timeout_seconds*time.Second,
+		openrouter_default_max_concurrency,
+	)
+}
+
+func Api_openrouter_request(endpoint string, model string, prompt string, api_key string, max_tokens int, reasoning string, timeout time.Duration, max_concurrency int) (string, error) {
 	api_key = strings.TrimSpace(api_key)
-	if api_key == "" {
-		return "", fmt.Errorf("openrouter api key is not configured")
-	}
 	normalized_endpoint, ok := Normalize_http_base_url(endpoint)
 	if !ok {
 		return "", fmt.Errorf("invalid openrouter url")
@@ -335,25 +516,66 @@ func Api_openrouter_at(endpoint string, model string, prompt string, api_key str
 	}
 	endpoint = Openrouter_chat_url(normalized_endpoint)
 
-	request_data, err := stdjson.Marshal(openrouter_request_data{
-		Model: model,
+	if api_key == "" {
+		parsed_endpoint, _ := url.Parse(normalized_endpoint)
+		host := strings.ToLower(parsed_endpoint.Hostname())
+		if host == "openrouter.ai" || strings.HasSuffix(host, ".openrouter.ai") {
+			return "", fmt.Errorf("openrouter api key is not configured")
+		}
+	}
+
+	if max_tokens < 1 || max_tokens > openrouter_max_tokens_limit {
+		max_tokens = openrouter_default_max_tokens
+	}
+	normalized_reasoning, ok := Normalize_openrouter_reasoning(reasoning)
+	if !ok {
+		normalized_reasoning = openrouter_default_reasoning
+	}
+	if timeout <= 0 || timeout > openrouter_timeout_seconds_limit*time.Second {
+		timeout = openrouter_default_timeout_seconds * time.Second
+	}
+	if max_concurrency < 1 || max_concurrency > openrouter_max_concurrency_limit {
+		max_concurrency = openrouter_default_max_concurrency
+	}
+
+	request_payload := openrouter_request_data{
+		Model:     model,
+		MaxTokens: max_tokens,
 		Messages: []openrouter_message{{
 			Role:    "user",
 			Content: prompt,
 		}},
-	})
+	}
+	switch normalized_reasoning {
+	case "off":
+		request_payload.ChatTemplateKwargs = map[string]any{"enable_thinking": false}
+	case "low", "medium", "xhigh":
+		request_payload.ReasoningEffort = normalized_reasoning
+	}
+
+	request_data, err := stdjson.Marshal(request_payload)
 	if err != nil {
 		return "", err
 	}
 
-	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(request_data))
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	gate := Get_openrouter_gate(normalized_endpoint)
+	if !Openrouter_gate_acquire(gate, ctx, max_concurrency) {
+		return "", fmt.Errorf("openrouter request timeout")
+	}
+	defer Openrouter_gate_release(gate)
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(request_data))
 	if err != nil {
 		return "", err
 	}
-	request.Header.Set("Authorization", "Bearer "+api_key)
+	if api_key != "" {
+		request.Header.Set("Authorization", "Bearer "+api_key)
+	}
 	request.Header.Set("Content-Type", "application/json")
 
-	response, err := (&http.Client{Timeout: ai_timeout}).Do(request)
+	response, err := (&http.Client{Timeout: timeout}).Do(request)
 	if err != nil {
 		return "", err
 	}

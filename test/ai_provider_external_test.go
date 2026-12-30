@@ -2,10 +2,14 @@ package test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"opennamu/route"
 	"opennamu/route/tool"
@@ -45,6 +49,45 @@ func Test_ollama_url_setting_helpers(t *testing.T) {
 	}
 	if got := route.Get_openrouter_url(db); got != "https://openrouter.ai/api/v1" {
 		t.Fatalf("invalid openrouter url did not fall back to default: %q", got)
+	}
+	if got := route.Get_openrouter_max_tokens(db); got != 1024 {
+		t.Fatalf("default openrouter max tokens = %d", got)
+	}
+	if got := route.Get_openrouter_reasoning(db); got != "default" {
+		t.Fatalf("default openrouter reasoning = %q", got)
+	}
+	if got := route.Get_openrouter_timeout(db); got != 120*time.Second {
+		t.Fatalf("default openrouter timeout = %s", got)
+	}
+	if got := route.Get_openrouter_max_concurrency(db); got != 1 {
+		t.Fatalf("default openrouter max concurrency = %d", got)
+	}
+	if value, ok := route.Normalize_openrouter_max_tokens("256"); !ok || value != 256 {
+		t.Fatalf("max tokens normalize = %d %v", value, ok)
+	}
+	if _, ok := route.Normalize_openrouter_max_tokens("0"); ok {
+		t.Fatalf("zero max tokens accepted")
+	}
+	if _, ok := route.Normalize_openrouter_max_tokens("131073"); ok {
+		t.Fatalf("too large max tokens accepted")
+	}
+	if value, ok := route.Normalize_openrouter_reasoning(" OFF "); !ok || value != "off" {
+		t.Fatalf("reasoning normalize = %q %v", value, ok)
+	}
+	if _, ok := route.Normalize_openrouter_reasoning("extreme"); ok {
+		t.Fatalf("invalid reasoning accepted")
+	}
+	if value, ok := route.Normalize_openrouter_timeout("90"); !ok || value != 90 {
+		t.Fatalf("timeout normalize = %d %v", value, ok)
+	}
+	if _, ok := route.Normalize_openrouter_timeout("0"); ok {
+		t.Fatalf("zero timeout accepted")
+	}
+	if value, ok := route.Normalize_openrouter_max_concurrency("4"); !ok || value != 4 {
+		t.Fatalf("concurrency normalize = %d %v", value, ok)
+	}
+	if _, ok := route.Normalize_openrouter_max_concurrency("17"); ok {
+		t.Fatalf("too large concurrency accepted")
 	}
 
 	for _, test_case := range []struct {
@@ -212,6 +255,15 @@ func Test_Api_openrouter_at(t *testing.T) {
 	if observed_body["model"] != "openrouter/auto" {
 		t.Fatalf("model = %v", observed_body["model"])
 	}
+	if observed_body["max_tokens"] != float64(1024) {
+		t.Fatalf("max_tokens = %v", observed_body["max_tokens"])
+	}
+	if _, exists := observed_body["reasoning_effort"]; exists {
+		t.Fatalf("default reasoning sent reasoning_effort: %#v", observed_body)
+	}
+	if _, exists := observed_body["chat_template_kwargs"]; exists {
+		t.Fatalf("default reasoning sent chat_template_kwargs: %#v", observed_body)
+	}
 	messages, _ := observed_body["messages"].([]any)
 	if len(messages) != 1 {
 		t.Fatalf("messages = %#v", observed_body["messages"])
@@ -221,8 +273,8 @@ func Test_Api_openrouter_at(t *testing.T) {
 		t.Fatalf("message = %#v", message)
 	}
 
-	if _, err := route.Api_openrouter_at(server.URL, "openrouter/auto", "hello", " "); err == nil || !strings.Contains(err.Error(), "api key") {
-		t.Fatalf("missing key error = %v", err)
+	if _, err := route.Api_openrouter_at("https://openrouter.ai/api/v1", "openrouter/auto", "hello", " "); err == nil || !strings.Contains(err.Error(), "api key") {
+		t.Fatalf("missing OpenRouter key error = %v", err)
 	}
 
 	error_server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -235,6 +287,223 @@ func Test_Api_openrouter_at(t *testing.T) {
 
 	if got := route.Ai_default_model("openrouter"); got != "openrouter/auto" {
 		t.Fatalf("default openrouter model = %q", got)
+	}
+}
+
+func Test_Api_ai_stream_openrouter_local_options(t *testing.T) {
+	db := Setup_rebuild_db(t)
+	defer tool.DB_close(db)
+
+	var observed_body map[string]any
+	var observed_auth string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/chat/completions" {
+			http.Error(w, "bad path", http.StatusNotFound)
+			return
+		}
+		observed_auth = r.Header.Get("Authorization")
+		if err := json.NewDecoder(r.Body).Decode(&observed_body); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{
+				{"message": map[string]string{"role": "assistant", "content": "local answer"}},
+			},
+		})
+	}))
+	defer server.Close()
+
+	for _, item := range [][]any{
+		{"ai_enable", "1"},
+		{"ai_provider", "openrouter"},
+		{"ai_model", "bonsai-local"},
+		{"openrouter_url", server.URL + "/api/v1/"},
+		{"openrouter_max_tokens", "256"},
+		{"openrouter_reasoning", "off"},
+		{"openrouter_timeout", "5"},
+		{"openrouter_max_concurrency", "1"},
+	} {
+		if _, err := db.Exec("insert into other (name, data, coverage) values (?, ?, '')", item[0], item[1]); err != nil {
+			t.Fatalf("seed %v: %v", item[0], err)
+		}
+	}
+
+	answer, err := route.Api_ai_stream(db, "", "hello")
+	if err != nil {
+		t.Fatalf("Api_ai_stream error = %v", err)
+	}
+	if answer != "local answer" {
+		t.Fatalf("answer = %q", answer)
+	}
+	if observed_auth != "" {
+		t.Fatalf("blank key sent Authorization: %q", observed_auth)
+	}
+	if observed_body["model"] != "bonsai-local" || observed_body["max_tokens"] != float64(256) {
+		t.Fatalf("request body = %#v", observed_body)
+	}
+	kwargs, _ := observed_body["chat_template_kwargs"].(map[string]any)
+	if kwargs["enable_thinking"] != false {
+		t.Fatalf("chat_template_kwargs = %#v", observed_body["chat_template_kwargs"])
+	}
+	if _, exists := observed_body["reasoning_effort"]; exists {
+		t.Fatalf("off reasoning sent reasoning_effort: %#v", observed_body)
+	}
+}
+
+func Test_Api_ai_stream_openrouter_reasoning_effort(t *testing.T) {
+	db := Setup_rebuild_db(t)
+	defer tool.DB_close(db)
+
+	var observed_body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&observed_body)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{
+				{"message": map[string]string{"role": "assistant", "content": "reasoned"}},
+			},
+		})
+	}))
+	defer server.Close()
+
+	for _, item := range [][]any{
+		{"ai_enable", "1"},
+		{"ai_provider", "openrouter"},
+		{"ai_model", "bonsai-local"},
+		{"openrouter_url", server.URL + "/v1"},
+		{"openrouter_max_tokens", "128"},
+		{"openrouter_reasoning", "low"},
+	} {
+		if _, err := db.Exec("insert into other (name, data, coverage) values (?, ?, '')", item[0], item[1]); err != nil {
+			t.Fatalf("seed %v: %v", item[0], err)
+		}
+	}
+
+	answer, err := route.Api_ai_stream(db, "", "hello")
+	if err != nil || answer != "reasoned" {
+		t.Fatalf("answer = %q err = %v", answer, err)
+	}
+	if observed_body["reasoning_effort"] != "low" {
+		t.Fatalf("reasoning_effort = %v", observed_body["reasoning_effort"])
+	}
+	if _, exists := observed_body["chat_template_kwargs"]; exists {
+		t.Fatalf("low reasoning sent chat_template_kwargs: %#v", observed_body)
+	}
+}
+
+func Test_Api_ai_stream_openrouter_serializes_single_slot(t *testing.T) {
+	db := Setup_rebuild_db(t)
+	defer tool.DB_close(db)
+
+	var active atomic.Int32
+	var max_active atomic.Int32
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		current := active.Add(1)
+		for {
+			prev := max_active.Load()
+			if current <= prev || max_active.CompareAndSwap(prev, current) {
+				break
+			}
+		}
+		entered <- struct{}{}
+		<-release
+		active.Add(-1)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{
+				{"message": map[string]string{"role": "assistant", "content": "ok"}},
+			},
+		})
+	}))
+	defer server.Close()
+
+	for _, item := range [][]any{
+		{"ai_enable", "1"},
+		{"ai_provider", "openrouter"},
+		{"ai_model", "bonsai-local"},
+		{"openrouter_url", server.URL + "/v1"},
+		{"openrouter_max_tokens", "64"},
+		{"openrouter_reasoning", "off"},
+		{"openrouter_timeout", "5"},
+		{"openrouter_max_concurrency", "1"},
+	} {
+		if _, err := db.Exec("insert into other (name, data, coverage) values (?, ?, '')", item[0], item[1]); err != nil {
+			t.Fatalf("seed %v: %v", item[0], err)
+		}
+	}
+
+	results := make(chan error, 2)
+	var wait sync.WaitGroup
+	call := func() {
+		defer wait.Done()
+		answer, err := route.Api_ai_stream(db, "", "hello")
+		if err == nil && answer != "ok" {
+			err = fmt.Errorf("unexpected answer %q", answer)
+		}
+		results <- err
+	}
+	wait.Add(1)
+	go call()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first request did not reach server")
+	}
+	wait.Add(1)
+	go call()
+	time.Sleep(150 * time.Millisecond)
+	if got := max_active.Load(); got != 1 {
+		t.Fatalf("max active = %d, want 1 while first request blocked", got)
+	}
+	select {
+	case <-entered:
+		t.Fatal("second request entered server while single slot busy")
+	default:
+	}
+	close(release)
+	wait.Wait()
+	close(results)
+	for err := range results {
+		if err != nil {
+			t.Fatalf("concurrent request error: %v", err)
+		}
+	}
+	if got := max_active.Load(); got != 1 {
+		t.Fatalf("max active = %d, want 1", got)
+	}
+}
+
+func Test_Api_ai_stream_openrouter_timeout(t *testing.T) {
+	db := Setup_rebuild_db(t)
+	defer tool.DB_close(db)
+
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+
+	for _, item := range [][]any{
+		{"ai_enable", "1"},
+		{"ai_provider", "openrouter"},
+		{"ai_model", "bonsai-local"},
+		{"openrouter_url", server.URL + "/v1"},
+		{"openrouter_timeout", "1"},
+		{"openrouter_reasoning", "off"},
+	} {
+		if _, err := db.Exec("insert into other (name, data, coverage) values (?, ?, '')", item[0], item[1]); err != nil {
+			t.Fatalf("seed %v: %v", item[0], err)
+		}
+	}
+
+	start := time.Now()
+	if _, err := route.Api_ai_stream(db, "", "hello"); err == nil {
+		t.Fatal("timeout request succeeded")
+	}
+	if time.Since(start) > 3*time.Second {
+		t.Fatalf("timeout took too long: %s", time.Since(start))
 	}
 }
 
@@ -318,13 +587,17 @@ func Test_external_settings_ollama_url_and_openrouter(t *testing.T) {
 	}
 	config := tool.Config{IP: "admin_ip", Session: &emptySession{}}
 	form := map[string]string{
-		"recaptcha_ver":      "v2",
-		"ai_provider":        "openrouter",
-		"ollama_url":         " http://127.0.0.1:11435/ ",
-		"openrouter_url":     " https://api.example.com/v1/ ",
-		"openrouter_api_key": "openrouter-secret",
-		"smtp_server":        "",
-		"smtp_auth":          "auth",
+		"recaptcha_ver":              "v2",
+		"ai_provider":                "openrouter",
+		"ollama_url":                 " http://127.0.0.1:11435/ ",
+		"openrouter_url":             " https://api.example.com/v1/ ",
+		"openrouter_max_tokens":      "256",
+		"openrouter_reasoning":       "off",
+		"openrouter_timeout":         "90",
+		"openrouter_max_concurrency": "1",
+		"openrouter_api_key":         "openrouter-secret",
+		"smtp_server":                "",
+		"smtp_auth":                  "auth",
 	}
 	if api_err := route.Api_setting_external_post(config, form); api_err != nil {
 		t.Fatalf("save external settings error = %v", api_err)
@@ -341,6 +614,18 @@ func Test_external_settings_ollama_url_and_openrouter(t *testing.T) {
 	if got := route.Get_openrouter_url(db); got != "https://api.example.com/v1" {
 		t.Fatalf("saved openrouter_url = %q", got)
 	}
+	if got := route.Get_openrouter_max_tokens(db); got != 256 {
+		t.Fatalf("saved openrouter_max_tokens = %d", got)
+	}
+	if got := route.Get_openrouter_reasoning(db); got != "off" {
+		t.Fatalf("saved openrouter_reasoning = %q", got)
+	}
+	if got := route.Get_openrouter_timeout(db); got != 90*time.Second {
+		t.Fatalf("saved openrouter_timeout = %s", got)
+	}
+	if got := route.Get_openrouter_max_concurrency(db); got != 1 {
+		t.Fatalf("saved openrouter_max_concurrency = %d", got)
+	}
 
 	update_form := map[string]string{
 		"recaptcha_ver":      "v2",
@@ -354,6 +639,10 @@ func Test_external_settings_ollama_url_and_openrouter(t *testing.T) {
 	}
 	if got := tool.Get_setting_value_exact(db, "openrouter_api_key", "", ""); got != "openrouter-secret" {
 		t.Fatalf("blank key erased saved key: %q", got)
+	}
+	if got := route.Get_openrouter_max_tokens(db); got != 256 || route.Get_openrouter_reasoning(db) != "off" || route.Get_openrouter_timeout(db) != 90*time.Second || route.Get_openrouter_max_concurrency(db) != 1 {
+		t.Fatalf("missing new fields were reset: tokens=%d reasoning=%q timeout=%s concurrency=%d",
+			route.Get_openrouter_max_tokens(db), route.Get_openrouter_reasoning(db), route.Get_openrouter_timeout(db), route.Get_openrouter_max_concurrency(db))
 	}
 
 	invalid_form := map[string]string{
@@ -385,12 +674,36 @@ func Test_external_settings_ollama_url_and_openrouter(t *testing.T) {
 		t.Fatalf("invalid openrouter_url changed saved value: %q", got)
 	}
 
+	for _, field := range []struct {
+		name  string
+		value string
+	}{
+		{"openrouter_max_tokens", "0"},
+		{"openrouter_reasoning", "invalid"},
+		{"openrouter_timeout", "0"},
+		{"openrouter_max_concurrency", "17"},
+	} {
+		form := map[string]string{
+			"recaptcha_ver": "v2",
+			"ai_provider":   "openrouter",
+			"smtp_auth":     "auth",
+			field.name:      field.value,
+		}
+		if api_err := route.Api_setting_external_post(config, form); api_err == nil || api_err.Code != "invalid data" {
+			t.Fatalf("invalid %s error = %v", field.name, api_err)
+		}
+	}
+
 	page := route.View_setting_external(config)
 	for _, needle := range []string{
 		`name="ollama_url"`,
 		`name="openrouter_url"`,
+		`name="openrouter_max_tokens"`,
+		`name="openrouter_reasoning"`,
+		`name="openrouter_timeout"`,
+		`name="openrouter_max_concurrency"`,
 		`name="openrouter_api_key"`,
-		`>OpenRouter</option>`,
+		`OpenAI 호환`,
 	} {
 		if !strings.Contains(page, needle) {
 			t.Fatalf("external settings page missing %q", needle)

@@ -3,7 +3,9 @@ package route
 import (
 	"database/sql"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 
 	"opennamu/route/tool"
 )
@@ -59,6 +61,38 @@ func Api_setting_external_post(config tool.Config, form map[string]string) *tool
 		return tool.Api_error_general("invalid data")
 	}
 	form["openrouter_url"] = openrouter_url
+	if _, exists := form["openrouter_max_tokens"]; !exists {
+		form["openrouter_max_tokens"] = strconv.Itoa(Get_openrouter_max_tokens(db))
+	}
+	max_tokens, max_tokens_ok := Normalize_openrouter_max_tokens(form["openrouter_max_tokens"])
+	if !max_tokens_ok {
+		return tool.Api_error_general("invalid data")
+	}
+	form["openrouter_max_tokens"] = strconv.Itoa(max_tokens)
+	if _, exists := form["openrouter_reasoning"]; !exists {
+		form["openrouter_reasoning"] = Get_openrouter_reasoning(db)
+	}
+	reasoning, reasoning_ok := Normalize_openrouter_reasoning(form["openrouter_reasoning"])
+	if !reasoning_ok {
+		return tool.Api_error_general("invalid data")
+	}
+	form["openrouter_reasoning"] = reasoning
+	if _, exists := form["openrouter_timeout"]; !exists {
+		form["openrouter_timeout"] = strconv.Itoa(int(Get_openrouter_timeout(db) / time.Second))
+	}
+	timeout, timeout_ok := Normalize_openrouter_timeout(form["openrouter_timeout"])
+	if !timeout_ok {
+		return tool.Api_error_general("invalid data")
+	}
+	form["openrouter_timeout"] = strconv.Itoa(timeout)
+	if _, exists := form["openrouter_max_concurrency"]; !exists {
+		form["openrouter_max_concurrency"] = strconv.Itoa(Get_openrouter_max_concurrency(db))
+	}
+	max_concurrency, max_concurrency_ok := Normalize_openrouter_max_concurrency(form["openrouter_max_concurrency"])
+	if !max_concurrency_ok {
+		return tool.Api_error_general("invalid data")
+	}
+	form["openrouter_max_concurrency"] = strconv.Itoa(max_concurrency)
 	for _, name := range []string{"openai_api_key", "google_api_key", "openrouter_api_key"} {
 		if strings.TrimSpace(form[name]) == "" {
 			form[name] = tool.Get_setting_value(db, name, "", "")

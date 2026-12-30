@@ -39,6 +39,10 @@ func Setting_external_fields() []setting_field {
 		{name: "openai_api_key"},
 		{name: "google_api_key"},
 		{name: "openrouter_url", default_value: openrouter_default_url},
+		{name: "openrouter_max_tokens", default_value: "1024"},
+		{name: "openrouter_reasoning", default_value: "default"},
+		{name: "openrouter_timeout", default_value: "120"},
+		{name: "openrouter_max_concurrency", default_value: "1"},
 		{name: "openrouter_api_key"},
 		{name: "email_have"},
 	}
@@ -101,7 +105,7 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 		"ollama":     "Ollama",
 		"openai":     "OpenAI",
 		"google":     "Google Gemini",
-		"openrouter": "OpenRouter",
+		"openrouter": lang("openai_compatible"),
 	}) + `</select>` + Main_hr())
 	data.WriteString(`<label for="ollama_url">` + lang("ollama_url") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("ollama_url", values["ollama_url"], "text", ollama_default_url) + Main_hr())
@@ -121,8 +125,27 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	data.WriteString(`<label for="openrouter_url">` + lang("openrouter_url") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("openrouter_url", values["openrouter_url"], "text", openrouter_default_url) + Main_hr())
 	data.WriteString(`<p>` + lang("openrouter_url_description") + `</p>` + Main_hr())
+	data.WriteString(`<label for="openrouter_max_tokens">` + lang("openrouter_max_tokens") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("openrouter_max_tokens", values["openrouter_max_tokens"], "text") + Main_hr())
+	data.WriteString(`<p>` + lang("openrouter_max_tokens_description") + `</p>` + Main_hr())
+	data.WriteString(`<label for="openrouter_reasoning">` + lang("openrouter_reasoning") + `</label>` + Main_hr())
+	data.WriteString(`<select id="openrouter_reasoning" name="openrouter_reasoning">` + Setting_options(values["openrouter_reasoning"], []string{"default", "off", "low", "medium", "xhigh"}, map[string]string{
+		"default": lang("openrouter_reasoning_default"),
+		"off":     lang("openrouter_reasoning_off"),
+		"low":     lang("openrouter_reasoning_low"),
+		"medium":  lang("openrouter_reasoning_medium"),
+		"xhigh":   lang("openrouter_reasoning_xhigh"),
+	}) + `</select>` + Main_hr())
+	data.WriteString(`<p>` + lang("openrouter_reasoning_description") + `</p>` + Main_hr())
+	data.WriteString(`<label for="openrouter_timeout">` + lang("openrouter_timeout") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("openrouter_timeout", values["openrouter_timeout"], "text") + Main_hr())
+	data.WriteString(`<p>` + lang("openrouter_timeout_description") + `</p>` + Main_hr())
+	data.WriteString(`<label for="openrouter_max_concurrency">` + lang("openrouter_max_concurrency") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("openrouter_max_concurrency", values["openrouter_max_concurrency"], "text") + Main_hr())
+	data.WriteString(`<p>` + lang("openrouter_max_concurrency_description") + `</p>` + Main_hr())
 	data.WriteString(`<label for="openrouter_api_key">` + lang("openrouter_api_key") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("openrouter_api_key", "", "password") + Main_hr())
+	data.WriteString(`<p>` + lang("openrouter_api_key_description") + `</p>` + Main_hr())
 
 	data.WriteString(`<h2>` + lang("email_setting") + `</h2>`)
 	data.WriteString(`<a href="/setting/phrase#s-6">(` + lang("text_setting") + `)</a>` + Main_hr())
