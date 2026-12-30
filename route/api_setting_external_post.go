@@ -40,10 +40,26 @@ func Api_setting_external_post(config tool.Config, form map[string]string) *tool
 	if err := tool.Captcha_config_validate(provider, form["recaptcha"], form["sec_re"], form["altcha_sec_re"]); err != nil {
 		return tool.Api_error_general("captcha configuration")
 	}
-	if form["ai_provider"] != "openai" && form["ai_provider"] != "google" {
+	if form["ai_provider"] != "openai" && form["ai_provider"] != "google" && form["ai_provider"] != "openrouter" {
 		form["ai_provider"] = "ollama"
 	}
-	for _, name := range []string{"openai_api_key", "google_api_key"} {
+	if _, exists := form["ollama_url"]; !exists {
+		form["ollama_url"] = tool.Get_setting_value(db, "ollama_url", "", "")
+	}
+	ollama_url, ollama_url_ok := Normalize_ollama_url(form["ollama_url"])
+	if !ollama_url_ok {
+		return tool.Api_error_general("invalid data")
+	}
+	form["ollama_url"] = ollama_url
+	if _, exists := form["openrouter_url"]; !exists {
+		form["openrouter_url"] = tool.Get_setting_value(db, "openrouter_url", "", "")
+	}
+	openrouter_url, openrouter_url_ok := Normalize_http_base_url(form["openrouter_url"])
+	if !openrouter_url_ok {
+		return tool.Api_error_general("invalid data")
+	}
+	form["openrouter_url"] = openrouter_url
+	for _, name := range []string{"openai_api_key", "google_api_key", "openrouter_api_key"} {
 		if strings.TrimSpace(form[name]) == "" {
 			form[name] = tool.Get_setting_value(db, name, "", "")
 		}

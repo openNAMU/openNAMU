@@ -26,7 +26,7 @@ func View_ollama(config tool.Config, question string, model string) string {
 	model = Ai_model_value(db, model)
 
 	data_html := `<p>` + tool.Get_language(db, "ai_requirement", true) + `</p>`
-	if provider != "ollama" {
+	if provider != "ollama" || (provider == "ollama" && Get_ollama_url(db) != ollama_default_url) {
 		data_html += `<p>` + tool.Get_language(db, "ai_external_warning", true) + `</p>`
 	}
 	data_html += `<form method="post" action="/ai">` +

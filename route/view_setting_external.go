@@ -33,10 +33,13 @@ func Setting_external_fields() []setting_field {
 		{name: "recaptcha_ver"},
 		{name: "ai_enable"},
 		{name: "ai_provider", default_value: "ollama"},
+		{name: "ollama_url", default_value: ollama_default_url},
 		{name: "ai_model"},
 		{name: "ai_category_auto"},
 		{name: "openai_api_key"},
 		{name: "google_api_key"},
+		{name: "openrouter_url", default_value: openrouter_default_url},
+		{name: "openrouter_api_key"},
 		{name: "email_have"},
 	}
 	for _, provider := range Oauth_provider_ids() {
@@ -94,11 +97,15 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	data.WriteString(`<label><input type="checkbox" name="ai_enable" ` + Setting_checked(values["ai_enable"]) + `> ` + lang("ai_enable") + `</label>` + Main_hr())
 	data.WriteString(`<p>` + lang("ai_enable_description") + `</p>` + Main_hr())
 	data.WriteString(`<label for="ai_provider">` + lang("ai_provider") + `</label>` + Main_hr())
-	data.WriteString(`<select id="ai_provider" name="ai_provider">` + Setting_options(values["ai_provider"], []string{"ollama", "openai", "google"}, map[string]string{
-		"ollama": "Ollama",
-		"openai": "OpenAI",
-		"google": "Google Gemini",
+	data.WriteString(`<select id="ai_provider" name="ai_provider">` + Setting_options(values["ai_provider"], []string{"ollama", "openai", "google", "openrouter"}, map[string]string{
+		"ollama":     "Ollama",
+		"openai":     "OpenAI",
+		"google":     "Google Gemini",
+		"openrouter": "OpenRouter",
 	}) + `</select>` + Main_hr())
+	data.WriteString(`<label for="ollama_url">` + lang("ollama_url") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("ollama_url", values["ollama_url"], "text", ollama_default_url) + Main_hr())
+	data.WriteString(`<p>` + lang("ollama_url_description") + `</p>` + Main_hr())
 	ai_model := values["ai_model"]
 	if ai_model == "" {
 		ai_model = Ai_default_model(values["ai_provider"])
@@ -111,6 +118,11 @@ func View_setting_external_data(db *sql.DB, config tool.Config, values map[strin
 	data.WriteString(Setting_input("openai_api_key", "", "password") + Main_hr())
 	data.WriteString(`<label for="google_api_key">` + lang("google_api_key") + `</label>` + Main_hr())
 	data.WriteString(Setting_input("google_api_key", "", "password") + Main_hr())
+	data.WriteString(`<label for="openrouter_url">` + lang("openrouter_url") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("openrouter_url", values["openrouter_url"], "text", openrouter_default_url) + Main_hr())
+	data.WriteString(`<p>` + lang("openrouter_url_description") + `</p>` + Main_hr())
+	data.WriteString(`<label for="openrouter_api_key">` + lang("openrouter_api_key") + `</label>` + Main_hr())
+	data.WriteString(Setting_input("openrouter_api_key", "", "password") + Main_hr())
 
 	data.WriteString(`<h2>` + lang("email_setting") + `</h2>`)
 	data.WriteString(`<a href="/setting/phrase#s-6">(` + lang("text_setting") + `)</a>` + Main_hr())

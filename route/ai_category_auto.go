@@ -89,7 +89,7 @@ func Ai_category_auto_enabled(db *sql.DB) bool {
 }
 
 func Ai_category_auto_batch(db *sql.DB) (int, error) {
-	return Ai_category_auto_batch_at(db, ollama_default_url)
+	return Ai_category_auto_batch_at(db, Get_ollama_url(db))
 }
 
 func Ai_category_auto_batch_at(db *sql.DB, ollama_url string) (int, error) {

@@ -16,9 +16,73 @@ import (
 )
 
 const ollama_default_url = "http://127.0.0.1:11434"
+const openrouter_default_url = "https://openrouter.ai/api/v1"
 const ollama_timeout = 10 * time.Minute
 const ollama_idle_timeout = 90 * time.Second
 const ai_timeout = 10 * time.Minute
+
+func Normalize_http_base_url(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", true
+	}
+	if strings.ContainsAny(value, " \t\r\n") {
+		return "", false
+	}
+
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", false
+	}
+	if !strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https") {
+		return "", false
+	}
+
+	normalized := strings.TrimRight(value, "/")
+	if normalized == "" {
+		return "", false
+	}
+	if _, err := url.Parse(normalized); err != nil {
+		return "", false
+	}
+	return normalized, true
+}
+
+func Normalize_ollama_url(value string) (string, bool) {
+	return Normalize_http_base_url(value)
+}
+
+func Get_ollama_url(db *sql.DB) string {
+	if db == nil {
+		return ollama_default_url
+	}
+
+	normalized, ok := Normalize_ollama_url(tool.Get_setting_value(db, "ollama_url", "", ""))
+	if !ok || normalized == "" {
+		return ollama_default_url
+	}
+	return normalized
+}
+
+func Get_openrouter_url(db *sql.DB) string {
+	if db == nil {
+		return openrouter_default_url
+	}
+
+	normalized, ok := Normalize_http_base_url(tool.Get_setting_value(db, "openrouter_url", "", ""))
+	if !ok || normalized == "" {
+		return openrouter_default_url
+	}
+	return normalized
+}
+
+func Openrouter_chat_url(base_url string) string {
+	base_url = strings.TrimRight(strings.TrimSpace(base_url), "/")
+	if strings.HasSuffix(base_url, "/chat/completions") {
+		return base_url
+	}
+	return base_url + "/chat/completions"
+}
 
 type openai_request_data struct {
 	Model string `json:"model"`
@@ -66,7 +130,7 @@ func Ai_enabled(db *sql.DB) bool {
 
 func Ai_provider(db *sql.DB) string {
 	provider := tool.Get_setting_value(db, "ai_provider", "", "ollama")
-	if provider != "openai" && provider != "google" {
+	if provider != "openai" && provider != "google" && provider != "openrouter" {
 		return "ollama"
 	}
 	return provider
@@ -78,6 +142,8 @@ func Ai_default_model(provider string) string {
 		return "gpt-5"
 	case "google":
 		return "gemini-3.8-flash"
+	case "openrouter":
+		return "openrouter/auto"
 	default:
 		return "gemma4:e4b"
 	}
@@ -111,8 +177,11 @@ func Api_ai_stream(db *sql.DB, model string, prompt string) (string, error) {
 	case "google":
 		api_key := tool.Get_setting_value(db, "google_api_key", "", "")
 		return Api_google(model, prompt, api_key)
+	case "openrouter":
+		api_key := tool.Get_setting_value(db, "openrouter_api_key", "", "")
+		return Api_openrouter_at(Get_openrouter_url(db), model, prompt, api_key)
 	default:
-		return Api_ollama_stream(model, prompt)
+		return Api_ollama_stream_at(Get_ollama_url(db), model, prompt)
 	}
 }
 
@@ -229,6 +298,89 @@ func Api_google(model string, prompt string, api_key string) (string, error) {
 	return answer.String(), nil
 }
 
+type openrouter_message struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type openrouter_request_data struct {
+	Model    string               `json:"model"`
+	Messages []openrouter_message `json:"messages"`
+}
+
+type openrouter_response_data struct {
+	Choices []struct {
+		Message openrouter_message `json:"message"`
+	} `json:"choices"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+func Api_openrouter(model string, prompt string, api_key string) (string, error) {
+	return Api_openrouter_at(openrouter_default_url, model, prompt, api_key)
+}
+
+func Api_openrouter_at(endpoint string, model string, prompt string, api_key string) (string, error) {
+	api_key = strings.TrimSpace(api_key)
+	if api_key == "" {
+		return "", fmt.Errorf("openrouter api key is not configured")
+	}
+	normalized_endpoint, ok := Normalize_http_base_url(endpoint)
+	if !ok {
+		return "", fmt.Errorf("invalid openrouter url")
+	}
+	if normalized_endpoint == "" {
+		normalized_endpoint = openrouter_default_url
+	}
+	endpoint = Openrouter_chat_url(normalized_endpoint)
+
+	request_data, err := stdjson.Marshal(openrouter_request_data{
+		Model: model,
+		Messages: []openrouter_message{{
+			Role:    "user",
+			Content: prompt,
+		}},
+	})
+	if err != nil {
+		return "", err
+	}
+
+	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(request_data))
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("Authorization", "Bearer "+api_key)
+	request.Header.Set("Content-Type", "application/json")
+
+	response, err := (&http.Client{Timeout: ai_timeout}).Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("openrouter status: %s", response.Status)
+	}
+
+	response_data := openrouter_response_data{}
+	if err := stdjson.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&response_data); err != nil {
+		return "", err
+	}
+	if response_data.Error != nil && response_data.Error.Message != "" {
+		return "", fmt.Errorf("openrouter: %s", response_data.Error.Message)
+	}
+
+	answer := strings.Builder{}
+	for _, choice := range response_data.Choices {
+		answer.WriteString(choice.Message.Content)
+	}
+	if answer.Len() == 0 {
+		return "", fmt.Errorf("openrouter response has no text")
+	}
+	return answer.String(), nil
+}
+
 type ollama_request_data struct {
 	Model  string `json:"model"`
 	Prompt string `json:"prompt"`
@@ -322,6 +474,18 @@ type ollama_stream_data struct {
 }
 
 func Api_ollama_stream(model string, prompt string) (string, error) {
+	return Api_ollama_stream_at(ollama_default_url, model, prompt)
+}
+
+func Api_ollama_stream_at(ollama_url string, model string, prompt string) (string, error) {
+	normalized_url, ok := Normalize_ollama_url(ollama_url)
+	if !ok {
+		return "", fmt.Errorf("invalid ollama url")
+	}
+	if normalized_url == "" {
+		normalized_url = ollama_default_url
+	}
+
 	model = strings.TrimSpace(model)
 	if model == "" {
 		model = "gemma4:e4b"
@@ -341,7 +505,7 @@ func Api_ollama_stream(model string, prompt string) (string, error) {
 	request, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodPost,
-		ollama_default_url+"/api/generate",
+		normalized_url+"/api/generate",
 		bytes.NewReader(request_data),
 	)
 	if err != nil {

@@ -26,7 +26,7 @@ type Api_category_suggest_ai_result struct {
 }
 
 func Api_category_suggest_ai(config tool.Config, doc_name string) (Api_category_suggest_ai_result, *tool.Api_error) {
-	return Api_category_suggest_ai_at(config, doc_name, ollama_default_url)
+	return Api_category_suggest_ai_at(config, doc_name, "")
 }
 
 func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url string) (return_data Api_category_suggest_ai_result, api_err *tool.Api_error) {
@@ -45,6 +45,9 @@ func Api_category_suggest_ai_at(config tool.Config, doc_name string, ollama_url 
 
 	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
+	if strings.TrimSpace(ollama_url) == "" {
+		ollama_url = Get_ollama_url(db)
+	}
 
 	if !tool.Check_acl(db, doc_name, "", "render", config.IP) {
 		return return_data, tool.Api_error_require_auth("")
