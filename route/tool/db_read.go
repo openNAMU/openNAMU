@@ -600,6 +600,10 @@ func Get_no_category_document_rows(db *sql.DB, offset int) *sql.Rows {
 }
 
 func Get_view_not_exist_rows(db *sql.DB, offset int) *sql.Rows {
+	return Get_view_not_exist_rows_filtered(db, offset, false)
+}
+
+func Get_view_not_exist_rows_filtered(db *sql.DB, offset int, suspicious bool) *sql.Rows {
 	date_list := []string{}
 	value_list := []any{}
 	now := time.Now()
@@ -607,11 +611,16 @@ func Get_view_not_exist_rows(db *sql.DB, offset int) *sql.Rows {
 		date_list = append(date_list, "?")
 		value_list = append(value_list, now.AddDate(0, 0, -i).Format("2006-01-02"))
 	}
+	suspicious_condition, suspicious_args := Get_view_not_exist_suspicious_condition("v.doc_name")
+	if !suspicious {
+		suspicious_condition = "not (" + suspicious_condition + ")"
+	}
+	value_list = append(value_list, suspicious_args...)
 	value_list = append(value_list, offset)
 
 	return Query_DB(
 		db,
-		"select v.doc_name, sum(v.set_data + 0) from data_set v where v.set_name = 'view_count' and v.doc_rev in ("+strings.Join(date_list, ",")+") and "+Get_except_document_name_SQL("v.doc_name")+" and not exists (select 1 from data d where d.title = v.doc_name) group by v.doc_name order by sum(v.set_data + 0) desc, v.doc_name asc limit ?, 50",
+		"select v.doc_name, sum(v.set_data + 0) from data_set v where v.set_name = 'view_count' and v.doc_rev in ("+strings.Join(date_list, ",")+") and "+Get_except_document_name_SQL("v.doc_name")+" and not exists (select 1 from data d where d.title = v.doc_name) and "+suspicious_condition+" group by v.doc_name order by sum(v.set_data + 0) desc, v.doc_name asc limit ?, 50",
 		value_list...,
 	)
 }

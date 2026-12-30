@@ -1056,6 +1056,8 @@
     "page_view_month": "月別閲覧数順",
     "page_view_day": "日別閲覧数順",
     "page_view_not_exist": "存在しない文書の閲覧数順",
+    "page_view_not_exist_suspicious": "セキュリティ攻撃の疑い",
+    "page_view_not_exist_delete_suspicious": "疑わしい項目をすべて削除",
     "comment_sort": "コメント数順",
     "activity_sort": "最近の活動順",
     "upvote_sort": "高評価順",

@@ -32,10 +32,13 @@ func Register_list_extra_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_page(Make_route_config(c), c.Param("page"), "day")))
 	})
 	r.GET("/list/document/view/not_exist", func(c *gin.Context) {
-		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_page(Make_route_config(c), "1")))
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_page_kind(Make_route_config(c), "1", c.Query("kind"))))
+	})
+	r.POST("/list/document/view/not_exist", func(c *gin.Context) {
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_post(Make_route_config(c))))
 	})
 	r.GET("/list/document/view/not_exist/:page", func(c *gin.Context) {
-		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_page(Make_route_config(c), c.Param("page"))))
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_page_kind(Make_route_config(c), c.Param("page"), c.Query("kind"))))
 	})
 	r.GET("/list/document/view/:page", func(c *gin.Context) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_page(Make_route_config(c), c.Param("page"), "")))

@@ -1,14 +1,44 @@
 package route
 
-import "opennamu/route/tool"
+import (
+	"strings"
+
+	"opennamu/route/tool"
+)
 
 func View_list_view_not_exist_page(config tool.Config, page string) string {
+	return View_list_view_not_exist_page_kind(config, page, "")
+}
+
+func View_list_view_not_exist_page_kind(config tool.Config, page string, kind string) string {
 	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
-	api_data := Api_list_view_not_exist_page(config, page)
+	api_data := Api_list_view_not_exist_page_kind(config, page, kind)
+	if api_data.Response == tool.Api_status_require_auth {
+		return tool.Get_error_page(db, config, "auth")
+	}
+	if api_data.Response != tool.Api_status_ok {
+		return tool.Get_error_page(db, config, "error")
+	}
+
+	suspicious := strings.EqualFold(strings.TrimSpace(kind), "suspicious")
+	is_owner := tool.Check_permission(db, "owner", config.IP)
 	data_list := api_data.Data
+	title := tool.Get_language(db, "page_view_not_exist", true)
+	if suspicious {
+		title += " (" + tool.Get_language(db, "page_view_not_exist_suspicious", true) + ")"
+	}
+
 	data_html := ""
+	if is_owner {
+		if suspicious {
+			data_html += `<div>(<a href="/list/document/view/not_exist">` + tool.Get_language(db, "normal", true) + `</a>)</div><hr class="main_hr">`
+		} else {
+			data_html += `<div>(<a href="/list/document/view/not_exist?kind=suspicious">` + tool.Get_language(db, "page_view_not_exist_suspicious", true) + `</a>)</div><hr class="main_hr">`
+		}
+	}
+
 	for _, data := range data_list {
 		if len(data) < 2 {
 			continue
@@ -22,21 +52,43 @@ func View_list_view_not_exist_page(config tool.Config, page string) string {
 		data_html += tool.Get_language(db, "data_missing", true)
 	}
 
+	page_url := "/list/document/view/not_exist/{}"
+	if suspicious {
+		page_url += "?kind=suspicious"
+	}
 	data_html += tool.Get_page_control(
 		db,
 		tool.Str_to_int(page),
 		len(data_list),
 		50,
-		"/list/document/view/not_exist/{}",
+		page_url,
 	)
+
+	if suspicious && is_owner && len(data_list) > 0 {
+		data_html += `<hr class="main_hr"><form method="post" action="/list/document/view/not_exist"><button type="submit">` + tool.Get_language(db, "page_view_not_exist_delete_suspicious", true) + `</button></form>`
+	}
 
 	return tool.Get_template(
 		db,
 		config,
-		tool.Get_language(db, "page_view_not_exist", true),
+		title,
 		data_html,
 		[]any{},
 		[][]any{{"other", tool.Get_language(db, "return", true)}},
 		map[string]string{},
 	)
+}
+
+func View_list_view_not_exist_post(config tool.Config) string {
+	db := tool.DB_shared_connect()
+	defer tool.DB_close(db)
+
+	api_err := Api_list_view_not_exist_delete_post(config)
+	if api_err != nil && api_err.Status == tool.Api_status_require_auth {
+		return tool.Get_error_page(db, config, "auth")
+	} else if api_err != nil {
+		return tool.Get_error_page(db, config, "error")
+	}
+
+	return tool.Get_redirect("/list/document/view/not_exist?kind=suspicious")
 }

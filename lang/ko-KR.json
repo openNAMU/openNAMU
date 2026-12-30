@@ -1069,6 +1069,8 @@
     "page_view_month": "월별 조회수순",
     "page_view_day": "일별 조회수순",
     "page_view_not_exist": "존재하지 않는 문서 조회수순",
+    "page_view_not_exist_suspicious": "보안 공격 의심",
+    "page_view_not_exist_delete_suspicious": "의심 항목 전부 삭제",
     "comment_sort": "댓글순",
     "activity_sort": "최근 활동순",
     "upvote_sort": "추천순",
