@@ -17,7 +17,11 @@ func Namumark_ast_translate(db *sql.DB, doc_name string, data string, render_typ
 	if parameter == nil {
 		parameter = map[string]any{}
 	}
-	data = shared.Namumark_render_parameter_data(strings.ReplaceAll(data, "\r\n", "\n"), parameter)
+	source_parameter := parameter
+	if custom_parameter, ok := parameter[Namu_ast_parameter_source_key].(map[string]any); ok && custom_parameter != nil {
+		source_parameter = custom_parameter
+	}
+	data = shared.Namumark_render_parameter_data(strings.ReplaceAll(data, "\r\n", "\n"), source_parameter)
 	return Namu_ast_translate_inner(db, doc_name, data, render_type, parameter, requester, 0, map[string]int{}, seed)
 }
 
@@ -44,6 +48,7 @@ func Namu_ast_category_heading_tail(blocks []namu_node) bool {
 }
 
 const namu_ast_page_name_key = "__opennamu_page_name"
+const Namu_ast_parameter_source_key = "__opennamu_parameter_source"
 
 var namu_ast_internal_marker_remover = strings.NewReplacer(
 	"\x00", "",

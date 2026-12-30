@@ -200,3 +200,39 @@ func Test_macromark_include_macro(t *testing.T) {
 		}
 	})
 }
+
+func Test_macromark_include_parameter_escape(t *testing.T) {
+	db := Setup_macromark_features_db(t)
+	defer tool.DB_close(db)
+
+	if _, err := db.Exec("insert into data (title, data) values (?, ?)", "EscapeMacroTemplate", `[b(@a@)] [a(@a@)] [code(@a@)]`); err != nil {
+		t.Fatalf("seed macromark template: %v", err)
+	}
+	if _, err := db.Exec("insert into data_set (doc_name, set_name, set_data) values (?, 'document_markup', ?)", "EscapeMacroTemplate", "macromark"); err != nil {
+		t.Fatalf("seed macromark template markup: %v", err)
+	}
+	if _, err := db.Exec("insert into data (title, data) values (?, ?)", "EscapeNamuTemplate", `[math(@a@)] [[@a@|L]]`); err != nil {
+		t.Fatalf("seed namumark template: %v", err)
+	}
+
+	for _, parent_markup := range []string{"namumark", "macromark"} {
+		for _, template_name := range []string{"EscapeMacroTemplate", "EscapeNamuTemplate"} {
+			t.Run(parent_markup+"_"+template_name, func(t *testing.T) {
+				html := markup.Get_render_direct_with_requester(db, "EscapeParent", `[include(`+template_name+`, a=foo\)bar)]`, parent_markup, "test", "view", map[string]any{}, "1.2.3.4")["data"]
+				if !strings.Contains(html, `foo)bar`) || strings.Contains(html, `\)`) {
+					t.Fatalf("escaped parameter was not preserved: %s", html)
+				}
+				switch template_name {
+				case "EscapeMacroTemplate":
+					if !strings.Contains(html, `<b>foo)bar</b>`) || !strings.Contains(html, `<code>foo)bar</code>`) || !strings.Contains(html, `>foo)bar</a>`) {
+						t.Fatalf("macromark template macro or link broke: %s", html)
+					}
+				case "EscapeNamuTemplate":
+					if !strings.Contains(html, `data-math="foo)bar"`) || !strings.Contains(html, `>L</a>`) {
+						t.Fatalf("namumark template macro or link broke: %s", html)
+					}
+				}
+			})
+		}
+	}
+}

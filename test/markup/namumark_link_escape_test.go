@@ -41,6 +41,12 @@ func Test_namumark_link_escape_edges(t *testing.T) {
 			want:  []string{`href="/w/S%23ARP%23"`},
 		},
 		{
+			name:  "escaped parenthesis in file target",
+			input: `[[파일:foo\)bar.png]]`,
+			want:  []string{`title="파일:foo)bar.png"`, `href="/upload/foo%29bar"`},
+			avoid: []string{`%5C%29`},
+		},
+		{
 			name:  "plain anchor still works",
 			input: `[[#앵커]]`,
 			want:  []string{`class=" "`, `href="#%EC%95%B5%EC%BB%A4"`},

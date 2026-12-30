@@ -615,7 +615,7 @@ func (parser *namu_inline_parser) Parse_link(data string) (namu_inline, int) {
 	label = Namu_ast_trim_label_colon(label)
 	if lower := strings.ToLower(target); strings.HasPrefix(lower, "파일:") || strings.HasPrefix(lower, "file:") ||
 		strings.HasPrefix(lower, "out:") || strings.HasPrefix(lower, "외부:") {
-		node := &namu_file{target: target, hasLab: has_label}
+		node := &namu_file{target: Namu_ast_unescape_backslashes(target), hasLab: has_label}
 		if has_label {
 			node.label = parser.Parse(label)
 		}

@@ -292,8 +292,22 @@ func Resolve_macromark_include(db *sql.DB, doc_name string, requester string, ta
 		Counts:    counts,
 	}
 	child_markup := tool.Normalize_document_markup(tool.Get_document_markup(db, actual, "document"))
-	if child_markup != "namumark" && child_markup != "namumark_beta" {
-
+	is_namumark := child_markup == "namumark" || child_markup == "namumark_beta"
+	if is_namumark || child_markup == "macromark" {
+		source_parameter := map[string]any{}
+		for key, value := range parameters {
+			if text, ok := value.(string); ok {
+				source_parameter[key] = macro.Macromark_escape_argument(text)
+			} else {
+				source_parameter[key] = value
+			}
+		}
+		if is_namumark {
+			child_parameter[namumark.Namu_ast_parameter_source_key] = source_parameter
+		} else {
+			include_data = shared.Namumark_render_parameter_data(include_data, source_parameter)
+		}
+	} else {
 		include_data = shared.Namumark_render_parameter_data(include_data, child_parameter)
 	}
 	rendered := Get_render_direct_with_requester(db, actual, include_data, child_markup, "", "include", child_parameter, requester)
