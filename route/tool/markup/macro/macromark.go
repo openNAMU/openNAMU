@@ -211,16 +211,17 @@ func (class macromark) Func_temp_restore(data string, to_raw bool) string {
 }
 
 var (
-	macromark_html_tag_regex   = regexp.MustCompile(`<[^<>]*>`)
-	macromark_media_code_regex = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
-	macromark_number_regex     = regexp.MustCompile(`^[0-9]+$`)
-	macromark_trim_tail_regex  = regexp.MustCompile(`(\n| )+$`)
-	macromark_trim_head_regex  = regexp.MustCompile(`^(\n| )+`)
-	macromark_front_br_regex   = regexp.MustCompile(`\n?<front_br>`)
-	macromark_back_br_regex    = regexp.MustCompile(`<back_br>\n?`)
-	macromark_list_break_regex = regexp.MustCompile(`([^>\n])\n<ul>`)
-	macromark_toc_data_regex   = regexp.MustCompile(`<toc_data>`)
-	macromark_syntax_id_regex  = regexp.MustCompile(`opennamu_syntax_[0-9]+`)
+	macromark_html_tag_regex       = regexp.MustCompile(`<[^<>]*>`)
+	macromark_media_code_regex     = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+	macromark_twitter_status_regex = regexp.MustCompile(`(?i)/status(?:es)?/([0-9]+)`)
+	macromark_number_regex         = regexp.MustCompile(`^[0-9]+$`)
+	macromark_trim_tail_regex      = regexp.MustCompile(`(\n| )+$`)
+	macromark_trim_head_regex      = regexp.MustCompile(`^(\n| )+`)
+	macromark_front_br_regex       = regexp.MustCompile(`\n?<front_br>`)
+	macromark_back_br_regex        = regexp.MustCompile(`<back_br>\n?`)
+	macromark_list_break_regex     = regexp.MustCompile(`([^>\n])\n<ul>`)
+	macromark_toc_data_regex       = regexp.MustCompile(`<toc_data>`)
+	macromark_syntax_id_regex      = regexp.MustCompile(`opennamu_syntax_[0-9]+`)
 )
 
 func (class *macromark) Get_render_setting(name string) string {
@@ -1101,7 +1102,7 @@ func Macromark_render_size(class *macromark, _ string, macro_data string, m_stri
 
 var Macromark_media_macro_names = []string{
 	"youtube", "nicovideo", "navertv", "kakaotv", "vimeo",
-	"instagram", "twitter", "tiktok", "facebook",
+	"instagram", "twitter", "x", "tiktok", "facebook",
 }
 
 func Macromark_is_media_macro(name string) bool {
@@ -1131,11 +1132,16 @@ func Macromark_render_media_macro(class *macromark, macro_name string, macro_dat
 		width, height = "360px", "480px"
 	case "facebook":
 		width, height = "500px", "616px"
-	case "twitter":
+	case "twitter", "x":
 		width, height = "480px", "480px"
 	}
 
 	for _, item := range shared.Namumark_split_macro_args(data) {
+		trimmed_item := strings.TrimSpace(item)
+		if (media_name == "twitter" || media_name == "x") && code == "" && (strings.HasPrefix(trimmed_item, "https://") || strings.HasPrefix(trimmed_item, "http://")) {
+			code = trimmed_item
+			continue
+		}
 		parts := strings.SplitN(item, "=", 2)
 		if len(parts) == 2 {
 			switch strings.ToLower(strings.TrimSpace(parts[0])) {
@@ -1247,7 +1253,7 @@ func Macromark_render_media_macro(class *macromark, macro_name string, macro_dat
 		}
 		src = "https://player.vimeo.com/video/" + code
 		title = "Vimeo"
-	case "twitter":
+	case "twitter", "x":
 		media_url, err := url.Parse(code)
 		if err != nil || (strings.ToLower(media_url.Scheme) != "http" && strings.ToLower(media_url.Scheme) != "https") {
 			literal()
@@ -1258,7 +1264,12 @@ func Macromark_render_media_macro(class *macromark, macro_name string, macro_dat
 			literal()
 			return
 		}
-		src = "https://twitframe.com/show?url=" + url.QueryEscape(code)
+		twitter_status_match := macromark_twitter_status_regex.FindStringSubmatch(media_url.Path)
+		if len(twitter_status_match) < 2 {
+			literal()
+			return
+		}
+		src = "https://platform.twitter.com/embed/Tweet.html?id=" + twitter_status_match[1]
 		if class.Get_render_setting("main_css_darkmode") == "1" {
 			src += "&theme=dark"
 		}

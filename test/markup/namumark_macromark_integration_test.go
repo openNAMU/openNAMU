@@ -538,8 +538,25 @@ func Test_namumark_macromark_media_baseline(t *testing.T) {
 		{
 			name:  "twitter frame",
 			input: "[twitter(https://twitter.com/user/status/123)]",
-			want:  `<iframe title="Twitter" style="width:480px;height:480px;" src="https://twitframe.com/show?url=https%3A%2F%2Ftwitter.com%2Fuser%2Fstatus%2F123" frameborder="0" allowfullscreen loading="lazy"></iframe>`,
+			want:  `<iframe title="Twitter" style="width:480px;height:480px;" src="https://platform.twitter.com/embed/Tweet.html?id=123" frameborder="0" allowfullscreen loading="lazy"></iframe>`,
 		},
+		{
+			name:  "twitter x url with query",
+			input: "[twitter(https://x.com/user/status/456?s=20)]",
+			want:  `<iframe title="Twitter" style="width:480px;height:480px;" src="https://platform.twitter.com/embed/Tweet.html?id=456" frameborder="0" allowfullscreen loading="lazy"></iframe>`,
+		},
+		{
+			name:  "twitter url with media suffix",
+			input: "[twitter(https://twitter.com/user/status/789/photo/1)]",
+			want:  `<iframe title="Twitter" style="width:480px;height:480px;" src="https://platform.twitter.com/embed/Tweet.html?id=789" frameborder="0" allowfullscreen loading="lazy"></iframe>`,
+		},
+		{
+			name:  "x macro frame",
+			input: "[x(https://x.com/user/status/321)]",
+			want:  `<iframe title="Twitter" style="width:480px;height:480px;" src="https://platform.twitter.com/embed/Tweet.html?id=321" frameborder="0" allowfullscreen loading="lazy"></iframe>`,
+		},
+		{name: "twitter url without status stays literal", input: "[twitter(https://twitter.com/user)]", want: `[twitter(https://twitter.com/user)]`},
+		{name: "twitter url with invalid id stays literal", input: "[twitter(https://twitter.com/user/status/abc)]", want: `[twitter(https://twitter.com/user/status/abc)]`},
 		{name: "invalid youtube code stays literal", input: "[youtube(bad code!)]", want: `[youtube(bad code!)]`},
 		{name: "unknown media name stays literal", input: "[unknownmedia(abc)]", want: `[unknownmedia(abc)]`},
 	} {
@@ -572,6 +589,8 @@ func Test_namumark_macromark_media_output_parity(t *testing.T) {
 		"[facebook(https://www.facebook.com/user/posts/123)]",
 		"[twitter(https://twitter.com/user/status/123)]",
 		"[twitter(https://x.com/user/status/123)]",
+		"[x(https://x.com/user/status/123)]",
+		"[x(https://twitter.com/user/status/123?s=20)]",
 		"[youtube(bad code!)]",
 		"[facebook(javascript:alert(1))]",
 		"[twitter(https://evil.example/user/status/123)]",
@@ -602,8 +621,8 @@ func Test_namumark_macromark_media_twitter_dark_theme(t *testing.T) {
 		settings map[string]any
 		want     string
 	}{
-		{name: "light theme", want: "https://twitframe.com/show?url=https%3A%2F%2Ftwitter.com%2Fuser%2Fstatus%2F123\""},
-		{name: "dark theme", settings: dark_setting, want: "https://twitframe.com/show?url=https%3A%2F%2Ftwitter.com%2Fuser%2Fstatus%2F123&amp;theme=dark\""},
+		{name: "light theme", want: "https://platform.twitter.com/embed/Tweet.html?id=123\""},
+		{name: "dark theme", settings: dark_setting, want: "https://platform.twitter.com/embed/Tweet.html?id=123&amp;theme=dark\""},
 	} {
 		t.Run(test_case.name, func(t *testing.T) {
 			namumark_data, _ := namumark.Render_namumark(nil, "MediaDark", input, "view", test_case.settings, 0, false)["data"].(string)
@@ -618,11 +637,51 @@ func Test_namumark_macromark_media_twitter_dark_theme(t *testing.T) {
 	}
 }
 
+func Test_namumark_macromark_media_x_macro_matches_twitter(t *testing.T) {
+	dark_setting := map[string]any{"__opennamu_skin_set": map[string]string{"main_css_darkmode": "1"}}
+	for _, test_case := range []struct {
+		name          string
+		x_input       string
+		twitter_input string
+		settings      map[string]any
+	}{
+		{
+			name:          "x.com light",
+			x_input:       "[x(https://x.com/user/status/123)]",
+			twitter_input: "[twitter(https://x.com/user/status/123)]",
+		},
+		{
+			name:          "twitter.com query dark",
+			x_input:       "[x(https://twitter.com/user/status/456?s=20)]",
+			twitter_input: "[twitter(https://twitter.com/user/status/456?s=20)]",
+			settings:      dark_setting,
+		},
+	} {
+		t.Run(test_case.name, func(t *testing.T) {
+			x_data, ok := namumark.Render_namumark(nil, "XMacro", test_case.x_input, "view", test_case.settings, 0, false)["data"].(string)
+			if !ok {
+				t.Fatal("x macro output has unexpected type")
+			}
+			twitter_data, ok := namumark.Render_namumark(nil, "XMacro", test_case.twitter_input, "view", test_case.settings, 0, false)["data"].(string)
+			if !ok {
+				t.Fatal("twitter macro output has unexpected type")
+			}
+			if x_data != twitter_data {
+				t.Fatalf("x macro output differs from twitter macro:\nx: %q\ntwitter: %q", x_data, twitter_data)
+			}
+			macromark_x := macro.Macromark_new(nil, map[string]string{"data": test_case.x_input, "doc_name": "XMacro"}, "html", test_case.settings).Main().Data
+			if macromark_x != x_data {
+				t.Fatalf("MacroMark x output differs:\nx: %q\nmacro: %q", x_data, macromark_x)
+			}
+		})
+	}
+}
+
 func Test_namumark_macromark_media_collect_only(t *testing.T) {
 	db := Setup_namumark_db(t)
 	defer tool.DB_close(db)
 
-	for _, input := range []string{"[youtube(abcd1234)]", "[youtube(abcd1234)] [[Target]]", "[vimeo(123)] and [twitter(https://twitter.com/u/status/1)]"} {
+	for _, input := range []string{"[youtube(abcd1234)]", "[youtube(abcd1234)] [[Target]]", "[vimeo(123)] and [twitter(https://twitter.com/u/status/1)]", "[x(https://x.com/u/status/1)]"} {
 		result := namumark.Render_namumark(db, "MediaCollect", input, "backlink", nil, 0, true)
 		got, ok := result["data"].(string)
 		if !ok || got != "" {

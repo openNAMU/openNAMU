@@ -545,7 +545,7 @@ var namu_ast_known_macro = map[string]bool{
 	"pagecount": true, "toc": true, "목차": true, "tableofcontents": true,
 	"각주": true, "footnote": true,
 	"youtube": true, "nicovideo": true, "navertv": true, "kakaotv": true,
-	"vimeo": true, "instagram": true, "twitter": true, "tiktok": true,
+	"vimeo": true, "instagram": true, "twitter": true, "x": true, "tiktok": true,
 	"facebook": true, "audio": true, "video": true, "joke": true,
 	"anchor": true, "comment": true, "age": true, "dday": true,
 	"dmonth": true, "dyear": true, "timeif": true, "ruby": true, "username": true,
