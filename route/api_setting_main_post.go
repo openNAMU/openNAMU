@@ -49,5 +49,6 @@ func Api_setting_main_post(config tool.Config, form map[string]string) *tool.Api
 	}); err != nil {
 		panic(err)
 	}
+	Trigger_server_update_check()
 	return nil
 }

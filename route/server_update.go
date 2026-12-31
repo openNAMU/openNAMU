@@ -19,9 +19,18 @@ import (
 )
 
 const server_update_mode = "--opennamu-update"
-const server_update_check_interval = 24 * time.Hour
-const server_update_retry_interval = time.Hour
+const server_update_check_interval = 10 * time.Minute
+const server_update_retry_interval = 5 * time.Minute
 const server_update_check_delay = time.Minute
+
+var server_update_trigger = make(chan struct{}, 1)
+
+func Trigger_server_update_check() {
+	select {
+	case server_update_trigger <- struct{}{}:
+	default:
+	}
+}
 
 func Get_server_update_binary_name() (string, error) {
 	switch runtime.GOOS {
@@ -329,12 +338,23 @@ func Check_auto_server_update_with_retry() bool {
 
 func Start_auto_server_update() {
 	go tool.Run_safe_goroutine("auto_server_update", func() {
-		time.Sleep(server_update_check_delay)
+		wait := server_update_check_delay
 		for {
+			timer := time.NewTimer(wait)
+			select {
+			case <-timer.C:
+			case <-server_update_trigger:
+				if !timer.Stop() {
+					select {
+					case <-timer.C:
+					default:
+					}
+				}
+			}
 			if Check_auto_server_update_with_retry() {
-				time.Sleep(server_update_retry_interval)
+				wait = server_update_retry_interval
 			} else {
-				time.Sleep(server_update_check_interval)
+				wait = server_update_check_interval
 			}
 		}
 	})
