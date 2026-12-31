@@ -35,7 +35,8 @@ func Register_list_extra_routes(r *gin.Engine) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_page_kind(Make_route_config(c), "1", c.Query("kind"))))
 	})
 	r.POST("/list/document/view/not_exist", func(c *gin.Context) {
-		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_post(Make_route_config(c))))
+		_ = c.Request.ParseForm()
+		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_post_name(Make_route_config(c), c.PostForm("doc_name"))))
 	})
 	r.GET("/list/document/view/not_exist/:page", func(c *gin.Context) {
 		Write_data(c, http.StatusOK, "text/html; charset=utf-8", []byte(route.View_list_view_not_exist_page_kind(Make_route_config(c), c.Param("page"), c.Query("kind"))))

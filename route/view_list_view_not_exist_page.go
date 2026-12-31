@@ -46,7 +46,11 @@ func View_list_view_not_exist_page_kind(config tool.Config, page string, kind st
 
 		left := `<a href="/w/` + tool.Url_parser(data[0]) + `">` + tool.HTML_escape(data[0]) + `</a>`
 		right := tool.Get_language(db, "page_view", true) + " : " + tool.HTML_escape(data[1])
-		data_html += tool.Get_list_ui(left, right, "", "")
+		bottom := ""
+		if suspicious && is_owner {
+			bottom = `<form method="post" action="/list/document/view/not_exist"><input type="hidden" name="doc_name" value="` + tool.HTML_escape(data[0]) + `"><button type="submit">` + tool.Get_language(db, "delete", true) + `</button></form>`
+		}
+		data_html += tool.Get_list_ui(left, right, bottom, "")
 	}
 	if len(data_list) == 0 {
 		data_html += tool.Get_language(db, "data_missing", true)
@@ -80,10 +84,19 @@ func View_list_view_not_exist_page_kind(config tool.Config, page string, kind st
 }
 
 func View_list_view_not_exist_post(config tool.Config) string {
+	return View_list_view_not_exist_post_name(config, "")
+}
+
+func View_list_view_not_exist_post_name(config tool.Config, doc_name string) string {
 	db := tool.DB_shared_connect()
 	defer tool.DB_close(db)
 
-	api_err := Api_list_view_not_exist_delete_post(config)
+	var api_err *tool.Api_error
+	if doc_name != "" {
+		api_err = Api_list_view_not_exist_delete_name_post(config, doc_name)
+	} else {
+		api_err = Api_list_view_not_exist_delete_post(config)
+	}
 	if api_err != nil && api_err.Status == tool.Api_status_require_auth {
 		return tool.Get_error_page(db, config, "auth")
 	} else if api_err != nil {

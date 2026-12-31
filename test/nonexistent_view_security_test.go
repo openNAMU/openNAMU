@@ -137,6 +137,9 @@ func Test_list_view_not_exist_security_split_and_delete(t *testing.T) {
 				if err := route.Api_list_view_not_exist_delete_post(config); err == nil || err.Status != tool.Api_status_require_auth {
 					t.Fatalf("non-owner delete result = %#v, want require auth", err)
 				}
+				if err := route.Api_list_view_not_exist_delete_name_post(config, ".env"); err == nil || err.Status != tool.Api_status_require_auth {
+					t.Fatalf("non-owner single delete result = %#v, want require auth", err)
+				}
 			}
 			if result := route.Api_list_view_not_exist_page_kind(owner, "1", "invalid"); result.Response != tool.Api_status_invalid {
 				t.Fatalf("invalid kind response = %q, want invalid", result.Response)
@@ -144,8 +147,32 @@ func Test_list_view_not_exist_security_split_and_delete(t *testing.T) {
 			if html := route.View_list_view_not_exist_page_kind(other, "1", "suspicious"); strings.Contains(html, "../etc/passwd") {
 				t.Fatalf("non-owner suspicious view leaked suspicious document data")
 			}
-			if html := route.View_list_view_not_exist_page_kind(owner, "1", "suspicious"); !strings.Contains(html, `method="post"`) {
+			if html := route.View_list_view_not_exist_page_kind(owner, "1", "suspicious"); !strings.Contains(html, `method="post"`) || !strings.Contains(html, `name="doc_name"`) {
 				t.Fatalf("owner suspicious view missing delete form")
+			}
+
+			if err := route.Api_list_view_not_exist_delete_name_post(owner, "NormalMissing"); err == nil {
+				t.Fatalf("single delete of normal missing document succeeded")
+			}
+			if err := route.Api_list_view_not_exist_delete_name_post(owner, "wp-admin"); err == nil {
+				t.Fatalf("single delete of existing document succeeded")
+			}
+			if count := row_count("wp-admin"); count != 2 {
+				t.Fatalf("existing document rows changed during rejected single delete: %d", count)
+			}
+			if err := route.Api_list_view_not_exist_delete_name_post(owner, ".env"); err != nil {
+				t.Fatalf("owner single delete result = %#v, want nil", err)
+			}
+			if count := row_count(".env"); count != 0 {
+				t.Fatalf("single delete left rows for .env: %d", count)
+			}
+			if count := row_count("../etc/passwd"); count != 1 {
+				t.Fatalf("single delete removed other suspicious rows: %d", count)
+			}
+			remaining_suspicious := route.Api_list_view_not_exist_page_kind(owner, "1", "suspicious")
+			remaining_data := data_map(remaining_suspicious.Data)
+			if _, exists := remaining_data[".env"]; exists || remaining_data["../etc/passwd"] != "40" {
+				t.Fatalf("suspicious list after single delete = %#v", remaining_suspicious.Data)
 			}
 
 			if err := route.Api_list_view_not_exist_delete_post(owner); err != nil {
