@@ -324,7 +324,48 @@ func Render_namumark_with_requester(
 	return result
 }
 
-var namu_ast_include_regex = regexp.MustCompile(`(?i)\[include\(([^\n]*?)\)\]`)
+var namu_ast_include_start_regex = regexp.MustCompile(`(?i)\[include\(`)
+
+func Namu_ast_include_spans(data string) [][2]int {
+	spans := [][2]int{}
+	search := 0
+	for search < len(data) {
+		location := namu_ast_include_start_regex.FindStringIndex(data[search:])
+		if location == nil {
+			break
+		}
+		start := search + location[0]
+		scan := start + len("[include(")
+		bracket_depth := 0
+		end := -1
+		for scan < len(data) {
+			if data[scan] == '\n' {
+				break
+			}
+			if data[scan] == '\\' && scan+1 < len(data) && data[scan+1] != '\n' {
+				scan += 2
+				continue
+			}
+			if bracket_depth == 0 && data[scan] == ')' && scan+1 < len(data) && data[scan+1] == ']' {
+				end = scan + 2
+				break
+			}
+			if data[scan] == '[' {
+				bracket_depth++
+			} else if data[scan] == ']' && bracket_depth > 0 {
+				bracket_depth--
+			}
+			scan++
+		}
+		if end >= 0 {
+			spans = append(spans, [2]int{start, end})
+			search = end
+			continue
+		}
+		search = start + 1
+	}
+	return spans
+}
 
 func Namu_ast_literal_mask(data string) []bool {
 	mask := make([]bool, len(data))
@@ -371,7 +412,7 @@ func Namu_ast_expand_includes(db *sql.DB, doc_name string, data string, render_t
 	if depth >= 8 || db == nil {
 		return data
 	}
-	matches := namu_ast_include_regex.FindAllStringIndex(data, -1)
+	matches := Namu_ast_include_spans(data)
 	if len(matches) == 0 {
 		return data
 	}
